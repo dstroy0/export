@@ -3,8 +3,10 @@
 // program_names.h: the names that a program goes by. A program gives its own in program/program_names_own.h on its
 // include path. A build of base alone has no such file, and takes the names of base.
 //
-//   PROGRAM_NAME             The folder of the program in the system's folder for settings. It is also the front of
-//                            the names that it gives the system: its pipes, its temporary files and its secrets.
+//   PROGRAM_NAME             The front of the names that the program gives the system: its pipes, its temporary files
+//                            and its secrets. It is also the front of the folder of its settings in a tree.
+//   PROGRAM_HOME_NAME        The folder of the program in the system's folder for settings. It is PROGRAM_NAME where
+//                            the program gives none.
 //   PROGRAM_SETTING          The front of its settings in the environment, as in <PROGRAM_SETTING>_HOME.
 //   PROGRAM_REPOSITORY       The repository on GitHub that its reports go to.
 //
@@ -28,6 +30,10 @@
 #define PROGRAM_NAME "base"
 #define PROGRAM_SETTING "BASE"
 #define PROGRAM_REPOSITORY "dstroy0/base"
+#endif
+
+#ifndef PROGRAM_HOME_NAME
+#define PROGRAM_HOME_NAME PROGRAM_NAME
 #endif
 
 #ifndef PROGRAM_SHARED_NAME

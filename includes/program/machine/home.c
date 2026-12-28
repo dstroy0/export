@@ -55,7 +55,7 @@ EMBED_INLINE int home_named(const HomeNamedCtx *args)
 
 int machine_home_folder(const FolderCtx *args)
 {
-    return EMBED_CALL(home_named, HomeNamedCtx, .setting = PROGRAM_SETTING "_HOME", .name = PROGRAM_NAME,
+    return EMBED_CALL(home_named, HomeNamedCtx, .setting = PROGRAM_SETTING "_HOME", .name = PROGRAM_HOME_NAME,
                       .folder = args->folder_out);
 }
 
