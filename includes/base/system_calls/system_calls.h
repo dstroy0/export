@@ -57,6 +57,8 @@ typedef struct WakeCtx WakeCtx;
 typedef struct RootContextCtx RootContextCtx;
 typedef struct SizeTextCtx SizeTextCtx;
 typedef struct ClipboardUnitsCtx ClipboardUnitsCtx;
+typedef struct ClipboardPiece ClipboardPiece;
+typedef struct ClipboardEachCtx ClipboardEachCtx;
 typedef struct IdsCtx IdsCtx;
 typedef struct PathFileCtx PathFileCtx;
 typedef struct FileCtx FileCtx;
@@ -452,6 +454,11 @@ int platform_file_pick(const PathCapacityCtx *args);
 // the text of the clipboard of the system, written into `text` as UTF-8, nothing where it holds none
 // (platform/windows_clipboard.c, platform/posix_clipboard.c). The return is 1, or 0 where the read failed
 int command_line_clipboard_text_read(const Ctx *args);
+// The text of the clipboard as UTF-8, given to `each` a piece at a time as it comes. No cell takes the whole text, and
+// thus the text has no bound. A piece starts and ends at a character. `each` gives 1 for the next piece, or 0 to end
+// the read. The return is 1 where the whole text came. It is 0 where the clipboard holds no text, the other program
+// stopped before the end, or `each` ended the read (platform/windows_clipboard.c, platform/posix_clipboard.c)
+int clipboard_text_each(const ClipboardEachCtx *args);
 // `size` bytes of UTF-8 `text`, put on the clipboard. The return is 1, or 0 where it did not take them
 int command_line_clipboard_text_write(const SizeTextCtx *args);
 // the files `paths`, `count` of them, put on the clipboard as the file manager puts them. A paste moves them where
@@ -1083,6 +1090,19 @@ struct SizeTextCtx
 {
     unsigned long long size;
     const char *text;
+};
+
+struct ClipboardPiece
+{
+    const char *bytes;
+    unsigned long long size;
+    void *context;
+};
+
+struct ClipboardEachCtx
+{
+    int (*each)(const ClipboardPiece *piece);
+    void *context;
 };
 
 struct ClipboardUnitsCtx

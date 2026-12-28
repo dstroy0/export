@@ -26,4 +26,14 @@ const ClipboardWindow *clipboard_window(void)
     // Explicit cast reads the word back as the address that clipboard_window_set stored
     return (const ClipboardWindow *)(embed_word)EMBED_ATOMIC_LOAD(&s_clipboard_window.window);
 }
+
+int clipboard_window_given(const ClipboardWindowCtx *args, const char *bytes, unsigned long long size)
+{
+    if (args->each != EMBED_NULL)
+    {
+        return (size == 0ULL) || args->each(&(ClipboardPiece){.bytes = bytes, .size = size, .context = args->context});
+    }
+    (void)mmgr_line_put_n(args->out, bytes, size);
+    return 1;
+}
 #endif

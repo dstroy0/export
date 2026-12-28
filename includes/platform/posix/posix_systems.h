@@ -111,6 +111,10 @@ void clipboard_units_pages_free(void);
 // the text that the system's clipboard serves from the pages let go, before the pages go
 void clipboard_units_released(void);
 
+// The text of the clipboard given to `each` as its bytes come. A piece can end inside a character, and the bytes can be
+// no UTF-8. The call clipboard_text_each has the same return, and makes whole characters of them (posix_clipboard.c)
+int clipboard_bytes_each(const ClipboardEachCtx *args);
+
 // The forms of a content on the clipboard, by place. They are the text as UTF-8, the list of file URIs, and the copied
 // files of GNOME
 #define CLIPBOARD_FORM_TEXT 0u
@@ -119,13 +123,16 @@ void clipboard_units_released(void);
 #define CLIPBOARD_FORMS 3u
 
 // A put gives the bytes of each form and their count, EMBED_NULL for a form that the content lacks. A read gives the
-// form that it asks for and the line that takes it
+// form that it asks for and the line that takes it. Where `each` is there, it takes the bytes as they come, and no line
+// does
 typedef struct
 {
     const char *bytes[CLIPBOARD_FORMS];
     unsigned long long size[CLIPBOARD_FORMS];
     unsigned int form;
     VerbaLinea *out;
+    int (*each)(const ClipboardPiece *piece);
+    void *context;
 } ClipboardWindowCtx;
 
 // The clipboard as the window of the program speaks to it. Any thread makes each call:
@@ -144,6 +151,9 @@ typedef struct
 // them. It gives EMBED_NULL where no window has one. Linux alone has the two calls (linux/linux_clipboard_window.c)
 void clipboard_window_set(const ClipboardWindow *window);
 const ClipboardWindow *clipboard_window(void);
+// `size` bytes of a read given to its `each`, or put into its line. The return is 0 where `each` ends the read. A line
+// that is full ends none, and its caller sees that on the line
+int clipboard_window_given(const ClipboardWindowCtx *args, const char *bytes, unsigned long long size);
 
 // ---- the transfer layer (posix_transfer.c; linux/linux_transfer.c, macos/macos_transfer.c) ----
 
