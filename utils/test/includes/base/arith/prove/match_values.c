@@ -4,7 +4,7 @@
 // match. The Lean file theory/arith/ArithMatch.lean writes the same lines from the model. A line is the name of the
 // function, the round, and the value. The value is the bits in hex, an integer in decimal, or the word nan for a NaN.
 // No input takes a function into a conversion that the C leaves undefined. Each line goes out through the platform's
-// line, as the checkers of examples/cell_tracking write theirs
+// line, as the checkers of cell_tracking in orior write theirs
 #include "base/arith/arith.h"
 #include "platform/platform.h"
 
