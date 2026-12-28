@@ -10,7 +10,7 @@
 #include "query_internal.h"
 
 // the folder the bridge, the rulesets and the part's files are in
-#define QUERY_TABLE "src/cu/transpiler/lstar/protocol/table"
+#define QUERY_TABLE "deps/base/includes/file_defs/table"
 
 // a run started in `folder`, a path from the top of the tree, or joined. That is the run that the context has open
 // where it has one, with every step of the course a member of the course's run
@@ -27,7 +27,7 @@ int query_context_end(const QueryLoopsContextRunCfg *args);
 
 // the vendor's folder, the run folder of every part pass, and the working folder beside it: the forms lists and the
 // dry machine file
-#define QUERY_NVIDIA "src/cu/transpiler/vendor_bin_layouts/nvidia"
+#define QUERY_NVIDIA "deps/verto/src/cu/transpiler/vendor_bin_layouts/nvidia"
 
 #define QUERY_LEARN_FOLDER "build/engine/khw/qry"
 
