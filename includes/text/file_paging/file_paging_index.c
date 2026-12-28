@@ -115,30 +115,44 @@ FilePageAnswer file_paging_open(const FilePagingOpenCfg *args)
     return FILE_PAGE_DONE;
 }
 
-// The line that starts at `at`, put in the index where the index has room. The line must lie FILE_PAGE_STEP lines or
-// FILE_PAGE_SPAN bytes after the last start that the index records
-EMBED_INLINE void index_start_put(FilePageIndex *index, unsigned long long at, unsigned long long line)
+// a start of the index: the byte that it has, and its line
+typedef struct
 {
-    const unsigned long long last = EMBED_ATOMIC_LOAD(&index->starts) - 1ULL;
-    unsigned long long last_line = 0ULL;
-    unsigned long long last_start = 0ULL;
-    (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){.cell = index->line,
-                                                                 .offset = (embed_word)last * EMBED_SIZEOF(last_line),
-                                                                 .dst = &last_line,
-                                                                 .bytes = EMBED_SIZEOF(last_line)});
+    unsigned long long at;
+    unsigned long long line;
+} FilePageStart;
+
+// the last start that the index records
+static FilePageStart index_start_last(const FilePageIndex *index)
+{
+    const embed_word last = (embed_word)(EMBED_ATOMIC_LOAD(&index->starts) - 1ULL);
+    FilePageStart start = {0ULL, 0ULL};
     (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){.cell = index->start,
-                                                                 .offset = (embed_word)last * EMBED_SIZEOF(last_start),
-                                                                 .dst = &last_start,
-                                                                 .bytes = EMBED_SIZEOF(last_start)});
-    const int far = ((line - last_line) >= FILE_PAGE_STEP) || ((at - last_start) >= FILE_PAGE_SPAN);
+                                                                 .offset = last * EMBED_SIZEOF(start.at),
+                                                                 .dst = &start.at,
+                                                                 .bytes = EMBED_SIZEOF(start.at)});
+    (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){.cell = index->line,
+                                                                 .offset = last * EMBED_SIZEOF(start.line),
+                                                                 .dst = &start.line,
+                                                                 .bytes = EMBED_SIZEOF(start.line)});
+    return start;
+}
+
+// The start `next` put in the index where the index has room. Its line must lie FILE_PAGE_STEP lines or FILE_PAGE_SPAN
+// bytes after `last`, the last start that the index records. The start put is then the last one. The caller keeps
+// `last`, as a read of it from its cell for each line of a long file takes seconds
+EMBED_INLINE void index_start_put(FilePageIndex *index, FilePageStart *last, FilePageStart next)
+{
+    const int far = ((next.line - last->line) >= FILE_PAGE_STEP) || ((next.at - last->at) >= FILE_PAGE_SPAN);
     if (far && (EMBED_ATOMIC_LOAD(&index->starts) < index->starts_max))
     {
-        const embed_word place = (embed_word)EMBED_ATOMIC_LOAD(&index->starts) * EMBED_SIZEOF(at);
-        (void)g_platform_guard->movable_buf_write(
-            &(CarcerMovableCfg){.cell = index->start, .offset = place, .src = &at, .bytes = EMBED_SIZEOF(at)});
-        (void)g_platform_guard->movable_buf_write(
-            &(CarcerMovableCfg){.cell = index->line, .offset = place, .src = &line, .bytes = EMBED_SIZEOF(line)});
+        const embed_word place = (embed_word)EMBED_ATOMIC_LOAD(&index->starts) * EMBED_SIZEOF(next.at);
+        (void)g_platform_guard->movable_buf_write(&(CarcerMovableCfg){
+            .cell = index->start, .offset = place, .src = &next.at, .bytes = EMBED_SIZEOF(next.at)});
+        (void)g_platform_guard->movable_buf_write(&(CarcerMovableCfg){
+            .cell = index->line, .offset = place, .src = &next.line, .bytes = EMBED_SIZEOF(next.line)});
         (void)EMBED_ATOMIC_ADD_64(&index->starts, 1ULL);
+        *last = next;
     }
 }
 
@@ -155,6 +169,7 @@ void file_paging_index_read(const FilePagingCfg *args)
     unsigned long long size = 0ULL;
     const int sized = platform_file_size(paged->path, &size);
     unsigned long long lines = 1ULL;
+    FilePageStart last = index_start_last(index);
     int stop = 0;
     // a chunk at a time in a cell, with its newlines found where they lie. A line that runs over a chunk's end counts
     // at its newline in the next chunk
@@ -171,7 +186,7 @@ void file_paging_index_read(const FilePagingCfg *args)
         {
             // a newline found lies in the chunk
             const unsigned long long at = offset + (unsigned long long)(newline - chunk) + 1ULL;
-            index_start_put(index, at, lines);
+            index_start_put(index, &last, (FilePageStart){at, lines});
             lines += 1ULL;
             newline = (at < end)
                           ? memor.chr(&(MemoriaCfg){.src = chunk + (at - offset), .val = '\n', .bytes = end - at})
