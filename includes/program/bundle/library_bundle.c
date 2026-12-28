@@ -177,8 +177,8 @@ EMBED_INLINE int bundle_files(const LibraryBundleCtx *args)
 #define BUNDLE_FOLDERS 4u
 
 // The members of the object "messages" of the catalog `bytes`, `size` bytes, between the braces of the object. Their
-// first byte goes into `from_out` and their count into `length_out`. Each catalog of orior ends with that object. 1, or
-// 0 where the catalog holds no such object
+// first byte goes into `from_out` and their count into `length_out`. Each catalog of the program ends with that object.
+// 1, or 0 where the catalog holds no such object
 static int bundle_members_found(const unsigned char *bytes, unsigned long long size, unsigned long long *from_out,
                                 unsigned long long *length_out)
 {

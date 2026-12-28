@@ -54,7 +54,7 @@ void net_disable(const NetCfg *args)
     EMBED_ATOMIC_STORE(&s_disabled, args->off ? 2u : 1u);
 }
 
-// `settings.json` in orior's folder read as JSON with comments: whether its `network` is `off`
+// `settings.json` in the program's folder read as JSON with comments: whether its `network` is `off`
 static int settings_off(void)
 {
     char folder[PATH_MAX_LEN];

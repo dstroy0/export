@@ -15,7 +15,7 @@
 #include "query_internal.h"
 #include "system_calls.h"
 
-// orior's version
+// The program's version
 #define VERSION "1.10.0"
 
 // A folder or file mounted beside the tree, under its name

@@ -281,7 +281,7 @@ unsigned long long wall_milliseconds(void);
 // one character written in UTF-8 (words.c)
 void platform_utf8_append(const LineLetterCtx *args);
 // the staged file `from`, copied over `to` with the rights that the system requires of the reader. On Windows, the own
-// program of orior runs again as `write-raised`, raised. On Linux, cp runs through pkexec, and on macOS, cp runs
+// program runs again as `write-raised`, raised. On Linux, cp runs through pkexec, and on macOS, cp runs
 // with the authorization of the system. The return is 1, or 0 with the reason
 int command_line_raised_platform(const ErrMsgFromCtx *args);
 // the max words of a program that runs raised, the program among them
@@ -332,7 +332,7 @@ typedef struct
 
 // The box of the process `name`, which runs `program` in the tree at `root`, made into `box_out`. It also holds the
 // folders of `more`, or none where `more` is EMBED_NULL [BORROWS]. The call makes the cache folder plugin_cache/<name>
-// in orior's own folder. 1, or 0 with why given, as where a list of `more` passes BOX_MORE (programs.c)
+// in the program's own folder. 1, or 0 with why given, as where a list of `more` passes BOX_MORE (programs.c)
 int box_made(const char *root, const char *program, const char *name, const PlatformBox *more, SystemCallsBox *box_out,
              VerbaLinea *err_msg);
 // `size` bytes written whole to that pipe. The return is 1, or 0 where the process stopped its read

@@ -1,20 +1,20 @@
 // export - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
-// report.h: error reports, filed as issues on orior's repository in the form its bug report template gives (report.c,
-// report_file.c, report_page.c).
+// report.h: error reports, filed as issues on the program's repository in the form its bug report template gives
+// (report.c, report_file.c, report_page.c).
 //
 // A report goes through the reporter's own GitHub CLI where that CLI has a login, and files with no prompt under the
 // reporter's account. Where it has none, the issue page opens in the browser with every field filled in, for the
 // reporter to submit. A report whose error is already an open issue files nothing and answers with that issue.
 //
-// A report's category is the part of orior it is about. That is the library that the command line and the window are
-// on, the command line, the window, or unknown.
+// A report's category is the part of the program it is about. That is the library that the command line and the window
+// are on, the command line, the window, or unknown.
 //
 // Before anything leaves the machine, the code strikes from it the reporter's home folder, the tree's path and the
 // reporter's name in a path. Errors file on their own once the reporter confirms they can, and nothing files before the
-// reporter answers. That setting goes in orior's own folder, and the window and the command line share it. The code
-// asks the reporter once, with yes as the default answer. The Windows installer asks, or else the first run asks, in
-// the window or at the terminal. One error files once a run, and a run files at max five on its own.
+// reporter answers. That setting goes in the program's own folder, and the window and the command line share it. The
+// code asks the reporter once, with yes as the default answer. The Windows installer asks, or else the first run asks,
+// in the window or at the terminal. One error files once a run, and a run files at max five on its own.
 #ifndef REPORT_H
 #define REPORT_H
 #include "../../base/system_calls/command_line_base.h"
@@ -93,9 +93,9 @@ void report_recent(const ReportRootOutCfg *args);
 // the new-issue page with the template's fields filled in, into `out`. The code cuts its logs to bring the address
 // within REPORT_ADDRESS (report_page.c)
 void report_page(const ReportRootOutCfg *args);
-// a page of orior's repository opened in the browser. The call refuses any other address (report_file.c)
+// a page of the program's repository opened in the browser. The call refuses any other address (report_file.c)
 int report_open_page(const ReportErrMsgCfg *args);
-// the address `url` opened in the reader's browser, which starts outside orior's container. Thus it stays as the
+// the address `url` opened in the reader's browser, which starts outside the program's container. Thus it stays as the
 // program ends (report_file.c)
 int report_open_url(const ReportErrMsgCfg *args);
 // a report filed. That is an issue, through the reporter's GitHub CLI where that CLI has a login, or nothing where its

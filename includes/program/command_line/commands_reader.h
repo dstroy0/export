@@ -66,7 +66,7 @@ void commands_item_words_need_job(void *context);
 
 void commands_menus_keys_name_job(void *context);
 
-// whether `title`, a title or a word of a menu of orior's, is among `names`, `count` of them
+// whether `title`, a title or a word of a menu of the program's, is among `names`, `count` of them
 int commands_reader_among(const char *title, const char *word, const char *const *names, unsigned int count);
 
 // FNV-1a over `size` bytes of `bytes`, into `hash_out`: the read compares it with the last

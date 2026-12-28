@@ -98,7 +98,7 @@ void commands_menus_keys_name_job(void *context)
     job->out = menus_keys_name_run(job->args);
 }
 
-// whether `title`, a title or a word of a menu of orior's, is among `names`, `count` of them
+// whether `title`, a title or a word of a menu of the program's, is among `names`, `count` of them
 int commands_reader_among(const char *title, const char *word, const char *const *names, unsigned int count)
 {
     int among = 0;

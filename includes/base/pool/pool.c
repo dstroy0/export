@@ -121,7 +121,7 @@ unsigned long long library_pool_bytes(void)
     return POOL_BYTES - (unsigned long long)MMGR_CARCER_REGION_AREA;
 }
 
-// the max bytes of orior's settings that the budget's read takes
+// the max bytes of the program's settings that the budget's read takes
 #define POOL_BUDGET_SETTINGS (1u << 20u)
 
 unsigned long long pool_budget_bytes(void)

@@ -1,6 +1,6 @@
 // export - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
-// state.c: where the call stores each of the window's entries, and every entry read back from orior's own folder
+// state.c: where the call stores each of the window's entries, and every entry read back from the program's own folder
 #include "../../base/callback_cfg/callback_cfg.h"
 #include "../../base/pool/pool.h"
 #include "../../text/plain_json.h"
@@ -375,7 +375,7 @@ int machine_state_read(const StateOutCfg *args)
     return 1;
 }
 
-// the max bytes that the entries of orior's folder grow to as the call reads them
+// the max bytes that the entries of the program's folder grow to as the call reads them
 #define STATE_ENTRIES_TEXT (6ULL << 20u)
 
 StateEntries state_entries_alloc(const StateEntriesCfg *args)

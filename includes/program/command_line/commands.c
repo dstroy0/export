@@ -2914,8 +2914,8 @@ static unsigned int reader_list(const char *json, const CfgJsonToken *tokens, un
     return number + 1u;
 }
 
-// The bar's titles in order. Each of orior's menus that the bar shows is there, or the reader's menu that takes its
-// place, unless `hide` names it. The reader's other menus go before Help, else at the end
+// The bar's titles in order. Each of the program's menus that the bar shows is there, or the reader's menu that takes
+// its place, unless `hide` names it. The reader's other menus go before Help, else at the end
 static void reader_ordered(void)
 {
     int placed[READER_MENUS] = {0};
@@ -3017,7 +3017,7 @@ static void reader_set(const char *json, const CfgJsonToken *tokens)
 
 // The read of the file's text, as a job of the catalog: the code sets the tables out again where the text changed.
 // The menus that are open close first, as their rows read the tables. A text that is no JSON, or no object, gives
-// orior's menus alone, and why
+// the program's menus alone, and why
 typedef struct
 {
     const char *text;
@@ -3183,7 +3183,7 @@ static const char *commands_reader_member(const ReaderCtx *args)
     return EMBED_CALL(commands_reader_string, ReaderCtx, .json = args->json, .tokens = args->tokens, .token = value);
 }
 
-// The reader's menu that takes the place of orior's menu of `title` and `word`, READER_MENUS where none does
+// The reader's menu that takes the place of the program's menu of `title` and `word`, READER_MENUS where none does
 static unsigned int commands_reader_menu_of(const char *title, const char *word)
 {
     for (unsigned int at = 0u; at < s_reader.menus; at += 1u)

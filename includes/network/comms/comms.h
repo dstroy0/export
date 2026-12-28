@@ -1,9 +1,9 @@
 // export - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
-// comms.h: the container's comms layer. Every message between orior's parts goes through it, each on a named channel. A
-// part registers and gets a key from the system's own source of secrets. The key names the channels that the part may
-// listen on and those it may send on. The container knows the process that it gave each key to. A part grants the parts
-// it starts their channels, never more than its own.
+// comms.h: the container's comms layer. Every message between the program's parts goes through it, each on a named
+// channel. A part registers and gets a key from the system's own source of secrets. The key names the channels that the
+// part may listen on and those it may send on. The container knows the process that it gave each key to. A part grants
+// the parts it starts their channels, never more than its own.
 //
 // The layer refuses and counts a message on a channel that its speaker's key does not name. A listener gets only the
 // channels that its key names.

@@ -132,8 +132,8 @@ void settings_chain(const SettingsPathCfg *args);
 // the tree's settings, its file and each file it takes, shown from the tree's top folder, into `chain` as
 // settings_chain puts them (settings.c)
 void settings_tree(const SettingsPathCfg *args);
-// the reader's settings, settings.json in orior's own folder and each file it takes, into `chain` as settings_chain
-// puts them (settings.c)
+// the reader's settings, settings.json in the program's own folder and each file it takes, into `chain` as
+// settings_chain puts them (settings.c)
 void settings_reader(const SettingsPathCfg *args);
 // the settings in force from the reader's chain and the tree's, for the tree at `root`, into `layers`, which contain
 // nothing before. Their texts go in a cell at their max (settings_layers.c)

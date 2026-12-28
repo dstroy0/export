@@ -47,8 +47,9 @@ typedef struct
     unsigned long long value_at;
 } StateEntry;
 
-// Every entry of orior's folder in one movable cell, which its reader reaches by the cell's token. That is how many,
-// the entries at the cell's start, and their texts after them. The field `cell` is EMBED_NULL where the code read none
+// Every entry of the program's folder in one movable cell, which its reader reaches by the cell's token. That is how
+// many, the entries at the cell's start, and their texts after them. The field `cell` is EMBED_NULL where the code read
+// none
 typedef struct
 {
     const CarcerMovableEntry *cell;

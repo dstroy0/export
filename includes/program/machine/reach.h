@@ -1,7 +1,7 @@
 // export - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
-// reach.h: the open windows, as the command line finds them. Each window stores a file under windows/ in orior's home,
-// which only the reader can read. The file names its process, the tree it has open, its comms interface, and a
+// reach.h: the open windows, as the command line finds them. Each window stores a file under windows/ in the shared
+// folder, which only the reader can read. The file names its process, the tree it has open, its comms interface, and a
 // persistent key of the interface's. That key grants the channel `command` to send on, and those under `answer/` to
 // listen on.
 //
@@ -52,7 +52,7 @@ typedef struct
 // is EMBED_NULL. Also its interface's `address` and `key`. The call stores them in `home`, in a file that only the
 // reader can read. 1, or 0 with why
 int reach_store_in(const ReachCfg *args);
-// the same of this window, in orior's home. It answers as reach_store_in does
+// the same of this window, in the shared folder. It answers as reach_store_in does
 int reach_store(const ReachCfg *args);
 // this window's file taken away, as the window closes
 void reach_forget(void);
@@ -87,7 +87,7 @@ void reach_held_answer(const ReachCfg *args);
 // With `others` 1, the request leaves the window of this process out. The thread of that window cannot answer a request
 // that it waits on
 int reach_request_in(const ReachMenuCfg *args);
-// the same in orior's home. It answers as reach_request_in does
+// the same in the shared folder. It answers as reach_request_in does
 int reach_request(const ReachMenuCfg *args);
 
 struct ReachMenuCfg

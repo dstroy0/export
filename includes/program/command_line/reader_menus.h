@@ -1,12 +1,12 @@
 // export - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
-// reader_menus.h: the reader's own menus and toolbar, as menus.json in orior's own folder sets them out. A menu of the
-// reader's with the title of one of orior's takes its place on the bar. The others go before Help. `hide` takes
-// orior's menus away by their titles or words.
+// reader_menus.h: the reader's own menus and toolbar, as menus.json in the program's own folder sets them out. A menu
+// of the reader's with the title of one of the program's takes its place on the bar. The others go before Help. `hide`
+// takes the program's menus away by their titles or words.
 //
-// An item names a command of orior's catalog, under the reader's label where it gives one. It can also be a line, or a
-// list of items under a label of its own. An item that names no command shows, and the reader cannot choose it. Each
-// command keeps its keys. The toolbar's items are the same, each with the icon that it names. The tables are the
+// An item names a command of the program's catalog, under the reader's label where it gives one. It can also be a line,
+// or a list of items under a label of its own. An item that names no command shows, and the reader cannot choose it.
+// Each command keeps its keys. The toolbar's items are the same, each with the icon that it names. The tables are the
 // process's own, at fixed bounds (commands.c)
 #ifndef READER_MENUS_H
 #define READER_MENUS_H
@@ -31,8 +31,8 @@ typedef struct ReaderMenusCfg ReaderMenusCfg;
 // menus.json read again. Where its text changed, the code sets out the reader's menus and toolbar again and writes 1
 // into `changed_out`. The menus that are open close first.
 //
-// A file that is not there gives orior's menus alone. A file that is no JSON gives orior's menus too, and 0 with why.
-// A file past the bounds keeps what fits, and 0 with why. Else 1
+// A file that is not there gives the program's menus alone. A file that is no JSON gives the program's menus too, and 0
+// with why. A file past the bounds keeps what fits, and 0 with why. Else 1
 int reader_menus_read(const ReaderMenusCfg *args);
 // menus.json made where it is not there, with a note on its parts, its path into `path_out`: 1, or 0 with why
 int reader_menus_file(const ReaderMenusCfg *args);

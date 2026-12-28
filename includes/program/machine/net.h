@@ -5,10 +5,10 @@
 // It is also a machine linked or deployed to, settings carried, and an error report that the reader let file on its
 // own.
 //
-// The setting `network`, `off`, blocks orior from the network entirely. Then the call refuses each reach, and tells
-// what it was for. The call logs each reached address in `network.jsonl` in orior's own folder, with when and what for,
-// the last 1000 of them, and Network lists them. This machine's own addresses are no part of the network, and the call
-// neither blocks nor logs them.
+// The setting `network`, `off`, blocks the program from the network entirely. Then the call refuses each reach, and
+// tells what it was for. The call logs each reached address in `network.jsonl` in the program's own folder, with when
+// and what for, the last 1000 of them, and Network lists them. This machine's own addresses are no part of the network,
+// and the call neither blocks nor logs them.
 #ifndef NET_H
 #define NET_H
 #include "../../base/system_calls/command_line_base.h"

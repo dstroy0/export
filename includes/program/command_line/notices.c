@@ -22,7 +22,7 @@
 #include "memoria_anularis/memoria_anularis.h"
 #include "notices_internal.h"
 
-// the key of orior's folder the types put away are under, a line each
+// the key of the program's folder the types put away are under, a line each
 #define NOTICES_AWAY_KEY "notices-away"
 
 // A ring of notices, MMgr's: the ring over its segments, a notice each, the notices the rings block's
@@ -40,7 +40,7 @@ typedef struct
 // reader last gave a command, and last gave any input.
 //
 // Last, the types put away, a line each. They are in a movable cell of the notices' own with its bytes where
-// `away_owned` is 1. Else the call reads them in place, where it read orior's folder. EMBED_NULL for none
+// `away_owned` is 1. Else the call reads them in place, where it read the program's folder. EMBED_NULL for none
 typedef struct
 {
     NoticesRing *list;
@@ -300,7 +300,8 @@ EMBED_INLINE int notices_away(const NoticesCtx *args)
     return found;
 }
 
-// the types put away, the text `owned` written into a movable cell of the notices' own, and saved in orior's folder
+// the types put away, the text `owned` written into a movable cell of the notices' own, and saved in the program's
+// folder
 EMBED_INLINE void notices_away_set(const NoticesCtx *args)
 {
     const unsigned long long size = cellul.len(&(CatenaFinitaCfg){.src = args->owned, .cap = POOL_BYTES});

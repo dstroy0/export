@@ -1,17 +1,17 @@
 // export - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
-// container.c: orior's container: the one process that every process that the program starts is under. That is the
-// language servers, kernels, debuggers, shells, database links and runs, and every process that those start.
+// container.c: the program's container: the one process that every process that the program starts is under. That is
+// the language servers, kernels, debuggers, shells, database links and runs, and every process that those start.
 //
 // On Windows the process puts itself in a job object as it starts. Every process that it starts joins the job on its
 // own, and so does every process that those start. The job lists them, and ends them all with the container, however
 // the container ends. On Linux and macOS the container reads its descendants from the system's list of processes, and
 // ends them as it ends.
 //
-// What orior opens for the reader to keep starts outside the container and outlives it. That is a page in the browser,
-// a folder in the file manager, or another window of orior's. On Windows it breaks away from the job. On Linux and
-// macOS it is its own process group, and the container leaves it and every process under it out of its members. The
-// calls that the system gives are in platform/windows.c and platform/posix.c
+// What the program opens for the reader to keep starts outside the container and outlives it. That is a page in the
+// browser, a folder in the file manager, or another window of the program's. On Windows it breaks away from the job. On
+// Linux and macOS it is its own process group, and the container leaves it and every process under it out of its
+// members. The calls that the system gives are in platform/windows.c and platform/posix.c
 #include "container.h"
 
 Process *container_processes_alloc(const ContainerCfg *args)

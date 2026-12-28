@@ -54,7 +54,7 @@ const Outcome *command_line_launched(void);
 // stops every one until it ends, and a notice whose type the reader put away never shows.
 //
 // A notice shows NOTICES_DISPLAYED_MS on the status bar, and a failure's NOTICES_FAILED_MS. A press on it takes
-// it away. A press on Silence beside it puts its type away for good, saved in orior's folder
+// it away. A press on Silence beside it puts its type away for good, saved in the program's folder
 #define NOTICES_ANSWERS_MS 1500ULL
 #define NOTICES_REST_MS 2000ULL
 #define NOTICES_DISPLAYED_MS 5000ULL

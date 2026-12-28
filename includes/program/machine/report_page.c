@@ -27,7 +27,8 @@ typedef struct
     const char *text;
     unsigned long long length;
 } ReportPageCtx;
-// the name of the program with the version, and the commit and changes of the tree where it is orior's own, into `out`
+// the name of the program with the version, and the commit and changes of the tree where it is the program's own, into
+// `out`
 static void machine_version(const ReportPageCtx *args)
 {
     mmgr_line_put(args->out, args->program);

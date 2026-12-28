@@ -1,7 +1,7 @@
 // export - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
-// saved_setting.c: a setting saved in orior's folder, with a notice where the save fails. The key and the value saved
-// last stay here until a view takes them
+// saved_setting.c: a setting saved in the program's folder, with a notice where the save fails. The key and the value
+// saved last stay here until a view takes them
 #include "saved_setting.h"
 
 #include "../../base/system_calls/system_calls.h"

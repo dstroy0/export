@@ -8,7 +8,7 @@
 //
 //   type                    "language", "tool" or "script". The validation reads a tool plugin. A script plugin has
 //                           code of its own: the file that `main` names beside plugin.json, or plugin.js where `main`
-//                           names none. `api` names the form of orior's calls that the code uses.
+//                           names none. `api` names the form of the program's calls that the code uses.
 //
 //   extensions              The file extensions that the plugin opens, without the dot.
 //
@@ -43,9 +43,9 @@
 //                           the keys of the secrets that the plugin keeps in the system's keychain, and `*` is every
 //                           key. The plugin gets only these, and only after the reader permits it.
 //
-// The plugins that come with orior are under ui/plugins, and the build puts them into the program (plugins_bundled.c,
-// from bundle/plugins_bundle.c). The reader's plugins are under `plugins/` in orior's own folder. A reader's plugin
-// takes the place of the plugin of the same id that comes with orior.
+// The plugins that come with the program are under ui/plugins, and the build puts them into the program
+// (plugins_bundled.c, from bundle/plugins_bundle.c). The reader's plugins are under `plugins/` in the program's own
+// folder. A reader's plugin takes the place of the plugin of the same id that comes with the program.
 //
 // The generator writes a language plugin from a few answers. The answers give a name, the extensions, the comment
 // marks of a line and a block, the keywords, types and constants, and the quotes. With a plugin to start from, the
@@ -105,8 +105,8 @@ typedef struct
 // the bytes for a plugin's text and for its sample, as the generator writes a plugin
 #define PLUGIN_TEXT_CAPACITY (1ULL << 20u)
 
-// A plugin that comes with orior: its id, and the text of its plugin.json, `size` bytes. The record also holds the code
-// of a script plugin, `code_size` bytes, EMBED_NULL for a plugin with no code
+// A plugin that comes with the program: its id, and the text of its plugin.json, `size` bytes. The record also holds
+// the code of a script plugin, `code_size` bytes, EMBED_NULL for a plugin with no code
 typedef struct
 {
     const char *id;
@@ -121,9 +121,9 @@ const Bundled *bundled_plugins(void);
 unsigned int bundled_plugins_count(void);
 
 // A plugin as found: its id, and where it came from, "bundled" or "user". The record holds the folder of a reader's
-// own, EMBED_NULL for one that comes with orior, and the text of its plugin.json. `json` is the tree of its settings
-// and `root` its root, as the plugins module keeps them in memory. `json` is EMBED_NULL where the text is no JSON. A
-// reader reads the tree and does not read the text again (plugins_settings.c)
+// own, EMBED_NULL for one that comes with the program, and the text of its plugin.json. `json` is the tree of its
+// settings and `root` its root, as the plugins module keeps them in memory. `json` is EMBED_NULL where the text is no
+// JSON. A reader reads the tree and does not read the text again (plugins_settings.c)
 typedef struct
 {
     const char *id;
@@ -141,8 +141,8 @@ typedef struct
     const Plugin *plugin;
 } EachPluginCfg;
 
-// every plugin passed to `each`: those that come with orior, then the reader's, each in the order of its id. Each one
-// comes from the settings the plugins module keeps, with its tree
+// every plugin passed to `each`: those that come with the program, then the reader's, each in the order of its id. Each
+// one comes from the settings the plugins module keeps, with its tree
 void plugins_plugins_each(const PluginsEachCfg *args);
 // every plugin passed to `each` as its file holds it, the reader's read from their folder, with no tree. Only the
 // build of the settings walks the files (plugins.c)
@@ -158,8 +158,8 @@ void plugins_files_each(const PluginsEachCfg *args);
 //
 // every plugin passed to `each` from the kept settings, as plugins_plugins_each passes them
 void plugins_settings_each(const PluginsEachCfg *args);
-// the last plugin of the id `id` passed to `each`. The reader's own takes the place of one that comes with orior. A
-// language that a plugin makes for a folder has the id `<plugin>:<folder>`, and it gets its plugin. 1, or 0 where no
+// the last plugin of the id `id` passed to `each`. The reader's own takes the place of one that comes with the program.
+// A language that a plugin makes for a folder has the id `<plugin>:<folder>`, and it gets its plugin. 1, or 0 where no
 // plugin of the id is
 int plugins_settings_of(const PluginsSettingsOfCfg *args);
 // the node of `json` that the dotted key `key` reaches from the node `node`: the node, or JSON_NONE where the key
@@ -175,7 +175,7 @@ void plugins_settings_changed(void);
 void plugins_settings_end(void);
 // The language that each extension, whole name and pattern of paths opens as. The call reads it again from the
 // language plugins into the table of the plugins module. A reader's plugin takes the place of one that comes with
-// orior. The next call of plugins_language_for reads the new table.
+// the program. The next call of plugins_language_for reads the new table.
 //
 // The watch makes the reader's plugins folder where it is absent, and keeps it open from the window's start to its
 // end. A change under the folder reads the table again on the watch's thread. The last call gives back the table as
@@ -197,8 +197,8 @@ struct PluginColorCfg
 };
 typedef void (*PluginColorEach)(const PluginColorCfg *args);
 // each color of the palette of the language plugin `id` passed to `each` with `context`, in the order of the plugin.
-// The reader's copy of a plugin that comes with orior takes its place. 1 where a plugin of the id has a palette, else
-// 0 (plugins_palette.c)
+// The reader's copy of a plugin that comes with the program takes its place. 1 where a plugin of the id has a palette,
+// else 0 (plugins_palette.c)
 int plugins_palette_each(const PluginsIdEachCfg *args);
 struct PluginIdCfg
 {
@@ -207,11 +207,11 @@ struct PluginIdCfg
 };
 typedef void (*PluginIdEach)(const PluginIdCfg *args);
 // the id of each plugin with a palette passed to `each` with `context`, in the order of the plugins. A reader's plugin
-// that takes the place of one that comes with orior comes after it (plugins_palette.c)
+// that takes the place of one that comes with the program comes after it (plugins_palette.c)
 void plugins_palettes_each(const PluginsEachIdCfg *args);
 // the color `name` of the palette of the plugin `id` made `value`. The call then writes the plugin's whole plugin.json
 // into a folder of the id under the reader's plugins folder. That file takes the place of the one that comes with
-// orior. 1, or 0 where no plugin of the id has a palette or the write fails (plugins_palette.c)
+// the program. 1, or 0 where no plugin of the id has a palette or the write fails (plugins_palette.c)
 int plugins_palette_set(const PluginsIdNameValueCfg *args);
 // the language that the file at `path` opens as, from the table of the plugins module, into `id_out`, sized for
 // NAME_MAX_LEN. The whole name comes first where a plugin names it, then a plugin's pattern of paths. The
@@ -247,8 +247,8 @@ int plugins_folder_exists(const PluginsJsonCfg *args);
 // the code of the script plugin or the font plugin `id` into `out`. The code is the file that its plugin.json names as
 // `main`, or each file of a list there in order, with a line's end between. It is plugin.js where `main` names none,
 // and font.pen for a font. All the files are
-// in the plugin's own folder, and the call refuses a name that leaves it. A plugin that comes with orior has its code
-// in the program. 1, or 0 with why given (plugins.c).
+// in the plugin's own folder, and the call refuses a name that leaves it. A plugin that comes with the program has its
+// code in the program. 1, or 0 with why given (plugins.c).
 //
 // The second call reads the same code for the plugin `id` of the folder `folder`, whose plugin.json is `size` bytes of
 // `text` (plugins_code.c). Each call with no `out` writes nothing, and puts the bytes of the code into `bytes_out`
