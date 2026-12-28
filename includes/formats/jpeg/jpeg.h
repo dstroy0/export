@@ -1,4 +1,4 @@
-// orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// export - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // jpeg.h: a JPEG file read into a raster. The call reads the baseline and the progressive forms with Huffman codes, at
 // 8 bits a sample. The colors are gray, RGB, YCbCr, CMYK or YCCK. The raster takes the image at its own size, or at the

@@ -1,4 +1,4 @@
-// orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// export - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // platform.h: the boundary between a program and its system. Every call into the system goes through platform_windows.c
 // or platform_posix.c of this folder, and through nothing else. The model above this boundary includes no header of the

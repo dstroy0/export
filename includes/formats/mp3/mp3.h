@@ -1,4 +1,4 @@
-// orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// export - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // mp3.h: an MP3 file read into samples of 16 bits, as ISO/IEC 11172-3 and 13818-3 give Layer III. The read takes the
 // rates of MPEG 1, 2 and 2.5, one or two channels, and both forms of joint stereo. A tag before the first frame passes.

@@ -1,4 +1,4 @@
-// base - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// export - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // program_names.h: the names that a program goes by. A program gives its own in program/program_names_own.h on its
 // include path. A build of base alone has no such file, and takes the names of base.

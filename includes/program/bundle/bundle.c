@@ -1,4 +1,4 @@
-// orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// export - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // bundle.c: the arrays of bundle.h. A text goes in a cell of the temporary tier, at the bytes that it encodes. The
 // array of a large file goes through a line of fixed bytes, which puts its text on the file each time it fills.

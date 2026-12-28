@@ -1,4 +1,4 @@
-// orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// export - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // pool.h: the CLI's memory, the one pool of the platform (platform_pool.h). Every take and release goes through the
 // platform's guard. It carries the owner that the cell counts to (platform_places.h). The CLI opens and empties the

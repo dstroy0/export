@@ -1,4 +1,4 @@
-// orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// export - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // bundled_file.h: a file that comes with a program. The bundler library_bundle.c writes a table of them for each folder
 // that the build of the program gives it. A table `name` has the calls bundled_`name`, which gives its rows, and

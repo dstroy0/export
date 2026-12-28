@@ -1,4 +1,4 @@
-// orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// export - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // avi.c: the chunks of an AVI file. A file is a RIFF list of the heads, the list of the frames, and the index. The head
 // here is all that comes before the first frame. It holds the RIFF head, the heads of the file and of its stream, and

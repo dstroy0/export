@@ -1,4 +1,4 @@
-// orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// export - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // gif.h: rasters written as the frames of a GIF file. The caller puts the head, then each frame, then the end, and
 // thus holds one frame at a time. Each frame has a palette of its own. A frame whose colors all fit in the palette

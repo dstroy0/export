@@ -1,4 +1,4 @@
-// orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// export - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // gif.c: the write of a GIF file. The ground first makes each pixel of a frame opaque or empty. The opaque colors then
 // start in one box. Each step cuts the box whose cut takes the most error away. The steps end where the palette is

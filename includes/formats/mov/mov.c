@@ -1,4 +1,4 @@
-// orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// export - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // mov.c: the atoms of a QuickTime file. An atom is its size, its name and its data, and the data can be more atoms. The
 // file is the kind of the file, one atom with the data of all frames, and the movie with its track. The track gives all

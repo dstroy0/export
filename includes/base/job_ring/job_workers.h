@@ -1,4 +1,4 @@
-// orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// export - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // job_workers.h: the workers of a job ring. A caller pushes its job under the next ticket of a ticket ring of
 // embedded_types. The workers take the tickets in turn, and each runs the job of its ticket. The workers live as long

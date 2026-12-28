@@ -1,4 +1,4 @@
-# orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+# export - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 # SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 # library.sh: sourced by the build of each program, with CC and TOP set. It holds the sources of a library of includes,
 # MMgr with the words that each source reads it with, and the archive.

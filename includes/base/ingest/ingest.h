@@ -1,4 +1,4 @@
-// orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// export - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // ingest.h: what a reader of a source format gets and gives. It gets the decoders of the codecs, the file's read and
 // size, and a way to run items on workers. It gives the array's extent, its samples and the side bytes that rebuild

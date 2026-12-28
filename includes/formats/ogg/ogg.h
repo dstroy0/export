@@ -1,4 +1,4 @@
-// orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// export - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // ogg.h: an Ogg file with Vorbis sound read into samples of 16 bits, as RFC 3533 and the Vorbis I specification give
 // them. The read takes the first Vorbis stream of the file, with 1 to 8 channels and the floor of type 1. Each encoder

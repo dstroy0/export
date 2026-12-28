@@ -1,4 +1,4 @@
-// orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// export - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // psd_read.h: the read of a PSD file of Adobe Photoshop, and of a PSB file, its form for large images. The files have 8
 // bits for each channel, in the colors RGB or in gray. The bytes of the file stay in memory for the length of the read.

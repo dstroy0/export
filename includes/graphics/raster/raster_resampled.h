@@ -1,4 +1,4 @@
-// orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// export - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // raster_resampled.h: a whole picture at another size, by one of the ways that image programs name. Nearest takes the
 // pixel at a place, and Bilinear blends 4 pixels round it. Bicubic blends 16 pixels round it with the cubic of -0.5.

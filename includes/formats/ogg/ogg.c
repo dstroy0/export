@@ -1,4 +1,4 @@
-// orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// export - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // ogg.c: the read of an Ogg file with Vorbis sound (ogg.h). A file is a run of pages, each with a table of the lengths
 // of its segments. A segment of 255 bytes goes on in the next one, and a shorter one ends its packet. A packet can go

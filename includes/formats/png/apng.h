@@ -1,4 +1,4 @@
-// orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// export - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // apng.h: the frames of an animation written as an animated PNG file. Each frame comes as a PNG file whose pixels are
 // in one IDAT chunk, with its IHDR chunk first. All the frames have one size. A reader with no animation shows the

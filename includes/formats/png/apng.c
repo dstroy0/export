@@ -1,4 +1,4 @@
-// orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// export - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // apng.c: the chunks of an animated PNG file. The acTL chunk of the head has the count of the frames. Each frame has an
 // fcTL chunk with its size and its delay. The pixels of the first frame stay in their IDAT chunk. Those of each other

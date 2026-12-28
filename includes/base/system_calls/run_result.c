@@ -1,4 +1,4 @@
-// orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// export - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // run_result.c: a program run, and what it gave, read. Its errors go on a thread of their own while the code reads its
 // output. Thus neither waits on a pipe that the other fills. The code reads each a piece at a time into cells of the

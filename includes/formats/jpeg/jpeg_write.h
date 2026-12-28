@@ -1,4 +1,4 @@
-// orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// export - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // jpeg_write.h: a raster written as a JPEG file, for an exported image or a frame of a video. The file is the baseline
 // form in YCbCr, as JFIF gives it, with the Huffman tables of T.81. A quality from JPEG_WRITE_WHOLE on keeps the color

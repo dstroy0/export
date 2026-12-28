@@ -1,4 +1,4 @@
-// orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// export - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // raster_smooth.h: the color of an image between its pixels, by the Smoothing of Spine. Smoothing goes from 0 to 11. 0
 // gives the nearest pixel. 1 to 10 give a tenth to all of the mix of the four nearest pixels, and the rest from the

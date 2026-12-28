@@ -1,4 +1,4 @@
-// orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// export - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // library_bundle.c: the program that builds into a program what the code of includes reads. It writes one C file. That
 // is first the list of the toolchains, the bytes of toolchains.json as bundled_toolchains_json. A program with none

@@ -1,4 +1,4 @@
-// orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// export - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // platform_carcer.c: the cellblock of MMgr, as the platform links it. platform_pool.c expands MMGR_OWNERS and so
 // defines the table of owners. This unit leaves out the weak table of no owners that locus_carcerum.c defines for a

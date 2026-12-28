@@ -1,4 +1,4 @@
-// orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// export - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // png_write.c: the write of a PNG file. Deflate asks for the rows a part at a time, on its threads. The answer is the
 // rows of that part as RGBA, each filtered after its filter's byte. The write works in the room that deflate lends it

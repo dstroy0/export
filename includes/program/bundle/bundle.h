@@ -1,4 +1,4 @@
-// orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// export - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // bundle.h: the text of a C file that holds the bytes of files, which a bundler writes as the build runs. Each call
 // puts its text on the end of the file at `written`. A call gives 1, or 0 where the text has no cell or the file

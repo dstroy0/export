@@ -1,4 +1,4 @@
-// orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// export - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // avi.h: the frames of an animation written as an AVI file of one video stream, with a stream of sound where it has
 // one. A frame is a JPEG file, a PNG file, or the pixels of a raster with no code. The caller puts each frame, and

@@ -1,4 +1,4 @@
-// orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// export - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // vorbis_setup.c: the setup of a Vorbis stream (vorbis_internal.h). The first pass reads the parts at fixed bounds and
 // counts the bytes of the tables. The second pass makes the tables of the codebooks in a cell of that count, from the

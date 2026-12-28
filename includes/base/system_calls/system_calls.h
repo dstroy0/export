@@ -1,4 +1,4 @@
-// orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// export - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // system_calls.h: the platform calls of the command line (platform/windows.c, platform/posix.c), the records that they
 // take, and the tables that reach those calls. Also the wake (wake.c) and the threads of the command line (threads.c),

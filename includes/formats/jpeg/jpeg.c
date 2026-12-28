@@ -1,4 +1,4 @@
-// orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// export - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // jpeg.c: a JPEG file read into a raster, as ITU-T T.81 gives the format. A first walk of the markers reads the frame,
 // and gives the bytes of the one cell of the call. A second walk reads the tables and the scans in their order. Each

@@ -1,4 +1,4 @@
-// orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// export - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // undo_steps.h: the steps of undo and redo of a text (undo_steps.c). An edit is a span of the text, the text that it
 // put in and the text that it took out. A step has one edit or more, and one undo takes the step back whole. The caller

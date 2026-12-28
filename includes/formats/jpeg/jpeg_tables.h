@@ -1,4 +1,4 @@
-// orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// export - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // jpeg_tables.h: the tables of ITU-T T.81 that the read and the write of a JPEG file share. They are the order of the
 // coefficients in a scan, and the cosines of the transform (jpeg.c, jpeg_write.c)

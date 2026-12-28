@@ -1,4 +1,4 @@
-// orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// export - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // jpeg_write.c: a raster written as a JPEG file, as ITU-T T.81 gives the format. The markers come first, with the steps
 // of the quality and the Huffman tables. The image then goes out one unit at a time. A square of its pixels becomes

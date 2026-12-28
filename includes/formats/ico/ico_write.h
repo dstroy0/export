@@ -1,4 +1,4 @@
-// orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// export - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // ico_write.h: an icon written as an ICO file, which a program of Windows holds. The file has one image for each size.
 // Each image is a bitmap of 32 bits with its alpha and an empty mask. The caller draws each size as the write asks for
