@@ -111,6 +111,40 @@ void clipboard_units_pages_free(void);
 // the text that the system's clipboard serves from the pages let go, before the pages go
 void clipboard_units_released(void);
 
+// The forms of a content on the clipboard, by place. They are the text as UTF-8, the list of file URIs, and the copied
+// files of GNOME
+#define CLIPBOARD_FORM_TEXT 0u
+#define CLIPBOARD_FORM_URIS 1u
+#define CLIPBOARD_FORM_COPIED 2u
+#define CLIPBOARD_FORMS 3u
+
+// A put gives the bytes of each form and their count, EMBED_NULL for a form that the content lacks. A read gives the
+// form that it asks for and the line that takes it
+typedef struct
+{
+    const char *bytes[CLIPBOARD_FORMS];
+    unsigned long long size[CLIPBOARD_FORMS];
+    unsigned int form;
+    VerbaLinea *out;
+} ClipboardWindowCtx;
+
+// The clipboard as the window of the program speaks to it. Any thread makes each call:
+//
+// - put copies the bytes and takes the clipboard. The return is 1, or 0 where the system gives no memory.
+// - read writes the form that the clipboard holds into the line. The return is 1, or 0 where it holds no such form.
+// - clear empties the clipboard.
+typedef struct
+{
+    int (*put)(const ClipboardWindowCtx *args);
+    int (*read)(const ClipboardWindowCtx *args);
+    void (*clear)(void);
+} ClipboardWindow;
+
+// The window that has the clipboard sets its calls as it opens, and EMBED_NULL as it closes. clipboard_window reads
+// them. It gives EMBED_NULL where no window has one. Linux alone has the two calls (linux/linux_clipboard_window.c)
+void clipboard_window_set(const ClipboardWindow *window);
+const ClipboardWindow *clipboard_window(void);
+
 // ---- the transfer layer (posix_transfer.c; linux/linux_transfer.c, macos/macos_transfer.c) ----
 
 // what the system reported of the last call that failed, after `what`, into `err_msg`
