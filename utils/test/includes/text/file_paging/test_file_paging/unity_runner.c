@@ -28,6 +28,8 @@ extern void test_a_list_out_of_order_or_past_the_text_changes_nothing(void);
 extern void test_a_list_of_ranges_reads_as_the_ranges_one_by_one_do(void);
 extern void test_a_list_past_the_bound_of_a_read_gives_its_first_lines_with_none_left_out(void);
 extern void test_a_list_of_ranges_that_does_not_go_up_is_refused(void);
+extern void test_lines_put_into_the_shadow_go_in_with_one_edit_that_writes_no_byte(void);
+extern void test_lines_that_the_shadow_does_not_have_are_refused(void);
 
 
 /*=======Mock Management=====*/
@@ -133,6 +135,10 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
       UNITY_PRINT_EOL();
       UnityPrint("  test_a_list_of_ranges_that_does_not_go_up_is_refused");
       UNITY_PRINT_EOL();
+      UnityPrint("  test_lines_put_into_the_shadow_go_in_with_one_edit_that_writes_no_byte");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_lines_that_the_shadow_does_not_have_are_refused");
+      UNITY_PRINT_EOL();
       return 0;
     }
     return parse_status;
@@ -150,20 +156,15 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
   run_test(test_a_close_removes_the_shadow_that_a_put_wrote, "test_a_close_removes_the_shadow_that_a_put_wrote", 200);
   run_test(test_scattered_puts_past_16384_pieces_lose_no_line, "test_scattered_puts_past_16384_pieces_lose_no_line", 233);
   run_test(test_a_long_put_makes_pieces_of_a_bounded_size, "test_a_long_put_makes_pieces_of_a_bounded_size", 257);
-  run_test(test_a_put_that_cuts_a_shadow_cut_short_is_refused, "test_a_put_that_cuts_a_shadow_cut_short_is_refused",
-           292);
-  run_test(test_a_put_before_the_index_is_whole_keeps_the_lines_that_it_did_not_read,
-           "test_a_put_before_the_index_is_whole_keeps_the_lines_that_it_did_not_read", 313);
-  run_test(test_a_list_of_edits_goes_in_as_one_put_by_the_lines_before_it,
-           "test_a_list_of_edits_goes_in_as_one_put_by_the_lines_before_it", 340);
-  run_test(test_a_list_out_of_order_or_past_the_text_changes_nothing,
-           "test_a_list_out_of_order_or_past_the_text_changes_nothing", 360);
-  run_test(test_a_list_of_ranges_reads_as_the_ranges_one_by_one_do,
-           "test_a_list_of_ranges_reads_as_the_ranges_one_by_one_do", 379);
-  run_test(test_a_list_past_the_bound_of_a_read_gives_its_first_lines_with_none_left_out,
-           "test_a_list_past_the_bound_of_a_read_gives_its_first_lines_with_none_left_out", 427);
-  run_test(test_a_list_of_ranges_that_does_not_go_up_is_refused, "test_a_list_of_ranges_that_does_not_go_up_is_refused",
-           455);
+  run_test(test_a_put_that_cuts_a_shadow_cut_short_is_refused, "test_a_put_that_cuts_a_shadow_cut_short_is_refused", 292);
+  run_test(test_a_put_before_the_index_is_whole_keeps_the_lines_that_it_did_not_read, "test_a_put_before_the_index_is_whole_keeps_the_lines_that_it_did_not_read", 313);
+  run_test(test_a_list_of_edits_goes_in_as_one_put_by_the_lines_before_it, "test_a_list_of_edits_goes_in_as_one_put_by_the_lines_before_it", 340);
+  run_test(test_a_list_out_of_order_or_past_the_text_changes_nothing, "test_a_list_out_of_order_or_past_the_text_changes_nothing", 360);
+  run_test(test_a_list_of_ranges_reads_as_the_ranges_one_by_one_do, "test_a_list_of_ranges_reads_as_the_ranges_one_by_one_do", 379);
+  run_test(test_a_list_past_the_bound_of_a_read_gives_its_first_lines_with_none_left_out, "test_a_list_past_the_bound_of_a_read_gives_its_first_lines_with_none_left_out", 427);
+  run_test(test_a_list_of_ranges_that_does_not_go_up_is_refused, "test_a_list_of_ranges_that_does_not_go_up_is_refused", 455);
+  run_test(test_lines_put_into_the_shadow_go_in_with_one_edit_that_writes_no_byte, "test_lines_put_into_the_shadow_go_in_with_one_edit_that_writes_no_byte", 476);
+  run_test(test_lines_that_the_shadow_does_not_have_are_refused, "test_lines_that_the_shadow_does_not_have_are_refused", 509);
 
   return UNITY_END();
 }

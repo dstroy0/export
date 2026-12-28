@@ -465,3 +465,62 @@ void test_a_list_of_ranges_that_does_not_go_up_is_refused(void)
     TEST_ASSERT_EQUAL_UINT64(0ULL, lines.count);
     EMBED_CALL(file_paging_lines_free, FilePagingLinesCfg, .lines = &lines);
 }
+
+// the `count` lines at s_text put into the shadow alone, their pieces after the `runs` at `run`
+static FilePageAnswer shadow_lines(unsigned int count, FilePagePiece *run, unsigned long long *runs)
+{
+    return EMBED_CALL(file_paging_shadow_lines, FilePagingShadowCfg, .paged = &s_paged, .text = s_text,
+                      .size = lines_written(count), .run = run, .runs = runs);
+}
+
+void test_lines_put_into_the_shadow_go_in_with_one_edit_that_writes_no_byte(void)
+{
+    file_opened("runs.txt", "one\ntwo\nthree", 13ULL);
+    FilePagePiece run[16];
+    unsigned long long runs = 0ULL;
+    // the lines come in two parts, and an edit of the text comes between them
+    TEST_ASSERT_EQUAL_INT(FILE_PAGE_DONE, shadow_lines(9000u, run, &runs));
+    TEST_ASSERT_EQUAL_UINT64(3ULL, total_whole());
+    TEST_ASSERT_EQUAL_INT(FILE_PAGE_DONE, put(0ULL, 1ULL, "first\n"));
+    TEST_ASSERT_EQUAL_INT(FILE_PAGE_DONE, shadow_lines(5000u, run, &runs));
+    TEST_ASSERT_TRUE(runs > 2ULL);
+    line_is(1ULL, "two");
+    const unsigned long long used = s_paged.shadow_used;
+    const FilePageEdit in = {.from = 1ULL, .to = 1ULL, .run = run, .runs = runs};
+    const FilePageEdit out = {.from = 1ULL, .to = 14001ULL};
+    // the lines go in, out and in again, as a paste, its undo and its redo do
+    for (unsigned int turn = 0u; turn < 2u; turn += 1u)
+    {
+        TEST_ASSERT_EQUAL_INT(FILE_PAGE_DONE, edits_put(&in, 1ULL));
+        TEST_ASSERT_EQUAL_UINT64(14003ULL, total_whole());
+        line_is(0ULL, "first");
+        line_is(1ULL, "line 0");
+        line_is(9000ULL, "line 8999");
+        line_is(9001ULL, "line 0");
+        line_is(14000ULL, "line 4999");
+        line_is(14001ULL, "two");
+        TEST_ASSERT_EQUAL_INT(FILE_PAGE_DONE, edits_put(&out, 1ULL));
+        TEST_ASSERT_EQUAL_UINT64(3ULL, total_whole());
+        line_is(1ULL, "two");
+    }
+    TEST_ASSERT_EQUAL_UINT64(used, s_paged.shadow_used);
+}
+
+void test_lines_that_the_shadow_does_not_have_are_refused(void)
+{
+    file_opened("no_runs.txt", "one\ntwo\n", 8ULL);
+    FilePagePiece run[2] = {{0}};
+    unsigned long long runs = 0ULL;
+    // a text whose last line has no end is no whole line
+    TEST_ASSERT_EQUAL_INT(FILE_PAGE_PAST_TEXT,
+                          EMBED_CALL(file_paging_shadow_lines, FilePagingShadowCfg, .paged = &s_paged, .text = "a\nb",
+                                     .size = 3ULL, .run = run, .runs = &runs));
+    TEST_ASSERT_EQUAL_UINT64(0ULL, runs);
+    TEST_ASSERT_EQUAL_INT(FILE_PAGE_DONE, shadow_lines(2u, run, &runs));
+    TEST_ASSERT_EQUAL_UINT64(1ULL, runs);
+    run[0].to += 1ULL;
+    const FilePageEdit past = {.from = 1ULL, .to = 1ULL, .run = run, .runs = 1ULL};
+    TEST_ASSERT_EQUAL_INT(FILE_PAGE_SHADOW_UNREAD, edits_put(&past, 1ULL));
+    TEST_ASSERT_EQUAL_UINT64(3ULL, total_whole());
+    line_is(1ULL, "two");
+}

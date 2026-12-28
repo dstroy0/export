@@ -91,6 +91,10 @@ EMBED_INLINE void piece_append(const FilePagingEditCtx *args)
 EMBED_INLINE void edit_append(const FilePagingEditCtx *args)
 {
     const FilePageEdit *const edit = args->edit;
+    for (unsigned long long at = 0ULL; (edit->run != EMBED_NULL) && (at < edit->runs); at += 1ULL)
+    {
+        EMBED_CALL(piece_append, FilePagingEditCtx, .pieces = args->pieces, .piece = edit->run[at]);
+    }
     unsigned long long start = 0ULL;
     unsigned long long lines = 0ULL;
     for (unsigned long long at = 0ULL; at < edit->size;)
@@ -210,7 +214,7 @@ EMBED_INLINE FilePageAnswer pieces_replaced(const FilePagingEditCtx *args)
     unsigned long long max = (unsigned long long)paged->pieces + (2ULL * args->count);
     for (unsigned long long at = 0ULL; at < args->count; at += 1ULL)
     {
-        max += args->edit[at].size / FILE_PAGE_SPAN;
+        max += (args->edit[at].size / FILE_PAGE_SPAN) + args->edit[at].runs;
     }
     // the count of the pieces is an unsigned int
     FilePagePiece *const cell =
@@ -304,7 +308,7 @@ FilePageAnswer file_paging_shadow_put(const FilePagingShadowCfg *args)
     {
         return FILE_PAGE_SHADOW_UNWRITTEN;
     }
-    const FilePageEdit edit = {0ULL, 0ULL, args->text, args->size};
+    const FilePageEdit edit = {.text = args->text, .size = args->size};
     const unsigned long long from = paged->shadow_used;
     const FilePageAnswer written =
         EMBED_CALL(edits_written, FilePagingEditCtx, .paged = paged, .edit = &edit, .count = 1ULL, .size = args->size);
@@ -317,6 +321,25 @@ FilePageAnswer file_paging_shadow_put(const FilePagingShadowCfg *args)
     paged->shadow_used = from + args->size;
     *args->at_out = from;
     return FILE_PAGE_DONE;
+}
+
+FilePageAnswer file_paging_shadow_lines(const FilePagingShadowCfg *args)
+{
+    unsigned long long from = 0ULL;
+    if ((args->size != 0ULL) && (args->text[args->size - 1ULL] != '\n'))
+    {
+        return FILE_PAGE_PAST_TEXT;
+    }
+    const FilePageAnswer written = EMBED_CALL(file_paging_shadow_put, FilePagingShadowCfg, .paged = args->paged,
+                                              .text = args->text, .size = args->size, .at_out = &from);
+    if (written == FILE_PAGE_DONE)
+    {
+        const FilePageEdit edit = {.text = args->text, .size = args->size};
+        FilePagePieces pieces = {EMBED_NULL, args->run + *args->runs, 0u};
+        EMBED_CALL(edit_append, FilePagingEditCtx, .pieces = &pieces, .edit = &edit, .shadow_from = from);
+        *args->runs += pieces.count;
+    }
+    return written;
 }
 
 FilePageAnswer file_paging_shadow_read(const FilePagingShadowCfg *args)
@@ -341,6 +364,15 @@ FilePageAnswer file_paging_put_each(const FilePagingPutEachCfg *args)
         if ((edit->from < before) || (edit->from > edit->to) || (edit->to > total))
         {
             return FILE_PAGE_PAST_TEXT;
+        }
+        for (unsigned long long run = 0ULL; run < edit->runs; run += 1ULL)
+        {
+            // a run past the bytes of the shadow would read as lines that no put wrote
+            if (!edit->run[run].written || (edit->run[run].from > edit->run[run].to) ||
+                (edit->run[run].to > paged->shadow_used))
+            {
+                return FILE_PAGE_SHADOW_UNREAD;
+            }
         }
         if (edit->size > FILE_PAGE_PUT)
         {
@@ -376,7 +408,7 @@ FilePageAnswer file_paging_put_each(const FilePagingPutEachCfg *args)
 
 FilePageAnswer file_paging_put(const FilePagingPutCfg *args)
 {
-    const FilePageEdit edit = {args->from, args->to, args->text, args->size};
+    const FilePageEdit edit = {.from = args->from, .to = args->to, .text = args->text, .size = args->size};
     return EMBED_CALL(file_paging_put_each, FilePagingPutEachCfg, .paged = args->paged, .edit = &edit, .count = 1ULL);
 }
 

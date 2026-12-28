@@ -116,13 +116,17 @@ typedef struct
     const CellOwner *owner;
 } FilePaged;
 
-// An edit: the `size` bytes at `text`, lines each ended by "\n", in place of the lines from `from` to before `to`
+// An edit: the `size` bytes at `text`, lines each ended by "\n", in place of the lines from `from` to before `to`.
+// Where `run` is there, the lines are in the shadow already, as file_paging_shadow_lines put them. The edit then has
+// the `runs` pieces at `run`, and no text. A put writes no byte of them, and thus their size has no bound
 typedef struct
 {
     unsigned long long from;
     unsigned long long to;
     const char *text;
     unsigned long long size;
+    const FilePagePiece *run;
+    unsigned long long runs;
 } FilePageEdit;
 
 // The lines of a text from `from` to before `to`
@@ -218,6 +222,12 @@ FilePageAnswer file_paging_shadow_put(const FilePagingShadowCfg *args);
 // `shadow_used` before it. FILE_PAGE_SHADOW_UNREAD is the answer where the shadow has fewer (file_paging_edit.c)
 FilePageAnswer file_paging_shadow_read(const FilePagingShadowCfg *args);
 
+// The `size` bytes at `text`, whole lines each ended by "\n", put after the bytes of the shadow. Their pieces go into
+// `run`, after the `*runs` there, and `*runs` counts them too. No line of the text reads them until an edit has them.
+// `run` has room for one piece and one more for each FILE_PAGE_SPAN bytes. A long text thus comes in a part at a time,
+// and an edit puts it in as a whole (file_paging_edit.c)
+FilePageAnswer file_paging_shadow_lines(const FilePagingShadowCfg *args);
+
 struct FilePagingOpenCfg
 {
     FilePaged *paged;
@@ -240,6 +250,8 @@ struct FilePagingShadowCfg
     unsigned long long size;
     unsigned long long at;
     unsigned long long *at_out;
+    FilePagePiece *run;
+    unsigned long long *runs;
 };
 
 struct FilePagingCfg
