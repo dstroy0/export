@@ -215,7 +215,7 @@ key kka U+3063 U+304B
 end
 ```
 
-The tool `utils/font/input_tables` writes the inputs of the CJK font.
+The tool `utils/font/input_tables` of tabvla writes the inputs of the CJK font.
 
 ## The bake
 
