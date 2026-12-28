@@ -60,6 +60,14 @@ typedef struct
     unsigned int then_to;
 } EachHunkCfg;
 
+// A text that the shadow of a paged text has already: the byte that it starts at, and the line ends in it. An edit with
+// one has no `text`, and its `length` bytes are in the shadow. Only an edit of a paged text can have one
+typedef struct
+{
+    unsigned long long at;
+    unsigned long long lines;
+} EditKept;
+
 // One edit of a change, as the document of a view writes it: the span that it removes, and what it writes, `length`
 // bytes
 typedef struct
@@ -68,6 +76,7 @@ typedef struct
     Position to;
     const char *text;
     unsigned long long length;
+    const EditKept *kept;
 } Edit;
 
 // How many lines a text holds, and how many units in all

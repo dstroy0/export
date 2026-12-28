@@ -227,6 +227,13 @@ FilePageAnswer file_paging_shadow_read(const FilePagingShadowCfg *args);
 // `run` has room for one piece and one more for each FILE_PAGE_SPAN bytes. A long text thus comes in a part at a time,
 // and an edit puts it in as a whole (file_paging_edit.c)
 FilePageAnswer file_paging_shadow_lines(const FilePagingShadowCfg *args);
+// The pieces of a text that the shadow has already, the `size` bytes from its byte `at`. The text can start and end
+// inside a line. The bytes to its first line end, that one with them, go into `opening`. The byte of the text that its
+// last line starts at goes into `closing`. The lines between the two get pieces as file_paging_shadow_lines gives them.
+// Both are `size` for a text with no line end.
+//
+// The call reads FILE_PAGE_CHUNK bytes at a time (file_paging_edit.c)
+FilePageAnswer file_paging_shadow_runs(const FilePagingShadowCfg *args);
 
 struct FilePagingOpenCfg
 {
@@ -252,6 +259,8 @@ struct FilePagingShadowCfg
     unsigned long long *at_out;
     FilePagePiece *run;
     unsigned long long *runs;
+    unsigned long long *opening;
+    unsigned long long *closing;
 };
 
 struct FilePagingCfg

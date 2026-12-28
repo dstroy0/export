@@ -154,46 +154,49 @@ void test_the_text_is_as_saved_only_at_the_step_of_its_save(void)
     TEST_ASSERT_TRUE(undo_steps_changed(&s_steps));
 }
 
-// the bytes that the caller keeps itself, and whether a read of them fails
-static const char s_kept[] = "..long put..long taken";
-
-static int s_unread;
-
-static int kept_read(const UndoReadCfg *args)
+// the write of a case with kept texts: the place of the text and its length, or the text itself
+static int write_placed(const UndoWriteCfg *args)
 {
-    memor.cpy(&(MemoriaCfg){.dst = args->bytes, .src = s_kept + args->at, .bytes = args->length});
-    return !s_unread;
+    VerbaLinea *const line = (VerbaLinea *)args->context;
+    TEST_ASSERT_EQUAL_INT(args->kept, args->text == EMBED_NULL);
+    mmgr_line_decimal(line, args->end.line, 1u);
+    mmgr_line_ch(line, args->kept ? '@' : ':');
+    if (args->kept)
+    {
+        mmgr_line_decimal(line, args->at, 1u);
+        mmgr_line_ch(line, '+');
+        mmgr_line_decimal(line, args->length, 1u);
+    }
+    else
+    {
+        mmgr_line_put_n(line, args->text, args->length);
+    }
+    mmgr_line_ch(line, ';');
+    return 1;
 }
 
-void test_a_text_that_the_caller_keeps_comes_from_its_read(void)
+void test_a_text_that_the_caller_keeps_goes_to_the_write_as_its_place(void)
 {
+    char text[128];
+    VerbaLinea line = {text, EMBED_SIZEOF(text), 0ULL};
     int joined = 0;
-    // the put is at the byte 2 and the taken text at the byte 12, and the step gets no bytes of them
+    // each text kept, and then one text kept with the other in the step
     TEST_ASSERT_EQUAL_UINT(UNDO_DONE,
                            EMBED_CALL(undo_steps.added, UndoStepsCfg, .steps = &s_steps, .record = &s_record,
-                                      .from = {1ULL, 0ULL}, .to = {2ULL, 0ULL}, .end = {2ULL, 0ULL}, .put_length = 8ULL,
+                                      .from = {1ULL, 0ULL}, .to = {3ULL, 0ULL}, .end = {5ULL, 0ULL}, .put_length = 8ULL,
                                       .put_kept = 1, .put_at = 2ULL, .taken_length = 10ULL, .taken_kept = 1,
                                       .taken_at = 12ULL, .type = UNDO_ALONE, .joined_out = &joined));
-    // one text kept, and the other in the step
     TEST_ASSERT_EQUAL_UINT(UNDO_DONE, EMBED_CALL(undo_steps.added, UndoStepsCfg, .steps = &s_steps, .record = &s_record,
-                                                 .from = {5ULL, 0ULL}, .to = {6ULL, 0ULL}, .end = {6ULL, 0ULL},
-                                                 .put_length = 8ULL, .put_kept = 1, .put_at = 2ULL, .taken = "own",
+                                                 .from = {6ULL, 0ULL}, .to = {7ULL, 0ULL}, .end = {9ULL, 0ULL},
+                                                 .put_length = 8ULL, .put_kept = 1, .put_at = 40ULL, .taken = "own",
                                                  .taken_length = 3ULL, .type = UNDO_ALONE, .joined_out = &joined));
-    // a call with no read, and a read that fails, leave the step where it is
-    assert_stepped(0, UNDO_DONE, "5-6:own;");
-    assert_stepped(1, UNDO_NO_EDIT, "");
-    const UndoStepsCfg args = {
-        .steps = &s_steps, .record = &s_record, .write = write_taken, .read = kept_read, .context = &s_line};
-    s_unread = 1;
-    TEST_ASSERT_EQUAL_UINT(UNDO_NO_EDIT, undo_step_redone(&args));
-    s_unread = 0;
-    s_line = (VerbaLinea){s_written, EMBED_SIZEOF(s_written), 0ULL};
-    TEST_ASSERT_EQUAL_UINT(UNDO_DONE, undo_step_redone(&args));
-    TEST_ASSERT_EQUAL_UINT(UNDO_DONE, undo_step_undone(&args));
-    TEST_ASSERT_EQUAL_UINT(UNDO_DONE, undo_step_undone(&args));
-    TEST_ASSERT_EQUAL_UINT(UNDO_DONE, undo_step_redone(&args));
-    (void)mmgr_line_finish(&s_line);
-    TEST_ASSERT_EQUAL_STRING("5-6:long put;5-6:own;1-2:long taken;1-2:long put;", s_written);
+    const UndoStepsCfg call = {.steps = &s_steps, .record = &s_record, .write = write_placed, .context = &line};
+    TEST_ASSERT_EQUAL_UINT(UNDO_DONE, undo_step_undone(&call));
+    TEST_ASSERT_EQUAL_UINT(UNDO_DONE, undo_step_undone(&call));
+    TEST_ASSERT_EQUAL_UINT(UNDO_DONE, undo_step_redone(&call));
+    TEST_ASSERT_EQUAL_UINT(UNDO_DONE, undo_step_redone(&call));
+    TEST_ASSERT_NOT_EQUAL(0ULL, mmgr_line_finish(&line));
+    TEST_ASSERT_EQUAL_STRING("7:own;3@12+10;5@2+8;9@40+8;", text);
 }
 
 void test_the_members_of_the_caller_stay_with_their_step(void)

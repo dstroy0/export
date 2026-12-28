@@ -14,7 +14,6 @@
 
 typedef struct UndoStepsCfg UndoStepsCfg;
 typedef struct UndoWriteCfg UndoWriteCfg;
-typedef struct UndoReadCfg UndoReadCfg;
 typedef struct UndoMovedCfg UndoMovedCfg;
 
 // the most steps, past which the oldest goes, and the most edits that one step takes by time
@@ -72,22 +71,18 @@ typedef struct
     void (*moved)(const UndoMovedCfg *args);
 } UndoSteps;
 
-// one write of an undo or a redo: `length` bytes of `text`, with a zero after them, over the span from `from` to `to`
+// One write of an undo or a redo: `length` bytes of `text`, with a zero after them, over the span from `from` to `to`.
+// The text then goes from `from` to `end`. For a text that the caller keeps, `kept` is 1 and `text` is EMBED_NULL. The
+// text is then at `at`, the place that the caller gave
 struct UndoWriteCfg
 {
     Position from;
     Position to;
+    Position end;
     const char *text;
     unsigned long long length;
-    void *context;
-};
-
-// One read of a text that the caller keeps: `length` bytes from its byte `at` into `bytes`
-struct UndoReadCfg
-{
+    int kept;
     unsigned long long at;
-    unsigned long long length;
-    char *bytes;
     void *context;
 };
 
@@ -119,7 +114,7 @@ void undo_step_write(const UndoStepsCfg *args);
 //
 // The caller can keep a text itself, as a paged file keeps a long one in its shadow. `put_kept` is 1 for such a text
 // that came in, and `taken_kept` for one that went out. The edit then has the place that the caller gives in `put_at`
-// or `taken_at`, and none of the bytes. An undo or a redo gives the place to `read` of its call
+// or `taken_at`, and none of the bytes. An undo or a redo gives the place to `write`
 unsigned int undo_edit_added(const UndoStepsCfg *args);
 // The undone steps moved past a change of the text before them. The change took the lines from `from` to before `to`
 // and put others there, and each line after them moved by `lines`. A move up is a `lines` that wraps. 1, or 0 where an
@@ -128,8 +123,7 @@ unsigned int undo_edit_added(const UndoStepsCfg *args);
 int undo_steps_moved(const UndoStepsCfg *args);
 // The last step done undone, its edits given to `write` from the last to the first. For redo, the first step undone,
 // from the first to the last. `write` gives 1, or 0 to refuse, and then the step stays where it was. The record of the
-// step goes into `record`. `read` gives the bytes of a text that the caller keeps: 1, or 0 where it cannot, and the
-// step then stays too. An answer of UNDO_*
+// step goes into `record`. An answer of UNDO_*
 unsigned int undo_step_undone(const UndoStepsCfg *args);
 unsigned int undo_step_redone(const UndoStepsCfg *args);
 // the last edit done, EMBED_NULL where none is, which names the state of the text
@@ -170,7 +164,6 @@ struct UndoStepsCfg
     unsigned long long join_ms;
     int *joined_out;
     int (*write)(const UndoWriteCfg *args);
-    int (*read)(const UndoReadCfg *args);
     void *context;
 };
 

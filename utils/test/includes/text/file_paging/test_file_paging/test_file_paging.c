@@ -524,3 +524,74 @@ void test_lines_that_the_shadow_does_not_have_are_refused(void)
     TEST_ASSERT_EQUAL_UINT64(3ULL, total_whole());
     line_is(1ULL, "two");
 }
+
+void test_a_text_in_the_shadow_gives_the_pieces_of_its_whole_lines(void)
+{
+    file_opened("placed.txt", "one\ntwo\n", 8ULL);
+    unsigned long long at = 0ULL;
+    // the text starts inside a line and ends inside a line, and it has pieces of more than one window
+    const unsigned long long size = lines_written(20000u);
+    for (unsigned int copy = 0u; copy < 6u; copy += 1u)
+    {
+        unsigned long long copy_at = 0ULL;
+        TEST_ASSERT_EQUAL_INT(FILE_PAGE_DONE, EMBED_CALL(file_paging_shadow_put, FilePagingShadowCfg, .paged = &s_paged,
+                                                         .text = s_text, .size = size, .at_out = &copy_at));
+        at = (copy == 0u) ? copy_at : at;
+    }
+    TEST_ASSERT_TRUE((6ULL * size) > FILE_PAGE_CHUNK);
+    static FilePagePiece s_run[64];
+    unsigned long long runs = 0ULL;
+    unsigned long long opening = 0ULL;
+    unsigned long long closing = 0ULL;
+    const unsigned long long text = (6ULL * size) - 5ULL;
+    TEST_ASSERT_EQUAL_INT(FILE_PAGE_DONE, EMBED_CALL(file_paging_shadow_runs, FilePagingShadowCfg, .paged = &s_paged,
+                                                     .at = at + 2ULL, .size = text, .run = s_run, .runs = &runs,
+                                                     .opening = &opening, .closing = &closing));
+    // the first line is "ne 0", and the last one "line 199"
+    TEST_ASSERT_EQUAL_UINT64(5ULL, opening);
+    TEST_ASSERT_EQUAL_UINT64(text - 8ULL, closing);
+    unsigned long long lines = 0ULL;
+    unsigned long long next = at + 2ULL + opening;
+    for (unsigned long long each = 0ULL; each < runs; each += 1ULL)
+    {
+        TEST_ASSERT_EQUAL_UINT64(next, s_run[each].from);
+        TEST_ASSERT_TRUE((s_run[each].to - s_run[each].from) < (FILE_PAGE_SPAN + 16ULL));
+        next = s_run[each].to;
+        lines += s_run[each].lines;
+    }
+    TEST_ASSERT_EQUAL_UINT64(at + 2ULL + closing, next);
+    TEST_ASSERT_EQUAL_UINT64(119998ULL, lines);
+    // an edit of text, the pieces and an edit of text go in as one put
+    const FilePageEdit edits[3] = {{.from = 1ULL, .to = 1ULL, .text = "head\n", .size = 5ULL},
+                                   {.from = 1ULL, .to = 1ULL, .run = s_run, .runs = runs},
+                                   {.from = 1ULL, .to = 2ULL, .text = "tail\n", .size = 5ULL}};
+    TEST_ASSERT_EQUAL_INT(FILE_PAGE_DONE, edits_put(edits, 3ULL));
+    line_is(0ULL, "one");
+    line_is(1ULL, "head");
+    line_is(2ULL, "line 1");
+    line_is(20001ULL, "line 0");
+    line_is(119999ULL, "line 19998");
+    line_is(120000ULL, "tail");
+}
+
+void test_a_text_in_the_shadow_with_no_line_end_gives_no_piece(void)
+{
+    file_opened("short.txt", "one\n", 4ULL);
+    unsigned long long at = 0ULL;
+    FilePagePiece run[1] = {{0}};
+    unsigned long long runs = 0ULL;
+    unsigned long long opening = 0ULL;
+    unsigned long long closing = 0ULL;
+    TEST_ASSERT_EQUAL_INT(FILE_PAGE_DONE, EMBED_CALL(file_paging_shadow_put, FilePagingShadowCfg, .paged = &s_paged,
+                                                     .text = "word\n", .size = 5ULL, .at_out = &at));
+    TEST_ASSERT_EQUAL_INT(FILE_PAGE_DONE, EMBED_CALL(file_paging_shadow_runs, FilePagingShadowCfg, .paged = &s_paged,
+                                                     .at = at, .size = 4ULL, .run = run, .runs = &runs,
+                                                     .opening = &opening, .closing = &closing));
+    TEST_ASSERT_EQUAL_UINT64(0ULL, runs);
+    TEST_ASSERT_EQUAL_UINT64(4ULL, opening);
+    TEST_ASSERT_EQUAL_UINT64(4ULL, closing);
+    // a text past the end of the shadow does not read
+    TEST_ASSERT_EQUAL_INT(FILE_PAGE_SHADOW_UNREAD, EMBED_CALL(file_paging_shadow_runs, FilePagingShadowCfg,
+                                                              .paged = &s_paged, .at = at, .size = 6ULL, .run = run,
+                                                              .runs = &runs, .opening = &opening, .closing = &closing));
+}

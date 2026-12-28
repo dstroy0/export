@@ -30,6 +30,8 @@ extern void test_a_list_past_the_bound_of_a_read_gives_its_first_lines_with_none
 extern void test_a_list_of_ranges_that_does_not_go_up_is_refused(void);
 extern void test_lines_put_into_the_shadow_go_in_with_one_edit_that_writes_no_byte(void);
 extern void test_lines_that_the_shadow_does_not_have_are_refused(void);
+extern void test_a_text_in_the_shadow_gives_the_pieces_of_its_whole_lines(void);
+extern void test_a_text_in_the_shadow_with_no_line_end_gives_no_piece(void);
 
 
 /*=======Mock Management=====*/
@@ -139,6 +141,10 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
       UNITY_PRINT_EOL();
       UnityPrint("  test_lines_that_the_shadow_does_not_have_are_refused");
       UNITY_PRINT_EOL();
+      UnityPrint("  test_a_text_in_the_shadow_gives_the_pieces_of_its_whole_lines");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_text_in_the_shadow_with_no_line_end_gives_no_piece");
+      UNITY_PRINT_EOL();
       return 0;
     }
     return parse_status;
@@ -165,6 +171,8 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
   run_test(test_a_list_of_ranges_that_does_not_go_up_is_refused, "test_a_list_of_ranges_that_does_not_go_up_is_refused", 455);
   run_test(test_lines_put_into_the_shadow_go_in_with_one_edit_that_writes_no_byte, "test_lines_put_into_the_shadow_go_in_with_one_edit_that_writes_no_byte", 476);
   run_test(test_lines_that_the_shadow_does_not_have_are_refused, "test_lines_that_the_shadow_does_not_have_are_refused", 509);
+  run_test(test_a_text_in_the_shadow_gives_the_pieces_of_its_whole_lines, "test_a_text_in_the_shadow_gives_the_pieces_of_its_whole_lines", 528);
+  run_test(test_a_text_in_the_shadow_with_no_line_end_gives_no_piece, "test_a_text_in_the_shadow_with_no_line_end_gives_no_piece", 577);
 
   return UNITY_END();
 }

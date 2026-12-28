@@ -342,6 +342,80 @@ FilePageAnswer file_paging_shadow_lines(const FilePagingShadowCfg *args)
     return written;
 }
 
+// The walk of a text in the shadow. It has the byte that the open piece starts at and the lines in it. Then come the
+// byte past the last line end, and whether the walk is past the first line end
+typedef struct
+{
+    unsigned long long start;
+    unsigned long long lines;
+    unsigned long long ended;
+    int opened;
+} FilePageWalk;
+
+// the open piece of the walk put after the runs, where it has a line. The next piece starts after it
+EMBED_INLINE void walk_piece(const FilePagingShadowCfg *args, FilePageWalk *walk)
+{
+    if (walk->lines != 0ULL)
+    {
+        args->run[*args->runs] = (FilePagePiece){1, walk->start, walk->ended, 0, walk->lines};
+        *args->runs += 1ULL;
+    }
+    walk->start = walk->ended;
+    walk->lines = 0ULL;
+}
+
+FilePageAnswer file_paging_shadow_runs(const FilePagingShadowCfg *args)
+{
+    const unsigned long long end = args->at + args->size;
+    FilePageWalk walk = {0};
+    *args->opening = args->size;
+    *args->closing = args->size;
+    for (unsigned long long from = args->at; from < end;)
+    {
+        const unsigned long long count = ((end - from) < FILE_PAGE_CHUNK) ? (end - from) : FILE_PAGE_CHUNK;
+        unsigned long long size = 0ULL;
+        unsigned char *const bytes =
+            EMBED_CALL(file_paging_window_alloc, FilePagingWindowCfg, .path = args->paged->shadow, .from = from,
+                       .count = count, .size = &size, .owner = args->paged->owner);
+        if ((bytes == EMBED_NULL) || (size != count))
+        {
+            g_platform_guard->buf_release(bytes, args->paged->owner);
+            return FILE_PAGE_SHADOW_UNREAD;
+        }
+        for (unsigned long long at = 0ULL; at < count;)
+        {
+            const unsigned char *const newline =
+                memor.chr(&(MemoriaCfg){.src = bytes + at, .val = '\n', .bytes = count - at});
+            if (newline == EMBED_NULL)
+            {
+                break;
+            }
+            // the line end is inside the window, at or past `at`
+            at = (unsigned long long)(newline - bytes) + 1ULL;
+            walk.ended = from + at;
+            walk.lines += walk.opened ? 1ULL : 0ULL;
+            if (!walk.opened)
+            {
+                walk.opened = 1;
+                walk.start = walk.ended;
+                *args->opening = walk.ended - args->at;
+            }
+            if ((walk.ended - walk.start) >= FILE_PAGE_SPAN)
+            {
+                walk_piece(args, &walk);
+            }
+        }
+        g_platform_guard->buf_release(bytes, args->paged->owner);
+        from += count;
+    }
+    if (walk.opened)
+    {
+        *args->closing = walk.ended - args->at;
+        walk_piece(args, &walk);
+    }
+    return FILE_PAGE_DONE;
+}
+
 FilePageAnswer file_paging_shadow_read(const FilePagingShadowCfg *args)
 {
     unsigned long long read = 0ULL;
