@@ -12,6 +12,9 @@
 //                            of each other give the same name here.
 //   PROGRAM_SHARED_SETTING   The front of the settings that such programs give each other, as in
 //                            <PROGRAM_SHARED_SETTING>_ROOT.
+//
+//   PROGRAM_TREE_MARKER      The file at the top of a tree that the program works on. The program walks up from its
+//                            folder to that file, where the caller names no tree.
 #ifndef PROGRAM_NAMES_H
 #define PROGRAM_NAMES_H
 
@@ -30,6 +33,10 @@
 #ifndef PROGRAM_SHARED_NAME
 #define PROGRAM_SHARED_NAME PROGRAM_NAME
 #define PROGRAM_SHARED_SETTING PROGRAM_SETTING
+#endif
+
+#ifndef PROGRAM_TREE_MARKER
+#define PROGRAM_TREE_MARKER "src/cu/engine/engine_config.h"
 #endif
 
 #endif

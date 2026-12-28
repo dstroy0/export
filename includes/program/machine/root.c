@@ -9,10 +9,6 @@
 #include "../../text/text.h"
 #include "../program_names.h"
 
-// the file whose presence marks the top of the engine's tree. The command line finds it by a walk up, where the caller
-// names no tree
-#define TREE_MARKER "src/cu/engine/engine_config.h"
-
 // the folders and files mounted beside the tree, each under its name, in the order of their mounts. They are records in
 // a movable cell that the process holds, grown as mounts fill it, with its token handed to readers
 #define MOUNTS_FIRST (4ULL * EMBED_SIZEOF(Mount))
@@ -27,7 +23,7 @@ int command_line_is_tree_root(const WordsErrMsgCtx *args)
     VerbaLinea line = {marker, EMBED_SIZEOF(marker), 0ULL};
     mmgr_line_put(&line, args->folder);
     mmgr_line_ch(&line, '/');
-    mmgr_line_put(&line, TREE_MARKER);
+    mmgr_line_put(&line, PROGRAM_TREE_MARKER);
     return (mmgr_line_finish(&line) != 0ULL) &&
            EMBED_CALL(query_path_seconds_internal.is_file, QueryPathSecondsCtx, .path = marker);
 }
