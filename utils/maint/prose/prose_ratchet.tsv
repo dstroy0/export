@@ -10,7 +10,7 @@ docs/javascript/export.js	25
 docs/javascript/mathjax.js	1
 docs/stylesheets/export.css	32
 repotools.toml	3
-sonar-project.properties	7
+sonar-project.properties	5
 utils/maint/claims/claim_check.py	28
 utils/maint/engine/build_engine.ps1	20
 utils/maint/engine/build_gpu_raster.ps1	12
