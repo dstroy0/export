@@ -30,7 +30,7 @@ extern "C"
  * @note The width scales by a factor of two, 4096 to 8192 to 16384 bits, with the position fixed at each.
  *       The guard below gives an error on a width that is not a power of two.
  * @note A build can select any power of two from 2 limbs up, 64 bits up, with no ceiling.
- * @note utils/maint/engine/check_exact_widths.sh grades each arm from 2 limbs to 32768.
+ * @note check_exact_widths.sh of orior grades each arm from 2 limbs to 32768.
  *       utils/test/includes/base/exact_types/integers/exact_transform_test.sh grades the portable reference to
  *       4194304 bits.
  * @note A width below 4096 bits cannot hold the floor of 1024 digits. A build that selects one declares
