@@ -1,0 +1,35 @@
+// base - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
+// program_names.h: the names that a program goes by. A program gives its own in program/program_names_own.h on its
+// include path. A build of base alone has no such file, and takes the names of base.
+//
+//   PROGRAM_NAME             The folder of the program in the system's folder for settings. It is also the front of
+//                            the names that it gives the system: its pipes, its temporary files and its secrets.
+//   PROGRAM_SETTING          The front of its settings in the environment, as in <PROGRAM_SETTING>_HOME.
+//   PROGRAM_REPOSITORY       The repository on GitHub that its reports go to.
+//
+//   PROGRAM_SHARED_NAME      The folder that holds the files of its open windows. Programs that find the windows
+//                            of each other give the same name here.
+//   PROGRAM_SHARED_SETTING   The front of the settings that such programs give each other, as in
+//                            <PROGRAM_SHARED_SETTING>_ROOT.
+#ifndef PROGRAM_NAMES_H
+#define PROGRAM_NAMES_H
+
+#if defined(__has_include)
+#if __has_include("program/program_names_own.h")
+#include "program/program_names_own.h"
+#endif
+#endif
+
+#ifndef PROGRAM_NAME
+#define PROGRAM_NAME "base"
+#define PROGRAM_SETTING "BASE"
+#define PROGRAM_REPOSITORY "dstroy0/base"
+#endif
+
+#ifndef PROGRAM_SHARED_NAME
+#define PROGRAM_SHARED_NAME PROGRAM_NAME
+#define PROGRAM_SHARED_SETTING PROGRAM_SETTING
+#endif
+
+#endif
