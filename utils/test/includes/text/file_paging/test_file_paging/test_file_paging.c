@@ -253,6 +253,42 @@ void test_scattered_puts_past_16384_pieces_lose_no_line(void)
     line_is(2ULL * SCATTERED, "");
 }
 
+// a read of a line reads its whole piece, and thus the pieces of a long put stay short
+void test_a_long_put_makes_pieces_of_a_bounded_size(void)
+{
+    file_opened("long.txt", "head\ntail\n", 10ULL);
+    const unsigned long long size = lines_written(16000u);
+    TEST_ASSERT_TRUE(size > (2ULL * FILE_PAGE_SPAN));
+    TEST_ASSERT_EQUAL_INT(FILE_PAGE_DONE, EMBED_CALL(file_paging_put, FilePagingPutCfg, .paged = &s_paged, .from = 1ULL,
+                                                     .to = 1ULL, .text = s_text, .size = size));
+    unsigned long long bytes = 0ULL;
+    unsigned long long lines = 0ULL;
+    for (unsigned int at = 0u; at < s_paged.pieces; at += 1u)
+    {
+        FilePagePiece piece = {0};
+        TEST_ASSERT_TRUE(
+            g_platform_guard->movable_buf_read(&(CarcerMovableCfg){.cell = s_paged.piece,
+                                                                   .offset = (embed_word)at * EMBED_SIZEOF(piece),
+                                                                   .dst = &piece,
+                                                                   .bytes = EMBED_SIZEOF(piece)}));
+        if (piece.written)
+        {
+            // the line that passes the bound ends the piece
+            TEST_ASSERT_TRUE((piece.to - piece.from) < (FILE_PAGE_SPAN + 64ULL));
+            bytes += piece.to - piece.from;
+            lines += piece.lines;
+        }
+    }
+    TEST_ASSERT_EQUAL_UINT64(size, bytes);
+    TEST_ASSERT_EQUAL_UINT64(16000ULL, lines);
+    TEST_ASSERT_EQUAL_UINT64(16003ULL, total_whole());
+    line_is(0ULL, "head");
+    line_is(1ULL, "line 0");
+    line_is(9000ULL, "line 8999");
+    line_is(16000ULL, "line 15999");
+    line_is(16001ULL, "tail");
+}
+
 void test_a_put_that_cuts_a_shadow_cut_short_is_refused(void)
 {
     file_opened("short.txt", "one\ntwo\n", 8ULL);

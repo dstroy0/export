@@ -5,7 +5,7 @@
 #include "file_paging_internal.h"
 
 // The pieces that a put keeps as it builds them, after the file's pieces in one cell. The cell has room for the most
-// that the edits can make, which is two more for each edit
+// that the edits can make. That is two more for each edit, and one for each FILE_PAGE_SPAN bytes of their text
 typedef struct
 {
     const FilePagePiece *old;
@@ -42,21 +42,6 @@ typedef struct
     const char *path;
     VerbaLinea *stage;
 } FilePagingEditCtx;
-
-// the line ends in the `size` bytes of `text`
-EMBED_INLINE unsigned long long text_lines(const FilePagingEditCtx *args)
-{
-    unsigned long long lines = 0ULL;
-    const char *end = memor.chr(&(MemoriaCfg){.src = args->text, .val = '\n', .bytes = args->size});
-    while (end != EMBED_NULL)
-    {
-        lines += 1ULL;
-        // a line end that chr finds lies inside the text
-        const unsigned long long at = (unsigned long long)(end - args->text) + 1ULL;
-        end = memor.chr(&(MemoriaCfg){.src = args->text + at, .val = '\n', .bytes = args->size - at});
-    }
-    return lines;
-}
 
 // The byte of the shadow that line `line` of the written piece `piece_read` starts at, into `byte_out`. The lines of
 // the calls for one piece never go down. The return is 1, or 0 where the shadow does not read
@@ -98,6 +83,30 @@ EMBED_INLINE void piece_append(const FilePagingEditCtx *args)
     {
         args->pieces->piece[args->pieces->count] = args->piece;
         args->pieces->count += 1u;
+    }
+}
+
+// The text of `edit`, whose bytes start at `shadow_from` of the shadow, put after the kept pieces. Each piece of it
+// ends at the first line end past FILE_PAGE_SPAN bytes. A read of a line reads its whole piece, and thus it stays short
+EMBED_INLINE void edit_append(const FilePagingEditCtx *args)
+{
+    const FilePageEdit *const edit = args->edit;
+    unsigned long long start = 0ULL;
+    unsigned long long lines = 0ULL;
+    for (unsigned long long at = 0ULL; at < edit->size;)
+    {
+        const char *const newline =
+            memor.chr(&(MemoriaCfg){.src = edit->text + at, .val = '\n', .bytes = edit->size - at});
+        // a newline found lies in the text, at or past `at`
+        at = (newline != EMBED_NULL) ? ((unsigned long long)(newline - edit->text) + 1ULL) : edit->size;
+        lines += (newline != EMBED_NULL) ? 1ULL : 0ULL;
+        if (((at - start) >= FILE_PAGE_SPAN) || (at == edit->size))
+        {
+            EMBED_CALL(piece_append, FilePagingEditCtx, .pieces = args->pieces,
+                       .piece = (FilePagePiece){1, args->shadow_from + start, args->shadow_from + at, 0, lines});
+            start = at;
+            lines = 0ULL;
+        }
     }
 }
 
@@ -169,10 +178,7 @@ EMBED_INLINE FilePageAnswer pieces_built(const FilePagingEditCtx *args)
             }
             if (!placed)
             {
-                EMBED_CALL(piece_append, FilePagingEditCtx, .pieces = pieces,
-                           .piece = (FilePagePiece){
-                               1, shadow_at, shadow_at + edit->size, 0,
-                               EMBED_CALL(text_lines, FilePagingEditCtx, .text = edit->text, .size = edit->size)});
+                EMBED_CALL(edit_append, FilePagingEditCtx, .pieces = pieces, .edit = edit, .shadow_from = shadow_at);
                 shadow_at += edit->size;
             }
             // an edit that goes on past the piece takes lines of the next one too
@@ -201,7 +207,11 @@ EMBED_INLINE FilePageAnswer pieces_built(const FilePagingEditCtx *args)
 EMBED_INLINE FilePageAnswer pieces_replaced(const FilePagingEditCtx *args)
 {
     FilePaged *const paged = args->paged;
-    const unsigned long long max = (unsigned long long)paged->pieces + (2ULL * args->count);
+    unsigned long long max = (unsigned long long)paged->pieces + (2ULL * args->count);
+    for (unsigned long long at = 0ULL; at < args->count; at += 1ULL)
+    {
+        max += args->edit[at].size / FILE_PAGE_SPAN;
+    }
     // the count of the pieces is an unsigned int
     FilePagePiece *const cell =
         (max <= (unsigned long long)~0u)

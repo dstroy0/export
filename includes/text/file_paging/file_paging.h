@@ -29,8 +29,10 @@ typedef struct FilePagingPieceCfg FilePagingPieceCfg;
 typedef struct FilePagingCopyCfg FilePagingCopyCfg;
 
 // How many lines apart the index records a start, and how many bytes apart at max. Thus a read of long lines starts
-// near them. Also the max starts that the index records, and the lines that a write reads at a time. Also the max lines
-// and bytes that one read gives
+// near them. A long put makes pieces of about that many bytes too, as a read of a line of it reads a whole piece.
+//
+// Also the max starts that the index records, and the lines that a write reads at a time. Also the max lines and bytes
+// that one read gives
 #define FILE_PAGE_STEP 1024ULL
 #define FILE_PAGE_SPAN (64ULL * 1024ULL)
 #define FILE_PAGE_STARTS (1u << 18u)
