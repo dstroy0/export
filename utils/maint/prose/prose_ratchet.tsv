@@ -119,6 +119,9 @@ utils/test/harness_record.py	21
 utils/test/harness_sonarqube.py	7
 utils/test/harness_window_test.py	5
 utils/test/harness_wsl.py	23
+utils/test/includes/platform/posix/linux/test_linux_transfer/test_linux_transfer.c	8
+utils/test/includes/platform/posix/test_posix_transfer/test_posix_transfer.c	6
+utils/test/includes/platform/windows/test_windows_transfer/test_windows_transfer.c	6
 utils/test/motion_read.py	26
 utils/test/motion_report.py	5
 utils/test/test_motion_read.py	2
