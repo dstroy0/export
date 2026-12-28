@@ -509,7 +509,7 @@ static int reach_popped(ReachCommand **command_out, embed_word *stamp_out)
 // it, and an interface's thread that waits for room woken
 static void reach_released(const ReachCtx *args)
 {
-    embed_u64 seen = 0u;
+    embed_word seen = 0u;
     (void)EMBED_CALL(embed_ticket_ring_drain_release, EmbedTicketRingDrainReleaseCfg, &s_interface.turnstiles,
                      &s_interface.ring, args->stamp, &seen);
     // a ticket holds 32 bits at most, and the next ticket wraps to 0 as the 32 bit count of taken tickets does

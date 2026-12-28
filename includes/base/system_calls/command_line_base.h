@@ -46,7 +46,7 @@ EMBED_INLINE unsigned int ticket_place_taken(EmbedTicketRing *ring, EmbedTurnsti
         const embed_u64 stamp = EMBED_CALL(embed_ticket_stamp, EmbedTicketStampCfg, ticket_order_epoch(), ticket);
         // Explicit cast carries the address of a local of this thread as the place that the passes enter at
         const embed_atomic_uptr_value address = (embed_atomic_uptr_value)(embed_word)&stamp;
-        embed_u64 found = 0u;
+        embed_word found = 0u;
         if (EMBED_CALL(embed_ticket_ring_pass_grant, EmbedTicketRingPassGrantCfg, turnstiles, address, ring, stamp,
                        &found))
         {
@@ -68,7 +68,7 @@ EMBED_INLINE unsigned int ticket_place_taken(EmbedTicketRing *ring, EmbedTurnsti
 // The place of the stamp `stamp` given back: released once every pass that began before the release ends
 EMBED_INLINE void ticket_place_given(EmbedTicketRing *ring, EmbedTurnstiles *turnstiles, embed_word stamp)
 {
-    embed_u64 found = 0u;
+    embed_word found = 0u;
     (void)EMBED_CALL(embed_ticket_ring_drain_release, EmbedTicketRingDrainReleaseCfg, turnstiles, ring, stamp, &found);
 }
 

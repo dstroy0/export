@@ -52,7 +52,7 @@ static void thread_job_released(embed_u32 ticket, void (*run)(Thread *thread))
     // Explicit cast carries the address of a local of this thread as the place that the passes enter at
     const embed_atomic_uptr_value address = (embed_atomic_uptr_value)(embed_word)&stamp;
     void *popped = EMBED_NULL;
-    embed_u64 found = 0u;
+    embed_word found = 0u;
     (void)EMBED_CALL(embed_ticket_ring_pass_pop, EmbedTicketRingPassPopCfg, &s_job_turnstiles, address, &s_jobs, stamp,
                      &popped, &found);
     // Explicit cast reads the job of the place as the thread record that its starter pushed
@@ -101,7 +101,7 @@ int thread_job_start(const ThreadCtx *args)
     const embed_u64 stamp = EMBED_CALL(embed_ticket_stamp, EmbedTicketStampCfg, ticket_order_epoch(), ticket);
     // Explicit cast carries the address of the record as the place that the passes enter at
     const embed_atomic_uptr_value address = (embed_atomic_uptr_value)(embed_word)thread;
-    embed_u64 found = 0u;
+    embed_word found = 0u;
     (void)EMBED_CALL(embed_ticket_ring_pass_grant, EmbedTicketRingPassGrantCfg, &s_job_turnstiles, address, &s_jobs,
                      stamp, &found);
     (void)EMBED_CALL(embed_ticket_ring_pass_push, EmbedTicketRingPassPushCfg, &s_job_turnstiles, address, &s_jobs,

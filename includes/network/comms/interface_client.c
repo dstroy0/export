@@ -75,7 +75,7 @@ EMBED_INLINE void client_recv(const InterfaceClientCtx *args)
     IpcEntry *const entry = &client->recv_queue[client->ticket & (IPC_RECV_QUEUE - 1u)];
     // Explicit cast carries the entry's address as the pass's entry
     const embed_atomic_uptr_value address = (embed_atomic_uptr_value)(embed_word)entry;
-    embed_u64 seen = 0u;
+    embed_word seen = 0u;
     if (!EMBED_CALL(embed_ticket_ring_pass_grant, EmbedTicketRingPassGrantCfg, &client->turnstiles, address,
                     &client->ring, stamp, &seen))
     {
@@ -148,7 +148,7 @@ static int client_popped(IpcClient *client, IpcEntry **entry_out, embed_word *st
 // the place of a popped entry released and the next ticket moved past it
 static void client_released(const InterfaceClientCtx *args)
 {
-    embed_u64 seen = 0u;
+    embed_word seen = 0u;
     (void)EMBED_CALL(embed_ticket_ring_drain_release, EmbedTicketRingDrainReleaseCfg, &args->client->turnstiles,
                      &args->client->ring, args->stamp, &seen);
     args->client->taken += 1u;

@@ -610,7 +610,7 @@ static void platform_cell_refused(unsigned long long bytes, int tier, const Cell
     for (unsigned int place = 0u; place < (unsigned int)platform_place_count; place += 1u)
     {
         const embed_word in_use =
-            EMBED_CALL(embed_atomic_usize_table.load, EmbedAtomicUsizeLoadCfg, .word = &mmgr_owner_table[place].in_use);
+            EMBED_CALL(embed_atomic_word_table.load, EmbedAtomicWordLoadCfg, .word = &mmgr_owner_table[place].in_use);
         if (in_use != 0u)
         {
             mmgr_line_ch(&held_line, ' ');

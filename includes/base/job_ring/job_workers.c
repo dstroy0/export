@@ -29,7 +29,7 @@ static void job_worker(void *context)
             EMBED_CALL(wake_internal.wake_wait_seen, WakeCtx, .wake = &workers->wake, .seen = seen);
         }
         void *job = EMBED_NULL;
-        embed_u64 found = 0u;
+        embed_word found = 0u;
         (void)EMBED_CALL(embed_ticket_ring_pass_pop, EmbedTicketRingPassPopCfg, &workers->turnstiles, address,
                          &workers->jobs, stamp, &job, &found);
         more = (job == EMBED_NULL) || workers->run(job);
@@ -78,7 +78,7 @@ embed_u32 job_workers_push(JobWorkers *workers, void *job)
     const embed_u64 stamp = EMBED_CALL(embed_ticket_stamp, EmbedTicketStampCfg, ticket_order_epoch(), ticket);
     // Explicit cast carries the address of the job as the place that the passes enter at
     const embed_atomic_uptr_value address = (embed_atomic_uptr_value)(embed_word)job;
-    embed_u64 found = 0u;
+    embed_word found = 0u;
     (void)EMBED_CALL(embed_ticket_ring_pass_grant, EmbedTicketRingPassGrantCfg, &workers->turnstiles, address,
                      &workers->jobs, stamp, &found);
     (void)EMBED_CALL(embed_ticket_ring_pass_push, EmbedTicketRingPassPushCfg, &workers->turnstiles, address,
