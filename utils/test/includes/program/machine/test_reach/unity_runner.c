@@ -6,6 +6,7 @@
 #include "network/comms/comms.h"
 #include "network/comms/interface.h"
 #include "program/machine/reach.h"
+#include "utils/test/support/suite.h"
 #include "platform/posix/posix_kernel.h"
 
 /*=======External Functions This Runner Calls=====*/

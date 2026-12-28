@@ -1,5 +1,5 @@
 // export - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // test_mov.c: the cases of one source, named below.
 // Each function of the source gets a case that shows what it does. The source:
 // deps/export/includes/formats/mov/mov.c
@@ -11,7 +11,7 @@
 #include "formats/mov/mov.h"
 #include "formats/png/png_write.h"
 #include "platform/owners.h"
-#include "utils/test/src/ui/cli/unit/support/cli_unity.h"
+#include "utils/test/support/suite.h"
 
 #define WIDTH 62u
 #define HEIGHT 34u

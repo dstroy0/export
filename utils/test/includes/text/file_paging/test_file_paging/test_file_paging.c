@@ -1,5 +1,5 @@
 // export - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // test_file_paging.c: the cases of one module, named below.
 // Each call of the module gets a case that shows what it does. The module:
 // deps/export/includes/text/file_paging/file_paging_index.c, file_paging_lines.c and file_paging_edit.c
@@ -13,7 +13,7 @@
 #include "memoria_operor/memoria_operor.h"
 #include "platform/owners.h"
 #include "text/file_paging/file_paging.h"
-#include "utils/test/src/ui/cli/unit/support/cli_unity.h"
+#include "utils/test/support/suite.h"
 
 static char s_folder[PLATFORM_PATH_BYTES];
 

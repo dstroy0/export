@@ -124,6 +124,7 @@ utils/test/includes/platform/posix/test_posix_transfer/test_posix_transfer.c	6
 utils/test/includes/platform/windows/test_windows_transfer/test_windows_transfer.c	6
 utils/test/motion_read.py	26
 utils/test/motion_report.py	5
+utils/test/support/unity_runner.yml	1
 utils/test/test_motion_read.py	2
 utils/test/window_cpu.ps1	1
 utils/tools/findroot.py	3

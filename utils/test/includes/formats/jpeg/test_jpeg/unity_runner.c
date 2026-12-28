@@ -4,6 +4,7 @@
 #include "unity.h"
 #include "formats/jpeg/jpeg.h"
 #include "platform/owners.h"
+#include "utils/test/support/suite.h"
 
 /*=======External Functions This Runner Calls=====*/
 extern void setUp(void);

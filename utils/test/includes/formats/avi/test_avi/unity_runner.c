@@ -8,6 +8,7 @@
 #include "formats/jpeg/jpeg_write.h"
 #include "formats/png/png_write.h"
 #include "platform/owners.h"
+#include "utils/test/support/suite.h"
 
 /*=======External Functions This Runner Calls=====*/
 extern void setUp(void);

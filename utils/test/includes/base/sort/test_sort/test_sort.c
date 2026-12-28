@@ -1,5 +1,5 @@
 // export - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // test_sort.c: the cases of one source, named below.
 // Each function of the source gets a case that shows what it does. The source:
 // deps/export/includes/base/sort/sort.c
@@ -10,7 +10,7 @@
 // insertion, a long run by the quicksort, and a run of one value by the fallback to the heap. Records of an odd size
 // move whole, and every record stays present. The records end in the order that the call gives
 #include "base/sort/sort.h"
-#include "utils/test/src/ui/cli/unit/support/cli_unity.h"
+#include "utils/test/support/suite.h"
 
 #define SORT_MANY 5000u
 

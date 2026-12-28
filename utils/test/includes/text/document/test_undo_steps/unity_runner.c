@@ -5,6 +5,7 @@
 #include "memoria_operor/memoria_operor.h"
 #include "platform/owners.h"
 #include "text/document/undo_steps.h"
+#include "utils/test/support/suite.h"
 
 /*=======External Functions This Runner Calls=====*/
 extern void setUp(void);

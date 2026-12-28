@@ -4,6 +4,7 @@
 #include "unity.h"
 #include "embed_types.h"
 #include "network/transfer/transfer.h"
+#include "utils/test/support/suite.h"
 #include "platform/posix/posix_kernel.h"
 
 /*=======External Functions This Runner Calls=====*/

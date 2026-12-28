@@ -1,5 +1,5 @@
 // export - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // test_file_saving.c: the cases of one source, named below.
 // Each call of the source gets a case that shows what it does. The source:
 // deps/export/includes/text/file_paging/file_saving.c
@@ -10,7 +10,7 @@
 #include "memoria_operor/memoria_operor.h"
 #include "platform/owners.h"
 #include "text/file_paging/file_saving.h"
-#include "utils/test/src/ui/cli/unit/support/cli_unity.h"
+#include "utils/test/support/suite.h"
 
 // the longest wait for the end of a save or of a copy
 #define SAVING_WAIT_MS 20000ULL
