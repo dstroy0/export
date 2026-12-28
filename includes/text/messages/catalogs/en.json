@@ -593,7 +593,7 @@
     "window.close": "Close",
     "window.maximize": "Maximize",
     "window.minimize": "Minimize",
-    "window.no-display": "No X display is open for the window.",
+    "window.no-display": "Failed to connect to Wayland display.",
     "window.not-created": "Could not create the window.",
     "window.wake-pipe-failed": "Could not create the pipe that wakes the window's thread.",
     "write.files-not-in-tree": "query {command}: not in the tree: ",
