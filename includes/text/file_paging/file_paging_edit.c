@@ -297,6 +297,37 @@ EMBED_INLINE FilePageAnswer edits_written(const FilePagingEditCtx *args)
     return written ? FILE_PAGE_DONE : FILE_PAGE_SHADOW_UNWRITTEN;
 }
 
+FilePageAnswer file_paging_shadow_put(const FilePagingShadowCfg *args)
+{
+    FilePaged *const paged = args->paged;
+    if (paged->shadow[0] == '\0')
+    {
+        return FILE_PAGE_SHADOW_UNWRITTEN;
+    }
+    const FilePageEdit edit = {0ULL, 0ULL, args->text, args->size};
+    const unsigned long long from = paged->shadow_used;
+    const FilePageAnswer written =
+        EMBED_CALL(edits_written, FilePagingEditCtx, .paged = paged, .edit = &edit, .count = 1ULL, .size = args->size);
+    if (written != FILE_PAGE_DONE)
+    {
+        // a write cut short leaves the shadow its bytes, and the next put goes after them
+        (void)platform_file_size(paged->shadow, &paged->shadow_used);
+        return written;
+    }
+    paged->shadow_used = from + args->size;
+    *args->at_out = from;
+    return FILE_PAGE_DONE;
+}
+
+FilePageAnswer file_paging_shadow_read(const FilePagingShadowCfg *args)
+{
+    unsigned long long read = 0ULL;
+    const int whole =
+        (args->size == 0ULL) ||
+        (platform_file_read_at(args->paged->shadow, args->at, args->bytes, args->size, &read) && (read == args->size));
+    return whole ? FILE_PAGE_DONE : FILE_PAGE_SHADOW_UNREAD;
+}
+
 FilePageAnswer file_paging_put_each(const FilePagingPutEachCfg *args)
 {
     FilePaged *const paged = args->paged;

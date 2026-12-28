@@ -160,6 +160,35 @@ void test_a_save_run_puts_the_text_into_its_file(void)
     text_let_go(0u);
 }
 
+void test_the_shadow_has_the_texts_of_undo_after_a_save(void)
+{
+    file_put("one\ntwo\n");
+    text_opened(0u);
+    const unsigned long long put_at = s_paged[0].shadow_used;
+    line_put(0u, 1ULL, "TWO\n");
+    unsigned long long kept_at = 0ULL;
+    TEST_ASSERT_EQUAL_INT(FILE_PAGE_DONE, file_paging_shadow_put(&(FilePagingShadowCfg){
+                                              .paged = &s_paged[0], .text = "two", .size = 3ULL, .at_out = &kept_at}));
+    TEST_ASSERT_EQUAL_INT(FILE_PAGE_DONE, EMBED_CALL(file_saving_run, FileSavingCfg, .saving = &s_saving[0]));
+    // a put after the save goes after the bytes before it
+    line_put(0u, 0ULL, "ONE\n");
+    char bytes[8] = {0};
+    TEST_ASSERT_EQUAL_INT(FILE_PAGE_DONE, file_paging_shadow_read(&(FilePagingShadowCfg){
+                                              .paged = &s_paged[0], .bytes = bytes, .size = 3ULL, .at = put_at}));
+    TEST_ASSERT_EQUAL_STRING("TWO", bytes);
+    TEST_ASSERT_EQUAL_INT(FILE_PAGE_DONE, file_paging_shadow_read(&(FilePagingShadowCfg){
+                                              .paged = &s_paged[0], .bytes = bytes, .size = 3ULL, .at = kept_at}));
+    TEST_ASSERT_EQUAL_STRING("two", bytes);
+    TEST_ASSERT_EQUAL_INT(
+        FILE_PAGE_SHADOW_UNREAD,
+        file_paging_shadow_read(&(FilePagingShadowCfg){
+            .paged = &s_paged[0], .bytes = bytes, .size = 3ULL, .at = s_paged[0].shadow_used - 1ULL}));
+    // the text reads no line from the bytes of undo
+    TEST_ASSERT_EQUAL_INT(FILE_PAGE_DONE, EMBED_CALL(file_saving_run, FileSavingCfg, .saving = &s_saving[0]));
+    file_is("ONE\nTWO\n");
+    text_let_go(0u);
+}
+
 // the worker waits after its write until the case lets it go on, for SAVING_WAIT_MS at most
 static embed_atomic_u32 s_goes_on;
 static embed_atomic_u32 s_told;

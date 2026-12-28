@@ -431,6 +431,8 @@ struct DocumentOutCfg
     const Edit *const *changes;
     const unsigned int *edits;
     unsigned int count_u32;
+    // for one edit of a paged text, the byte of the shadow that its text starts at. EMBED_NULL for a call without it
+    unsigned long long *put_at;
 };
 
 struct DocumentOutNeedleCfg

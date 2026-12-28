@@ -11,7 +11,9 @@
 
 // An edit as its step keeps it, one movable cell with its texts after it. It holds the span it replaced, and where the
 // text it put in ends. Then the lengths of that text and of the text it took out, and the step's edits before and
-// after it. The text put in follows the record, with its zero, and the text taken out follows that
+// after it. The text put in follows the record, with its zero, and the text taken out follows that.
+//
+// A text that the caller keeps is not in the cell. Its place there is in `put_at` or `taken_at`, and its flag is 1
 typedef struct
 {
     Position from;
@@ -21,6 +23,10 @@ typedef struct
     unsigned long long taken_length;
     const CarcerMovableEntry *before;
     const CarcerMovableEntry *after;
+    int put_kept;
+    int taken_kept;
+    unsigned long long put_at;
+    unsigned long long taken_at;
 } UndoEdit;
 
 // a record of a step on the stack, with room for the members of the caller
@@ -35,6 +41,8 @@ typedef struct
     const CarcerMovableEntry *entry;
     const UndoEdit *edit;
     int put;
+    int (*read)(const UndoReadCfg *args);
+    void *context;
 } UndoCtx;
 
 void undo_steps_begin(const UndoStepsCfg *args)
@@ -160,21 +168,40 @@ static int steps_room(UndoSteps *steps)
 // taken out, each with its zero. The edit before it is `before`. Returns the cell, or EMBED_NULL where no cell is there
 static const CarcerMovableEntry *edit_published(const UndoStepsCfg *args, const CarcerMovableEntry *before)
 {
-    const UndoEdit edit = {args->from, args->to, args->end, args->put_length, args->taken_length, before, EMBED_NULL};
+    const UndoEdit edit = {.from = args->from,
+                           .to = args->to,
+                           .end = args->end,
+                           .put_length = args->put_length,
+                           .taken_length = args->taken_length,
+                           .before = before,
+                           .after = EMBED_NULL,
+                           .put_kept = args->put_kept,
+                           .taken_kept = args->taken_kept,
+                           .put_at = args->put_at,
+                           .taken_at = args->taken_at};
+    // a text that the caller keeps takes no byte of the cell
+    const unsigned long long put_bytes = args->put_kept ? 0ULL : (args->put_length + 1ULL);
+    const unsigned long long taken_bytes = args->taken_kept ? 0ULL : (args->taken_length + 1ULL);
     const unsigned long long put_at = EMBED_SIZEOF(edit);
-    const unsigned long long taken_at = put_at + args->put_length + 1ULL;
+    const unsigned long long taken_at = put_at + put_bytes;
     const CarcerMovableEntry *const cell =
-        g_platform_guard->movable_buf_alloc((embed_word)(taken_at + args->taken_length + 1ULL), args->steps->owner);
+        g_platform_guard->movable_buf_alloc((embed_word)(taken_at + taken_bytes), args->steps->owner);
     if (cell == EMBED_NULL)
     {
         return EMBED_NULL;
     }
     (void)g_platform_guard->movable_buf_write(
         &(CarcerMovableCfg){.cell = cell, .offset = 0ULL, .src = &edit, .bytes = EMBED_SIZEOF(edit)});
-    (void)g_platform_guard->movable_buf_write(
-        &(CarcerMovableCfg){.cell = cell, .offset = put_at, .src = args->put, .bytes = args->put_length + 1ULL});
-    (void)g_platform_guard->movable_buf_write(
-        &(CarcerMovableCfg){.cell = cell, .offset = taken_at, .src = args->taken, .bytes = args->taken_length + 1ULL});
+    if (!args->put_kept)
+    {
+        (void)g_platform_guard->movable_buf_write(
+            &(CarcerMovableCfg){.cell = cell, .offset = put_at, .src = args->put, .bytes = put_bytes});
+    }
+    if (!args->taken_kept)
+    {
+        (void)g_platform_guard->movable_buf_write(
+            &(CarcerMovableCfg){.cell = cell, .offset = taken_at, .src = args->taken, .bytes = taken_bytes});
+    }
     return cell;
 }
 
@@ -282,18 +309,36 @@ int undo_steps_moved(const UndoStepsCfg *args)
 }
 
 // A kept edit's text put in, where `put` is 1, else the text it took out, copied with its zero into a temporary cell.
-// Returns the cell, or EMBED_NULL where no cell is there to take. The caller gives it back
+// The call reads a text that the caller of the steps keeps from there. Returns the cell, or EMBED_NULL where no cell is
+// there to take or that read fails. The caller gives it back
 static char *edit_text_copy(const UndoCtx *args)
 {
     const unsigned long long length = args->put ? args->edit->put_length : args->edit->taken_length;
-    const unsigned long long offset = EMBED_SIZEOF(*args->edit) + (args->put ? 0ULL : (args->edit->put_length + 1ULL));
+    const int kept = args->put ? args->edit->put_kept : args->edit->taken_kept;
+    const unsigned long long put_bytes = args->edit->put_kept ? 0ULL : (args->edit->put_length + 1ULL);
+    const unsigned long long offset = EMBED_SIZEOF(*args->edit) + (args->put ? 0ULL : put_bytes);
     char *const copy = g_platform_guard->temporary_buf_alloc((embed_word)length + 1u, args->steps->owner);
-    if (copy != EMBED_NULL)
+    if (copy == EMBED_NULL)
+    {
+        return EMBED_NULL;
+    }
+    if (!kept)
     {
         (void)g_platform_guard->movable_buf_read(
             &(CarcerMovableCfg){.cell = args->entry, .offset = offset, .dst = copy, .bytes = length + 1ULL});
+        return copy;
     }
-    return copy;
+    copy[length] = '\0';
+    if ((args->read != EMBED_NULL) &&
+        args->read(&(UndoReadCfg){.at = args->put ? args->edit->put_at : args->edit->taken_at,
+                                  .length = length,
+                                  .bytes = copy,
+                                  .context = args->context}))
+    {
+        return copy;
+    }
+    g_platform_guard->buf_release(copy, args->steps->owner);
+    return EMBED_NULL;
 }
 
 // The edits of the step in `record` go to the write. For `redo` they go from the first to the last, each with the text
@@ -304,8 +349,8 @@ static unsigned int step_walked(const UndoStepsCfg *args, int redo)
     for (const CarcerMovableEntry *entry = redo ? step->first : step->last; entry != EMBED_NULL;)
     {
         const UndoEdit edit = edit_read(entry);
-        char *const text =
-            EMBED_CALL(edit_text_copy, UndoCtx, .steps = args->steps, .entry = entry, .edit = &edit, .put = redo);
+        char *const text = EMBED_CALL(edit_text_copy, UndoCtx, .steps = args->steps, .entry = entry, .edit = &edit,
+                                      .put = redo, .read = args->read, .context = args->context);
         if (text == EMBED_NULL)
         {
             return UNDO_NO_EDIT;

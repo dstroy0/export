@@ -282,6 +282,10 @@ static FilePageAnswer work_placed(SavingWork *work)
         one->before = 1;
         return FILE_PAGE_DONE;
     }
+    // The shadow stays until the text closes, as the steps of undo read their texts from it. A close removes the shadow
+    // of a text that used it, and thus the count of its bytes goes over to the new file
+    const unsigned long long shadow_used = one->paged->shadow_used;
+    one->paged->shadow_used = 0ULL;
     EMBED_CALL(file_paging_close, FilePagingCfg, .paged = one->paged);
     one->kept = 0;
     (void)file_saving_mark(one->file, &one->mark);
@@ -292,6 +296,7 @@ static FilePageAnswer work_placed(SavingWork *work)
     }
     memor.cpy(&(MemoriaCfg){.dst = one->paged, .src = &work->next, .bytes = EMBED_SIZEOF(*one->paged)});
     saving_read_from(one->paged, one->file);
+    one->paged->shadow_used = shadow_used;
     memor.set(&(MemoriaCfg){.dst = &work->next, .val = 0, .bytes = EMBED_SIZEOF(work->next)});
     return FILE_PAGE_DONE;
 }

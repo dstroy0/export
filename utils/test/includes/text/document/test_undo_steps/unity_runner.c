@@ -16,6 +16,7 @@ extern void test_a_drag_is_one_step_with_no_bound_of_time(void);
 extern void test_edits_of_one_type_join_by_time(void);
 extern void test_a_refused_write_leaves_the_step(void);
 extern void test_the_text_is_as_saved_only_at_the_step_of_its_save(void);
+extern void test_a_text_that_the_caller_keeps_comes_from_its_read(void);
 extern void test_the_members_of_the_caller_stay_with_their_step(void);
 extern void test_a_step_goes_under_the_undone_steps(void);
 extern void test_an_undone_edit_in_the_lines_of_the_change_stays(void);
@@ -101,6 +102,8 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
       UNITY_PRINT_EOL();
       UnityPrint("  test_the_text_is_as_saved_only_at_the_step_of_its_save");
       UNITY_PRINT_EOL();
+      UnityPrint("  test_a_text_that_the_caller_keeps_comes_from_its_read");
+      UNITY_PRINT_EOL();
       UnityPrint("  test_the_members_of_the_caller_stay_with_their_step");
       UNITY_PRINT_EOL();
       UnityPrint("  test_a_step_goes_under_the_undone_steps");
@@ -121,10 +124,11 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
   run_test(test_edits_of_one_type_join_by_time, "test_edits_of_one_type_join_by_time", 121);
   run_test(test_a_refused_write_leaves_the_step, "test_a_refused_write_leaves_the_step", 131);
   run_test(test_the_text_is_as_saved_only_at_the_step_of_its_save, "test_the_text_is_as_saved_only_at_the_step_of_its_save", 140);
-  run_test(test_the_members_of_the_caller_stay_with_their_step, "test_the_members_of_the_caller_stay_with_their_step", 157);
-  run_test(test_a_step_goes_under_the_undone_steps, "test_a_step_goes_under_the_undone_steps", 183);
-  run_test(test_an_undone_edit_in_the_lines_of_the_change_stays, "test_an_undone_edit_in_the_lines_of_the_change_stays", 211);
-  run_test(test_past_the_most_steps_the_oldest_goes, "test_past_the_most_steps_the_oldest_goes", 222);
+  run_test(test_a_text_that_the_caller_keeps_comes_from_its_read, "test_a_text_that_the_caller_keeps_comes_from_its_read", 168);
+  run_test(test_the_members_of_the_caller_stay_with_their_step, "test_the_members_of_the_caller_stay_with_their_step", 199);
+  run_test(test_a_step_goes_under_the_undone_steps, "test_a_step_goes_under_the_undone_steps", 225);
+  run_test(test_an_undone_edit_in_the_lines_of_the_change_stays, "test_an_undone_edit_in_the_lines_of_the_change_stays", 253);
+  run_test(test_past_the_most_steps_the_oldest_goes, "test_past_the_most_steps_the_oldest_goes", 264);
 
   return UNITY_END();
 }

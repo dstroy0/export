@@ -27,6 +27,7 @@ typedef struct FilePagingPutCfg FilePagingPutCfg;
 typedef struct FilePagingPutEachCfg FilePagingPutEachCfg;
 typedef struct FilePagingPieceCfg FilePagingPieceCfg;
 typedef struct FilePagingCopyCfg FilePagingCopyCfg;
+typedef struct FilePagingShadowCfg FilePagingShadowCfg;
 
 // How many lines apart the index records a start, and how many bytes apart at max. Thus a read of long lines starts
 // near them. A long put makes pieces of about that many bytes too, as a read of a line of it reads a whole piece.
@@ -209,6 +210,14 @@ FilePageAnswer file_paging_write(const FilePagingOpenCfg *args);
 FilePageAnswer file_paging_copy(const FilePagingCopyCfg *args);
 void file_paging_copy_free(const FilePagingCopyCfg *args);
 
+// The `size` bytes at `text` put after the bytes of the shadow, and the byte that they start at into `at_out`. No line
+// of the text reads them. A step of undo keeps a long text there, and it takes no room of the pool. The bytes stay
+// until the close of the text (file_paging_edit.c)
+FilePageAnswer file_paging_shadow_put(const FilePagingShadowCfg *args);
+// `size` bytes of the shadow from its byte `at`, read into `bytes`. A put of the text has its bytes there too, from the
+// `shadow_used` before it. FILE_PAGE_SHADOW_UNREAD is the answer where the shadow has fewer (file_paging_edit.c)
+FilePageAnswer file_paging_shadow_read(const FilePagingShadowCfg *args);
+
 struct FilePagingOpenCfg
 {
     FilePaged *paged;
@@ -221,6 +230,16 @@ struct FilePagingCopyCfg
 {
     const FilePaged *paged_read;
     FilePaged *copy;
+};
+
+struct FilePagingShadowCfg
+{
+    FilePaged *paged;
+    const char *text;
+    char *bytes;
+    unsigned long long size;
+    unsigned long long at;
+    unsigned long long *at_out;
 };
 
 struct FilePagingCfg
