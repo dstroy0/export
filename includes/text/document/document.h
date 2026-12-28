@@ -172,7 +172,9 @@ int document_marks(const char *key, DocumentMarks *marks);
 // the changes that `changes` writes, `count` of them, with the edits of each, `edits[at]` of them. No two of them
 // overlap. Each goes against the text as it was before any. The call writes them from the last to the first, as a view
 // writes them. The return is 1 with the shape. It is 0 with the reason written where the store holds no text or an edit
-// does not fit it, and then the text goes
+// does not fit it, and then the text goes.
+//
+// A store with no room for the edit gives 0 and the reason too. The text then stays as it was
 int document_edit(const DocumentErrMsgCfg *args);
 // the units of the line `line` of the text read whole under `key`, from its unit `from` on, copied into `dst`. That is
 // `capacity` of them at the max, with the count of the line into `count`. The return is 1, or 0 with `count` 0 where
