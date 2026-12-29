@@ -3,6 +3,7 @@
 // query_calls.c: the query's calls of the system that the platform makes, each under the query's own argument records
 // (platform.h). The calls into the system are the platform's, and none of them is here
 #include "../../platform/platform.h"
+#include "../../program/program_names.h"
 #include "query_internal.h"
 
 void query_pause(const QueryMillisecondsCtx *args)
@@ -89,7 +90,23 @@ int query_environment_set(const QueryNameCtx *args)
 
 int query_environment_read(const QueryNameValueCtx *args)
 {
-    return platform_environment(args->name, args->value_out, args->capacity) != 0ULL;
+    if (platform_environment(args->name, args->value_out, args->capacity) != 0ULL)
+    {
+        return 1;
+    }
+#if defined(PROGRAM_SETTING_ALSO)
+    // a setting of the program with no value reads under the second front of its settings
+    if (cellul.starts(&(CatenaFinitaCfg){.src = args->name, .other = PROGRAM_SETTING "_", .cap = NAME_MAX_LEN}))
+    {
+        char also[NAME_MAX_LEN];
+        VerbaLinea line = {also, EMBED_SIZEOF(also), 0ULL};
+        mmgr_line_put(&line, PROGRAM_SETTING_ALSO);
+        mmgr_line_put(&line, args->name + (EMBED_SIZEOF(PROGRAM_SETTING) - 1u));
+        return (mmgr_line_finish(&line) != 0ULL) &&
+               (platform_environment(also, args->value_out, args->capacity) != 0ULL);
+    }
+#endif
+    return 0;
 }
 
 int query_environment_write(const QueryNameOutCtx *args)

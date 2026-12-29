@@ -488,16 +488,37 @@ void settings_chain(const SettingsPathCfg *args)
     }
 }
 
+// `root`/`relative` into `path`, sized for PATH_MAX_LEN. 1, or 0 where it passes that room
+static int settings_path_put(const char *root, const char *relative, char *path)
+{
+    VerbaLinea line = {path, PATH_MAX_LEN, 0ULL};
+    mmgr_line_put(&line, root);
+    mmgr_line_ch(&line, '/');
+    mmgr_line_put(&line, relative);
+    return mmgr_line_finish(&line) != 0ULL;
+}
+
+int settings_tree_file(const SettingsPathCfg *args)
+{
+    const int named = settings_path_put(args->root, SETTINGS_TREE, args->path_out);
+#if defined(SETTINGS_TREE_ALSO)
+    char also[PATH_MAX_LEN];
+    if (named && !EMBED_CALL(query_path_seconds_internal.is_file, QueryPathSecondsCtx, .path = args->path_out) &&
+        settings_path_put(args->root, SETTINGS_TREE_ALSO, also) &&
+        EMBED_CALL(query_path_seconds_internal.is_file, QueryPathSecondsCtx, .path = also))
+    {
+        (void)cellul.copy(&(CatenaFinitaCfg){.dst = args->path_out, .src = also, .cap = PATH_MAX_LEN});
+    }
+#endif
+    return named;
+}
+
 void settings_tree(const SettingsPathCfg *args)
 {
     char tidy[PATH_MAX_LEN];
     char path[PATH_MAX_LEN];
     EMBED_CALL(machine_tidy, SettingsCtx, .path = args->root, .out = tidy);
-    VerbaLinea line = {path, EMBED_SIZEOF(path), 0ULL};
-    mmgr_line_put(&line, tidy);
-    mmgr_line_ch(&line, '/');
-    mmgr_line_put(&line, SETTINGS_TREE);
-    mmgr_line_finish(&line);
+    (void)settings_tree_file(&(SettingsPathCfg){.root = tidy, .path_out = path});
     EMBED_CALL(settings_path_table.chain, SettingsPathCfg, .path = path, .root = tidy, .chain = args->chain);
 }
 

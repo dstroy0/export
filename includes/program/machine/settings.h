@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // settings.h: settings by file, each part of a file in force over the parts before it (settings.c, settings_layers.c).
 // That is the files that the reader's settings.json takes, settings.json itself, the files that a tree's
-// `.orior/settings.json` takes, and that file. A settings file is JSON, with comments, and with a comma after the last
+// `SETTINGS_TREE` takes, and that file. A settings file is JSON, with comments, and with a comma after the last
 // item, as VS Code's files write them. Each key is a setting as settings.json stores it (state.c), and these keys are
 // its own:
 //
@@ -30,9 +30,13 @@ typedef struct SettingsKeyCfg SettingsKeyCfg;
 typedef struct SettingsCfg SettingsCfg;
 typedef struct SettingsOutCfg SettingsOutCfg;
 
-// the tree's settings file, from its top folder; the max files one chain of `takes` reads; and the max settings one
+// The settings file of a tree, from its top folder. Then the one that the program reads where a tree has that one alone.
+// Then the max files that one chain of `takes` reads, and the max settings that one
 // `${setting:name}` reads through
 #define SETTINGS_TREE "." PROGRAM_NAME "/settings.json"
+#if defined(PROGRAM_NAME_ALSO)
+#define SETTINGS_TREE_ALSO "." PROGRAM_NAME_ALSO "/settings.json"
+#endif
 
 #define SETTINGS_DEEPEST 16u
 
@@ -87,7 +91,7 @@ typedef struct
     unsigned int text;
 } TypeText;
 
-// The settings in force, as the page reads them over its own entries, each by its key without `orior.`. The field
+// The settings in force, as the page reads them over its own entries, each by its key. The field
 // `over` holds the text of each setting by which a file is over the reader's own settings.json. It also holds the text
 // of each that settings.json sets through a variable, those in `own`. The field `under` holds the text of each that
 // only the files that settings.json takes set. The field `from` holds each part of a file that sets a setting, the one
@@ -129,6 +133,9 @@ int settings_is_file_key(const SettingsKeyCfg *args);
 // not there, or that a chain takes twice, is a problem. The chain's tree goes back through buf_release
 // (settings.c)
 void settings_chain(const SettingsPathCfg *args);
+// The path of the settings file of the tree at `root` into `path_out`, sized for PATH_MAX_LEN. It is SETTINGS_TREE,
+// except in a tree that has SETTINGS_TREE_ALSO alone. 1, or 0 where the path passes its room
+int settings_tree_file(const SettingsPathCfg *args);
 // the tree's settings, its file and each file it takes, shown from the tree's top folder, into `chain` as
 // settings_chain puts them (settings.c)
 void settings_tree(const SettingsPathCfg *args);
@@ -155,6 +162,7 @@ struct SettingsPathCfg
     const char *path;
     const char *root;
     MachineChain *chain;
+    char *path_out;
 };
 
 struct SettingsKeyCfg

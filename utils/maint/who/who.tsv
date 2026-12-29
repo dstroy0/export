@@ -340,3 +340,4 @@ number	source
 0x0153	utils/test/support/suite.h
 0x0154	utils/test/support/suite_jump.h
 0x0155	includes/platform/posix/linux/linux_clipboard_window.c
+0x0156	includes/text/file_paging/file_paging_table.c
