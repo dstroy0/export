@@ -1,0 +1,75 @@
+// export - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
+// webp.h: a raster written as a WebP file, or as a frame of an animated one. The raster holds straight colors, and each
+// pixel of the file is the pixel of the raster.
+//
+// An animation goes frame by frame. The caller leaves the room of the head and puts each frame. The head goes last, as
+// it has the bytes of all the frames (webp.c)
+#ifndef WEBP_H
+#define WEBP_H
+#include "../../graphics/raster/raster.h"
+#include "embed_dispatch_layout.h"
+#include "locus_carcerum/locus_carcerum.h"
+
+typedef struct WebpCfg WebpCfg;
+
+// the most pixels of a side of an image that the write takes
+#define WEBP_SIDE 16383u
+// the most effort of the write. More effort takes more time and gives fewer bytes
+#define WEBP_EFFORT_MOST 6u
+// the bytes of the head of an animation, and the longest delay of a frame in thousandths of a second
+#define WEBP_HEAD_BYTES 44u
+#define WEBP_DELAY_MAX 0xffffffu
+
+// The answers of a write. The first is a write that put its bytes. Then a value outside its range, bytes that do not
+// fit the room or the format, and no cell for the work
+#define WEBP_WRITTEN 0u
+#define WEBP_RANGE 1u
+#define WEBP_LARGE 2u
+#define WEBP_NO_CELL 3u
+
+// the bytes that a file or a frame of `width` by `height` takes at most, 0 where a side is 0 or past WEBP_SIDE
+unsigned long long webp_bound(const WebpCfg *args);
+// The raster written as a whole file into `out`. `effort` is 0 to WEBP_EFFORT_MOST. The call takes its cell from
+// `owner` and gives it back before it returns
+unsigned int webp_written(const WebpCfg *args);
+// The raster written into `out` as a frame that stays for `delay` thousandths of a second. It takes the place of the
+// whole frame before it
+unsigned int webp_frame(const WebpCfg *args);
+// The head of an animation of `width` by `height`, whose frames have `bytes` bytes in all. Where `forever` is 1, the
+// frames repeat with no end. `alpha` is 1 where a frame can have a pixel that is not opaque
+unsigned int webp_head(const WebpCfg *args);
+
+// Each write puts its bytes into `out` of `room` bytes, and their count into `size_out`. A refusal gives no count
+struct WebpCfg
+{
+    unsigned int width;
+    unsigned int height;
+    const Raster *raster;
+    unsigned int effort;
+    unsigned int delay;
+    int forever;
+    int alpha;
+    unsigned long long bytes;
+    unsigned char *out;
+    unsigned long long room;
+    unsigned long long *size_out;
+    const CellOwner *owner;
+};
+
+typedef struct
+{
+    unsigned long long (*bound)(const WebpCfg *args);
+    unsigned int (*written)(const WebpCfg *args);
+    unsigned int (*frame)(const WebpCfg *args);
+    unsigned int (*head)(const WebpCfg *args);
+} WebpNs;
+EMBED_TABLE_LAYOUT(WebpNs, bound, written, frame, head);
+EMBED_TABLE_STORAGE WebpNs formats_webp EMBED_UNUSED = {
+    .bound = webp_bound,
+    .written = webp_written,
+    .frame = webp_frame,
+    .head = webp_head,
+};
+
+#endif

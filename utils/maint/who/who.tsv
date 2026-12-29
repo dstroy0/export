@@ -341,3 +341,8 @@ number	source
 0x0154	utils/test/support/suite_jump.h
 0x0155	includes/platform/posix/linux/linux_clipboard_window.c
 0x0156	includes/text/file_paging/file_paging_table.c
+0x0157	includes/formats/webp/webp.c
+0x0158	includes/formats/webp/webp.h
+0x0159	includes/formats/webp/webp_forms.c
+0x015a	includes/formats/webp/webp_internal.h
+0x015b	includes/formats/webp/webp_lossless.c
