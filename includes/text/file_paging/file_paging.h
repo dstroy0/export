@@ -48,6 +48,10 @@ typedef struct FilePagingPartCfg FilePagingPartCfg;
 #define FILE_PAGE_CHUNK (1ULL << 20u)
 #define FILE_PAGE_HEAD (64ULL * 1024ULL)
 
+// The last bytes that the index read, which it keeps. A file that grew has them at the same place. Where a line before
+// them came or went, other bytes are there
+#define FILE_PAGE_TAIL 512u
+
 // the max bytes of the lines of one edit, and the bytes that a write stages before each write to its file
 #define FILE_PAGE_PUT (1u << 25u)
 #define FILE_PAGE_WRITE_STAGE (1ULL << 20u)
@@ -91,6 +95,9 @@ typedef struct
     embed_atomic_u32 read_state;
     embed_atomic_u32 cancel;
     int mixed;
+    unsigned long long read_to;
+    unsigned int tail_size;
+    unsigned char tail[FILE_PAGE_TAIL];
 } FilePageIndex;
 
 // `size` bytes that a write took from the file at its byte `from`, and put at the byte `to` of the new file
@@ -249,6 +256,12 @@ FilePageAnswer file_paging_open(const FilePagingOpenCfg *args);
 // the index of `paged` read a chunk at a time to the file's end, or until its `cancel` is 1. The read holds a pass
 // of the pool between chunks. It ends where the pool refuses a pass (file_paging_index.c)
 void file_paging_index_read(const FilePagingCfg *args);
+// Whether the file of `paged` has more bytes now, after the ones that the index read. The index is then open again, and
+// file_paging_index_read reads the new bytes alone. The lines before them stay as they are.
+//
+// 0 where the index is not whole, the text has an edit, or the file is another one. Its last bytes tell that
+// (file_paging_index.c)
+int file_paging_grown(const FilePagingCfg *args);
 // the cells of `paged` given back, and its shadow removed where it has one. Its index read must be over
 // (file_paging_index.c)
 void file_paging_close(const FilePagingCfg *args);

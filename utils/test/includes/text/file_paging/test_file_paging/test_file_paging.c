@@ -1203,6 +1203,89 @@ void test_a_file_with_two_kinds_of_line_ends_gets_the_first_kind(void)
     writes_after_edits("mixed_carriage.txt", s_carriage, 1, 0);
 }
 
+// `text` put after the bytes of the open file by another program
+static void file_appended(const char *text, unsigned long long size)
+{
+    TEST_ASSERT_TRUE(platform_file_appended(s_paged.path, text, size));
+}
+
+void test_a_file_that_grows_has_its_new_bytes_read_alone(void)
+{
+    file_opened("grown.txt", "one\ntwo\nthr", 11ULL);
+    TEST_ASSERT_EQUAL_UINT64(11ULL, s_paged.index.read_to);
+    TEST_ASSERT_FALSE(EMBED_CALL(file_paging_grown, FilePagingCfg, .paged = &s_paged));
+    file_appended("ee\nfour\n", 8ULL);
+    TEST_ASSERT_TRUE(EMBED_CALL(file_paging_grown, FilePagingCfg, .paged = &s_paged));
+    // the lines before the new bytes read while the index is open
+    line_is(1ULL, "two");
+    EMBED_CALL(file_paging_index_read, FilePagingCfg, .paged = &s_paged);
+    TEST_ASSERT_EQUAL_UINT64(5ULL, total_whole());
+    TEST_ASSERT_EQUAL_UINT64(19ULL, s_paged.index.read_to);
+    line_is(2ULL, "three");
+    line_is(3ULL, "four");
+    line_is(4ULL, "");
+    // an edit and a write come after it as they do after an open
+    TEST_ASSERT_EQUAL_INT(FILE_PAGE_DONE, put(3ULL, 4ULL, "4\n"));
+    line_is(3ULL, "4");
+    write_is_whole(0);
+    // a text with an edit does not grow
+    file_appended("five\n", 5ULL);
+    TEST_ASSERT_FALSE(EMBED_CALL(file_paging_grown, FilePagingCfg, .paged = &s_paged));
+}
+
+void test_a_file_that_grows_many_times_reads_as_one_opened_whole(void)
+{
+    unsigned long long size = 0ULL;
+    char line[32];
+    static char s_all[1u << 18u];
+    for (unsigned int at = 0u; at < 6000u; at += 1u)
+    {
+        VerbaLinea put_line = {line, EMBED_SIZEOF(line), 0ULL};
+        mmgr_line_put(&put_line, "row ");
+        mmgr_line_decimal(&put_line, at, 1u);
+        mmgr_line_ch(&put_line, '\n');
+        const unsigned long long length = mmgr_line_finish(&put_line);
+        memor.cpy(&(MemoriaCfg){.dst = s_all + size, .src = line, .bytes = length});
+        size += length;
+    }
+    file_opened("many.txt", s_all, 1000ULL);
+    // parts of every size, which end inside lines too
+    unsigned long long part = 1ULL;
+    for (unsigned long long at = 1000ULL; at < size;)
+    {
+        const unsigned long long take = (part < (size - at)) ? part : (size - at);
+        file_appended(s_all + at, take);
+        if (!EMBED_CALL(file_paging_grown, FilePagingCfg, .paged = &s_paged))
+        {
+            // the cell of the starts is full, and a new open makes a larger one
+            char path[PLATFORM_PATH_BYTES];
+            memor.cpy(&(MemoriaCfg){.dst = path, .src = s_paged.path, .bytes = EMBED_SIZEOF(path)});
+            EMBED_CALL(file_paging_close, FilePagingCfg, .paged = &s_paged);
+            TEST_ASSERT_EQUAL_INT(FILE_PAGE_DONE, EMBED_CALL(file_paging_open, FilePagingOpenCfg, .paged = &s_paged,
+                                                             .path = path, .shadow = "", .owner = g_checks_owner));
+        }
+        EMBED_CALL(file_paging_index_read, FilePagingCfg, .paged = &s_paged);
+        at += take;
+        part = (part * 3ULL) + 1ULL;
+        part = (part > 9000ULL) ? 1ULL : part;
+    }
+    TEST_ASSERT_EQUAL_UINT64(6001ULL, total_whole());
+    line_is(0ULL, "row 0");
+    line_is(1025ULL, "row 1025");
+    line_is(5999ULL, "row 5999");
+    line_is(6000ULL, "");
+}
+
+void test_a_file_with_other_bytes_before_its_growth_is_not_taken_as_grown(void)
+{
+    file_opened("other.txt", "one\ntwo\nthree\n", 14ULL);
+    TEST_ASSERT_TRUE(platform_file_written(s_paged.path, "one\nx\ntwo\nthree\nfour\n", 21ULL));
+    TEST_ASSERT_FALSE(EMBED_CALL(file_paging_grown, FilePagingCfg, .paged = &s_paged));
+    TEST_ASSERT_TRUE(platform_file_written(s_paged.path, "one\n", 4ULL));
+    TEST_ASSERT_FALSE(EMBED_CALL(file_paging_grown, FilePagingCfg, .paged = &s_paged));
+    TEST_ASSERT_EQUAL_UINT64(4ULL, total_whole());
+}
+
 void test_a_small_text_is_written_by_ranges_as_by_lines(void)
 {
     static const char *const s_texts[8] = {"", "\n", "a", "a\r", "a\n", "a\r\n", "\r\n\r\n", "a\n\r\nb\r"};

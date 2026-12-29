@@ -45,6 +45,9 @@ extern void test_a_write_by_ranges_gives_the_bytes_of_a_write_by_lines_and_the_i
 extern void test_a_write_by_ranges_of_a_text_with_no_last_line_end(void);
 extern void test_a_write_by_ranges_puts_a_carriage_return_after_each_line_of_the_shadow(void);
 extern void test_a_file_with_two_kinds_of_line_ends_gets_the_first_kind(void);
+extern void test_a_file_that_grows_has_its_new_bytes_read_alone(void);
+extern void test_a_file_that_grows_many_times_reads_as_one_opened_whole(void);
+extern void test_a_file_with_other_bytes_before_its_growth_is_not_taken_as_grown(void);
 extern void test_a_small_text_is_written_by_ranges_as_by_lines(void);
 
 
@@ -181,6 +184,12 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
       UNITY_PRINT_EOL();
       UnityPrint("  test_a_file_with_two_kinds_of_line_ends_gets_the_first_kind");
       UNITY_PRINT_EOL();
+      UnityPrint("  test_a_file_that_grows_has_its_new_bytes_read_alone");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_file_that_grows_many_times_reads_as_one_opened_whole");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_file_with_other_bytes_before_its_growth_is_not_taken_as_grown");
+      UNITY_PRINT_EOL();
       UnityPrint("  test_a_small_text_is_written_by_ranges_as_by_lines");
       UNITY_PRINT_EOL();
       return 0;
@@ -222,7 +231,10 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
   run_test(test_a_write_by_ranges_of_a_text_with_no_last_line_end, "test_a_write_by_ranges_of_a_text_with_no_last_line_end", 1185);
   run_test(test_a_write_by_ranges_puts_a_carriage_return_after_each_line_of_the_shadow, "test_a_write_by_ranges_puts_a_carriage_return_after_each_line_of_the_shadow", 1191);
   run_test(test_a_file_with_two_kinds_of_line_ends_gets_the_first_kind, "test_a_file_with_two_kinds_of_line_ends_gets_the_first_kind", 1197);
-  run_test(test_a_small_text_is_written_by_ranges_as_by_lines, "test_a_small_text_is_written_by_ranges_as_by_lines", 1206);
+  run_test(test_a_file_that_grows_has_its_new_bytes_read_alone, "test_a_file_that_grows_has_its_new_bytes_read_alone", 1212);
+  run_test(test_a_file_that_grows_many_times_reads_as_one_opened_whole, "test_a_file_that_grows_many_times_reads_as_one_opened_whole", 1236);
+  run_test(test_a_file_with_other_bytes_before_its_growth_is_not_taken_as_grown, "test_a_file_with_other_bytes_before_its_growth_is_not_taken_as_grown", 1279);
+  run_test(test_a_small_text_is_written_by_ranges_as_by_lines, "test_a_small_text_is_written_by_ranges_as_by_lines", 1289);
 
   return UNITY_END();
 }

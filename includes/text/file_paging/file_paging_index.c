@@ -80,6 +80,21 @@ EMBED_INLINE const char *index_eol(const FilePagingIndexCtx *args)
     return crlf ? "\r\n" : "\n";
 }
 
+// The `size` bytes at `bytes`, which the index read last, kept as its tail with the bytes before them
+static void index_tail_kept(FilePageIndex *index, const unsigned char *bytes, unsigned long long size)
+{
+    if (size == 0ULL)
+    {
+        return;
+    }
+    const unsigned int more = (size < FILE_PAGE_TAIL) ? (unsigned int)size : FILE_PAGE_TAIL;
+    const unsigned int room = FILE_PAGE_TAIL - more;
+    const unsigned int stays = (index->tail_size < room) ? index->tail_size : room;
+    memor.move_down(&(MemoriaCfg){.dst = index->tail, .src = index->tail + (index->tail_size - stays), .bytes = stays});
+    memor.cpy(&(MemoriaCfg){.dst = index->tail + stays, .src = bytes + (size - more), .bytes = more});
+    index->tail_size = stays + more;
+}
+
 // The index of `paged` taken from `starts`, and whole. Where they are not of this file, the index stays with its first
 // start for the read of the file
 static void index_given(FilePaged *paged, const FilePageStarts *starts)
@@ -96,6 +111,11 @@ static void index_given(FilePaged *paged, const FilePageStarts *starts)
     (void)g_platform_guard->movable_buf_write(
         &(CarcerMovableCfg){.cell = index->line, .offset = 0u, .src = starts->line, .bytes = bytes});
     index->mixed = starts->mixed;
+    index->read_to = starts->size;
+    const unsigned long long tail = (starts->size < FILE_PAGE_TAIL) ? starts->size : FILE_PAGE_TAIL;
+    unsigned long long got = 0ULL;
+    const int read = platform_file_read_at(paged->path, starts->size - tail, index->tail, tail, &got);
+    index->tail_size = (read && (got == tail)) ? (unsigned int)tail : 0u;
     EMBED_ATOMIC_STORE(&index->starts, starts->count);
     EMBED_ATOMIC_STORE(&index->lines, starts->lines);
     EMBED_ATOMIC_STORE(&index->done, 1u);
@@ -194,17 +214,18 @@ void file_paging_index_read(const FilePagingCfg *args)
     }
     unsigned long long size = 0ULL;
     const int sized = platform_file_size(paged->path, &size);
-    unsigned long long lines = 1ULL;
+    unsigned long long lines = EMBED_ATOMIC_LOAD(&index->lines);
     FilePageStart last = index_start_last(index);
     int stop = 0;
     // the last byte of the chunk before, and whether a line ends in another way than the first one
-    unsigned char before = 0u;
+    unsigned char before = (index->tail_size != 0u) ? index->tail[index->tail_size - 1u] : 0u;
     const int crlf = paged->eol[0] == '\r';
-    int mixed = 0;
+    int mixed = index->mixed;
     // a chunk at a time in a cell, with its newlines found where they lie. A line that runs over a chunk's end counts
     // at its newline in the next chunk
-    for (unsigned long long offset = 0ULL; sized && !stop && (offset < size); offset += FILE_PAGE_CHUNK)
+    while (sized && !stop && (index->read_to < size))
     {
+        const unsigned long long offset = index->read_to;
         unsigned long long len = 0ULL;
         const unsigned char *const chunk =
             EMBED_CALL(file_paging_window_alloc, FilePagingWindowCfg, .path = paged->path, .from = offset,
@@ -224,6 +245,8 @@ void file_paging_index_read(const FilePagingCfg *args)
                           : EMBED_NULL;
         }
         before = (len != 0ULL) ? chunk[len - 1ULL] : before;
+        index_tail_kept(index, chunk, len);
+        index->read_to = end;
         EMBED_ATOMIC_STORE(&index->lines, lines);
         stop = EMBED_ATOMIC_LOAD(&index->cancel) || (chunk == EMBED_NULL) || (len == 0ULL);
         g_platform_guard->buf_release((void *)(embed_word)chunk, paged->owner);
@@ -239,6 +262,38 @@ void file_paging_index_read(const FilePagingCfg *args)
     EMBED_ATOMIC_STORE(&index->done, 1u);
     EMBED_ATOMIC_STORE(&index->read_state, 0u);
     platform_pool_pass_left(&pass);
+}
+
+int file_paging_grown(const FilePagingCfg *args)
+{
+    FilePaged *const paged = args->paged;
+    FilePageIndex *const index = &paged->index;
+    unsigned long long size = 0ULL;
+    // one piece, the file itself, is a text with no edit. A file with one line does not tell its end of line yet
+    if (!EMBED_ATOMIC_LOAD(&index->done) || EMBED_ATOMIC_LOAD(&index->read_state) ||
+        EMBED_ATOMIC_LOAD(&index->cancel) || (paged->edits != 0ULL) || (paged->pieces != 1u) ||
+        (paged->open_at != 0u) || (index->tail_size == 0u) || (EMBED_ATOMIC_LOAD(&index->lines) < 2ULL) ||
+        !platform_file_size(paged->path, &size) || (size <= index->read_to))
+    {
+        return 0;
+    }
+    const unsigned long long more = size - index->read_to;
+    const unsigned long long starts = (more / FILE_PAGE_STEP) + (more / FILE_PAGE_SPAN) + 1ULL;
+    unsigned char there[FILE_PAGE_TAIL];
+    unsigned long long got = 0ULL;
+    // a cell with no room for the new starts is one that a new open makes larger
+    if (((index->starts_max != FILE_PAGE_STARTS) &&
+         (starts > (index->starts_max - EMBED_ATOMIC_LOAD(&index->starts)))) ||
+        !platform_file_read_at(paged->path, index->read_to - index->tail_size, there, index->tail_size, &got) ||
+        (got != index->tail_size) ||
+        (memor.cmp(&(MemoriaCfg){.src = there, .other = index->tail, .bytes = index->tail_size}) != 0))
+    {
+        return 0;
+    }
+    paged->size = size;
+    EMBED_ATOMIC_STORE(&index->read_state, 1u);
+    EMBED_ATOMIC_STORE(&index->done, 0u);
+    return 1;
 }
 
 void file_paging_close(const FilePagingCfg *args)
