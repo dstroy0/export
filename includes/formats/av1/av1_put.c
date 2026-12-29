@@ -18,8 +18,6 @@
 #define AV1_SPLIT_LEVEL_4 8u
 #define AV1_SPLIT_UPRIGHT_4 9u
 #define AV1_WHOLE_CHANCE 32768u
-// the turn of a mode with a direction that is none
-#define AV1_NO_TURN 3u
 
 Av1Place av1_place(Av1Worker *worker, unsigned int x, unsigned int y, unsigned int size, unsigned int order)
 {
@@ -143,7 +141,7 @@ static void av1_modes_put(const Av1Place *place, const Av1Block *block)
     }
     if ((mode >= AV1_UP) && (mode < AV1_SMOOTH))
     {
-        av1_symbol(coder, modes->angles[mode - AV1_UP], 7u, AV1_NO_TURN);
+        av1_symbol(coder, modes->angles[mode - AV1_UP], 7u, av1_turn_symbol(block->turned));
     }
     if (av1_greater(place->wide, place->high) == AV1_BLOCK_MOST)
     {
@@ -175,7 +173,7 @@ static void av1_modes_put(const Av1Place *place, const Av1Block *block)
     }
     else if ((block->chroma >= AV1_UP) && (block->chroma < AV1_SMOOTH))
     {
-        av1_symbol(coder, modes->angles[block->chroma - AV1_UP], 7u, AV1_NO_TURN);
+        av1_symbol(coder, modes->angles[block->chroma - AV1_UP], 7u, av1_turn_symbol(block->chroma_turned));
     }
 }
 

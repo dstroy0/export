@@ -7,6 +7,7 @@
 // includes/formats/av1/av1_strength.c
 // includes/formats/av1/av1_blocks.c
 // includes/formats/av1/av1_put.c
+// includes/formats/av1/av1_predict.c
 // The suite leaves whole videos in av1_files as MP4 files. The planes that a reader must make stand beside them, for
 // another reader
 #include "formats/av1/av1.h"
@@ -323,6 +324,26 @@ static void scene_drawn(unsigned int frame)
     }
 }
 
+// fields of stripes, each field along a direction of its own. The directions change with the frames
+static void stripes_drawn(unsigned int frame)
+{
+    // the steps of a stripe for a pixel to the right and for one down
+    static const signed char s_ways[16][2] = {{16, 0},   {16, 3},  {15, 6},  {14, 8},  {11, 11}, {8, 14},
+                                              {6, 15},   {3, 16},  {0, 16},  {-3, 16}, {-6, 15}, {-8, 14},
+                                              {-11, 11}, {-14, 8}, {-15, 6}, {-16, 3}};
+    for (unsigned int at = 0u; at < PIXELS; at += 1u)
+    {
+        const unsigned int x = at % WIDTH;
+        const unsigned int y = at / WIDTH;
+        const signed char *const way = s_ways[((x / 25u) + (3u * (y / 24u)) + (5u * frame)) % 16u];
+        // the sum is above 0, as the greatest step back is 16 for each of 150 pixels
+        const unsigned int place = (unsigned int)((way[0] * (int)x) + (way[1] * (int)y) + 4096);
+        const unsigned int step = (place / 16u) % 14u;
+        const unsigned int gray = 40u + (25u * ((step < 7u) ? step : (14u - step)));
+        s_pixels[at] = RGBA(gray, 220u - gray, 90u, 255u);
+    }
+}
+
 // the planes that a reader makes put at `out`, without the pixels past the frame
 static void planes_kept(unsigned char *out)
 {
@@ -341,8 +362,9 @@ static void planes_kept(unsigned char *out)
     }
 }
 
-// the scene as an MP4 file at `path` with its planes at `planes`
-static void video_left(unsigned int quality, unsigned int effort, const char *path, const char *planes)
+// the scene `drawn` as an MP4 file at `path` with its planes at `planes`
+static void video_left(void (*drawn)(unsigned int frame), unsigned int quality, unsigned int effort, const char *path,
+                       const char *planes)
 {
     static unsigned char s_whole[VIDEO_BYTES];
     static unsigned char s_planes[FRAMES * PLANES_BYTES];
@@ -380,7 +402,7 @@ static void video_left(unsigned int quality, unsigned int effort, const char *pa
     for (unsigned int frame = 0u; frame < FRAMES; frame += 1u)
     {
         const unsigned int key = ((frame % KEYS) == 0u) ? 1u : 0u;
-        scene_drawn(frame);
+        drawn(frame);
         const unsigned long long bytes = frame_put(key);
         TEST_ASSERT_LESS_OR_EQUAL_UINT64(VIDEO_BYTES, at + bytes);
         memor.cpy(&(MemoriaCfg){.dst = &s_whole[at], .src = s_file, .bytes = (embed_word)bytes});
@@ -424,7 +446,173 @@ void test_a_scene_has_both_ways_of_the_halves(void)
 
 void test_whole_videos_go_into_mp4_files(void)
 {
-    video_left(80u, 3u, "av1_files/middle.mp4", "av1_files/middle.yuv");
-    video_left(5u, 2u, "av1_files/rough.mp4", "av1_files/rough.yuv");
-    video_left(100u, 5u, "av1_files/best.mp4", "av1_files/best.yuv");
+    video_left(scene_drawn, 80u, 3u, "av1_files/middle.mp4", "av1_files/middle.yuv");
+    video_left(scene_drawn, 5u, 2u, "av1_files/rough.mp4", "av1_files/rough.yuv");
+    video_left(scene_drawn, 100u, 5u, "av1_files/best.mp4", "av1_files/best.yuv");
+    video_left(stripes_drawn, 90u, 6u, "av1_files/stripes.mp4", "av1_files/stripes.yuv");
+    video_left(stripes_drawn, 40u, 3u, "av1_files/stripes_low.mp4", "av1_files/stripes_low.yuv");
+}
+
+// the count of the units with a slanted mode in the last column of the frame and in its last row
+static void slants_counted(unsigned int *right, unsigned int *lower)
+{
+    const Av1Work *const work = (const Av1Work *)s_video;
+    for (unsigned int at = 0u; at < (work->across * work->down); at += 1u)
+    {
+        const Av1Unit *const unit = &work->units[at];
+        const int slanted = (unit->moved == 0u) && AV1_HAS_DIRECTION(unit->mode) && (unit->mode > AV1_ACROSS);
+        *right += (slanted && ((at % work->across) == (work->across - 1u))) ? 1u : 0u;
+        *lower += (slanted && ((at / work->across) == (work->down - 1u))) ? 1u : 0u;
+    }
+}
+
+void test_stripes_take_slanted_modes_up_to_the_edges_of_the_frame(void)
+{
+    unsigned int right = 0u;
+    unsigned int lower = 0u;
+    for (unsigned int frame = 0u; frame < 8u; frame += 1u)
+    {
+        stripes_drawn(frame);
+        (void)frame_put(1u);
+        slants_counted(&right, &lower);
+        TEST_ASSERT_LESS_THAN_UINT(900u, apart());
+    }
+    TEST_ASSERT_GREATER_THAN_UINT(0u, right);
+    TEST_ASSERT_GREATER_THAN_UINT(0u, lower);
+    // the least effort has no such mode
+    TEST_ASSERT_EQUAL_UINT(
+        AV1_WRITTEN,
+        av1_video_begun(
+            &(Av1Cfg){.video = s_video, .width = WIDTH, .height = HEIGHT, .rate = 30u, .quality = 80u, .effort = 1u}));
+    right = 0u;
+    lower = 0u;
+    stripes_drawn(0u);
+    (void)frame_put(1u);
+    slants_counted(&right, &lower);
+    TEST_ASSERT_EQUAL_UINT(0u, right + lower);
+}
+
+// the side of the field of pixels that a prediction starts from, and the first pixel of the block both ways
+#define FIELD 260u
+#define FIELD_AT 70u
+
+static unsigned char s_field[FIELD * FIELD];
+
+// The pixel `at` of the row above the block, or of the column to its left where `down` is 1. The pixel -1 is the
+// corner. Past the pixels that a reader has, the last one stands
+static int beside_at(const Av1Beside *beside, int at, int down)
+{
+    const int side = 1 << (down ? beside->high : beside->wide);
+    const int more = down ? beside->foot : beside->right;
+    const int inside = (int)(down ? beside->down : beside->across);
+    const int ready = more ? (2 * side) : side;
+    const int count = (ready < inside) ? ready : inside;
+    const int place = (at < count) ? at : (count - 1);
+    // the field has pixels on each side of the block
+    const long long step = down ? (((long long)place * FIELD) - 1LL) : ((long long)place - (long long)FIELD);
+    return beside->to[(at < 0) ? (-1LL - (long long)FIELD) : step];
+}
+
+// the pixel `x`, `y` of a prediction along `angle`, in the order of the text of section 7.11.2.4
+static int slanted_at(const Av1Beside *beside, int angle, int x, int y)
+{
+    // the slope of each angle in degrees
+    static const unsigned short s_slopes[88] = {
+        [3] = 1023u, [6] = 547u,  [9] = 372u,  [14] = 273u, [17] = 215u, [20] = 178u, [23] = 151u,
+        [26] = 132u, [29] = 116u, [32] = 102u, [36] = 90u,  [39] = 80u,  [42] = 71u,  [45] = 64u,
+        [48] = 57u,  [51] = 51u,  [54] = 45u,  [58] = 40u,  [61] = 35u,  [64] = 31u,  [67] = 27u,
+        [70] = 23u,  [73] = 19u,  [76] = 15u,  [81] = 11u,  [84] = 7u,   [87] = 3u};
+    const int last = (1 << beside->wide) + (1 << beside->high) - 1;
+    int down = 0;
+    int along = 0;
+    if (angle < 90)
+    {
+        along = ((y + 1) * s_slopes[angle]) + (x * 64);
+        if ((along >> 6) >= last)
+        {
+            return beside_at(beside, last, 0);
+        }
+    }
+    else if (angle < 180)
+    {
+        along = (x * 64) - ((y + 1) * s_slopes[180 - angle]);
+        if ((along >> 6) < -1)
+        {
+            down = 1;
+            along = (y * 64) - ((x + 1) * s_slopes[angle - 90]);
+        }
+    }
+    else
+    {
+        down = 1;
+        along = ((x + 1) * s_slopes[270 - angle]) + (y * 64);
+    }
+    const int part = (along >> 1) & 31;
+    const int first = along >> 6;
+    return ((beside_at(beside, first, down) * (32 - part)) + (beside_at(beside, first + 1, down) * part) + 16) >> 5;
+}
+
+// Each angle of a block of the sides `wide` and `high`. The frame has `across` and `down` halves of its sides from its
+// first pixel on
+static void angles_checked(unsigned int wide, unsigned int high, unsigned int across, unsigned int down)
+{
+    static const unsigned char s_angles[9] = {0u, 90u, 180u, 45u, 135u, 113u, 157u, 203u, 67u};
+    static unsigned char s_out[AV1_SIDE_MOST * AV1_SIDE_MOST];
+    for (unsigned int way = 0u; way < (4u * 8u * 7u); way += 1u)
+    {
+        const unsigned int mode = AV1_UP + ((way / 4u) % 8u);
+        // the turn is -3 to 3
+        const int turn = (int)(way / 32u) - 3;
+        const int angle = s_angles[mode] + (3 * turn);
+        const Av1Beside beside = {.to = &s_field[(FIELD_AT * FIELD) + FIELD_AT],
+                                  .stride = FIELD,
+                                  .wide = wide,
+                                  .high = high,
+                                  .above = 1,
+                                  .left = 1,
+                                  .across = (across << wide) / 2u,
+                                  .down = (down << high) / 2u,
+                                  .right = (way & 1u) != 0u,
+                                  .foot = (way & 2u) != 0u};
+        if ((angle == 90) || (angle == 180))
+        {
+            continue;
+        }
+        av1_predicted(&beside, AV1_TURNED(mode, turn), s_out);
+        for (unsigned int at = 0u; at < (1u << (wide + high)); at += 1u)
+        {
+            const unsigned int x = at & ((1u << wide) - 1u);
+            const unsigned int y = at >> wide;
+            // both sides are at most 64
+            TEST_ASSERT_EQUAL_INT(slanted_at(&beside, angle, (int)x, (int)y), s_out[(y * AV1_SIDE_MOST) + x]);
+        }
+    }
+}
+
+void test_each_angle_takes_the_pixels_of_its_line(void)
+{
+    for (unsigned int at = 0u; at < (FIELD * FIELD); at += 1u)
+    {
+        unsigned int value = (at * 2654435769u) + 77u;
+        value ^= value >> 15u;
+        value *= 2246822519u;
+        // the high byte of the number
+        s_field[at] = (unsigned char)(value >> 24u);
+    }
+    for (unsigned int wide = AV1_LEAST; wide <= AV1_BLOCK_MOST; wide += 1u)
+    {
+        for (unsigned int high = AV1_LEAST; high <= AV1_BLOCK_MOST; high += 1u)
+        {
+            if ((wide > (high + 1u)) || (high > (wide + 1u)))
+            {
+                continue;
+            }
+            // the block far inside the frame, at its right edge, at its lower edge, and cut by both edges
+            angles_checked(wide, high, 5u, 5u);
+            angles_checked(wide, high, 2u, 5u);
+            angles_checked(wide, high, 5u, 2u);
+            angles_checked(wide, high, 1u, 1u);
+            angles_checked(wide, high, 3u, 3u);
+        }
+    }
 }

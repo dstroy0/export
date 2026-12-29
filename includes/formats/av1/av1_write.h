@@ -54,13 +54,16 @@ typedef struct
     unsigned char skip;
 } Av1Unit;
 
-// A block of the frame. `chroma` is its chroma mode, and `alphas` the parts of the luma where that is AV1_FROM_LUMA.
+// A block of the frame. `turned` is its luma mode with its turn, and `chroma_turned` the same for the chroma.
+// `chroma` is its chroma mode, and `alphas` the parts of the luma where that is AV1_FROM_LUMA.
 // `kind` is the transform of its luma. `near` says which vector of the blocks round it goes with `how`. `ends` has the
 // end of the levels of each plane, and `sums` what av1_tokens_sum says about them
 typedef struct
 {
     Av1Unit unit;
     unsigned char chroma;
+    unsigned char turned;
+    unsigned char chroma_turned;
     signed char alphas[2];
     unsigned char kind;
     unsigned char near;
@@ -195,6 +198,10 @@ typedef struct
     int above;
     int left;
 } Av1Place;
+
+// 1 where a reader has the block above and to the right of `place`, and 1 where it has the one below and to the left
+int av1_corner_ready(const Av1Place *place);
+int av1_foot_ready(const Av1Place *place);
 
 // The vectors of the blocks round a block, the best one first. `rows` has the rows of the chances for the choice among
 // them, and the last two members those for the ways to a vector

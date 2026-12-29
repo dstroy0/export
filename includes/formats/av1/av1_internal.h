@@ -112,7 +112,10 @@ EMBED_INLINE unsigned int av1_greater(unsigned int one, unsigned int other)
 
 // The pixels of a block that a prediction starts from. `to` is the first pixel of the block, and `above` and `left` are
 // 1 where the tile has pixels there. The frame has `across` columns and `down` rows of the block, and its last pixels
-// stand for those past them
+// stand for those past them.
+//
+// A reader can have pixels past the block too. `right` is 1 where it has those of the row above, to the right of the
+// block. `foot` is 1 where it has those of the column to the left, below the block
 typedef struct
 {
     const unsigned char *to;
@@ -123,8 +126,26 @@ typedef struct
     int left;
     unsigned int across;
     unsigned int down;
+    int right;
+    int foot;
 } Av1Beside;
-// the prediction of the mode `mode` into `out`, whose rows are AV1_SIDE_MOST apart
+// A mode with a direction can turn by 3 steps of 3 degrees each way. Such a mode has the symbol of its turn above its
+// low 4 bits. The symbol counts from the least turn, and its two low bits are the other way round there. Thus a mode
+// with no turn is the mode alone, and each value of the three bits has its place in a row of chances
+#define AV1_TURNED(mode_, turn_) ((mode_) | (((unsigned int)((turn_) + 3) ^ 3u) << 4u))
+#define AV1_MODE(turned_) ((turned_) & 15u)
+EMBED_INLINE unsigned int av1_turn_symbol(unsigned int turned)
+{
+    return ((turned >> 4u) & 7u) ^ 3u;
+}
+EMBED_INLINE int av1_turn(unsigned int turned)
+{
+    // the symbol is 0 to 6
+    return (int)av1_turn_symbol(turned) - 3;
+}
+// 1 where the mode `mode_` has a direction. A mode before the first of them wraps to a great number
+#define AV1_HAS_DIRECTION(mode_) (((mode_) - AV1_UP) < (AV1_SMOOTH - AV1_UP))
+// the prediction of the mode `mode` with its turn into `out`, whose rows are AV1_SIDE_MOST apart
 void av1_predicted(const Av1Beside *beside, unsigned int mode, unsigned char *out);
 // the prediction `out` of a chroma with the shape of the luma at `luma` added, times `alpha` eighths
 void av1_luma_added(const unsigned char *luma, unsigned int stride, unsigned int wide, unsigned int high, int alpha,

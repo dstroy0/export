@@ -17,6 +17,12 @@
 #define AV1_KIND(kind) (1u << (kind))
 // the modes of the luma that a block of this frame tries, and those of its chroma
 #define AV1_TRIED 7u
+// the modes with a slant, and the least efforts that try them and their turns
+#define AV1_SLANTS 6u
+#define AV1_SLANTS_EFFORT 2u
+#define AV1_TURNS_EFFORT 3u
+// the most modes that a list keeps
+#define AV1_LISTED 4u
 #define AV1_TRIED_CHROMA 6u
 // the least effort that tries the two halves of a square
 #define AV1_HALVES 2u
@@ -271,7 +277,7 @@ static unsigned long long av1_error(const Av1Place *place)
     return sum;
 }
 
-// the prediction of the plane `plane` of `place` by the mode `mode`
+// the prediction of the plane `plane` of `place` by the mode `mode` with its turn
 static void av1_guessed(const Av1Place *place, unsigned int plane, unsigned int mode, unsigned char *out)
 {
     const Av1Work *const work = place->work;
@@ -283,7 +289,9 @@ static void av1_guessed(const Av1Place *place, unsigned int plane, unsigned int 
                               .above = place->above,
                               .left = place->left,
                               .across = ((work->across * AV1_LITTLE) - place->x) >> half,
-                              .down = ((work->down * AV1_LITTLE) - place->y) >> half};
+                              .down = ((work->down * AV1_LITTLE) - place->y) >> half,
+                              .right = av1_corner_ready(place),
+                              .foot = av1_foot_ready(place)};
     av1_predicted(&beside, mode, out);
 }
 
@@ -312,8 +320,8 @@ static unsigned int av1_far(const Av1Place *place, unsigned int plane, const uns
 // the modes and their estimates in work, the best one first
 typedef struct
 {
-    unsigned int modes[AV1_TRIED];
-    unsigned int costs[AV1_TRIED];
+    unsigned int modes[AV1_LISTED];
+    unsigned int costs[AV1_LISTED];
     unsigned int count;
 } Av1List;
 
@@ -338,14 +346,15 @@ static void av1_listed(Av1List *list, unsigned int mode, unsigned int cost, unsi
     }
 }
 
-// the price of the luma mode `mode` of `place`
-static unsigned int av1_mode_price(const Av1Place *place, unsigned int mode)
+// the price of the luma mode `turned` of `place`, which has its turn
+static unsigned int av1_mode_price(const Av1Place *place, unsigned int turned)
 {
     static const unsigned char s_kinds[AV1_MODES] = {0u, 1u, 2u, 3u, 4u, 4u, 4u, 4u, 3u, 0u, 1u, 2u, 0u};
+    const unsigned int mode = AV1_MODE(turned);
     const Av1Work *const work = place->work;
     const Av1ModeChances *const modes = &place->worker->chances->modes;
     const unsigned int turn =
-        ((mode >= AV1_UP) && (mode < AV1_SMOOTH)) ? av1_price(modes->angles[mode - AV1_UP], 3u) : 0u;
+        AV1_HAS_DIRECTION(mode) ? av1_price(modes->angles[mode - AV1_UP], av1_turn_symbol(turned)) : 0u;
     if (work->inter != 0u)
     {
         const unsigned int row = av1_lesser(place->wide, place->high) - 2u;
@@ -357,13 +366,54 @@ static unsigned int av1_mode_price(const Av1Place *place, unsigned int mode)
 }
 
 // the kind of transform that goes with a mode, as the format gives it for the chroma
-static unsigned int av1_mode_kind(unsigned int mode)
+static unsigned int av1_mode_kind(unsigned int turned)
 {
     static const unsigned char s_modes[AV1_MODES + 1u] = {
         AV1_COSINES,    AV1_SINES_DOWN,   AV1_SINES_ACROSS, AV1_COSINES,    AV1_SINES,
         AV1_SINES_DOWN, AV1_SINES_ACROSS, AV1_SINES_ACROSS, AV1_SINES_DOWN, AV1_SINES,
         AV1_SINES_DOWN, AV1_SINES_ACROSS, AV1_SINES,        AV1_COSINES};
-    return s_modes[mode];
+    return s_modes[AV1_MODE(turned)];
+}
+
+// no mode with a turn
+#define AV1_NO_MODE 0xffu
+
+// the estimate of the luma mode `mode` with its turn: the differences that it leaves, and its price
+static unsigned int av1_mode_cost(const Av1Place *place, unsigned int mode)
+{
+    unsigned char guess[AV1_SIDE_MOST * AV1_SIDE_MOST];
+    av1_guessed(place, 0u, mode, guess);
+    return av1_far(place, 0u, guess) + ((av1_mode_price(place, mode) * place->work->near_factor) / 4096u);
+}
+
+// The luma mode `mode` with its estimate put into the list, whose best `most` ones stay. The answer is the estimate
+static unsigned int av1_mode_listed(const Av1Place *place, Av1List *list, unsigned int mode, unsigned int most)
+{
+    const unsigned int cost = av1_mode_cost(place, mode);
+    av1_listed(list, mode, cost, most);
+    return cost;
+}
+
+// The slanted modes put into the list, and then the turns round the best mode with a direction
+static void av1_slants_listed(const Av1Place *place, Av1List *list, unsigned int most)
+{
+    unsigned int best = AV1_UP;
+    unsigned int least = 0xffffffffu;
+    for (unsigned int mode = AV1_UP; mode < (AV1_UP + 2u + AV1_SLANTS); mode += 1u)
+    {
+        // the list has the two modes with no slant
+        const unsigned int cost =
+            (mode < (AV1_UP + 2u)) ? av1_mode_cost(place, mode) : av1_mode_listed(place, list, mode, most);
+        best = (cost < least) ? mode : best;
+        least = (cost < least) ? cost : least;
+    }
+    for (int turn = -3; (place->work->effort >= AV1_TURNS_EFFORT) && (turn <= 3); turn += 1)
+    {
+        if (turn != 0)
+        {
+            (void)av1_mode_listed(place, list, AV1_TURNED(best, turn), most);
+        }
+    }
 }
 
 // The luma of `place` from this frame. The best mode goes into `block`, and its pixels into the frame. The answer is
@@ -378,12 +428,15 @@ static unsigned long long av1_luma_made(const Av1Place *place, Av1Block *block, 
     const unsigned int most_tried = (work->effort > 4u) ? 4u : ((work->effort > 1u) ? 2u : 1u);
     for (unsigned int at = 0u; at < AV1_TRIED; at += 1u)
     {
-        av1_guessed(place, 0u, s_modes[at], guess);
-        const unsigned int price = (av1_mode_price(place, s_modes[at]) * work->near_factor) / 4096u;
-        av1_listed(&list, s_modes[at], av1_far(place, 0u, guess) + price, most_tried);
+        (void)av1_mode_listed(place, &list, s_modes[at], most_tried);
+    }
+    if (work->effort >= AV1_SLANTS_EFFORT)
+    {
+        av1_slants_listed(place, &list, most_tried);
     }
     Av1Coded best = {.cost = most};
-    unsigned int chosen = AV1_MODES;
+    // no mode has all bits
+    unsigned int chosen = AV1_NO_MODE;
     for (unsigned int at = 0u; at < list.count; at += 1u)
     {
         const unsigned int mode = list.modes[at];
@@ -395,15 +448,16 @@ static unsigned long long av1_luma_made(const Av1Place *place, Av1Block *block, 
             kinds |= AV1_KIND(av1_mode_kind(mode)) | AV1_KIND(AV1_NONE) | ((work->effort > 3u) ? each : 0u);
         }
         av1_guessed(place, 0u, mode, guess);
-        av1_plane_tried(place, 0u, guess, kinds, mode, av1_mode_price(place, mode), &best);
+        av1_plane_tried(place, 0u, guess, kinds, AV1_MODE(mode), av1_mode_price(place, mode), &best);
         chosen = (best.cost < before) ? mode : chosen;
     }
-    if (chosen == AV1_MODES)
+    if (chosen == AV1_NO_MODE)
     {
         return AV1_COST_MOST;
     }
-    // a mode is below 13, and a kind below 10
-    block->unit.mode = (unsigned char)chosen;
+    // a mode is below 13, its turn has 3 bits over it, and a kind is below 10
+    block->unit.mode = (unsigned char)AV1_MODE(chosen);
+    block->turned = (unsigned char)chosen;
     block->kind = (unsigned char)best.kind;
     av1_guessed(place, 0u, chosen, guess);
     av1_plane_settled(place, 0u, guess, &best, block);
@@ -454,16 +508,19 @@ static int av1_alpha_found(const Av1Place *place, unsigned int plane, const unsi
 }
 
 // the price of the chroma mode `mode` of `block`
-static unsigned int av1_chroma_price(const Av1Place *place, const Av1Block *block, unsigned int mode,
+static unsigned int av1_chroma_price(const Av1Place *place, const Av1Block *block, unsigned int turned,
                                      const signed char *alphas)
 {
     const Av1ModeChances *const modes = &place->worker->chances->modes;
     const unsigned int luma = block->unit.mode;
+    const unsigned int mode = AV1_MODE(turned);
+    const unsigned int turn =
+        AV1_HAS_DIRECTION(mode) ? av1_price(modes->angles[mode - AV1_UP], av1_turn_symbol(turned)) : 0u;
     if (av1_greater(place->wide, place->high) == AV1_BLOCK_MOST)
     {
-        return av1_price(modes->chroma_wide[luma], mode);
+        return turn + av1_price(modes->chroma_wide[luma], mode);
     }
-    unsigned int price = av1_price(modes->chroma[luma], mode);
+    unsigned int price = turn + av1_price(modes->chroma[luma], mode);
     // that mode has a part that is not 0
     if ((mode == AV1_FROM_LUMA) && ((alphas[0] | alphas[1]) != 0))
     {
@@ -503,7 +560,7 @@ static unsigned long long av1_chroma_made(const Av1Place *place, Av1Block *block
 {
     Av1Work *const work = place->work;
     const unsigned int size = av1_greater(place->wide, place->high);
-    const unsigned char modes[AV1_TRIED_CHROMA] = {AV1_DC, block->unit.mode, AV1_UP, AV1_ACROSS, AV1_SMOOTH, AV1_PAETH};
+    const unsigned char modes[AV1_TRIED_CHROMA] = {AV1_DC, block->turned, AV1_UP, AV1_ACROSS, AV1_SMOOTH, AV1_PAETH};
     unsigned char guess[AV1_SIDE_MOST * AV1_SIDE_MOST];
     signed char alphas[2] = {0, 0};
     Av1List list = {.count = 0u};
@@ -518,7 +575,7 @@ static unsigned long long av1_chroma_made(const Av1Place *place, Av1Block *block
     for (unsigned int at = first; at <= AV1_TRIED_CHROMA; at += 1u)
     {
         const unsigned int mode = (at == 0u) ? AV1_FROM_LUMA : modes[at - 1u];
-        if ((at > 1u) && ((mode == AV1_DC) || ((at > 2u) && (mode == block->unit.mode))))
+        if ((at > 1u) && ((mode == AV1_DC) || ((at > 2u) && (mode == block->turned))))
         {
             // the list has the mode
             continue;
@@ -549,8 +606,9 @@ static unsigned long long av1_chroma_made(const Av1Place *place, Av1Block *block
         best = (cost < best) ? cost : best;
     }
     chosen = (list.count == 1u) ? list.modes[0] : chosen;
-    // a mode is below 14
-    block->chroma = (unsigned char)chosen;
+    // a mode is below 14, and its turn has 3 bits over it
+    block->chroma = (unsigned char)AV1_MODE(chosen);
+    block->chroma_turned = (unsigned char)chosen;
     block->alphas[0] = alphas[0];
     block->alphas[1] = alphas[1];
     const unsigned int kind = (size > 5u) ? AV1_COSINES : av1_mode_kind(chosen);

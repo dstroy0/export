@@ -151,8 +151,7 @@ static unsigned int av1_order_of(unsigned int x, unsigned int y)
     return order;
 }
 
-// 1 where a reader has the block above and to the right of `place`
-static int av1_corner_ready(const Av1Place *place)
+int av1_corner_ready(const Av1Place *place)
 {
     const unsigned int x = place->x + (1u << place->wide);
     if (!place->above || (x >= place->worker->tile.right))
@@ -168,6 +167,22 @@ static int av1_corner_ready(const Av1Place *place)
         return 0;
     }
     return av1_order_of(x % AV1_SIDE_MOST, (place->y % AV1_SIDE_MOST) - 1u) <
+           av1_order_of(place->x % AV1_SIDE_MOST, place->y % AV1_SIDE_MOST);
+}
+
+int av1_foot_ready(const Av1Place *place)
+{
+    const unsigned int y = place->y + (1u << place->high);
+    // a superblock has none of the blocks below it
+    if (!place->left || (y >= place->worker->tile.bottom) || ((y % AV1_SIDE_MOST) == 0u))
+    {
+        return 0;
+    }
+    if ((place->x % AV1_SIDE_MOST) == 0u)
+    {
+        return 1;
+    }
+    return av1_order_of((place->x % AV1_SIDE_MOST) - 1u, y % AV1_SIDE_MOST) <
            av1_order_of(place->x % AV1_SIDE_MOST, place->y % AV1_SIDE_MOST);
 }
 

@@ -65,6 +65,115 @@ static unsigned char av1_mean(const Av1Round *round, const Av1Beside *beside)
     return (count != 0u) ? (unsigned char)(sum / count) : 128u;
 }
 
+// the pixels above the block, or to its left, from the corner on. A slanted prediction can go as far past the block as
+// the other side of it is long
+#define AV1_LINE_MOST_PIXELS ((2u * AV1_SIDE_MOST) + 2u)
+
+// The line `line` of `side` + `other` pixels after its corner. `near` has the pixels beside the block, and `value`
+// stands for them where the tile has none. `ready` counts those that a reader has, `step` bytes apart from `from` on
+static void av1_line_found(unsigned char *line, const Av1Round *round, const unsigned char *near, unsigned int side,
+                           unsigned int other, const unsigned char *from, long long step, unsigned int ready)
+{
+    line[0] = round->corner;
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &line[1], .src = near, .bytes = side);
+    unsigned int at = side;
+    for (; (at < (side + other)) && (at < ready); at += 1u)
+    {
+        line[1u + at] = from[(long long)at * step];
+    }
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &line[1u + at], .val = line[at], .bytes = (side + other + 1u) - at);
+}
+
+// the pixel between the two at `line`, `part` parts of 32 after the first one
+EMBED_INLINE unsigned char av1_between(const unsigned char *line, int part)
+{
+    // the weights have the sum 32, and the shift leaves a byte
+    return (unsigned char)(((line[0] * (32 - part)) + (line[1] * part) + 16) >> 5);
+}
+
+// `count` pixels between those of `line`, each `part` parts of 32 after its own
+EMBED_INLINE void av1_run_between(const unsigned char *line, int part, unsigned int count, unsigned char *out)
+{
+    // the two weights are 0 to 32
+    const unsigned short after = (unsigned short)part;
+    const unsigned short before = (unsigned short)(32 - part);
+    for (unsigned int at = 0u; at < count; at += 1u)
+    {
+        // the weights have the sum 32, and the shift leaves a byte
+        out[at] = (unsigned char)((unsigned short)((line[at] * before) + (line[at + 1u] * after) + 16u) >> 5u);
+    }
+}
+
+// The prediction along the direction `angle` in degrees, which is not 90 and not 180 (section 7.11.2.4). The edge of
+// the block has no filter
+static void av1_slanted(const Av1Beside *beside, const Av1Round *round, int angle, unsigned char *out)
+{
+    // the slope of each angle by its degrees, in parts of 64. No mode has an angle with a 0
+    static const unsigned short s_slopes[90] = {
+        0u,  0u,  0u,   1023u, 0u,  0u,   547u, 0u,  0u,   372u, 0u,  0u,   0u,  0u,  273u, 0u,  0u,  215u,
+        0u,  0u,  178u, 0u,    0u,  151u, 0u,   0u,  132u, 0u,   0u,  116u, 0u,  0u,  102u, 0u,  0u,  0u,
+        90u, 0u,  0u,   80u,   0u,  0u,   71u,  0u,  0u,   64u,  0u,  0u,   57u, 0u,  0u,   51u, 0u,  0u,
+        45u, 0u,  0u,   0u,    40u, 0u,   0u,   35u, 0u,   0u,   31u, 0u,   0u,  27u, 0u,   0u,  23u, 0u,
+        0u,  19u, 0u,   0u,    15u, 0u,   0u,   0u,  0u,   11u,  0u,  0u,   7u,  0u,  0u,   3u,  0u,  0u};
+    const unsigned int width = 1u << beside->wide;
+    const unsigned int height = 1u << beside->high;
+    unsigned char above[AV1_LINE_MOST_PIXELS];
+    unsigned char left[AV1_LINE_MOST_PIXELS];
+    const unsigned int across = beside->above ? av1_lesser(beside->across, beside->right ? (2u * width) : width) : 0u;
+    const unsigned int down = beside->left ? av1_lesser(beside->down, beside->foot ? (2u * height) : height) : 0u;
+    av1_line_found(above, round, round->above, width, height, beside->to - beside->stride, 1LL, across);
+    av1_line_found(left, round, round->left, height, width, beside->to - 1, beside->stride, down);
+    // an angle is 36 to 212
+    const int rise = (angle < 180) ? s_slopes[(angle < 90) ? angle : (180 - angle)] : 0;
+    const int fall = (angle > 90) ? s_slopes[(angle < 180) ? (angle - 90) : (270 - angle)] : 0;
+    // the place along a line moves by one pixel for each pixel of a row, and thus a row has one part
+    if (angle > 180)
+    {
+        // each column goes down along the pixels to the left
+        unsigned char columns[AV1_SIDE_MOST][AV1_SIDE_MOST];
+        for (unsigned int x = 0u; x < width; x += 1u)
+        {
+            const int place = ((int)x + 1) * fall;
+            av1_run_between(&left[1 + (place >> 6)], (place >> 1) & 31, height, columns[x]);
+        }
+        for (unsigned int at = 0u; at < (width * height); at += 1u)
+        {
+            out[((at / width) * AV1_SIDE_MOST) + (at % width)] = columns[at % width][at / width];
+        }
+        return;
+    }
+    for (unsigned int y = 0u; y < height; y += 1u)
+    {
+        unsigned char *const line = &out[y * AV1_SIDE_MOST];
+        const int place = ((int)y + 1) * rise;
+        if (angle < 90)
+        {
+            // the last pixel stands for those past the end of the line
+            const unsigned int last = width + height - 1u;
+            // the place is not below 0
+            const unsigned int from = av1_lesser((unsigned int)place >> 6u, last);
+            const unsigned int count = av1_lesser(last - from, width);
+            av1_run_between(&above[1u + from], (place >> 1) & 31, count, line);
+            EMBED_CALL(memor.set, MemoriaCfg, .dst = &line[count], .val = above[1u + last], .bytes = width - count);
+            continue;
+        }
+        // the first pixels of the row come from the left, up to the one whose place is at the corner
+        const int from = -place >> 6;
+        // the count is not below 0, as the place is above 0
+        const unsigned int lefts = av1_lesser((unsigned int)(-1 - from), width);
+        for (unsigned int x = 0u; x < lefts; x += 1u)
+        {
+            const int lower = ((int)y * 64) - (((int)x + 1) * fall);
+            line[x] = av1_between(&left[1 + (lower >> 6)], (lower >> 1) & 31);
+        }
+        if (lefts < width)
+        {
+            // the first place here is not before the corner
+            av1_run_between(&above[1 + from + (int)lefts], (-place >> 1) & 31, width - lefts, &line[lefts]);
+        }
+    }
+}
+
 EMBED_INLINE int av1_apart(int one, int other)
 {
     return (one > other) ? (one - other) : (other - one);
@@ -82,14 +191,23 @@ EMBED_INLINE unsigned char av1_nearest(int above, int left, int corner)
     return (unsigned char)(side ? left : ((to_above <= to_corner) ? above : corner));
 }
 
-void av1_predicted(const Av1Beside *beside, unsigned int mode, unsigned char *out)
+void av1_predicted(const Av1Beside *beside, unsigned int turned, unsigned char *out)
 {
+    // the degrees of each mode with a direction
+    static const unsigned char s_angles[AV1_SMOOTH] = {0u, 90u, 180u, 45u, 135u, 113u, 157u, 203u, 67u};
+    const unsigned int mode = AV1_MODE(turned);
     // where the weights of each side start
     static const unsigned char s_starts[AV1_SIZES] = {0u, 4u, 12u, 28u, 60u};
     const unsigned int width = 1u << beside->wide;
     const unsigned int height = 1u << beside->high;
     Av1Round round;
     av1_round_found(beside, &round);
+    const int angle = AV1_HAS_DIRECTION(mode) ? (s_angles[mode] + (3 * av1_turn(turned))) : 0;
+    if ((angle != 0) && (angle != 90) && (angle != 180))
+    {
+        av1_slanted(beside, &round, angle, out);
+        return;
+    }
     const unsigned char *const weights = &av1_smooth[s_starts[beside->wide - AV1_LEAST]];
     const unsigned char *const weights_down = &av1_smooth[s_starts[beside->high - AV1_LEAST]];
     const unsigned int foot = round.foot;
