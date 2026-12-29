@@ -147,6 +147,26 @@ void test_a_text_is_counted_to_the_owner_at_its_place(void)
     TEST_ASSERT_GREATER_OR_EQUAL_UINT64(before + (32ULL << 10u), in_use);
 }
 
+void test_a_text_begun_in_a_cell_that_was_in_use_is_empty(void)
+{
+    // the first room of a text is 4 KiB, and the temporary tier gives the same bytes again
+    enum
+    {
+        FIRST = 4096
+    };
+    const unsigned int place = platform_owner_place(g_checks_owner);
+    unsigned char *const used = (unsigned char *)g_platform_guard->temporary_buf_alloc(FIRST, g_checks_owner);
+    TEST_ASSERT_NOT_NULL(used);
+    memor.set(&(MemoriaCfg){.dst = used, .val = 'x', .bytes = FIRST});
+    g_platform_guard->buf_release(used, g_checks_owner);
+    PlatformText text = {0};
+    platform_text_begun(&text, 1ULL << 20u, place, PLATFORM_TIER_TEMPORARY);
+    TEST_ASSERT_EQUAL_PTR(used, text.cell);
+    TEST_ASSERT_EQUAL_UINT8(0u, text.cell[0]);
+    TEST_ASSERT_EQUAL_UINT64(0ULL, platform_text_size(&text));
+    platform_text_ended(&text);
+}
+
 void test_the_last_owner_of_the_table_takes_a_movable_cell(void)
 {
     const CellOwner *const last = &mmgr_owner_table[mmgr_owner_table_count - 1u];

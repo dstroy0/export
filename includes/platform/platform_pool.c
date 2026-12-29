@@ -886,6 +886,8 @@ void platform_text_begun(PlatformText *text, unsigned long long max, unsigned in
     text->cell = (tier != PLATFORM_TIER_MOVABLE) ? (char *)platform_cell_taken(first, place, tier) : EMBED_NULL;
     text->capacity = (text->cell != EMBED_NULL) ? first : 0ULL;
     platform_text_lined(text);
+    // the cell can have the bytes of another text. With the terminator here, a text with no write reads as empty
+    (void)mmgr_line_finish(&text->line);
 }
 
 unsigned long long platform_text_size(const PlatformText *text)
