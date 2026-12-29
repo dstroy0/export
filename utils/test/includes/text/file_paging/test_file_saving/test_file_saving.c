@@ -308,54 +308,63 @@ void test_two_texts_of_one_file_write_no_file_of_each_other(void)
     text_let_go(1u);
 }
 
-// What the worker found of the changes of a save. That is how many saves it saw, and whether one was wrong. Then the
-// bytes that the changes of the last one have in the new file
+// What the worker found of the ranges of a save. That is how many saves it saw, and whether one was wrong. Then the
+// ranges of the save that goes on, and the bytes of the last one that no range has
+#define RANGES_MAX 1024u
 static embed_atomic_u32 s_checked;
 static embed_atomic_u32 s_wrong;
-static unsigned long long s_changed_bytes;
+static FilePageSpan s_ranges[RANGES_MAX];
+static unsigned int s_range_count;
+static unsigned long long s_fresh_bytes;
 
-// whether `size` bytes of the two files are the same, from `before` of the one and from `after` of the other
-static int bytes_same(const char *one, unsigned long long before, const char *other, unsigned long long after,
-                      unsigned long long size)
+static void range_noted(const FilePageTakenCfg *args)
 {
-    return (size == 0ULL) ||
-           (memor.cmp(&(MemoriaCfg){.src = one + before, .other = other + after, .bytes = (embed_word)size}) == 0);
+    if (s_range_count < RANGES_MAX)
+    {
+        s_ranges[s_range_count] = args->span;
+    }
+    s_range_count += 1u;
 }
 
-// The bytes between the changes are the same in the two files, and the changes go up and reach both ends. The check
-// runs on the worker, and a case reads the result after the save
+// The ranges go up in both files, and each has the same bytes in the two. The text of a file that an edit in the time
+// of a save left reads the file before, which has a name beside. The check runs on the worker, and a case reads the
+// result after the save
 static void written_checked(const FileSavingWrittenCfg *args)
 {
+    static char s_beside[PATH_MAX_LEN];
+    const int beside = EMBED_CALL(file_saving_adjacent, FileSavingPathCfg, .path = s_path, .ending = s_ending[0][1],
+                                  .adjacent = s_beside, .capacity = EMBED_SIZEOF(s_beside));
+    unsigned long long replaced = 0ULL;
     unsigned long long sizes[2] = {0ULL, 0ULL};
     unsigned long long got[2] = {0ULL, 0ULL};
-    int right = args->changed && platform_file_size(args->file, &sizes[0]) &&
-                platform_file_size(args->adjacent, &sizes[1]) && (sizes[0] == args->before_size) &&
-                (sizes[1] == args->after_size);
+    int right = beside && args->spanned && (s_range_count <= RANGES_MAX);
+    const char *const source = args->saved ? s_beside : args->file;
+    right = right && platform_file_size(args->file, &replaced) && (replaced == args->before_size) &&
+            platform_file_size(source, &sizes[0]) && platform_file_size(args->adjacent, &sizes[1]) &&
+            (sizes[1] == args->after_size);
     char *const one = g_platform_guard->temporary_buf_alloc(sizes[0] + 1ULL, g_checks_owner);
     char *const other = g_platform_guard->temporary_buf_alloc(sizes[1] + 1ULL, g_checks_owner);
     right = right && (one != EMBED_NULL) && (other != EMBED_NULL) &&
-            platform_file_read_at(args->file, 0ULL, one, sizes[0], &got[0]) &&
+            platform_file_read_at(source, 0ULL, one, sizes[0], &got[0]) &&
             platform_file_read_at(args->adjacent, 0ULL, other, sizes[1], &got[1]) && (got[0] == sizes[0]) &&
             (got[1] == sizes[1]);
-    unsigned long long before = 0ULL;
-    unsigned long long after = 0ULL;
-    s_changed_bytes = 0ULL;
-    for (unsigned long long at = 0ULL; right && (at < args->changes); at += 1ULL)
+    unsigned long long from = 0ULL;
+    unsigned long long to = 0ULL;
+    s_fresh_bytes = sizes[1];
+    for (unsigned int at = 0u; right && (at < s_range_count); at += 1u)
     {
-        const FilePageChange change = args->change[at];
-        right = (change.before >= before) && (change.after >= after) &&
-                ((change.before - before) == (change.after - after)) &&
-                ((change.before + change.before_size) <= sizes[0]) &&
-                ((change.after + change.after_size) <= sizes[1]) &&
-                bytes_same(one, before, other, after, change.before - before);
-        before = change.before + change.before_size;
-        after = change.after + change.after_size;
-        s_changed_bytes += change.after_size;
+        const FilePageSpan range = s_ranges[at];
+        right = (range.size != 0ULL) && (range.from >= from) && (range.to >= to) &&
+                ((range.from + range.size) <= sizes[0]) && ((range.to + range.size) <= sizes[1]) &&
+                (memor.cmp(&(MemoriaCfg){
+                     .src = one + range.from, .other = other + range.to, .bytes = (embed_word)range.size}) == 0);
+        from = range.from + range.size;
+        to = range.to + range.size;
+        s_fresh_bytes -= range.size;
     }
-    right = right && ((sizes[0] - before) == (sizes[1] - after)) &&
-            bytes_same(one, before, other, after, sizes[0] - before);
     g_platform_guard->buf_release(other, g_checks_owner);
     g_platform_guard->buf_release(one, g_checks_owner);
+    s_range_count = 0u;
     if (!right)
     {
         EMBED_ATOMIC_STORE(&s_wrong, 1u);
@@ -365,7 +374,7 @@ static void written_checked(const FileSavingWrittenCfg *args)
 
 // 200 lines with the end `ending`, and random edits of them saved 60 times. Each third save has an edit in its time,
 // and the text then goes on from the file before
-static void changes_followed(const char *ending)
+static void ranges_followed(const char *ending)
 {
     static char s_text[8192];
     unsigned int state = 2463534242u;
@@ -381,6 +390,7 @@ static void changes_followed(const char *ending)
     text_opened(0u);
     EMBED_ATOMIC_STORE(&s_checked, 0u);
     EMBED_ATOMIC_STORE(&s_wrong, 0u);
+    s_range_count = 0u;
     for (unsigned int save = 0u; save < 60u; save += 1u)
     {
         for (unsigned int edit = 0u; edit < (save % 5u); edit += 1u)
@@ -399,7 +409,7 @@ static void changes_followed(const char *ending)
                                              .to = to, .text = put, .size = CLI_UNITY_LENGTH(put)));
         }
         TEST_ASSERT_EQUAL_INT(FILE_PAGE_DONE, EMBED_CALL(file_saving_begin, FileSavingCfg, .saving = &s_saving[0],
-                                                         .written = written_checked));
+                                                         .written = written_checked, .taken = range_noted));
         if ((save % 3u) != 0u)
         {
             line_put(0u, save, "in the time of the save\n");
@@ -410,25 +420,26 @@ static void changes_followed(const char *ending)
     }
 }
 
-void test_a_save_tells_the_changes_from_the_file_that_it_replaces(void)
+void test_a_save_gives_each_range_that_it_takes(void)
 {
-    changes_followed("\n");
+    ranges_followed("\n");
 }
 
-void test_a_save_tells_the_changes_of_a_text_with_carriage_returns(void)
+void test_a_save_gives_the_ranges_of_a_text_with_carriage_returns(void)
 {
-    changes_followed("\r\n");
+    ranges_followed("\r\n");
 }
 
-void test_the_changes_of_a_save_are_the_lines_of_its_edit_alone(void)
+void test_the_ranges_of_a_save_have_each_line_but_that_of_its_edit(void)
 {
     file_put("one\ntwo\nthree\nfour\nfive\n");
     text_opened(0u);
     line_put(0u, 2ULL, "THREE\n");
     EMBED_ATOMIC_STORE(&s_wrong, 0u);
-    TEST_ASSERT_EQUAL_INT(
-        FILE_PAGE_DONE, EMBED_CALL(file_saving_run, FileSavingCfg, .saving = &s_saving[0], .written = written_checked));
+    s_range_count = 0u;
+    TEST_ASSERT_EQUAL_INT(FILE_PAGE_DONE, EMBED_CALL(file_saving_run, FileSavingCfg, .saving = &s_saving[0],
+                                                     .written = written_checked, .taken = range_noted));
     TEST_ASSERT_EQUAL_UINT32(0u, EMBED_ATOMIC_LOAD(&s_wrong));
     // the line and the two ends about it, as a write puts the end between two pieces itself
-    TEST_ASSERT_LESS_OR_EQUAL_UINT64(8ULL, s_changed_bytes);
+    TEST_ASSERT_LESS_OR_EQUAL_UINT64(8ULL, s_fresh_bytes);
 }

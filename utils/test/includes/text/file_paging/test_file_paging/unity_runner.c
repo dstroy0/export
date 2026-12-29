@@ -46,7 +46,6 @@ extern void test_a_write_by_ranges_of_a_text_with_no_last_line_end(void);
 extern void test_a_write_by_ranges_puts_a_carriage_return_after_each_line_of_the_shadow(void);
 extern void test_a_file_with_two_kinds_of_line_ends_gets_the_first_kind(void);
 extern void test_a_small_text_is_written_by_ranges_as_by_lines(void);
-extern void test_the_changes_of_two_writes_are_the_bytes_that_they_do_not_share(void);
 
 
 /*=======Mock Management=====*/
@@ -184,8 +183,6 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
       UNITY_PRINT_EOL();
       UnityPrint("  test_a_small_text_is_written_by_ranges_as_by_lines");
       UNITY_PRINT_EOL();
-      UnityPrint("  test_the_changes_of_two_writes_are_the_bytes_that_they_do_not_share");
-      UNITY_PRINT_EOL();
       return 0;
     }
     return parse_status;
@@ -226,7 +223,6 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
   run_test(test_a_write_by_ranges_puts_a_carriage_return_after_each_line_of_the_shadow, "test_a_write_by_ranges_puts_a_carriage_return_after_each_line_of_the_shadow", 1191);
   run_test(test_a_file_with_two_kinds_of_line_ends_gets_the_first_kind, "test_a_file_with_two_kinds_of_line_ends_gets_the_first_kind", 1197);
   run_test(test_a_small_text_is_written_by_ranges_as_by_lines, "test_a_small_text_is_written_by_ranges_as_by_lines", 1206);
-  run_test(test_the_changes_of_two_writes_are_the_bytes_that_they_do_not_share, "test_the_changes_of_two_writes_are_the_bytes_that_they_do_not_share", 1263);
 
   return UNITY_END();
 }

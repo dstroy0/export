@@ -27,8 +27,6 @@ typedef struct
 // of the write and the open. Then whether the worker ended its work, and the ticket of its job.
 //
 // Then the call that the worker makes after the write, with its context and the file that the save is to replace.
-//
-// Last, the ranges that the write took from the file of the text, for the save after this one
 typedef struct
 {
     FileSaving *one;
@@ -43,10 +41,8 @@ typedef struct
     void (*told)(const FileSavingWrittenCfg *args);
     void *context;
     char file[PLATFORM_PATH_BYTES];
-    const CarcerMovableEntry *span;
-    unsigned long long spans;
+    void (*taken)(const FilePageTakenCfg *args);
     unsigned long long size;
-    int spanned;
 } SavingWork;
 
 // The copies that go on, one for each text, and the saves that go on. A text waits for no work of another text, until
@@ -217,74 +213,6 @@ FilePageAnswer file_saving_edit(const FileSavingCfg *args)
 
 // ---- the save ----
 
-// The caller told of the write of `work`, with the changes from the file that the save is to replace. The text reads
-// that file, and the file then is one range of itself. Else the last save made it, and the text has the ranges of that
-static void work_told(const SavingWork *work, const FilePageStarts *starts)
-{
-    const FileSaving *const one = work->one;
-    const unsigned long long before_size = one->saved ? one->saved_size : work->copy.size;
-    const unsigned long long befores = one->saved ? one->spans : 1ULL;
-    const int known = starts->spanned && (!one->saved || one->spanned);
-    FilePageSpan *const before =
-        known ? g_platform_guard->temporary_buf_alloc((befores + 1ULL) * EMBED_SIZEOF(*before), work->copy.owner)
-              : EMBED_NULL;
-    FilePageChange *const change =
-        known ? g_platform_guard->temporary_buf_alloc((befores + starts->spans + 1ULL) * EMBED_SIZEOF(*change),
-                                                      work->copy.owner)
-              : EMBED_NULL;
-    const int changed = (before != EMBED_NULL) && (change != EMBED_NULL);
-    unsigned long long changes = 0ULL;
-    if (changed)
-    {
-        before[0] = (FilePageSpan){0ULL, 0ULL, before_size};
-        if (one->saved && (befores != 0ULL))
-        {
-            (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){
-                .cell = one->span, .dst = before, .bytes = (embed_word)befores * EMBED_SIZEOF(*before)});
-        }
-        changes = EMBED_CALL(file_paging_changes, FilePagingChangesCfg, .before = before, .befores = befores,
-                             .before_size = before_size, .after = starts->span, .afters = starts->spans,
-                             .after_size = starts->size, .change = change);
-    }
-    work->told(&(FileSavingWrittenCfg){.file = work->file,
-                                       .adjacent = work->adjacent,
-                                       .change = change,
-                                       .changes = changes,
-                                       .before_size = before_size,
-                                       .after_size = starts->size,
-                                       .changed = changed,
-                                       .context = work->context});
-    g_platform_guard->buf_release(change, work->copy.owner);
-    g_platform_guard->buf_release(before, work->copy.owner);
-}
-
-// The ranges of the write kept in a movable cell of `work`, which outlives the pass of the worker. Where the cells
-// refuse it, the save after this one has no changes
-static void work_spans_kept(SavingWork *work, const FilePageStarts *starts)
-{
-    const embed_word bytes = (embed_word)starts->spans * EMBED_SIZEOF(*starts->span);
-    work->spans = starts->spans;
-    work->size = starts->size;
-    work->span =
-        (starts->spanned && (bytes != 0u)) ? g_platform_guard->movable_buf_alloc(bytes, work->copy.owner) : EMBED_NULL;
-    work->spanned = starts->spanned && ((bytes == 0u) || (work->span != EMBED_NULL));
-    if (work->span != EMBED_NULL)
-    {
-        (void)g_platform_guard->movable_buf_write(
-            &(CarcerMovableCfg){.cell = work->span, .src = starts->span, .bytes = bytes});
-    }
-}
-
-// the cell of ranges at `span` given back
-static void spans_released(const CarcerMovableEntry **span, const CellOwner *owner)
-{
-    if (*span != EMBED_NULL)
-    {
-        (void)g_platform_guard->movable_buf_release(*span, owner);
-        *span = EMBED_NULL;
-    }
-}
-
 // The work of a save: the copy written beside the file, and that file opened with the index of the write. It takes no
 // claim. Where the pool closed first, the process ends. The answer is then 0, and the worker ends
 static int work_ran(void *job)
@@ -298,14 +226,18 @@ static int work_ran(void *job)
     }
     FilePageStarts starts = {0};
     work->written = EMBED_CALL(file_paging_write, FilePagingOpenCfg, .paged = &work->copy, .path = work->adjacent,
-                               .starts = &starts);
+                               .starts = &starts, .taken = work->taken, .context = work->context);
+    work->size = starts.size;
     if ((work->written == FILE_PAGE_DONE) && (work->told != EMBED_NULL))
     {
-        work_told(work, &starts);
-    }
-    if (work->written == FILE_PAGE_DONE)
-    {
-        work_spans_kept(work, &starts);
+        // the text reads the file that the save is to replace, or the one before the last save
+        work->told(&(FileSavingWrittenCfg){.file = work->file,
+                                           .adjacent = work->adjacent,
+                                           .before_size = work->one->saved ? work->one->saved_size : work->copy.size,
+                                           .after_size = starts.size,
+                                           .saved = work->one->saved,
+                                           .spanned = starts.spanned,
+                                           .context = work->context});
     }
     if (work->written == FILE_PAGE_DONE)
     {
@@ -363,14 +295,9 @@ static FilePageAnswer work_placed(SavingWork *work)
     {
         saving_read_from(one->paged, before);
         one->before = 1;
-        // the text reads the file before still, and the next save finds its changes from the ranges of this one
-        spans_released(&one->span, one->paged->owner);
+        // the text reads the file before still, and the ranges of the next save are of that one too
         one->saved = 1;
-        one->span = work->span;
-        one->spans = work->spans;
         one->saved_size = work->size;
-        one->spanned = work->spanned;
-        work->span = EMBED_NULL;
         return FILE_PAGE_DONE;
     }
     // The shadow stays until the text closes, as the steps of undo read their texts from it. A close removes the shadow
@@ -380,7 +307,6 @@ static FilePageAnswer work_placed(SavingWork *work)
     EMBED_CALL(file_paging_close, FilePagingCfg, .paged = one->paged);
     one->kept = 0;
     one->saved = 0;
-    spans_released(&one->span, work->copy.owner);
     (void)file_saving_mark(one->file, &one->mark);
     if (one->before)
     {
@@ -423,7 +349,6 @@ static void work_ended(const FileSaving *text)
     {
         EMBED_CALL(file_paging_close, FilePagingCfg, .paged = &work->next);
     }
-    spans_released(&work->span, work->copy.owner);
     EMBED_CALL(file_paging_copy_free, FilePagingCopyCfg, .copy = &work->copy);
     one->state = (one->answer == FILE_PAGE_DONE) ? FILE_SAVING_DONE : FILE_SAVING_REFUSED;
     work->one = EMBED_NULL;
@@ -460,10 +385,10 @@ FilePageAnswer file_saving_begin(const FileSavingCfg *args)
     (void)saving_beside(one, one->ending_next, work->adjacent);
     memor.cpy(&(MemoriaCfg){.dst = work->file, .src = one->file, .bytes = EMBED_SIZEOF(work->file)});
     work->opened = FILE_PAGE_DONE;
-    work->span = EMBED_NULL;
     EMBED_ATOMIC_STORE(&work->ran, 0u);
     work->edits = one->paged->edits;
     work->told = args->written;
+    work->taken = args->taken;
     work->context = args->context;
     work->one = one;
     one->state = FILE_SAVING_GOES_ON;
@@ -500,7 +425,6 @@ void file_saving_close(const FileSavingCfg *args)
 {
     FileSaving *const one = args->saving;
     file_saving_ended(args);
-    spans_released(&one->span, one->paged->owner);
     EMBED_CALL(file_paging_close, FilePagingCfg, .paged = one->paged);
     if (one->before)
     {

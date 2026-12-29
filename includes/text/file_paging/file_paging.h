@@ -26,7 +26,6 @@ typedef struct FilePagingBlockCfg FilePagingBlockCfg;
 typedef struct FilePagingPutCfg FilePagingPutCfg;
 typedef struct FilePagingPutEachCfg FilePagingPutEachCfg;
 typedef struct FilePagingPieceCfg FilePagingPieceCfg;
-typedef struct FilePagingChangesCfg FilePagingChangesCfg;
 typedef struct FilePagingCopyCfg FilePagingCopyCfg;
 typedef struct FilePagingShadowCfg FilePagingShadowCfg;
 typedef struct FilePagingTableCfg FilePagingTableCfg;
@@ -102,15 +101,12 @@ typedef struct
     unsigned long long size;
 } FilePageSpan;
 
-// A change between two files. The bytes `before_size` at `before` of the one have the bytes `after_size` at `after`
-// of the other in their place
+// a range that a write took, for the call of the caller of the write, with the context of that caller
 typedef struct
 {
-    unsigned long long before;
-    unsigned long long before_size;
-    unsigned long long after;
-    unsigned long long after_size;
-} FilePageChange;
+    FilePageSpan span;
+    void *context;
+} FilePageTakenCfg;
 
 // the starts that FilePageStarts has room for at first. It doubles as it is full
 #define FILE_PAGE_STARTS_FIRST 512ULL
@@ -121,8 +117,7 @@ typedef struct
 // Then the lines and the bytes of the file. `mixed` is as in FilePageIndex, and `crlf` is 1 where the lines end in
 // "\r\n". `known` is 0 where the write made no index, and the open then reads the file for it.
 //
-// The `spans` ranges at `span` are what the write took from the file, and both of their places go up. `spanned` is 0
-// where the write went a line at a time, and it then has no ranges
+// `spanned` is 1 where the write went by ranges, and it gave each of them to `taken`
 typedef struct
 {
     unsigned long long *at;
@@ -134,8 +129,6 @@ typedef struct
     int mixed;
     int crlf;
     int known;
-    FilePageSpan *span;
-    unsigned long long spans;
     int spanned;
     const CellOwner *owner;
 } FilePageStarts;
@@ -303,14 +296,11 @@ FilePageAnswer file_paging_put_each(const FilePagingPutEachCfg *args);
 // every line of `paged` written to the file at `path`, which the call makes or replaces. The lines end in the end of
 // line of the file's first line. The index must be whole.
 //
+// The write gives each range that it takes from the file to `taken`, in the order of both files, and it keeps none.
 // The index of the new file goes into `starts` where the caller has one, and the caller frees it
 // (file_paging_write.c)
 FilePageAnswer file_paging_write(const FilePagingOpenCfg *args);
-// The changes from one write of a text to a later one, into `change`, in order. Both writes took their ranges from
-// one file. `change` has room for the ranges of the two and one more. The count of the changes
-// (file_paging_changes.c)
-unsigned long long file_paging_changes(const FilePagingChangesCfg *args);
-// the cells of `starts` given back (file_paging_write.c)
+// the cell of `starts` given back (file_paging_write.c)
 void file_paging_starts_free(FilePageStarts *starts);
 // The text of `paged_read` as it is now, into `copy`, whose index must be whole. The copy has its own pieces, and it
 // reads the file, the shadow and the index of `paged_read`. Thus a write of the copy gives this text while edits change
@@ -370,19 +360,9 @@ struct FilePagingOpenCfg
     const char *path;
     const char *shadow;
     FilePageStarts *starts;
+    void (*taken)(const FilePageTakenCfg *args);
+    void *context;
     const CellOwner *owner;
-};
-
-// the ranges of the write before, of `before_size` bytes, and those of the write after, of `after_size` bytes
-struct FilePagingChangesCfg
-{
-    const FilePageSpan *before;
-    unsigned long long befores;
-    unsigned long long before_size;
-    const FilePageSpan *after;
-    unsigned long long afters;
-    unsigned long long after_size;
-    FilePageChange *change;
 };
 
 struct FilePagingCopyCfg

@@ -45,9 +45,8 @@ typedef enum
 // `before` is 1 where the text reads the file before, beside its own. `kept` is 1 where an edit asked for a copy since
 // the last save, which a refusal of the system does not repeat. `mark` is the mark of the file as the text read it.
 //
-// `saved` is 1 where a save made the file on the disk, and the text goes on from the one before it. `span` then has
-// the `spans` ranges that the save took from that one, and `saved_size` is the bytes of the file that it made.
-// `spanned` is 0 where the save has no ranges. A copy of the file before the first edit has the bytes of the file, and
+// `saved` is 1 where a save made the file on the disk, and the text goes on from the one before it. `saved_size` is
+// the bytes of the file that the save made. A copy of the file before the first edit has the bytes of the file, and
 // `saved` stays 0 for it.
 //
 // The rest tells the last save: how it stands, its step, its answer, and the error of the system where a move failed
@@ -62,10 +61,7 @@ typedef struct
     int kept;
     unsigned long long mark;
     int saved;
-    const CarcerMovableEntry *span;
-    unsigned long long spans;
     unsigned long long saved_size;
-    int spanned;
     FileSavingState state;
     FileSavingStep step;
     FilePageAnswer answer;
@@ -89,7 +85,8 @@ int file_saving_opened(const FileSavingOpenCfg *args);
 FilePageAnswer file_saving_edit(const FileSavingCfg *args);
 
 // The begin of a save of the text as it now reads, after the end of a save that goes on. `written` runs on the
-// worker, with the file as it is and the new file beside it, before the one takes the place of the other. The answer
+// worker, with the file as it is and the new file beside it, before the one takes the place of the other. `taken` runs
+// there before it, once for each range that the save takes from the file of the text. The answer
 // is FILE_PAGE_DONE, or the refusal with nothing begun (file_saving.c)
 FilePageAnswer file_saving_begin(const FileSavingCfg *args);
 // How the save of the text stands, with no wait. The call ends a save whose work is over. It gives an end or a refusal
@@ -118,6 +115,7 @@ struct FileSavingCfg
 {
     FileSaving *saving;
     void (*written)(const FileSavingWrittenCfg *args);
+    void (*taken)(const FilePageTakenCfg *args);
     void *context;
 };
 
@@ -129,18 +127,17 @@ struct FileSavingPathCfg
     unsigned long long capacity;
 };
 
-// A file that a save is to replace, and the new file written beside it. The `changes` changes at `change` make the
-// new file from the one before, in order. They are there for the time of the call. `changed` is 0 where the save does
-// not know them, as for a file with two kinds of line ends
+// A file that a save is to replace, and the new file written beside it, with the bytes of each. `spanned` is 1 where
+// `taken` got each range of the save. They are ranges of the file to replace where `saved` is 0. Else they are of the
+// file that the text read as the save before this one began, as the ranges of that save were
 struct FileSavingWrittenCfg
 {
     const char *file;
     const char *adjacent;
-    const FilePageChange *change;
-    unsigned long long changes;
     unsigned long long before_size;
     unsigned long long after_size;
-    int changed;
+    int saved;
+    int spanned;
     void *context;
 };
 
