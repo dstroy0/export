@@ -376,14 +376,14 @@ void query_nvcc_host(const QueryNvccCtx *args)
     }
 }
 
-// the engine's objects, listed one a line in cell_tracking_engine.objects
+// the engine's objects, listed one a line in orior_engine.objects
 unsigned int query_engine_objects(const QueryNvccCtx *args)
 {
     unsigned int objects = 0u;
     char list_entries[QUERY_PATH_MAX_LEN];
     VerbaLinea listing_line = {list_entries, EMBED_SIZEOF(list_entries), 0ULL};
     mmgr_line_put(&listing_line, args->engine);
-    mmgr_line_put(&listing_line, "/cell_tracking_engine.objects");
+    mmgr_line_put(&listing_line, "/orior_engine.objects");
     mmgr_line_finish(&listing_line);
     unsigned long long listed_size = 0ULL;
     const unsigned char *const list = platform_file_mapped(list_entries, &listed_size);

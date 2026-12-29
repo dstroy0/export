@@ -324,7 +324,7 @@ void query_engine_link(const QueryNvccCtx *args)
     mmgr_line_put(&library_line, "-L");
     mmgr_line_put(&library_line, args->engine);
     mmgr_line_finish(&library_line);
-    static const char *const s_after[5] = {"-lcell_tracking_engine", "-Xlinker", "-rpath", "-Xlinker", EMBED_NULL};
+    static const char *const s_after[5] = {"-lorior_engine", "-Xlinker", "-rpath", "-Xlinker", EMBED_NULL};
     EMBED_CALL(query_loops_words_words_text.words_text, QueryLoopsWordsWordsTextCfg, .words_words_pointer = args->words,
                .text = library);
     for (unsigned int at = 0u; s_after[at] != EMBED_NULL; at += 1u)
