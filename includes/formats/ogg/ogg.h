@@ -38,6 +38,9 @@ unsigned int ogg_counted(const OggCfg *args);
 // The samples of the `length` bytes at `text` into `samples`, the channels of each sample side by side. It has room for
 // `count` samples of each channel, the count that ogg_counted gives. `cell` has the `cell_bytes` that ogg_counted
 // gives. A sample that the file does not give is silence
+//
+// Where `reals` is there, the samples go into it with no change, and `samples` has no use. The largest sample of 16
+// bits is 1 there
 unsigned int ogg_read(const OggCfg *args);
 
 struct OggCfg
@@ -46,6 +49,7 @@ struct OggCfg
     unsigned int length;
     OggSound *sound_out;
     embed_i16 *samples;
+    float *reals;
     unsigned int count;
     void *cell;
     unsigned int cell_bytes;

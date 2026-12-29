@@ -278,8 +278,10 @@ unsigned int ogg_read(const OggCfg *args)
     }
     vorbis_work_begun(setup, work);
     const unsigned long long before = ogg_span(args, state, walk).before;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = args->samples, .val = 0,
-               .bytes = (embed_word)args->count * setup->channels * EMBED_SIZEOF(embed_i16));
+    // Explicit casts of the two outputs to bytes
+    void *const out = (args->reals != EMBED_NULL) ? (void *)args->reals : (void *)args->samples;
+    const embed_word wide = (args->reals != EMBED_NULL) ? EMBED_SIZEOF(float) : EMBED_SIZEOF(embed_i16);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = out, .val = 0, .bytes = (embed_word)args->count * setup->channels * wide);
     unsigned long long at = 0ULL;
     OggPacket packet;
     while (((at < before) || ((at - before) < args->count)) && ogg_packet_next(args, &walk, state, &packet))
@@ -298,8 +300,15 @@ unsigned int ogg_read(const OggCfg *args)
                 const unsigned long long own = at + sample;
                 if ((own >= before) && ((own - before) < args->count))
                 {
-                    args->samples[((own - before) * setup->channels) + channel] =
-                        ogg_sample(work->lines[channel][sample]);
+                    const unsigned long long place = ((own - before) * setup->channels) + channel;
+                    if (args->reals != EMBED_NULL)
+                    {
+                        args->reals[place] = work->lines[channel][sample];
+                    }
+                    else
+                    {
+                        args->samples[place] = ogg_sample(work->lines[channel][sample]);
+                    }
                 }
             }
         }

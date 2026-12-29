@@ -31,6 +31,9 @@ unsigned int mp3_counted(const Mp3Cfg *args);
 // The samples of the `length` bytes at `text` into `samples`, the channels of each sample side by side. It has room for
 // `count` samples of each channel, the count that mp3_counted gives. `cell` has MP3_CELL_BYTES. A frame that does not
 // read gives silence
+//
+// Where `reals` is there, the samples go into it with no change, and `samples` has no use. The largest sample of 16
+// bits is 1 there
 unsigned int mp3_read(const Mp3Cfg *args);
 
 struct Mp3Cfg
@@ -39,6 +42,7 @@ struct Mp3Cfg
     unsigned int length;
     Mp3Sound *sound_out;
     embed_i16 *samples;
+    float *reals;
     unsigned int count;
     void *cell;
 };

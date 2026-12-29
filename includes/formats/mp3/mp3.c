@@ -865,7 +865,15 @@ static void mp3_granule_sounded(Mp3State *state, Mp3Out *out)
                 const unsigned long long own = out->at + sample;
                 if ((own >= out->before) && ((own - out->before) < out->args->count))
                 {
-                    out->args->samples[((own - out->before) * out->channels) + channel] = mp3_sample(sound[sample]);
+                    const unsigned long long place = ((own - out->before) * out->channels) + channel;
+                    if (out->args->reals != EMBED_NULL)
+                    {
+                        out->args->reals[place] = sound[sample];
+                    }
+                    else
+                    {
+                        out->args->samples[place] = mp3_sample(sound[sample]);
+                    }
                 }
             }
         }
