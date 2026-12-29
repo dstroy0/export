@@ -1286,6 +1286,72 @@ void test_a_file_with_other_bytes_before_its_growth_is_not_taken_as_grown(void)
     TEST_ASSERT_EQUAL_UINT64(4ULL, total_whole());
 }
 
+// the index that a reader made of the file, and the one of its open, are the same, and an open takes it
+static void starts_are_the_index(const FilePageStarts *made, const char *text)
+{
+    FilePageStarts have = {0};
+    TEST_ASSERT_TRUE(file_paging_starts_of(&s_paged, &have));
+    TEST_ASSERT_EQUAL_UINT64(have.count, made->count);
+    TEST_ASSERT_EQUAL_UINT64(have.lines, made->lines);
+    TEST_ASSERT_EQUAL_UINT64(have.size, made->size);
+    TEST_ASSERT_EQUAL_INT(have.crlf, made->crlf);
+    TEST_ASSERT_EQUAL_INT(have.mixed, made->mixed);
+    const embed_word bytes = (embed_word)have.count * EMBED_SIZEOF(*have.at);
+    TEST_ASSERT_EQUAL_INT(0, memor.cmp(&(MemoriaCfg){.src = have.at, .other = made->at, .bytes = bytes}));
+    TEST_ASSERT_EQUAL_INT(0, memor.cmp(&(MemoriaCfg){.src = have.line, .other = made->line, .bytes = bytes}));
+    file_paging_starts_free(&have);
+    char path[PLATFORM_PATH_BYTES];
+    memor.cpy(&(MemoriaCfg){.dst = path, .src = s_paged.path, .bytes = EMBED_SIZEOF(path)});
+    EMBED_CALL(file_paging_close, FilePagingCfg, .paged = &s_paged);
+    TEST_ASSERT_EQUAL_INT(FILE_PAGE_DONE,
+                          EMBED_CALL(file_paging_open, FilePagingOpenCfg, .paged = &s_paged, .path = path, .shadow = "",
+                                     .starts = made, .owner = g_checks_owner));
+    TEST_ASSERT_TRUE(EMBED_ATOMIC_LOAD(&s_paged.index.done));
+    line_is(0ULL, text);
+}
+
+void test_a_reader_of_a_file_makes_the_index_that_its_open_takes(void)
+{
+    static const char *const s_ends[3] = {"\n", "\r\n", "\n\r\n"};
+    static const unsigned long long s_steps[5] = {1ULL, 7ULL, 1000ULL, 65536ULL, 1ULL << 20u};
+    for (unsigned int kind = 0u; kind < 3u; kind += 1u)
+    {
+        VerbaLinea all = {s_text, EMBED_SIZEOF(s_text), 0ULL};
+        while (all.at < 200000ULL)
+        {
+            mmgr_line_put(&all, "row");
+            mmgr_line_put(&all, s_ends[kind]);
+        }
+        mmgr_line_put(&all, "the end");
+        const unsigned long long size = mmgr_line_finish(&all);
+        for (unsigned int step = 0u; step < 5u; step += 1u)
+        {
+            file_opened("starts.txt", s_text, size);
+            FilePageStarts made = {0};
+            TEST_ASSERT_TRUE(file_paging_starts_begun(&made, g_checks_owner));
+            for (unsigned long long at = 0ULL; at < size; at += s_steps[step])
+            {
+                const unsigned long long most = size - at;
+                // Explicit cast reads the text as the bytes of the file
+                file_paging_starts_read(&made, (const unsigned char *)s_text + at,
+                                        (s_steps[step] < most) ? s_steps[step] : most);
+            }
+            starts_are_the_index(&made, "row");
+            file_paging_starts_free(&made);
+            tearDown();
+        }
+    }
+}
+
+void test_a_text_with_an_edit_gives_no_index_of_its_file(void)
+{
+    file_opened("edited.txt", "one\ntwo\n", 8ULL);
+    TEST_ASSERT_EQUAL_INT(FILE_PAGE_DONE, put(0ULL, 1ULL, "1\n"));
+    FilePageStarts none = {0};
+    TEST_ASSERT_FALSE(file_paging_starts_of(&s_paged, &none));
+    TEST_ASSERT_NULL(none.at);
+}
+
 void test_a_small_text_is_written_by_ranges_as_by_lines(void)
 {
     static const char *const s_texts[8] = {"", "\n", "a", "a\r", "a\n", "a\r\n", "\r\n\r\n", "a\n\r\nb\r"};

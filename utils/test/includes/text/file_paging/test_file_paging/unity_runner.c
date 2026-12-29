@@ -48,6 +48,8 @@ extern void test_a_file_with_two_kinds_of_line_ends_gets_the_first_kind(void);
 extern void test_a_file_that_grows_has_its_new_bytes_read_alone(void);
 extern void test_a_file_that_grows_many_times_reads_as_one_opened_whole(void);
 extern void test_a_file_with_other_bytes_before_its_growth_is_not_taken_as_grown(void);
+extern void test_a_reader_of_a_file_makes_the_index_that_its_open_takes(void);
+extern void test_a_text_with_an_edit_gives_no_index_of_its_file(void);
 extern void test_a_small_text_is_written_by_ranges_as_by_lines(void);
 
 
@@ -190,6 +192,10 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
       UNITY_PRINT_EOL();
       UnityPrint("  test_a_file_with_other_bytes_before_its_growth_is_not_taken_as_grown");
       UNITY_PRINT_EOL();
+      UnityPrint("  test_a_reader_of_a_file_makes_the_index_that_its_open_takes");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_text_with_an_edit_gives_no_index_of_its_file");
+      UNITY_PRINT_EOL();
       UnityPrint("  test_a_small_text_is_written_by_ranges_as_by_lines");
       UNITY_PRINT_EOL();
       return 0;
@@ -234,7 +240,9 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
   run_test(test_a_file_that_grows_has_its_new_bytes_read_alone, "test_a_file_that_grows_has_its_new_bytes_read_alone", 1212);
   run_test(test_a_file_that_grows_many_times_reads_as_one_opened_whole, "test_a_file_that_grows_many_times_reads_as_one_opened_whole", 1236);
   run_test(test_a_file_with_other_bytes_before_its_growth_is_not_taken_as_grown, "test_a_file_with_other_bytes_before_its_growth_is_not_taken_as_grown", 1279);
-  run_test(test_a_small_text_is_written_by_ranges_as_by_lines, "test_a_small_text_is_written_by_ranges_as_by_lines", 1289);
+  run_test(test_a_reader_of_a_file_makes_the_index_that_its_open_takes, "test_a_reader_of_a_file_makes_the_index_that_its_open_takes", 1313);
+  run_test(test_a_text_with_an_edit_gives_no_index_of_its_file, "test_a_text_with_an_edit_gives_no_index_of_its_file", 1346);
+  run_test(test_a_small_text_is_written_by_ranges_as_by_lines, "test_a_small_text_is_written_by_ranges_as_by_lines", 1355);
 
   return UNITY_END();
 }

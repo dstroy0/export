@@ -124,7 +124,8 @@ typedef struct
 // Then the lines and the bytes of the file. `mixed` is as in FilePageIndex, and `crlf` is 1 where the lines end in
 // "\r\n". `known` is 0 where the write made no index, and the open then reads the file for it.
 //
-// `spanned` is 1 where the write went by ranges, and it gave each of them to `taken`
+// `spanned` is 1 where the write went by ranges, and it gave each of them to `taken`. `last` is the last byte that
+// file_paging_starts_read took
 typedef struct
 {
     unsigned long long *at;
@@ -137,6 +138,7 @@ typedef struct
     int crlf;
     int known;
     int spanned;
+    unsigned char last;
     const CellOwner *owner;
 } FilePageStarts;
 
@@ -313,6 +315,15 @@ FilePageAnswer file_paging_put_each(const FilePagingPutEachCfg *args);
 // The index of the new file goes into `starts` where the caller has one, and the caller frees it
 // (file_paging_write.c)
 FilePageAnswer file_paging_write(const FilePagingOpenCfg *args);
+// `starts` made as the index of a file with no byte yet, in a cell of `owner`. 1, or 0 where the pool has no room
+// (file_paging_write.c)
+int file_paging_starts_begun(FilePageStarts *starts, const CellOwner *owner);
+// The next `size` bytes of the file of `starts` put in it. A caller that reads a file for its own use makes the index
+// with it. The open of that file then reads none of it (file_paging_write.c)
+void file_paging_starts_read(FilePageStarts *starts, const unsigned char *bytes, unsigned long long size);
+// The index of `paged` copied into `starts`, for the next open of its file. 1, or 0 where it is not whole, the text has
+// an edit or the pool has no room (file_paging_write.c)
+int file_paging_starts_of(const FilePaged *paged, FilePageStarts *starts);
 // the cell of `starts` given back (file_paging_write.c)
 void file_paging_starts_free(FilePageStarts *starts);
 // The text of `paged_read` as it is now, into `copy`, whose index must be whole. The copy has its own pieces, and it
