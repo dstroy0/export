@@ -1,7 +1,8 @@
 // export - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
-// webp.h: a raster written as a WebP file, or as a frame of an animated one. The raster holds straight colors, and each
-// pixel of the file is the pixel of the raster.
+// webp.h: a raster written as a WebP file, or as a frame of an animated one. The raster holds straight colors. In the
+// lossless form each pixel of the file is the pixel of the raster. In the lossy form the colors are near those of the
+// raster, and the alpha stays as it is.
 //
 // An animation goes frame by frame. The caller leaves the room of the head and puts each frame. The head goes last, as
 // it has the bytes of all the frames (webp.c)
@@ -17,6 +18,8 @@ typedef struct WebpCfg WebpCfg;
 #define WEBP_SIDE 16383u
 // the most effort of the write. More effort takes more time and gives fewer bytes
 #define WEBP_EFFORT_MOST 6u
+// the most quality of the lossy form
+#define WEBP_QUALITY_MOST 100u
 // the bytes of the head of an animation, and the longest delay of a frame in thousandths of a second
 #define WEBP_HEAD_BYTES 44u
 #define WEBP_DELAY_MAX 0xffffffu
@@ -30,8 +33,8 @@ typedef struct WebpCfg WebpCfg;
 
 // the bytes that a file or a frame of `width` by `height` takes at most, 0 where a side is 0 or past WEBP_SIDE
 unsigned long long webp_bound(const WebpCfg *args);
-// The raster written as a whole file into `out`. `effort` is 0 to WEBP_EFFORT_MOST. The call takes its cell from
-// `owner` and gives it back before it returns
+// The raster written as a whole file into `out`. `effort` is 0 to WEBP_EFFORT_MOST. Where `lossy` is 1, `quality` is 0
+// to WEBP_QUALITY_MOST. The call takes its cells from `owner` and gives them back before it returns
 unsigned int webp_written(const WebpCfg *args);
 // The raster written into `out` as a frame that stays for `delay` thousandths of a second. It takes the place of the
 // whole frame before it
@@ -47,6 +50,8 @@ struct WebpCfg
     unsigned int height;
     const Raster *raster;
     unsigned int effort;
+    int lossy;
+    unsigned int quality;
     unsigned int delay;
     int forever;
     int alpha;

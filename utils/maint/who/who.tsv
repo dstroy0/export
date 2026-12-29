@@ -366,3 +366,9 @@ number	source
 0x016d	utils/test/includes/program/machine/test_state/unity_runner.c
 0x016e	utils/test/includes/text/json_tree/test_json_tree/test_json_tree.c
 0x016f	utils/test/includes/text/json_tree/test_json_tree/unity_runner.c
+0x0170	includes/formats/vp8/vp8.c
+0x0171	includes/formats/vp8/vp8.h
+0x0172	includes/formats/vp8/vp8_bits.c
+0x0173	includes/formats/vp8/vp8_internal.h
+0x0174	includes/formats/vp8/vp8_predict.c
+0x0175	includes/formats/vp8/vp8_tables.h
