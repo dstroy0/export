@@ -32,7 +32,7 @@
  *       ORIOR_EXACT_KARATSUBA_LIMBS, then the Schonhage-Strassen transform from
  *       ORIOR_EXACT_TRANSFORM_LIMBS. Division is Knuth's long division, then Newton's reciprocal on
  *       that ladder from ORIOR_EXACT_NEWTON_LIMBS. The script
- *       utils/test/src/cu/types/integers/exact_transform_test.sh of base measures each rung. Each
+ *       base/utils/test/src/cu/types/integers/exact_transform_test.sh of base measures each rung. Each
  *       rung gives the product or quotient that the rung below it gives.
  * @note A width-sized work copy sits on the stack up to ORIOR_EXACT_STACK_LIMBS. Past it, the copy
  *       comes from the heap. No stack bounds a width. Where the heap cannot allocate a

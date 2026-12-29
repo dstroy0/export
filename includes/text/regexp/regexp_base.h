@@ -3,7 +3,7 @@
 // regexp_base.h: what the regular expressions read from outside themselves: MMgr's text calls and line, and the cells
 // a read and a match take. The program that links the module defines the two calls of its cells. The CLI defines them
 // over its own pool (includes/text/regexp/regexp_cells.c). A program of the platform defines them over the platform's
-// cells (includes/text/regexp/platform/platform_regexp_cells.c of base)
+// cells (base/includes/text/regexp/platform/platform_regexp_cells.c of base)
 #ifndef REGEXP_BASE_H
 #define REGEXP_BASE_H
 
