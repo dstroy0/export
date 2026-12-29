@@ -225,7 +225,8 @@ int zstd_libzstd_literals_put(ZstdWriter *writer, const unsigned char *literals,
                               unsigned int release, unsigned int suspect, unsigned int raw);
 
 int zstd_libzstd_sequences_put(ZstdWriter *writer, const ZstdLibzstdSequences *block,
-                               const ZstdLibzstdEntropy *previous, ZstdLibzstdEntropy *next, unsigned int strategy);
+                               const ZstdLibzstdEntropy *previous, ZstdLibzstdEntropy *next, unsigned int strategy,
+                               unsigned int release);
 // ZSTD_LLcode and ZSTD_MLcode: the code of a literal length, and the code of a match length less 3
 unsigned int zstd_libzstd_literal_code(unsigned int length);
 unsigned int zstd_libzstd_match_code(unsigned int base);
