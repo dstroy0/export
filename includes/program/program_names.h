@@ -10,7 +10,8 @@
 //   PROGRAM_SETTING          The front of its settings in the environment, as in <PROGRAM_SETTING>_HOME.
 //
 //   PROGRAM_NAME_ALSO        A second name, which a program can leave out. The program reads a secret under it, and the
-//                            settings of a tree, where PROGRAM_NAME has none. It stores nothing new under it.
+//                            settings of a tree, where PROGRAM_NAME has none. It stores nothing new under it. The
+//                            call home_also gives the folder of the program under it.
 //   PROGRAM_SETTING_ALSO     A second front of its settings in the environment, which a program can leave out. The
 //                            program reads it where PROGRAM_SETTING has no value.
 //

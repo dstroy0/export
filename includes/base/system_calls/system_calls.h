@@ -736,6 +736,8 @@ int command_line_path_parent(const PathOutTypeCtx *args);
 int machine_home_folder(const FolderCtx *args);
 // the folder that the programs share which find the windows of each other
 int machine_shared_folder(const FolderCtx *args);
+// The folder that the program has under its second name. The answer is 0 for a program with one name
+int machine_home_also(const FolderCtx *args);
 // the folder of its plugins
 int machine_home_plugins(const FolderCtx *args);
 // the menus of the reader
@@ -1498,14 +1500,16 @@ typedef struct
     void (*temp_folder)(const FolderCtx *args);
     int (*home_folder)(const FolderCtx *args);
     int (*shared_folder)(const FolderCtx *args);
+    int (*home_also)(const FolderCtx *args);
     int (*home_plugins)(const FolderCtx *args);
     int (*home_languages)(const FolderCtx *args);
 } FolderNs;
-EMBED_TABLE_LAYOUT(FolderNs, temp_folder, home_folder, shared_folder, home_plugins, home_languages);
+EMBED_TABLE_LAYOUT(FolderNs, temp_folder, home_folder, shared_folder, home_also, home_plugins, home_languages);
 EMBED_TABLE_STORAGE FolderNs folder_internal EMBED_UNUSED = {
     .temp_folder = platform_temp_folder,
     .home_folder = machine_home_folder,
     .shared_folder = machine_shared_folder,
+    .home_also = machine_home_also,
     .home_plugins = machine_home_plugins,
     .home_languages = machine_home_languages,
 };

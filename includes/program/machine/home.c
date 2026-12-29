@@ -65,6 +65,17 @@ int machine_shared_folder(const FolderCtx *args)
                       .folder = args->folder_out);
 }
 
+int machine_home_also(const FolderCtx *args)
+{
+#if defined(PROGRAM_NAME_ALSO)
+    return EMBED_CALL(home_named, HomeNamedCtx, .setting = PROGRAM_SETTING "_HOME", .name = PROGRAM_NAME_ALSO,
+                      .folder = args->folder_out);
+#else
+    args->folder_out[0] = '\0';
+    return 0;
+#endif
+}
+
 typedef struct
 {
     const char *name;
