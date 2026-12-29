@@ -420,3 +420,7 @@ number	source
 0x01a3	includes/formats/webm/webm.h
 0x01a4	utils/test/includes/formats/webm/test_webm/test_webm.c
 0x01a5	utils/test/includes/formats/webm/test_webm/unity_runner.c
+0x01a6	includes/formats/prores/prores.c
+0x01a7	includes/formats/prores/prores.h
+0x01a8	utils/test/includes/formats/prores/test_prores/test_prores.c
+0x01a9	utils/test/includes/formats/prores/test_prores/unity_runner.c

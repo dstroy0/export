@@ -1,8 +1,8 @@
 // export - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // mov.h: the frames of an animation written as a QuickTime file of one video track, with a track of sound where it has
-// one. A frame is a JPEG file, a PNG file,
-// or the pixels of a raster with no code. The caller puts each frame, and holds one frame at a time.
+// one. A frame is a JPEG file, a PNG file, a frame of ProRes 4444, or the pixels of a raster with no code. The caller
+// puts each frame, and holds one frame at a time.
 //
 // The order of a write:
 // - The caller leaves MOV_HEAD_BYTES for the head.
@@ -21,10 +21,10 @@ typedef struct MovCfg MovCfg;
 #define MOV_RATE_MAX 1000u
 // The bytes of the head, the bytes of the end at most, and its bytes for each frame beside them
 #define MOV_HEAD_BYTES 36u
-#define MOV_END_BYTES 612u
+#define MOV_END_BYTES 630u
 #define MOV_SIZE_BYTES 4u
 // the same two for a file with sound, whose end has the place of each run of both tracks
-#define MOV_SOUND_END_BYTES 1024u
+#define MOV_SOUND_END_BYTES 1042u
 #define MOV_SOUND_SIZE_BYTES 32u
 // The sound is PCM of 16 bits in two channels with the low byte first. This is the count of the bytes of one of its
 // samples in both. The most samples in a second follow
@@ -35,6 +35,8 @@ typedef struct MovCfg MovCfg;
 #define MOV_RAW 0u
 #define MOV_JPEG 1u
 #define MOV_PNG 2u
+#define MOV_PRORES 3u
+#define MOV_ENCODINGS 4u
 
 // the answers of a write: its bytes are there, a value is outside its range, or the bytes do not fit the room
 #define MOV_WRITTEN 0u

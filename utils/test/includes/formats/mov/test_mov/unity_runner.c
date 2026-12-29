@@ -7,6 +7,7 @@
 #include "formats/jpeg/jpeg_write.h"
 #include "formats/mov/mov.h"
 #include "formats/png/png_write.h"
+#include "formats/prores/prores.h"
 #include "platform/owners.h"
 #include "utils/test/support/suite.h"
 
@@ -16,6 +17,7 @@ extern void tearDown(void);
 extern void test_a_raw_file_holds_each_pixel_from_its_alpha_to_its_blue(void);
 extern void test_a_jpeg_file_holds_a_whole_image_in_each_frame(void);
 extern void test_a_png_file_names_its_encoding(void);
+extern void test_a_prores_file_names_its_encoding_and_its_colors(void);
 extern void test_a_file_that_plays_once_has_no_loop(void);
 extern void test_a_file_with_sound_has_a_second_track_and_the_place_of_each_run(void);
 extern void test_a_value_outside_its_range_and_a_small_room_refuse(void);
@@ -94,6 +96,8 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
       UNITY_PRINT_EOL();
       UnityPrint("  test_a_png_file_names_its_encoding");
       UNITY_PRINT_EOL();
+      UnityPrint("  test_a_prores_file_names_its_encoding_and_its_colors");
+      UNITY_PRINT_EOL();
       UnityPrint("  test_a_file_that_plays_once_has_no_loop");
       UNITY_PRINT_EOL();
       UnityPrint("  test_a_file_with_sound_has_a_second_track_and_the_place_of_each_run");
@@ -106,12 +110,13 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
   }
 #endif
   UnityBegin("utils/test/includes/formats/mov/test_mov/test_mov.c");
-  run_test(test_a_raw_file_holds_each_pixel_from_its_alpha_to_its_blue, "test_a_raw_file_holds_each_pixel_from_its_alpha_to_its_blue", 212);
-  run_test(test_a_jpeg_file_holds_a_whole_image_in_each_frame, "test_a_jpeg_file_holds_a_whole_image_in_each_frame", 223);
-  run_test(test_a_png_file_names_its_encoding, "test_a_png_file_names_its_encoding", 240);
-  run_test(test_a_file_that_plays_once_has_no_loop, "test_a_file_that_plays_once_has_no_loop", 247);
-  run_test(test_a_file_with_sound_has_a_second_track_and_the_place_of_each_run, "test_a_file_with_sound_has_a_second_track_and_the_place_of_each_run", 270);
-  run_test(test_a_value_outside_its_range_and_a_small_room_refuse, "test_a_value_outside_its_range_and_a_small_room_refuse", 322);
+  run_test(test_a_raw_file_holds_each_pixel_from_its_alpha_to_its_blue, "test_a_raw_file_holds_each_pixel_from_its_alpha_to_its_blue", 223);
+  run_test(test_a_jpeg_file_holds_a_whole_image_in_each_frame, "test_a_jpeg_file_holds_a_whole_image_in_each_frame", 234);
+  run_test(test_a_png_file_names_its_encoding, "test_a_png_file_names_its_encoding", 251);
+  run_test(test_a_prores_file_names_its_encoding_and_its_colors, "test_a_prores_file_names_its_encoding_and_its_colors", 258);
+  run_test(test_a_file_that_plays_once_has_no_loop, "test_a_file_that_plays_once_has_no_loop", 275);
+  run_test(test_a_file_with_sound_has_a_second_track_and_the_place_of_each_run, "test_a_file_with_sound_has_a_second_track_and_the_place_of_each_run", 298);
+  run_test(test_a_value_outside_its_range_and_a_small_room_refuse, "test_a_value_outside_its_range_and_a_small_room_refuse", 350);
 
   return UNITY_END();
 }

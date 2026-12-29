@@ -15,8 +15,8 @@
 #define MOV_DENSITY 0x00480000u
 
 // the names of the encodings, and the bits of a pixel of each one
-static const char s_codes[3][5] = {"raw ", "jpeg", "png "};
-static const unsigned int s_pixel_bits[3] = {32u, 24u, 32u};
+static const char s_codes[MOV_ENCODINGS][5] = {"raw ", "jpeg", "png ", "ap4h"};
+static const unsigned int s_pixel_bits[MOV_ENCODINGS] = {32u, 24u, 32u, 32u};
 
 // where the next bytes of an atom go
 typedef struct
@@ -226,6 +226,16 @@ static void mov_table(MovLine *line, const MovCfg *args)
     mov_zeros(line, 32u);
     mov_half(line, s_pixel_bits[args->encoding]);
     mov_half(line, 0xffffu);
+    if (args->encoding == MOV_PRORES)
+    {
+        // the colors, the curve and the matrix of BT.709, which the frames have too
+        const unsigned long long colors = mov_begun(line, "colr");
+        mov_name(line, "nclc");
+        mov_half(line, 1u);
+        mov_half(line, 1u);
+        mov_half(line, 1u);
+        mov_ended(line, colors);
+    }
     mov_ended(line, image);
     mov_ended(line, kinds);
     const unsigned long long times = mov_begun(line, "stts");
@@ -332,7 +342,7 @@ static void mov_track(MovLine *line, const MovCfg *args, unsigned int samples)
 unsigned int mov_end(const MovCfg *args)
 {
     if ((args->width == 0u) || (args->height == 0u) || (args->width > MOV_SIDE_MAX) || (args->height > MOV_SIDE_MAX) ||
-        (args->rate == 0u) || (args->rate > MOV_RATE_MAX) || (args->encoding > MOV_PNG) || (args->frames == 0u))
+        (args->rate == 0u) || (args->rate > MOV_RATE_MAX) || (args->encoding >= MOV_ENCODINGS) || (args->frames == 0u))
     {
         return MOV_RANGE;
     }

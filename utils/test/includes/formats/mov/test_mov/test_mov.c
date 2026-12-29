@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // test_mov.c: the cases of one source, named below.
 // Each function of the source gets a case that shows what it does. The source:
-// deps/export/includes/formats/mov/mov.c
+// includes/formats/mov/mov.c
 // The suite writes whole files and finds their atoms by the sizes that they give. The files stay after the run, for
 // another reader
 #include "endian/endian.h"
@@ -10,12 +10,15 @@
 #include "formats/jpeg/jpeg_write.h"
 #include "formats/mov/mov.h"
 #include "formats/png/png_write.h"
+#include "formats/prores/prores.h"
 #include "platform/owners.h"
 #include "utils/test/support/suite.h"
 
 #define WIDTH 62u
 #define HEIGHT 34u
 #define FRAMES 50u
+// the bytes of the colors, which a file of ProRes alone has
+#define COLORS_BYTES 18u
 
 static unsigned char s_file[1u << 21u];
 static unsigned long long s_size;
@@ -115,6 +118,12 @@ static unsigned int data_put(unsigned int encoding)
                                                         .height = HEIGHT, .raster = &s_raster, .quality = 95u,
                                                         .out = out, .room = room, .size_out = &bytes));
     }
+    else if (encoding == MOV_PRORES)
+    {
+        TEST_ASSERT_EQUAL_UINT(PRORES_WRITTEN,
+                               EMBED_CALL(formats_prores.frame, ProresCfg, .raster = &s_raster, .quality = 90u,
+                                          .out = out, .room = room, .size_out = &bytes, .owner = g_checks_owner));
+    }
     else
     {
         TEST_ASSERT_EQUAL_UINT(PNG_WRITTEN,
@@ -138,8 +147,9 @@ static void file_made(unsigned int encoding, const char *path)
     }
     const MovCfg end = mov_call(encoding, &size);
     TEST_ASSERT_EQUAL_UINT(MOV_WRITTEN, formats_mov.end(&end));
-    // with the loop, the end takes all of its room
-    TEST_ASSERT_TRUE(size == (MOV_END_BYTES + (MOV_SIZE_BYTES * FRAMES)));
+    // with the loop and the colors, the end takes all of its room
+    const unsigned int none = (encoding != MOV_PRORES) ? COLORS_BYTES : 0u;
+    TEST_ASSERT_TRUE(size == (MOV_END_BYTES + (MOV_SIZE_BYTES * FRAMES) - none));
     s_size += size;
     MovCfg head = mov_call(encoding, &size);
     head.out = s_file;
@@ -186,7 +196,8 @@ static void file_walked(const char *code, unsigned int bits)
     TEST_ASSERT_EQUAL_UINT(28u, word_at(atom_in(atom_in(image, "dinf"), "dref")));
     const unsigned long long table = atom_in(image, "stbl");
     const unsigned long long kind = atom_in(table, "stsd") + 16ULL;
-    TEST_ASSERT_EQUAL_UINT(86u, word_at(kind));
+    const unsigned int colors = (atom_found(kind + 86ULL, kind + word_at(kind), "colr") != 0ULL) ? COLORS_BYTES : 0u;
+    TEST_ASSERT_EQUAL_UINT(86u + colors, word_at(kind));
     TEST_ASSERT_EQUAL_CHAR_ARRAY(code, s_file + kind + 4u, 4u);
     TEST_ASSERT_EQUAL_UINT(1u, half_at(kind + 14ULL));
     TEST_ASSERT_EQUAL_UINT(WIDTH, half_at(kind + 32ULL));
@@ -242,6 +253,23 @@ void test_a_png_file_names_its_encoding(void)
     file_made(MOV_PNG, "mov_files/png.mov");
     file_walked("png ", 32u);
     TEST_ASSERT_EQUAL_CHAR_ARRAY("PNG", s_file + MOV_HEAD_BYTES + 1u, 3u);
+}
+
+void test_a_prores_file_names_its_encoding_and_its_colors(void)
+{
+    file_made(MOV_PRORES, "mov_files/prores.mov");
+    file_walked("ap4h", 32u);
+    TEST_ASSERT_EQUAL_CHAR_ARRAY("icpf", s_file + MOV_HEAD_BYTES + 4u, 4u);
+    const unsigned long long track =
+        atom_in(atom_found(MOV_HEAD_BYTES - 16ULL + word_at(32ULL), s_size, "moov"), "trak");
+    const unsigned long long table = atom_in(atom_in(atom_in(track, "mdia"), "minf"), "stbl");
+    const unsigned long long colors = atom_in(table, "stsd") + 16ULL + 86ULL;
+    // the kind of the colors, then the colors, the curve and the matrix of BT.709
+    TEST_ASSERT_EQUAL_CHAR_ARRAY("colrnclc", s_file + colors + 4u, 8u);
+    for (unsigned int at = 0u; at < 3u; at += 1u)
+    {
+        TEST_ASSERT_EQUAL_UINT(1u, half_at(colors + 12ULL + (2ULL * at)));
+    }
 }
 
 void test_a_file_that_plays_once_has_no_loop(void)
@@ -334,7 +362,7 @@ void test_a_value_outside_its_range_and_a_small_room_refuse(void)
     wrong.rate = MOV_RATE_MAX + 1u;
     TEST_ASSERT_EQUAL_UINT(MOV_RANGE, formats_mov.end(&wrong));
     wrong = call;
-    wrong.encoding = MOV_PNG + 1u;
+    wrong.encoding = MOV_ENCODINGS;
     TEST_ASSERT_EQUAL_UINT(MOV_RANGE, formats_mov.end(&wrong));
     wrong = call;
     wrong.frames = 0u;
