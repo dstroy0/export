@@ -357,12 +357,12 @@ def checkout_ids(top, tops):
 
 
 def tree_ids(root):
-    """The ids of checkout_ids for `root` under KEYED_TOPS, and for each dep that is checked out, by the path of each file
+    """The ids of checkout_ids for `root` under KEYED_TOPS, and for each dep that has a checkout, by the path of each file
     from `root`. A suite of a dep and a header of a dep then change the key as those of `root` do."""
     ids = checkout_ids(root, KEYED_TOPS)
     deps = os.path.join(root, "deps")
     for dep in sorted(os.listdir(deps)) if os.path.isdir(deps) else []:
-        # a dep that is not checked out has no .git, and git in its folder gives the files of `root`
+        # a dep with no checkout has no .git, and git in its folder gives the files of `root`
         if os.path.exists(os.path.join(deps, dep, ".git")):
             ids.update(("deps/%s/%s" % (dep, path), id_) for path, id_ in checkout_ids(os.path.join(deps, dep), ()).items())
     return ids
