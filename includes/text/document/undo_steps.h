@@ -118,6 +118,10 @@ void undo_step_write(const UndoStepsCfg *args);
 // or `taken_at`, and none of the bytes. `put_table` and `taken_table` are a second place, for what the caller keeps
 // about that text. An undo or a redo gives both to `write`
 unsigned int undo_edit_added(const UndoStepsCfg *args);
+// The place of a text that an edit took out, for a text whose place came after its edit. The caller gave a stand-in as
+// the `taken_table` of that edit. The edit with `stand_in` there takes `taken_at`, `taken_table` and `taken_length`. 1,
+// or 0 where no step has it, as the step went
+int undo_edit_placed(const UndoStepsCfg *args);
 // The undone steps moved past a change of the text before them. The change took the lines from `from` to before `to`
 // and put others there, and each line after them moved by `lines`. A move up is a `lines` that wraps. 1, or 0 where an
 // edit reaches the lines of the change. The steps move only where `moves` is 1. The place of the change after the last
@@ -157,6 +161,7 @@ struct UndoStepsCfg
     unsigned long long taken_at;
     unsigned long long put_table;
     unsigned long long taken_table;
+    unsigned long long stand_in;
     unsigned int type;
     int joins;
     int under;

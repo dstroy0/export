@@ -37,6 +37,8 @@ extern void test_a_table_gives_the_pieces_that_the_walk_of_its_text_gives(void);
 extern void test_a_table_is_read_with_no_byte_of_its_text(void);
 extern void test_a_table_that_is_not_the_one_of_the_text_is_not_taken(void);
 extern void test_many_edits_give_the_lines_that_an_array_gives(void);
+extern void test_a_span_taken_from_a_copy_reads_as_its_lines_after_edits(void);
+extern void test_lines_that_the_shadow_has_are_in_a_table_with_no_new_byte(void);
 
 
 /*=======Mock Management=====*/
@@ -158,6 +160,10 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
       UNITY_PRINT_EOL();
       UnityPrint("  test_many_edits_give_the_lines_that_an_array_gives");
       UNITY_PRINT_EOL();
+      UnityPrint("  test_a_span_taken_from_a_copy_reads_as_its_lines_after_edits");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_lines_that_the_shadow_has_are_in_a_table_with_no_new_byte");
+      UNITY_PRINT_EOL();
       return 0;
     }
     return parse_status;
@@ -190,6 +196,8 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
   run_test(test_a_table_is_read_with_no_byte_of_its_text, "test_a_table_is_read_with_no_byte_of_its_text", 681);
   run_test(test_a_table_that_is_not_the_one_of_the_text_is_not_taken, "test_a_table_that_is_not_the_one_of_the_text_is_not_taken", 702);
   run_test(test_many_edits_give_the_lines_that_an_array_gives, "test_many_edits_give_the_lines_that_an_array_gives", 765);
+  run_test(test_a_span_taken_from_a_copy_reads_as_its_lines_after_edits, "test_a_span_taken_from_a_copy_reads_as_its_lines_after_edits", 917);
+  run_test(test_lines_that_the_shadow_has_are_in_a_table_with_no_new_byte, "test_lines_that_the_shadow_has_are_in_a_table_with_no_new_byte", 986);
 
   return UNITY_END();
 }

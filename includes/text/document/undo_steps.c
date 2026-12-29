@@ -265,6 +265,33 @@ unsigned int undo_edit_added(const UndoStepsCfg *args)
     return UNDO_DONE;
 }
 
+int undo_edit_placed(const UndoStepsCfg *args)
+{
+    UndoSteps *const steps = args->steps;
+    int placed = 0;
+    // the edit is one of the last, and the walk goes from there
+    for (unsigned int at = steps->steps; !placed && (at > 0u); at -= 1u)
+    {
+        UndoRecord record;
+        EMBED_CALL(undo_steps.read, UndoStepsCfg, .steps = steps, .at = at - 1u, .record = &record);
+        for (const CarcerMovableEntry *entry = record.step.last; !placed && (entry != EMBED_NULL);)
+        {
+            UndoEdit edit = edit_read(entry);
+            placed = edit.taken_kept && (edit.taken_table == args->stand_in);
+            if (placed)
+            {
+                edit.taken_at = args->taken_at;
+                edit.taken_table = args->taken_table;
+                edit.taken_length = args->taken_length;
+                (void)g_platform_guard->movable_buf_write(
+                    &(CarcerMovableCfg){.cell = entry, .offset = 0ULL, .src = &edit, .bytes = EMBED_SIZEOF(edit)});
+            }
+            entry = edit.before;
+        }
+    }
+    return placed;
+}
+
 int undo_steps_moved(const UndoStepsCfg *args)
 {
     UndoSteps *const steps = args->steps;

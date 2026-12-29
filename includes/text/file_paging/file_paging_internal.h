@@ -22,6 +22,13 @@ EMBED_INLINE unsigned long long file_paging_open_lines(const FilePaged *paged, u
     return ((paged->open_at < paged->pieces) && (indexed > paged->open_from)) ? (indexed - paged->open_from) : 0ULL;
 }
 
+// The piece that has the line `line` of the text, or the last piece for a line past the text. Its first line goes into
+// `start_line`. The index has `indexed` lines (file_paging_lines.c)
+unsigned int file_paging_piece_found(const FilePaged *paged, unsigned long long indexed, unsigned long long line,
+                                     unsigned long long *start_line);
+// the piece `at` of `paged`, into `piece` (file_paging_lines.c)
+void file_paging_piece_read(const FilePaged *paged, unsigned int at, FilePagePiece *piece);
+
 struct FilePagingWindowCfg
 {
     const char *path;

@@ -370,8 +370,7 @@ EMBED_INLINE FilePageAnswer shadow_lines(const FilePagingLinesCtx *args)
     return FILE_PAGE_DONE;
 }
 
-// the piece `at` of `paged`, into `piece`
-EMBED_INLINE void piece_read(const FilePaged *paged, unsigned int at, FilePagePiece *piece)
+void file_paging_piece_read(const FilePaged *paged, unsigned int at, FilePagePiece *piece)
 {
     (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){.cell = paged->piece,
                                                                  .offset = (embed_word)at * EMBED_SIZEOF(*piece),
@@ -379,10 +378,9 @@ EMBED_INLINE void piece_read(const FilePaged *paged, unsigned int at, FilePagePi
                                                                  .bytes = EMBED_SIZEOF(*piece)});
 }
 
-// The piece that has the line `line` of the text, or the last piece for a line past the text. Its first line goes into
-// `start_line`. The search halves the pieces, as a text of many bytes has too many to read each
-EMBED_INLINE unsigned int piece_found(const FilePaged *paged, unsigned long long indexed, unsigned long long line,
-                                      unsigned long long *start_line)
+// The search halves the pieces, as a text of many bytes has too many to read each
+unsigned int file_paging_piece_found(const FilePaged *paged, unsigned long long indexed, unsigned long long line,
+                                     unsigned long long *start_line)
 {
     const unsigned long long open_lines = file_paging_open_lines(paged, indexed);
     unsigned int from = 0u;
@@ -392,7 +390,7 @@ EMBED_INLINE unsigned int piece_found(const FilePaged *paged, unsigned long long
     {
         const unsigned int middle = from + ((to - from) / 2u);
         FilePagePiece piece = {0};
-        piece_read(paged, middle, &piece);
+        file_paging_piece_read(paged, middle, &piece);
         const unsigned long long start = piece.first + ((middle > paged->open_at) ? open_lines : 0ULL);
         const int past = start > line;
         to = past ? middle : to;
@@ -414,12 +412,13 @@ EMBED_INLINE FilePageAnswer ranges_walked(const FilePagingLinesCtx *args)
     FilePageAnswer answer = FILE_PAGE_DONE;
     unsigned long long start_line = 0ULL;
     unsigned long long next = 0ULL;
-    unsigned int index = (args->ranges != 0ULL) ? piece_found(paged, indexed, args->range[0].from, &start_line) : 0u;
+    unsigned int index =
+        (args->ranges != 0ULL) ? file_paging_piece_found(paged, indexed, args->range[0].from, &start_line) : 0u;
     for (; (answer == FILE_PAGE_DONE) && (index < paged->pieces) && (next < args->ranges) &&
            ((lines == EMBED_NULL) || !lines->full);)
     {
         FilePagePiece piece = {0};
-        piece_read(paged, index, &piece);
+        file_paging_piece_read(paged, index, &piece);
         const unsigned long long end_line =
             start_line + EMBED_CALL(file_paging_piece_lines, FilePagingPieceCfg, .piece = &piece, .indexed = indexed);
         FilePageWindow window = {0};
@@ -478,7 +477,9 @@ EMBED_INLINE FilePageAnswer ranges_walked(const FilePagingLinesCtx *args)
         if ((next < args->ranges) && (args->range[next].from > end_line))
         {
             // the pieces between this range and the one before have no line to read
-            index = (index < paged->pieces) ? piece_found(paged, indexed, args->range[next].from, &start_line) : index;
+            index = (index < paged->pieces)
+                        ? file_paging_piece_found(paged, indexed, args->range[next].from, &start_line)
+                        : index;
         }
     }
     return answer;

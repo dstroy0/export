@@ -29,6 +29,8 @@ typedef struct FilePagingPieceCfg FilePagingPieceCfg;
 typedef struct FilePagingCopyCfg FilePagingCopyCfg;
 typedef struct FilePagingShadowCfg FilePagingShadowCfg;
 typedef struct FilePagingTableCfg FilePagingTableCfg;
+typedef struct FilePagingSpanCfg FilePagingSpanCfg;
+typedef struct FilePagingPartCfg FilePagingPartCfg;
 
 // How many lines apart the index records a start, and how many bytes apart at max. Thus a read of long lines starts
 // near them. A long put makes pieces of about that many bytes too, as a read of a line of it reads a whole piece.
@@ -103,12 +105,19 @@ typedef struct
     unsigned long long first;
 } FilePagePiece;
 
+// The place of a text whose lines are in many places of the shadow. Its table alone has them
+#define FILE_PAGE_SCATTERED (~0ULL)
+
 // The table of a text in the shadow, as its bytes come. `at` is the byte that the text starts at, which the caller
 // gives, and `size` is the bytes that came. The byte past the first line end follows, then the open piece: its start,
 // the last line end and its lines. These four count from `at`.
 //
 // `opened` is 1 past the first line end. Then come the whole pieces, their count and the room for them. `lost` is 1
-// where the pool had no room for one
+// where the pool had no room for one.
+//
+// The table of a scattered text begins with `at` as FILE_PAGE_SCATTERED and `opened` as 1. The caller put its first
+// line at `opening_at`, with `opening` bytes, and `size` begins as those. Its last line is at `tail_at`, with `tail`
+// bytes
 typedef struct
 {
     unsigned long long at;
@@ -122,6 +131,9 @@ typedef struct
     FilePagePiece *run;
     unsigned long long runs;
     unsigned long long capacity;
+    unsigned long long opening_at;
+    unsigned long long tail_at;
+    unsigned long long tail;
 } FilePageTable;
 
 // A file open paged. That is its path and its shadow's, the shadow's bytes, the file's size and the end of line that
@@ -264,13 +276,26 @@ FilePageAnswer file_paging_shadow_lines(const FilePagingShadowCfg *args);
 // Both are `size` for a text with no line end.
 //
 // `table` is the byte of the table of that text, or 0 for a text with none. With the table, the call reads no byte of
-// the text. Else it reads all of them, FILE_PAGE_CHUNK bytes at a time. It does so too where the table is not whole
-// (file_paging_table.c)
+// the text. Else it reads all of them, FILE_PAGE_CHUNK bytes at a time. It does so too where the table is not whole.
+//
+// A scattered text has `at` as FILE_PAGE_SCATTERED, and its table must be whole. `run` then has room for `run_max`
+// pieces (file_paging_shadow_runs_max). The bytes of the first line and of the last line start at `opening_at` and at
+// `closing_at`, where the caller asks for them (file_paging_table.c)
 FilePageAnswer file_paging_shadow_runs(const FilePagingShadowCfg *args);
+// the most pieces that file_paging_shadow_runs gives for the text of `at`, `size` and `table` (file_paging_table.c)
+unsigned long long file_paging_shadow_runs_max(const FilePagingShadowCfg *args);
 
 // The next `size` bytes at `text` of the text of `table`, which starts as zeros and its `at`. The call reads no paged
 // text, and any thread can make the table while edits go on (file_paging_table.c)
 void file_paging_table_text(const FilePagingTableCfg *args);
+// The whole lines of `copy` from `from` to before `to`, put after the lines of the scattered text of `table`. A piece
+// that the shadow has already goes into the table as it is. The lines of the file go through `put`, about
+// FILE_PAGE_WRITE_STAGE bytes at a time. Each part is whole lines, and `put` gives the byte of the shadow that the part
+// starts at.
+//
+// `copy` is a copy of a paged text (file_paging_copy), and any thread can make the table while edits go on. An answer
+// of `put` other than FILE_PAGE_DONE ends the call with that answer (file_paging_table.c)
+FilePageAnswer file_paging_table_lines(const FilePagingSpanCfg *args);
 // The table put after the bytes of the shadow, and its cell given back. The return is the byte that it starts at. It is
 // 0 where the pool or the shadow had no room, and the text then has no table (file_paging_table.c)
 unsigned long long file_paging_table_put(const FilePagingTableCfg *args);
@@ -304,6 +329,29 @@ struct FilePagingShadowCfg
     unsigned long long *opening;
     unsigned long long *closing;
     unsigned long long table;
+    unsigned long long run_max;
+    unsigned long long *opening_at;
+    unsigned long long *closing_at;
+};
+
+// a part of a scattered text for the shadow, and where its byte there goes
+struct FilePagingPartCfg
+{
+    const char *text;
+    unsigned long long size;
+    unsigned long long *at_out;
+    void *context;
+};
+
+struct FilePagingSpanCfg
+{
+    FilePageTable *table;
+    FilePaged *copy;
+    unsigned long long from;
+    unsigned long long to;
+    FilePageAnswer (*put)(const FilePagingPartCfg *part);
+    void *context;
+    const CellOwner *owner;
 };
 
 struct FilePagingTableCfg

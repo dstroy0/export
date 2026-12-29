@@ -837,3 +837,177 @@ void test_many_edits_give_the_lines_that_an_array_gives(void)
         line_is(at, want);
     }
 }
+
+// the parts of a scattered text that a case put, and the part that it refuses, 0 for none
+static unsigned int s_parts;
+static unsigned int s_part_refused;
+
+// a part put into the shadow with other bytes after it, as an edit in that time puts them
+static FilePageAnswer part_put(const FilePagingPartCfg *part)
+{
+    unsigned long long other = 0ULL;
+    s_parts += 1u;
+    TEST_ASSERT_EQUAL_INT('\n', part->text[part->size - 1ULL]);
+    if (s_parts == s_part_refused)
+    {
+        return FILE_PAGE_SHADOW_UNWRITTEN;
+    }
+    const FilePageAnswer put = EMBED_CALL(file_paging_shadow_put, FilePagingShadowCfg, .paged = &s_paged,
+                                          .text = part->text, .size = part->size, .at_out = part->at_out);
+    TEST_ASSERT_EQUAL_INT(FILE_PAGE_DONE, EMBED_CALL(file_paging_shadow_put, FilePagingShadowCfg, .paged = &s_paged,
+                                                     .text = "other", .size = 5ULL, .at_out = &other));
+    return put;
+}
+
+// The span of `copy` from the byte `from_byte` of the line `from` to the byte `to_byte` of the line `to` made a
+// scattered text. The first line is `first` and the last one `last`. The size goes into `size`, and the return is the
+// byte of the table
+static unsigned long long span_tabled(FilePaged *copy, unsigned int from, unsigned int from_byte, unsigned int to,
+                                      unsigned int to_byte, unsigned long long *size)
+{
+    char first[40];
+    char last[32];
+    model_line(s_model[from], first);
+    model_line(s_model[to], last);
+    unsigned long long length = cellul.len(&(CatenaFinitaCfg){.src = first, .cap = 32u});
+    first[length] = '\n';
+    length += 1ULL;
+    FilePageTable table = {.at = FILE_PAGE_SCATTERED, .opened = 1};
+    table.opening = length - from_byte;
+    table.size = table.opening;
+    table.tail = to_byte;
+    TEST_ASSERT_EQUAL_INT(FILE_PAGE_DONE,
+                          EMBED_CALL(file_paging_shadow_put, FilePagingShadowCfg, .paged = &s_paged,
+                                     .text = first + from_byte, .size = table.opening, .at_out = &table.opening_at));
+    TEST_ASSERT_EQUAL_INT(FILE_PAGE_DONE, EMBED_CALL(file_paging_shadow_put, FilePagingShadowCfg, .paged = &s_paged,
+                                                     .text = last, .size = to_byte, .at_out = &table.tail_at));
+    TEST_ASSERT_EQUAL_INT(
+        FILE_PAGE_DONE,
+        file_paging_table_lines(&(FilePagingSpanCfg){
+            .table = &table, .copy = copy, .from = from + 1ULL, .to = to, .put = part_put, .owner = g_checks_owner}));
+    *size = table.size + table.tail;
+    return file_paging_table_put(&(FilePagingTableCfg){.table = &table, .paged = &s_paged, .owner = g_checks_owner});
+}
+
+// the text of the model with some of its lines in the shadow
+static void model_opened(const char *name, unsigned int count)
+{
+    s_parts = 0u;
+    s_part_refused = 0u;
+    s_modeled = count;
+    file_opened(name, s_text, lines_written(count) - 1ULL);
+    for (unsigned int at = 0u; at < count; at += 1u)
+    {
+        s_model[at] = at;
+    }
+    for (unsigned int at = 0u; at < 30u; at += 1u)
+    {
+        char text[32];
+        const unsigned int place = (at * 37u) % s_modeled;
+        model_line(500000u + at, text);
+        const unsigned long long length = cellul.len(&(CatenaFinitaCfg){.src = text, .cap = EMBED_SIZEOF(text)});
+        text[length] = '\n';
+        TEST_ASSERT_EQUAL_INT(FILE_PAGE_DONE,
+                              EMBED_CALL(file_paging_put, FilePagingPutCfg, .paged = &s_paged, .from = place,
+                                         .to = place + (at % 2u), .text = text, .size = length + 1ULL));
+        model_put(place, place + (at % 2u), 1u, 500000u + at);
+    }
+}
+
+void test_a_span_taken_from_a_copy_reads_as_its_lines_after_edits(void)
+{
+    model_opened("scattered.txt", 1000u);
+    FilePaged copy;
+    TEST_ASSERT_EQUAL_INT(FILE_PAGE_DONE,
+                          EMBED_CALL(file_paging_copy, FilePagingCopyCfg, .paged_read = &s_paged, .copy = &copy));
+    const unsigned int from[4] = {0u, 3u, 36u, 500u};
+    const unsigned int to[4] = {s_modeled - 1u, 4u, 700u, 502u};
+    // the text goes out of the paged text, and the copy has it still
+    TEST_ASSERT_EQUAL_INT(FILE_PAGE_DONE, EMBED_CALL(file_paging_put, FilePagingPutCfg, .paged = &s_paged, .from = 0ULL,
+                                                     .to = s_modeled, .text = "end\n", .size = 4ULL));
+    for (unsigned int each = 0u; each < 4u; each += 1u)
+    {
+        static char s_want[1u << 16u];
+        static char s_have[1u << 16u];
+        VerbaLinea want = {s_want, EMBED_SIZEOF(s_want), 0ULL};
+        for (unsigned int at = from[each]; at <= to[each]; at += 1u)
+        {
+            char line[32];
+            model_line(s_model[at], line);
+            const unsigned int skip = (at == from[each]) ? 2u : 0u;
+            mmgr_line_put_n(&want, line + skip,
+                            (at == to[each]) ? 3ULL : (cellul.len(&(CatenaFinitaCfg){.src = line, .cap = 32u}) - skip));
+            mmgr_line_put_n(&want, "\n", (at < to[each]) ? 1ULL : 0ULL);
+        }
+        unsigned long long size = 0ULL;
+        const unsigned long long table = span_tabled(&copy, from[each], 2u, to[each], 3u, &size);
+        TEST_ASSERT_NOT_EQUAL_UINT64(0ULL, table);
+        TEST_ASSERT_EQUAL_UINT64(want.at, size);
+        FilePagingShadowCfg call = {.paged = &s_paged, .at = FILE_PAGE_SCATTERED, .size = size, .table = table};
+        call.run_max = file_paging_shadow_runs_max(&call);
+        static FilePagePiece s_run[256];
+        TEST_ASSERT_TRUE(call.run_max <= 256ULL);
+        unsigned long long runs = 0ULL;
+        unsigned long long opening = 0ULL;
+        unsigned long long closing = 0ULL;
+        unsigned long long opening_at = 0ULL;
+        unsigned long long closing_at = 0ULL;
+        call.run = s_run;
+        call.runs = &runs;
+        call.opening = &opening;
+        call.closing = &closing;
+        call.opening_at = &opening_at;
+        call.closing_at = &closing_at;
+        TEST_ASSERT_EQUAL_INT(FILE_PAGE_DONE, file_paging_shadow_runs(&call));
+        // the first line, the pieces and the last line, one after the other
+        unsigned long long have = 0ULL;
+        for (unsigned long long at = 0ULL; at < (runs + 2ULL); at += 1ULL)
+        {
+            const int head = at == 0ULL;
+            const int tail = at == (runs + 1ULL);
+            const unsigned long long begin = head ? opening_at : (tail ? closing_at : s_run[at - 1ULL].from);
+            const unsigned long long bytes = head ? opening : (tail ? (size - closing) : (s_run[at - 1ULL].to - begin));
+            TEST_ASSERT_EQUAL_INT(FILE_PAGE_DONE,
+                                  EMBED_CALL(file_paging_shadow_read, FilePagingShadowCfg, .paged = &s_paged,
+                                             .at = begin, .bytes = s_have + have, .size = bytes));
+            have += bytes;
+        }
+        TEST_ASSERT_EQUAL_UINT64(size, have);
+        TEST_ASSERT_EQUAL_MEMORY(s_want, s_have, size);
+        // no walk can read a text in many places, and a table that is not its own gives no line
+        call.table = table + 8ULL;
+        TEST_ASSERT_EQUAL_INT(FILE_PAGE_SHADOW_UNREAD, file_paging_shadow_runs(&call));
+        call.table = 0ULL;
+        TEST_ASSERT_EQUAL_INT(FILE_PAGE_SHADOW_UNREAD, file_paging_shadow_runs(&call));
+    }
+    EMBED_CALL(file_paging_copy_free, FilePagingCopyCfg, .copy = &copy);
+}
+
+void test_lines_that_the_shadow_has_are_in_a_table_with_no_new_byte(void)
+{
+    file_opened("shared.txt", "one\ntwo\n", 8ULL);
+    const unsigned long long size = lines_written(20000u);
+    TEST_ASSERT_EQUAL_INT(FILE_PAGE_DONE, EMBED_CALL(file_paging_put, FilePagingPutCfg, .paged = &s_paged, .from = 1ULL,
+                                                     .to = 1ULL, .text = s_text, .size = size));
+    FilePaged copy;
+    TEST_ASSERT_EQUAL_INT(FILE_PAGE_DONE,
+                          EMBED_CALL(file_paging_copy, FilePagingCopyCfg, .paged_read = &s_paged, .copy = &copy));
+    s_parts = 0u;
+    s_part_refused = 0u;
+    FilePageTable table = {.at = FILE_PAGE_SCATTERED, .opened = 1};
+    FilePagingSpanCfg span = {
+        .table = &table, .copy = &copy, .from = 1ULL, .to = 20001ULL, .put = part_put, .owner = g_checks_owner};
+    TEST_ASSERT_EQUAL_INT(FILE_PAGE_DONE, file_paging_table_lines(&span));
+    TEST_ASSERT_EQUAL_UINT(0u, s_parts);
+    TEST_ASSERT_EQUAL_UINT64(size, table.size);
+    // a line of the file needs a part, and the refusal of a part is the answer
+    s_part_refused = 1u;
+    span.to = 20002ULL;
+    TEST_ASSERT_EQUAL_INT(FILE_PAGE_SHADOW_UNWRITTEN, file_paging_table_lines(&span));
+    // lines past the text are no lines to take
+    s_part_refused = 0u;
+    span.to = 30000ULL;
+    TEST_ASSERT_EQUAL_INT(FILE_PAGE_PAST_TEXT, file_paging_table_lines(&span));
+    file_paging_table_free(&(FilePagingTableCfg){.table = &table, .owner = g_checks_owner});
+    EMBED_CALL(file_paging_copy_free, FilePagingCopyCfg, .copy = &copy);
+}

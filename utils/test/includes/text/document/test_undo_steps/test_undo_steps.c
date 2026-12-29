@@ -201,6 +201,35 @@ void test_a_text_that_the_caller_keeps_goes_to_the_write_as_its_place(void)
     TEST_ASSERT_EQUAL_STRING("7:own;3@12+10/80;5@2+8/70;9@40+8/0;", text);
 }
 
+void test_a_text_whose_place_comes_later_takes_it_in_its_edit(void)
+{
+    char text[128];
+    VerbaLinea line = {text, EMBED_SIZEOF(text), 0ULL};
+    int joined = 0;
+    TEST_ASSERT_EQUAL_UINT(UNDO_DONE, EMBED_CALL(undo_steps.added, UndoStepsCfg, .steps = &s_steps, .record = &s_record,
+                                                 .from = {1ULL, 0ULL}, .to = {3ULL, 0ULL}, .end = {1ULL, 0ULL},
+                                                 .put = "", .taken_kept = 1, .taken_table = 900ULL, .type = UNDO_ALONE,
+                                                 .joined_out = &joined));
+    (void)edited(5u, "a", "b", UNDO_ALONE, 0ULL, 0);
+    UndoStepsCfg placed = {
+        .steps = &s_steps, .stand_in = 901ULL, .taken_at = 12ULL, .taken_table = 80ULL, .taken_length = 10ULL};
+    TEST_ASSERT_EQUAL_INT(0, undo_edit_placed(&placed));
+    placed.stand_in = 900ULL;
+    TEST_ASSERT_EQUAL_INT(1, undo_edit_placed(&placed));
+    // the edit has its place, and the stand-in is in no edit
+    TEST_ASSERT_EQUAL_INT(0, undo_edit_placed(&placed));
+    const UndoStepsCfg call = {.steps = &s_steps, .record = &s_record, .write = write_placed, .context = &line};
+    TEST_ASSERT_EQUAL_UINT(UNDO_DONE, undo_step_undone(&call));
+    line.at = 0ULL;
+    TEST_ASSERT_EQUAL_UINT(UNDO_DONE, undo_step_undone(&call));
+    TEST_ASSERT_NOT_EQUAL(0ULL, mmgr_line_finish(&line));
+    TEST_ASSERT_EQUAL_STRING("3@12+10/80;", text);
+    // a step that went has no edit to place
+    EMBED_CALL(undo_steps.cut, UndoStepsCfg, .steps = &s_steps, .at = 0u);
+    placed.stand_in = 80ULL;
+    TEST_ASSERT_EQUAL_INT(0, undo_edit_placed(&placed));
+}
+
 void test_the_members_of_the_caller_stay_with_their_step(void)
 {
     for (unsigned int at = 0u; at < 40u; at += 1u)
