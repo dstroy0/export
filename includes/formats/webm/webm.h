@@ -1,7 +1,7 @@
 // export - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
-// webm.h: a WebM file, which is Matroska (RFC 9559) with VP8 video and Vorbis sound. A frame can have a second frame of
-// VP8 with its alpha. The caller puts each part into the file, and has one frame at a time.
+// webm.h: a WebM file, which is Matroska (RFC 9559) with VP8 or AV1 video and Vorbis sound. A frame of VP8 can have a
+// second frame of VP8 with its alpha. The caller puts each part into the file, and has one frame at a time.
 //
 // The order of a write:
 // - The caller leaves the bytes of webm_head_bytes for the head.
@@ -42,11 +42,15 @@ typedef struct
     unsigned long long place;
 } WebmCue;
 
-// The bytes of the head of a file with the sound of `args`, whose head packets take `setup_bytes` bytes
+// The bytes of the head of a file with the sound of `args`, whose head packets take `setup_bytes` bytes. 0 where
+// webm_head refuses the count of the bytes of `coded`
 unsigned long long webm_head_bytes(const WebmCfg *args);
 // The head of a file of `width` by `height` that lasts `time` milliseconds. `file_bytes` is the size of the whole file,
 // and `cues_place` the place of its cues in it. `alpha` is 1 where the frames have one. A file with sound has a
-// `sound_rate` above 0, its channels, and the three head packets of Vorbis in the order of webm_setup
+// `sound_rate` above 0, its channels, and the three head packets of Vorbis in the order of webm_setup.
+//
+// The video is AV1 where `coded` has its setup of `coded_bytes` bytes, as av1_setup gives it. It is VP8 where the count
+// is 0. A video of AV1 has no alpha
 unsigned int webm_head(const WebmCfg *args);
 // The head of a cluster at `time` milliseconds, whose frames and sounds take `bytes` bytes after it
 unsigned int webm_cluster(const WebmCfg *args);
@@ -78,6 +82,8 @@ struct WebmCfg
     const unsigned char *setup;
     unsigned int setup_bytes;
     const unsigned int *packets;
+    const unsigned char *coded;
+    unsigned int coded_bytes;
     unsigned long long bytes;
     unsigned long long alpha_bytes;
     unsigned int key;

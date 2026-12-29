@@ -18,6 +18,7 @@ extern void test_a_frame_after_it_takes_the_one_before(void);
 extern void test_the_setup_has_the_head_of_the_video(void);
 extern void test_the_bytes_of_the_cell_hold_for_each_count_of_processors(void);
 extern void test_a_wrong_side_and_a_short_room_are_refusals(void);
+extern void test_a_frame_shows_the_colors_that_a_reader_gives(void);
 
 
 /*=======Mock Management=====*/
@@ -97,6 +98,8 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
       UNITY_PRINT_EOL();
       UnityPrint("  test_a_wrong_side_and_a_short_room_are_refusals");
       UNITY_PRINT_EOL();
+      UnityPrint("  test_a_frame_shows_the_colors_that_a_reader_gives");
+      UNITY_PRINT_EOL();
       return 0;
     }
     return parse_status;
@@ -108,6 +111,7 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
   run_test(test_the_setup_has_the_head_of_the_video, "test_the_setup_has_the_head_of_the_video", 111);
   run_test(test_the_bytes_of_the_cell_hold_for_each_count_of_processors, "test_the_bytes_of_the_cell_hold_for_each_count_of_processors", 128);
   run_test(test_a_wrong_side_and_a_short_room_are_refusals, "test_a_wrong_side_and_a_short_room_are_refusals", 137);
+  run_test(test_a_frame_shows_the_colors_that_a_reader_gives, "test_a_frame_shows_the_colors_that_a_reader_gives", 159);
 
   return UNITY_END();
 }

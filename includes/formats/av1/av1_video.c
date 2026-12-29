@@ -432,12 +432,43 @@ static void av1_frame_kept(Av1Work *work)
     }
 }
 
+// `value` with 14 bits after the point as the byte of a color
+EMBED_INLINE unsigned int av1_color_byte(int value)
+{
+    const int whole = (value + (1 << 13)) >> 14;
+    // the value is 0 to 255 after the two tests
+    return (unsigned int)((whole < 0) ? 0 : ((whole > 255) ? 255 : whole));
+}
+
+// The colors of the frame that the next one reads, put into `shown`. Each four pixels take their one value of chroma
+static void av1_colored(const Av1Work *work, const Raster *shown)
+{
+    const Av1Plane *const planes = work->last;
+    for (unsigned int y = 0u; y < work->height; y += 1u)
+    {
+        const unsigned char *const luma = &planes[0].pixels[(unsigned long long)y * planes[0].stride];
+        const unsigned char *const blue = &planes[1].pixels[(unsigned long long)(y / 2u) * planes[1].stride];
+        const unsigned char *const red = &planes[2].pixels[(unsigned long long)(y / 2u) * planes[2].stride];
+        Color *const row = &shown->pixels[(unsigned long long)y * shown->width];
+        for (unsigned int x = 0u; x < work->width; x += 1u)
+        {
+            // the parts of BT.709 in 16384ths, with luma from 16 to 235
+            const int gray = 19077 * ((int)luma[x] - 16);
+            const int blues = (int)blue[x / 2u] - 128;
+            const int reds = (int)red[x / 2u] - 128;
+            row[x] = RGBA(av1_color_byte(gray + (29372 * reds)), av1_color_byte(gray - (3494 * blues) - (8731 * reds)),
+                          av1_color_byte(gray + (34610 * blues)), 255u);
+        }
+    }
+}
+
 unsigned int av1_video_frame(const Av1Cfg *args)
 {
     // the cell has the work at its start
     Av1Work *const work = (Av1Work *)args->video;
     const Raster *const raster = args->raster;
-    if ((raster->width != work->width) || (raster->height != work->height))
+    if ((raster->width != work->width) || (raster->height != work->height) ||
+        ((args->shown != EMBED_NULL) && ((args->shown->width != work->width) || (args->shown->height != work->height))))
     {
         return AV1_RANGE;
     }
@@ -499,5 +530,9 @@ unsigned int av1_video_frame(const Av1Cfg *args)
     work->chances = next;
     av1_frame_kept(work);
     work->started = 1u;
+    if (args->shown != EMBED_NULL)
+    {
+        av1_colored(work, args->shown);
+    }
     return AV1_WRITTEN;
 }

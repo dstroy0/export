@@ -15,6 +15,8 @@
 // the most pixels of a side, and the most bytes of the three head packets of a sound
 #define WEBM_SIDE 16383u
 #define WEBM_SETUP_MOST 65536u
+// the most bytes of the setup of a video of AV1
+#define WEBM_CODED_MOST 64u
 // the bytes of the head with no head packets at most
 #define WEBM_HEAD_ROOM 1024u
 // the count of eight bytes, whose first byte says so
@@ -28,8 +30,12 @@
 // the numbers of the tracks, and the kinds of them
 #define WEBM_VIDEO 1u
 #define WEBM_AUDIO 2u
-// the matrix of BT.601, and the range of a broadcast
+// The matrix of BT.601 for VP8. For AV1, the matrix and the primaries of BT.709, and the curve of sRGB. Then the range
+// of a broadcast
 #define WEBM_MATRIX 6u
+#define WEBM_MATRIX_WIDE 1u
+#define WEBM_PRIMARIES 1u
+#define WEBM_CURVE 13u
 #define WEBM_RANGE_NARROW 1u
 // the bit of a simple block that a player can start from
 #define WEBM_KEY 0x80u
@@ -119,7 +125,16 @@ static void webm_track(WebmLine *line, unsigned int number, const char *codec, u
 static void webm_video_track(WebmLine *line, const WebmCfg *args)
 {
     const unsigned long long track = webm_begun(line, 0xaeu);
-    webm_track(line, WEBM_VIDEO, "V_VP8", 5u);
+    // both names have five letters
+    const int coded = args->coded_bytes != 0u;
+    webm_track(line, WEBM_VIDEO, coded ? "V_AV1" : "V_VP8", 5u);
+    if (coded)
+    {
+        const unsigned long long setup = webm_begun(line, 0x63a2u);
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = line->out + line->at, .src = args->coded, .bytes = args->coded_bytes);
+        line->at += args->coded_bytes;
+        webm_ended(line, setup);
+    }
     if (args->alpha != 0u)
     {
         // each block can have one addition, and its number is 1
@@ -133,8 +148,13 @@ static void webm_video_track(WebmLine *line, const WebmCfg *args)
         webm_whole(line, 0x53c0u, 1u, 1u);
     }
     const unsigned long long color = webm_begun(line, 0x55b0u);
-    webm_whole(line, 0x55b1u, WEBM_MATRIX, 1u);
+    webm_whole(line, 0x55b1u, coded ? WEBM_MATRIX_WIDE : WEBM_MATRIX, 1u);
     webm_whole(line, 0x55b9u, WEBM_RANGE_NARROW, 1u);
+    if (coded)
+    {
+        webm_whole(line, 0x55bau, WEBM_CURVE, 1u);
+        webm_whole(line, 0x55bbu, WEBM_PRIMARIES, 1u);
+    }
     webm_ended(line, color);
     webm_ended(line, video);
     webm_ended(line, track);
@@ -206,6 +226,11 @@ static unsigned long long webm_head_put(const WebmCfg *args, unsigned char *out)
 
 unsigned long long webm_head_bytes(const WebmCfg *args)
 {
+    // the room below has the setup of a video, and a longer one has no head
+    if (args->coded_bytes > WEBM_CODED_MOST)
+    {
+        return 0ULL;
+    }
     // the head without the head packets of the sound, whose bytes do not change their count
     unsigned char room[WEBM_HEAD_ROOM];
     WebmCfg bare = *args;
@@ -216,7 +241,8 @@ unsigned long long webm_head_bytes(const WebmCfg *args)
 unsigned int webm_head(const WebmCfg *args)
 {
     if ((args->width == 0u) || (args->height == 0u) || (args->width > WEBM_SIDE) || (args->height > WEBM_SIDE) ||
-        (args->setup_bytes > WEBM_SETUP_MOST))
+        (args->setup_bytes > WEBM_SETUP_MOST) || (args->coded_bytes > WEBM_CODED_MOST) ||
+        ((args->coded_bytes != 0u) && (args->alpha != 0u)))
     {
         return WEBM_RANGE;
     }

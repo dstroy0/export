@@ -155,3 +155,31 @@ void test_a_wrong_side_and_a_short_room_are_refusals(void)
     (void)frame_put(0u);
     TEST_ASSERT_EQUAL_UINT(PART_VIDEO, s_file[0]);
 }
+
+void test_a_frame_shows_the_colors_that_a_reader_gives(void)
+{
+    static Color s_shown[PIXELS];
+    const Raster raster = {.width = WIDTH, .height = HEIGHT, .pixels = s_pixels};
+    const Raster shown = {.width = WIDTH, .height = HEIGHT, .pixels = s_shown};
+    const Raster other = {.width = WIDTH, .height = HEIGHT - 1u, .pixels = s_shown};
+    unsigned long long size = 0ULL;
+    squares_drawn(0u);
+    Av1Cfg frame = {
+        .video = s_video, .raster = &raster, .shown = &other, .out = s_file, .room = FILE_BYTES, .size_out = &size};
+    TEST_ASSERT_EQUAL_UINT(AV1_RANGE, av1_video_frame(&frame));
+    frame.shown = &shown;
+    TEST_ASSERT_EQUAL_UINT(AV1_WRITTEN, av1_video_frame(&frame));
+    // the middle of a square of each color
+    const unsigned int places[2] = {(8u * WIDTH) + 8u, (8u * WIDTH) + 24u};
+    for (unsigned int at = 0u; at < 2u; at += 1u)
+    {
+        const Color given = s_pixels[places[at]];
+        const Color back = s_shown[places[at]];
+        const int red = (int)RED_OF(given) - (int)RED_OF(back);
+        const int green = (int)GREEN_OF(given) - (int)GREEN_OF(back);
+        const int blue = (int)BLUE_OF(given) - (int)BLUE_OF(back);
+        // a square is not below 0
+        TEST_ASSERT_LESS_THAN_UINT(200u, (unsigned int)((red * red) + (green * green) + (blue * blue)));
+        TEST_ASSERT_EQUAL_UINT(255u, ALPHA_OF(back));
+    }
+}

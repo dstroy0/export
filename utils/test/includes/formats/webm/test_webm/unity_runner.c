@@ -20,6 +20,7 @@ extern void test_a_frame_that_does_not_change_takes_few_bytes(void);
 extern void test_a_tone_comes_back_near_what_it_was(void);
 extern void test_a_stream_outside_its_range_is_a_refusal(void);
 extern void test_the_head_of_a_file_has_the_same_size_at_the_end(void);
+extern void test_a_video_of_av1_has_its_setup_and_no_alpha(void);
 extern void test_a_frame_has_its_bytes_round_it(void);
 extern void test_the_clusters_the_sounds_and_the_cues_have_their_sizes(void);
 extern void test_the_head_packets_of_a_sound_join_with_their_sizes(void);
@@ -102,6 +103,8 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
       UNITY_PRINT_EOL();
       UnityPrint("  test_the_head_of_a_file_has_the_same_size_at_the_end");
       UNITY_PRINT_EOL();
+      UnityPrint("  test_a_video_of_av1_has_its_setup_and_no_alpha");
+      UNITY_PRINT_EOL();
       UnityPrint("  test_a_frame_has_its_bytes_round_it");
       UNITY_PRINT_EOL();
       UnityPrint("  test_the_clusters_the_sounds_and_the_cues_have_their_sizes");
@@ -119,9 +122,10 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
   run_test(test_a_tone_comes_back_near_what_it_was, "test_a_tone_comes_back_near_what_it_was", 122);
   run_test(test_a_stream_outside_its_range_is_a_refusal, "test_a_stream_outside_its_range_is_a_refusal", 191);
   run_test(test_the_head_of_a_file_has_the_same_size_at_the_end, "test_the_head_of_a_file_has_the_same_size_at_the_end", 212);
-  run_test(test_a_frame_has_its_bytes_round_it, "test_a_frame_has_its_bytes_round_it", 242);
-  run_test(test_the_clusters_the_sounds_and_the_cues_have_their_sizes, "test_the_clusters_the_sounds_and_the_cues_have_their_sizes", 274);
-  run_test(test_the_head_packets_of_a_sound_join_with_their_sizes, "test_the_head_packets_of_a_sound_join_with_their_sizes", 301);
+  run_test(test_a_video_of_av1_has_its_setup_and_no_alpha, "test_a_video_of_av1_has_its_setup_and_no_alpha", 242);
+  run_test(test_a_frame_has_its_bytes_round_it, "test_a_frame_has_its_bytes_round_it", 280);
+  run_test(test_the_clusters_the_sounds_and_the_cues_have_their_sizes, "test_the_clusters_the_sounds_and_the_cues_have_their_sizes", 312);
+  run_test(test_the_head_packets_of_a_sound_join_with_their_sizes, "test_the_head_packets_of_a_sound_join_with_their_sizes", 339);
 
   return UNITY_END();
 }

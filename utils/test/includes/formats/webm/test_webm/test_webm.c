@@ -239,6 +239,44 @@ void test_the_head_of_a_file_has_the_same_size_at_the_end(void)
     TEST_ASSERT_EQUAL_UINT(WEBM_RANGE, webm_head(&webm));
 }
 
+void test_a_video_of_av1_has_its_setup_and_no_alpha(void)
+{
+    static const unsigned char s_coded[4] = {0x81u, 0x04u, 0x0cu, 0x00u};
+    unsigned long long size = 0ULL;
+    WebmCfg webm = {.width = 640u,
+                    .height = 360u,
+                    .coded = s_coded,
+                    .coded_bytes = 4u,
+                    .out = s_file,
+                    .room = FILE_BYTES,
+                    .size_out = &size};
+    const unsigned long long before = webm_head_bytes(&webm);
+    TEST_ASSERT_EQUAL_UINT(WEBM_WRITTEN, webm_head(&webm));
+    TEST_ASSERT_EQUAL_UINT64(before, size);
+    // the name of the codec with its element, and the setup after it with the count of its bytes
+    static const unsigned char s_name[7] = {0x86u, 0x85u, 0x56u, 0x5fu, 0x41u, 0x56u, 0x31u};
+    static const unsigned char s_private[14] = {0x63u, 0xa2u, 0x01u, 0u,    0u,    0u,    0u,
+                                                0u,    0u,    0x04u, 0x81u, 0x04u, 0x0cu, 0x00u};
+    unsigned int names = 0u;
+    unsigned int setups = 0u;
+    for (unsigned long long at = 0ULL; (at + 14ULL) <= size; at += 1ULL)
+    {
+        names += (memor.cmp(&(MemoriaCfg){.src = s_name, .other = &s_file[at], .bytes = 7u}) == 0) ? 1u : 0u;
+        setups += (memor.cmp(&(MemoriaCfg){.src = s_private, .other = &s_file[at], .bytes = 14u}) == 0) ? 1u : 0u;
+    }
+    TEST_ASSERT_EQUAL_UINT(1u, names);
+    TEST_ASSERT_EQUAL_UINT(1u, setups);
+    webm.alpha = 1u;
+    TEST_ASSERT_EQUAL_UINT(WEBM_RANGE, webm_head(&webm));
+    // a setup past its bound has no head, and the count of its bytes is 0
+    static const unsigned char s_long[65] = {0x81u};
+    webm.alpha = 0u;
+    webm.coded = s_long;
+    webm.coded_bytes = 65u;
+    TEST_ASSERT_EQUAL_UINT64(0ULL, webm_head_bytes(&webm));
+    TEST_ASSERT_EQUAL_UINT(WEBM_RANGE, webm_head(&webm));
+}
+
 void test_a_frame_has_its_bytes_round_it(void)
 {
     unsigned long long size = 0ULL;

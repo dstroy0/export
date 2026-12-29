@@ -35,6 +35,9 @@ unsigned int av1_video_begun(const Av1Cfg *args);
 // The raster put into `out` as the next frame of `video`. `key` is 1 for a key frame, and the first frame is one. A
 // frame that is not takes its pixels from the frame before it where it can. `out` has the bytes of av1_bound. After a
 // refusal, the next frame is a key frame, as a decoder has no frame to start from
+//
+// Where the call has `shown`, a raster of the same sides, it gets the colors that a reader shows for the frame. It can
+// be the raster of the call
 unsigned int av1_video_frame(const Av1Cfg *args);
 // The setup of `video` put into `out`, as a WebM file and an MP4 file have it before the first frame. That is the
 // configuration record of the format with the head of the video. It takes AV1_SETUP bytes at most
@@ -54,6 +57,7 @@ struct Av1Cfg
     unsigned long long *size_out;
     void *video;
     unsigned int key;
+    const Raster *shown;
 };
 
 typedef struct
