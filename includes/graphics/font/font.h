@@ -1,7 +1,7 @@
 // export - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // font.h: a TrueType font, read and drawn (font.c reads it, font_outline.c outlines and draws a glyph). Its tables come
-// from a .ttf or the first font of a .ttc, and its cmap finds a character. The outline of a glyph comes from glyf,
+// from a .ttf or one font of a .ttc, and its cmap finds a character. The outline of a glyph comes from glyf,
 // simple or made of other glyphs. Its quadratic curves and its matrices go to the inverse-mapped rasterizer
 // (font_inverse.h) for the share of each pixel in the glyph. The bytes of the font and the ranges of its
 // character map are the caller's. The read of a font goes over the file that the caller holds
@@ -30,6 +30,11 @@ typedef struct FontPartsCfg FontPartsCfg;
 #define FONT_OUTLINE_POINTS (1u << 15u)
 
 #define FONT_OUTLINE_CONTOURS (1u << 11u)
+
+// The style of a font as the bits of macStyle in its head table. A collection holds the regular font first
+#define FONT_STYLE_REGULAR 0u
+#define FONT_STYLE_BOLD 1u
+#define FONT_STYLE_ITALIC 2u
 
 // the most subtables of one feature of a font that the font keeps
 #define FONT_FEATURE_TABLES 32u
@@ -103,8 +108,11 @@ typedef struct
     float *cover;
 } FontMask;
 
-// the font in `size` bytes of `data`, a TrueType font or the first of a collection. Its ranges go in `ranges`, sized
-// for FONT_RANGES. The result is 1, or 0 where it reads as none
+// The font in `size` bytes of `data`, a TrueType font or one of a collection. Its ranges go in `ranges`, sized for
+// FONT_RANGES. From a collection, the call reads the first font whose head table has `style`, FONT_STYLE_*, and the
+// first font for FONT_STYLE_REGULAR. A file of one font is that font, and `style` does not matter.
+//
+// The result is 1. It is 0 where the bytes read as no font, and where the collection holds no font of the style
 int font_read(const FontDataCfg *args);
 // the glyph that draws `character`, 0 where the font has none; how far a glyph moves the pen, in font units
 unsigned int font_glyph(const FontCfg *args);
@@ -175,6 +183,7 @@ struct FontDataCfg
     const unsigned char *data;
     unsigned long long size;
     unsigned int (*ranges)[3];
+    unsigned int style;
 };
 
 struct FontCfg

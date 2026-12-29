@@ -35,6 +35,7 @@ typedef struct
     unsigned int kind;
     unsigned int extension;
     FontFeature *feature_out;
+    unsigned int style;
 } FontCtx;
 EMBED_INLINE unsigned long long font_u32(const FontCtx *args)
 {
@@ -284,6 +285,39 @@ EMBED_INLINE void font_feature_read(const FontCtx *args)
     }
 }
 
+// the place of the first font of the collection `font` whose head table has `style`, into `at_pointer`. The result is
+// 1, or 0 where the collection holds none
+static int font_collection_find(const FontCtx *args)
+{
+    const Font *const font = args->font;
+    const unsigned long long fonts = EMBED_CALL(font_u32, FontCtx, .font = font, .at = 8u);
+    for (unsigned long long index = 0ULL; (index < fonts) && ((16ULL + (index * 4ULL)) <= font->size); index += 1ULL)
+    {
+        const unsigned long long base = EMBED_CALL(font_u32, FontCtx, .font = font, .at = 12ULL + (index * 4ULL));
+        const unsigned int count = EMBED_CALL(font_at.u16, FontAtCfg, .font = font, .at = base + 4u);
+        for (unsigned int table = 0u; table < count; table += 1u)
+        {
+            const unsigned long long at = base + 12u + (table * 16ULL);
+            if ((at + 16ULL) > font->size)
+            {
+                break;
+            }
+            if (memor.cmp(&(MemoriaCfg){.src = font->data + at, .other = "head", .bytes = 4u}) != 0)
+            {
+                continue;
+            }
+            const unsigned long long head = EMBED_CALL(font_u32, FontCtx, .font = font, .at = at + 8u);
+            const unsigned int style = EMBED_CALL(font_at.u16, FontAtCfg, .font = font, .at = head + 44u);
+            if ((style & (FONT_STYLE_BOLD | FONT_STYLE_ITALIC)) == args->style)
+            {
+                *args->at_pointer = base;
+                return 1;
+            }
+        }
+    }
+    return 0;
+}
+
 int font_read(const FontDataCfg *args)
 {
     Font *font = args->font_out;
@@ -295,10 +329,13 @@ int font_read(const FontDataCfg *args)
     font->range = ranges;
     font->ranges = 0u;
     font->tables = 0u;
-    const unsigned long long base =
-        ((size >= 4u) && (memor.cmp(&(MemoriaCfg){.src = data, .other = "ttcf", .bytes = 4u}) == 0))
-            ? EMBED_CALL(font_u32, FontCtx, .font = font, .at = 12u)
-            : 0ULL;
+    const int collected = (size >= 4u) && (memor.cmp(&(MemoriaCfg){.src = data, .other = "ttcf", .bytes = 4u}) == 0);
+    unsigned long long base = collected ? EMBED_CALL(font_u32, FontCtx, .font = font, .at = 12u) : 0ULL;
+    if (collected && (args->style != FONT_STYLE_REGULAR) &&
+        !EMBED_CALL(font_collection_find, FontCtx, .font = font, .style = args->style, .at_pointer = &base))
+    {
+        return 0;
+    }
     const unsigned int count = EMBED_CALL(font_at.u16, FontAtCfg, .font = font, .at = base + 4u);
     for (unsigned int index = 0u; index < count; index += 1u)
     {

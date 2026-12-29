@@ -13,6 +13,9 @@ extern void test_the_system_font_has_a_glyph_for_h(void);
 extern void test_the_system_font_is_monospace(void);
 extern void test_a_character_the_font_lacks_has_no_glyph(void);
 extern void test_an_accented_character_has_an_outline(void);
+extern void test_a_collection_gives_the_font_of_a_style(void);
+extern void test_a_file_of_one_font_has_no_other_style(void);
+extern void test_a_collection_of_the_system_has_four_styles(void);
 
 
 /*=======Mock Management=====*/
@@ -90,16 +93,25 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
       UNITY_PRINT_EOL();
       UnityPrint("  test_an_accented_character_has_an_outline");
       UNITY_PRINT_EOL();
+      UnityPrint("  test_a_collection_gives_the_font_of_a_style");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_file_of_one_font_has_no_other_style");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_collection_of_the_system_has_four_styles");
+      UNITY_PRINT_EOL();
       return 0;
     }
     return parse_status;
   }
 #endif
   UnityBegin("utils/test/includes/graphics/font/test_font/test_font.c");
-  run_test(test_the_system_font_has_a_glyph_for_h, "test_the_system_font_has_a_glyph_for_h", 60);
-  run_test(test_the_system_font_is_monospace, "test_the_system_font_is_monospace", 66);
-  run_test(test_a_character_the_font_lacks_has_no_glyph, "test_a_character_the_font_lacks_has_no_glyph", 76);
-  run_test(test_an_accented_character_has_an_outline, "test_an_accented_character_has_an_outline", 82);
+  run_test(test_the_system_font_has_a_glyph_for_h, "test_the_system_font_has_a_glyph_for_h", 63);
+  run_test(test_the_system_font_is_monospace, "test_the_system_font_is_monospace", 69);
+  run_test(test_a_character_the_font_lacks_has_no_glyph, "test_a_character_the_font_lacks_has_no_glyph", 79);
+  run_test(test_an_accented_character_has_an_outline, "test_an_accented_character_has_an_outline", 85);
+  run_test(test_a_collection_gives_the_font_of_a_style, "test_a_collection_gives_the_font_of_a_style", 127);
+  run_test(test_a_file_of_one_font_has_no_other_style, "test_a_file_of_one_font_has_no_other_style", 159);
+  run_test(test_a_collection_of_the_system_has_four_styles, "test_a_collection_of_the_system_has_four_styles", 197);
 
   return UNITY_END();
 }
