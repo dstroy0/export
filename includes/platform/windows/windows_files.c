@@ -130,7 +130,7 @@ int platform_file_stamp(const PathSizeCtx *args)
     unsigned long long *changed = args->changed;
     WIN32_FILE_ATTRIBUTE_DATA found;
     wchar_t wide[PLATFORM_WIDE_PATH];
-    if (!platform_wide(args->path, wide, PLATFORM_WIDE_PATH) ||
+    if (!platform_wide_path(args->path, wide, PLATFORM_WIDE_PATH) ||
         !GetFileAttributesExW(wide, GetFileExInfoStandard, &found))
     {
         return 0;
@@ -237,7 +237,7 @@ int command_line_temporary_file_init(const FileTemporaryFileCtx *args)
     // shared, and thus the system deletes it when the last handle goes, or when the process ends however it ends
     wchar_t wide[PLATFORM_WIDE_PATH];
     const HANDLE made =
-        platform_wide(path, wide, PLATFORM_WIDE_PATH)
+        platform_wide_path(path, wide, PLATFORM_WIDE_PATH)
             ? CreateFileW(wide, GENERIC_READ | GENERIC_WRITE, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE,
                           EMBED_NULL, CREATE_NEW, FILE_ATTRIBUTE_TEMPORARY | FILE_FLAG_DELETE_ON_CLOSE, EMBED_NULL)
             : INVALID_HANDLE_VALUE;

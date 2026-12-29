@@ -80,6 +80,22 @@ extern "C"
     // marks a request out of range, no memory, or a stream past `out_capacity`
     long long deflate_zlib_encode(const DeflateZlibRequest *request);
 
+    // The raw Deflate stream (RFC 1951) of the same request, with no zlib header and no Adler-32. zlib writes it under
+    // a window below 0 in deflateInit2, as gzip, zip and the raw streams of HDF5 carry it. A window of 8 bits is out
+    // of range, as zlib refuses it. The answers are those of deflate_zlib_encode
+    long long deflate_zlib_raw_encode(const DeflateZlibRequest *request);
+
+    // 1 where zlib 1.3.1 writes the raw stream `raw` from `in` under some settings, which `recipe` then takes. The
+    // search tries zlib's defaults first, and stops at the first byte that differs in each try. 0 where no setting
+    // writes the stream. A file's stream comes back byte for byte only from the settings that wrote it
+    int deflate_zlib_raw_found(const unsigned char *in, unsigned long long in_bytes, const unsigned char *raw,
+                               unsigned long long raw_bytes, DeflateZlibRecipe *recipe);
+
+    // The same search for the zlib stream `stream` (RFC 1950). The window and the flags of its header limit the
+    // settings tried. 1 where zlib 1.3.1 writes the stream from `in`, with the settings in `recipe`, or 0
+    int deflate_zlib_found(const unsigned char *in, unsigned long long in_bytes, const unsigned char *stream,
+                           unsigned long long stream_bytes, DeflateZlibRecipe *recipe);
+
 #ifdef __cplusplus
 }
 #endif

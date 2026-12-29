@@ -148,7 +148,7 @@ void platform_stack_put(VerbaLinea *line)
     }
 }
 
-unsigned int platform_processors(void)
+unsigned int platform_processors_system(void)
 {
     return kernel_processors();
 }
@@ -334,6 +334,37 @@ int platform_file_modified(const char *path, unsigned long long *microseconds)
                             ((unsigned long long)status.st_mtim.tv_nsec / 1000ULL))
                          : 0ULL;
     return read;
+}
+
+int platform_file_modified_set(const char *path, unsigned long long microseconds)
+{
+    KernelTime times[2];
+    times[0].tv_sec = 0;
+    times[0].tv_nsec = KERNEL_UTIME_OMIT;
+    // a time after 1970 that a kernel_time holds, and its microseconds under a million
+    times[1].tv_sec = (kernel_time)(microseconds / 1000000ULL);
+    times[1].tv_nsec = (long)((microseconds % 1000000ULL) * 1000ULL);
+    return kernel_utimensat(KERNEL_AT_FDCWD, path, times, 0) == 0;
+}
+
+int platform_file_mode(const char *path, unsigned int *mode)
+{
+    KernelFacts status;
+    const int read = kernel_stat(path, &status) == 0;
+    // the permission bits are the low twelve bits of the mode, and they fit an unsigned int
+    *mode = read ? ((unsigned int)status.st_mode & 07777u) : 0u;
+    return read;
+}
+
+int platform_file_mode_set(const char *path, unsigned int mode)
+{
+    return kernel_chmod(path, mode & 07777u) == 0;
+}
+
+int platform_path_linked(const char *path)
+{
+    KernelFacts status;
+    return (kernel_lstat(path, &status) == 0) && KERNEL_S_ISLNK(status.st_mode);
 }
 
 int platform_file_size(const char *path, unsigned long long *bytes)

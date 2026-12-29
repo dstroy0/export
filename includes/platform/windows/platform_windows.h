@@ -14,6 +14,12 @@
 // refuses it and puts no replacement character in its place
 int platform_wide(const char *text, wchar_t *wide, unsigned int capacity);
 
+// The UTF-8 path `path` into `wide` as a path that the file calls of Windows take, of at max `capacity` units with its
+// terminator. A path of fewer units than MAX_PATH less 12 stays as platform_wide gives it. A longer path becomes whole,
+// and takes the prefix \\?\, or \\?\UNC\ for a share. Without the prefix, a file call refuses a path past MAX_PATH.
+// The 12 units are the name of 8.3 that CreateDirectoryW keeps room for. 1, or 0 where the path does not fit
+int platform_wide_path(const char *path, wchar_t *wide, unsigned int capacity);
+
 // The UTF-16 text `wide`, terminated, into `text` as UTF-8 of at max `capacity` bytes with its terminator. 1, or 0
 // where the text does not fit, and `text` then stays as it was
 int platform_narrow(const wchar_t *wide, char *text, unsigned int capacity);

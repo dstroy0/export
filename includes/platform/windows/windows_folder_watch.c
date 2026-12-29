@@ -58,7 +58,7 @@ void folder_watch_run(void *context)
 int folder_watch_opened(FolderWatch *watch)
 {
     wchar_t wide[PLATFORM_WIDE_PATH];
-    if (!platform_wide(watch->folder, wide, PLATFORM_WIDE_PATH))
+    if (!platform_wide_path(watch->folder, wide, PLATFORM_WIDE_PATH))
     {
         return 0;
     }

@@ -418,7 +418,7 @@ typedef struct
 static HANDLE platform_output_file_made(const char *path)
 {
     wchar_t wide[PLATFORM_WIDE_PATH];
-    if ((path == EMBED_NULL) || !platform_wide(path, wide, PLATFORM_WIDE_PATH))
+    if ((path == EMBED_NULL) || !platform_wide_path(path, wide, PLATFORM_WIDE_PATH))
     {
         return EMBED_NULL;
     }

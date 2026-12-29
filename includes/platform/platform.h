@@ -324,6 +324,24 @@ int platform_file_size(const char *path, unsigned long long *bytes);
 // 1970: 1, or 0 where the system has no file there
 int platform_file_modified(const char *path, unsigned long long *microseconds);
 
+// The time of the last write of the file or the folder at `path` set to `microseconds`, in microseconds of the calendar
+// since 1970. The answer is 1, or 0 where the system refused
+int platform_file_modified_set(const char *path, unsigned long long microseconds);
+
+// The permission bits of POSIX of the file at `path` into `mode`, the low twelve bits. Windows keeps no such bits, and
+// there the mode is 0444 for a file that is read only and 0666 for another. The answer is 1, or 0 where the system
+// has no file there
+int platform_file_mode(const char *path, unsigned int *mode);
+
+// The permission bits of POSIX of the file at `path` set to `mode`, the low twelve bits. On Windows a mode with no bit
+// of a write (0222) makes the file read only, and another mode makes it writable. The answer is 1, or 0 where the
+// system refused
+int platform_file_mode_set(const char *path, unsigned int mode);
+
+// 1 where `path` names a link to another path: a symbolic link, or on Windows a point of a reparse, as a junction is.
+// 0 for any other file or folder, and where the system has nothing there
+int platform_path_linked(const char *path);
+
 // The bytes of the file at `path` into `out`, at max `capacity` of them, with their count in `bytes`. 1 where the whole
 // file fit, 0 where the system cannot read it or it does not fit
 int platform_file_read(const char *path, void *out, unsigned long long capacity, unsigned long long *bytes);
@@ -618,8 +636,13 @@ const void *platform_sorted_found(const void *key, const void *base, embed_word 
 // the date and the time of the local clock now, in `*calendar`: 1, or 0 where the system gives none
 int platform_calendar_read(PlatformCalendar *calendar);
 
-// the processors that the system runs threads on, 1 at the fewest
+// The processors that the system runs threads on, 1 at the fewest. A limit of platform_processors_limited holds the
+// count at or under it
 unsigned int platform_processors(void);
+
+// The count of platform_processors held at `most` or under it, for each thread of the process. A `most` of 0 takes the
+// limit away. A process sets the limit before it starts a thread
+void platform_processors_limited(unsigned int most);
 
 // The logical processors of each core as one mask each, into `cores`, `capacity` of them at most. Only the first
 // sixty-four processors count. The answer is the count of cores that the call read, 0 where the system gives none

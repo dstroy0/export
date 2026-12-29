@@ -73,6 +73,22 @@ int platform_each(unsigned long long items, unsigned long long workers,
     return (embed_atomic_u32_load(&seen) == 0u) ? 1 : 0;
 }
 
+// the limit of platform_processors, 0 for none. A process sets it before its first thread, and every thread reads it
+// after
+static unsigned int s_platform_processors_most = 0u;
+
+void platform_processors_limited(unsigned int most)
+{
+    s_platform_processors_most = most;
+}
+
+unsigned int platform_processors(void)
+{
+    const unsigned int system = platform_processors_system();
+    const unsigned int most = s_platform_processors_most;
+    return ((most != 0u) && (most < system)) ? most : system;
+}
+
 // 1 once the process takes the remote mode. A process sets it before its first thread, and every thread reads it after
 static int s_platform_programs_closed = (PLATFORM_STARTS_PROGRAMS == 0);
 

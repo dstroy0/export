@@ -16,6 +16,11 @@ extern "C"
 
     long long inflate_gzip_decode(const EngineBytesRequest *request);
 
+    // The bytes of the header of the gzip member at `member`, of `available` bytes (RFC 1952, Section 2.3). The raw
+    // Deflate stream starts past them. The answer is -1 where the header is not one of a Deflate member. It is -1 also
+    // where the header does not end inside the bytes, or its own CRC-16 differs
+    long long inflate_gzip_header(const unsigned char *member, unsigned long long available);
+
     // The bytes that damaged zlib data gives, into `out` of `request`. The read goes up to the first fault of the data,
     // or to the end of the room. The answer is the count of the bytes, 0 for data with no zlib header. The call does
     // not test the sum of the data

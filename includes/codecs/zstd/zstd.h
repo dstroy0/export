@@ -57,14 +57,20 @@ extern "C"
 
     // the result of zstd_libzstd_encode where the frame it writes is not the one it must match
 #define ZSTD_LIBZSTD_DIFFERS (-2LL)
+    // the releases of libzstd whose frames the writer gives: 1.5.2 to 1.5.6, which write the same frames, and 1.5.7
+#define ZSTD_LIBZSTD_RELEASE_156 0u
+#define ZSTD_LIBZSTD_RELEASE_157 1u
+#define ZSTD_LIBZSTD_RELEASES 2u
     // The settings of libzstd's ZSTD_compress that a frame records: the level, 0 for libzstd's default, and 1 where
-    // a checksum ends the frame. A file's frame comes back byte for byte only from the settings that wrote it
+    // a checksum ends the frame. The release names the libzstd that wrote the frame, and 0 names 1.5.2 to 1.5.6. A
+    // file's frame comes back byte for byte only from the settings that wrote it
     typedef struct
     {
         int level;
         unsigned int checksum;
+        unsigned int release;
     } ZstdLibzstdRecipe;
-    // The bytes `in` as one zstd frame into `out`, as libzstd 1.5.6 writes them under `recipe` with the input whole.
+    // The bytes `in` as one zstd frame into `out`, as libzstd writes them under `recipe` with the input whole.
     // `against`, where not EMBED_NULL, holds the frame the writer must give, and bytes past it may follow. The writer
     // then stops at the first block that differs, and `out` may be EMBED_NULL
     typedef struct

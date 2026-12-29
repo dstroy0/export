@@ -217,9 +217,10 @@ void zstd_bytes_put(ZstdWriter *writer, unsigned long long value, unsigned int c
 
 unsigned long long zstd_xxh64(const unsigned char *bytes, unsigned long long length);
 
+// `raw` is 1 where libzstd sends the literals with no table (ZSTD_literalsCompressionIsDisabled)
 int zstd_libzstd_literals_put(ZstdWriter *writer, const unsigned char *literals, unsigned long long count,
                               const ZstdLibzstdEntropy *previous, ZstdLibzstdEntropy *next, unsigned int strategy,
-                              unsigned int suspect);
+                              unsigned int suspect, unsigned int raw);
 
 int zstd_libzstd_sequences_put(ZstdWriter *writer, const ZstdLibzstdSequences *block,
                                const ZstdLibzstdEntropy *previous, ZstdLibzstdEntropy *next, unsigned int strategy);

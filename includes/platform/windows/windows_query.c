@@ -75,7 +75,7 @@ static void query_entry_remove(const EachNameIsFolderCfg *args)
     mmgr_line_ch(&line, '\\');
     mmgr_line_put(&line, args->name);
     wchar_t wide[PLATFORM_WIDE_PATH];
-    if ((mmgr_line_finish(&line) == 0ULL) || !platform_wide(path, wide, PLATFORM_WIDE_PATH))
+    if ((mmgr_line_finish(&line) == 0ULL) || !platform_wide_path(path, wide, PLATFORM_WIDE_PATH))
     {
         removal->whole = 0;
         return;
@@ -103,7 +103,7 @@ static void query_entry_remove(const EachNameIsFolderCfg *args)
 int query_remove(const QueryPathSecondsCtx *args)
 {
     wchar_t wide[PLATFORM_WIDE_PATH];
-    if (!platform_wide(args->path, wide, PLATFORM_WIDE_PATH))
+    if (!platform_wide_path(args->path, wide, PLATFORM_WIDE_PATH))
     {
         return 0;
     }
@@ -140,7 +140,7 @@ int query_remove(const QueryPathSecondsCtx *args)
             memor.cpy(&(MemoriaCfg){.dst = at, .src = child, .bytes = length + 1u});
             continue;
         }
-        if (!platform_wide(at, wide, PLATFORM_WIDE_PATH) || (RemoveDirectoryW(wide) == 0))
+        if (!platform_wide_path(at, wide, PLATFORM_WIDE_PATH) || (RemoveDirectoryW(wide) == 0))
         {
             return 0;
         }
@@ -162,15 +162,16 @@ int query_file_copy(const QueryFromCtx *args)
 {
     wchar_t from[PLATFORM_WIDE_PATH];
     wchar_t to[PLATFORM_WIDE_PATH];
-    return platform_wide(args->from, from, PLATFORM_WIDE_PATH) && platform_wide(args->to, to, PLATFORM_WIDE_PATH) &&
-           (CopyFileW(from, to, FALSE) != 0);
+    return platform_wide_path(args->from, from, PLATFORM_WIDE_PATH) &&
+           platform_wide_path(args->to, to, PLATFORM_WIDE_PATH) && (CopyFileW(from, to, FALSE) != 0);
 }
 
 int query_file_rename(const QueryFromCtx *args)
 {
     wchar_t from[PLATFORM_WIDE_PATH];
     wchar_t to[PLATFORM_WIDE_PATH];
-    return platform_wide(args->from, from, PLATFORM_WIDE_PATH) && platform_wide(args->to, to, PLATFORM_WIDE_PATH) &&
+    return platform_wide_path(args->from, from, PLATFORM_WIDE_PATH) &&
+           platform_wide_path(args->to, to, PLATFORM_WIDE_PATH) &&
            platform_wide_moved(from, to, MOVEFILE_REPLACE_EXISTING);
 }
 
@@ -178,7 +179,7 @@ int query_file_write(const QueryPathBytesSizeCtx *args)
 {
     wchar_t wide[PLATFORM_WIDE_PATH];
     const HANDLE file =
-        platform_wide(args->path, wide, PLATFORM_WIDE_PATH)
+        platform_wide_path(args->path, wide, PLATFORM_WIDE_PATH)
             ? CreateFileW(wide, GENERIC_WRITE, 0u, EMBED_NULL, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, EMBED_NULL)
             : INVALID_HANDLE_VALUE;
     if (file == INVALID_HANDLE_VALUE)
@@ -202,7 +203,7 @@ int query_file_write(const QueryPathBytesSizeCtx *args)
 int query_is_file(const QueryPathSecondsCtx *args)
 {
     wchar_t wide[PLATFORM_WIDE_PATH];
-    if (!platform_wide(args->path, wide, PLATFORM_WIDE_PATH))
+    if (!platform_wide_path(args->path, wide, PLATFORM_WIDE_PATH))
     {
         return 0;
     }
@@ -222,7 +223,7 @@ int query_modify(const QueryPathSecondsCtx *args)
     unsigned long long *seconds = args->seconds;
     WIN32_FILE_ATTRIBUTE_DATA data;
     wchar_t wide[PLATFORM_WIDE_PATH];
-    if (!platform_wide(args->path, wide, PLATFORM_WIDE_PATH) ||
+    if (!platform_wide_path(args->path, wide, PLATFORM_WIDE_PATH) ||
         !GetFileAttributesExW(wide, GetFileExInfoStandard, &data))
     {
         return 0;
@@ -234,7 +235,7 @@ int query_modify(const QueryPathSecondsCtx *args)
 int query_modified_set(const QueryPathSecondsTypeCtx *args)
 {
     wchar_t wide[PLATFORM_WIDE_PATH];
-    const HANDLE file = platform_wide(args->path, wide, PLATFORM_WIDE_PATH)
+    const HANDLE file = platform_wide_path(args->path, wide, PLATFORM_WIDE_PATH)
                             ? CreateFileW(wide, FILE_WRITE_ATTRIBUTES, FILE_SHARE_READ | FILE_SHARE_WRITE, EMBED_NULL,
                                           OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, EMBED_NULL)
                             : INVALID_HANDLE_VALUE;

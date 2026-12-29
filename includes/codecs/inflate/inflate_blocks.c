@@ -247,32 +247,30 @@ long long inflate_zlib_decode(const EngineBytesRequest *request)
     return (long long)stream.written;
 }
 
-static int inflate_gzip_member(const EngineBytesRequest *request, unsigned long long *at, unsigned long long *total)
+long long inflate_gzip_header(const unsigned char *member, unsigned long long available)
 {
-    const unsigned char *const member = request->in + *at;
-    const unsigned long long available = request->in_bytes - *at;
     if (available < INFLATE_GZIP_HEADER)
     {
-        return 0;
+        return -1LL;
     }
     const unsigned int flags = member[3u];
     if ((member[0u] != 0x1Fu) || (member[1u] != 0x8Bu) || (member[2u] != 8u) || ((flags & 0xE0u) != 0u))
     {
-        return 0;
+        return -1LL;
     }
     unsigned long long cursor = INFLATE_GZIP_HEADER;
     if ((flags & 4u) != 0u)
     {
         if ((available - cursor) < 2ULL)
         {
-            return 0;
+            return -1LL;
         }
         const unsigned long long extra_length =
             EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = member + cursor, .width = MMGR_ENDIAN_16);
         cursor += 2ULL;
         if ((available - cursor) < extra_length)
         {
-            return 0;
+            return -1LL;
         }
         cursor += extra_length;
     }
@@ -281,7 +279,7 @@ static int inflate_gzip_member(const EngineBytesRequest *request, unsigned long 
         cursor = inflate_skip_string(member, cursor, available);
         if (cursor == 0ULL)
         {
-            return 0;
+            return -1LL;
         }
     }
     if ((flags & 16u) != 0u)
@@ -289,31 +287,41 @@ static int inflate_gzip_member(const EngineBytesRequest *request, unsigned long 
         cursor = inflate_skip_string(member, cursor, available);
         if (cursor == 0ULL)
         {
-            return 0;
+            return -1LL;
         }
     }
     if ((flags & 2u) != 0u)
     {
         if ((available - cursor) < 2ULL)
         {
-            return 0;
+            return -1LL;
         }
         const unsigned int header_check =
             (unsigned int)EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = member + cursor, .width = MMGR_ENDIAN_16);
         if (header_check != (zip_crc32(member, cursor) & 0xFFFFULL))
         {
-            return 0;
+            return -1LL;
         }
         cursor += 2ULL;
     }
-    InflateStream stream = {member + cursor,
-                            available - cursor,
-                            0ULL,
-                            0ULL,
-                            0u,
-                            request->out + *total,
-                            request->out_capacity - *total,
-                            0ULL};
+    return (long long)cursor;
+}
+
+static int inflate_gzip_member(const EngineBytesRequest *request, unsigned long long *at, unsigned long long *total)
+{
+    const unsigned char *const member = request->in + *at;
+    const unsigned long long available = request->in_bytes - *at;
+    const long long header = inflate_gzip_header(member, available);
+    if (header < 0LL)
+    {
+        return 0;
+    }
+    const unsigned long long cursor = (unsigned long long)header;
+    InflateStream stream = {.in = member + cursor,
+                            .in_bytes = available - cursor,
+                            .out = request->out + *total,
+                            .out_capacity = request->out_capacity - *total,
+                            .part = 0u};
     const int inflated = inflate_blocks(&stream);
     *total += stream.written;
     if (!inflated || ((stream.in_bytes - stream.at) < INFLATE_GZIP_TRAILER))

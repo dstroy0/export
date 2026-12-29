@@ -18,6 +18,9 @@ void *platform_pages_mapped(unsigned long long bytes);
 // the pages at `at` given back to the system, all `bytes` of them
 void platform_pages_released(void *at, unsigned long long bytes);
 
+// the processors that the system runs threads on, 1 at the fewest, with no limit of platform_processors_limited
+unsigned int platform_processors_system(void);
+
 // the bytes in one page of the system's memory, as the system reports them. A page is 4096 bytes on most machines
 // and 16384 bytes on a Raspberry Pi 5
 unsigned long long platform_page_bytes(void);

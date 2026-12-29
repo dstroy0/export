@@ -1255,13 +1255,15 @@ static DeflateZlibState *deflate_zlib_begun(const DeflateZlibRecipe *recipe)
     return s;
 }
 
-long long deflate_zlib_encode(const DeflateZlibRequest *request)
+// The stream of `request`. Where `raw` is 1, the stream has no zlib header and no Adler-32, as zlib writes it under a
+// window below 0 in deflateInit2. zlib refuses a raw window of 8 bits, and so this writer refuses it too
+static long long deflate_zlib_written(const DeflateZlibRequest *request, unsigned int raw)
 {
     const DeflateZlibRecipe *const recipe = (request != EMBED_NULL) ? &request->recipe : EMBED_NULL;
     if ((recipe == EMBED_NULL) || ((request->in == EMBED_NULL) && (request->in_bytes != 0ULL)) ||
         ((request->out == EMBED_NULL) && (request->against == EMBED_NULL)) || (recipe->level < 1u) ||
         (recipe->level > 9u) || (recipe->memory_level < 1u) || (recipe->memory_level > 9u) ||
-        (recipe->window_bits < 8u) || (recipe->window_bits > 15u) || (recipe->strategy > DEFLATE_ZLIB_FIXED))
+        (recipe->window_bits < (8u + raw)) || (recipe->window_bits > 15u) || (recipe->strategy > DEFLATE_ZLIB_FIXED))
     {
         return ENGINE_BYTES_ERROR;
     }
@@ -1283,8 +1285,11 @@ long long deflate_zlib_encode(const DeflateZlibRequest *request)
                                    : ((s->level < 6u) ? 1u : ((s->level == 6u) ? 2u : 3u));
     header |= flags << 6u;
     header += 31u - (header % 31u);
-    deflate_zlib_byte(s, header >> 8u);
-    deflate_zlib_byte(s, header & 0xFFu);
+    if (raw == 0u)
+    {
+        deflate_zlib_byte(s, header >> 8u);
+        deflate_zlib_byte(s, header & 0xFFu);
+    }
     unsigned int whole = 0u;
     if (s->strategy == DEFLATE_ZLIB_HUFFMAN_ONLY)
     {
@@ -1298,7 +1303,7 @@ long long deflate_zlib_encode(const DeflateZlibRequest *request)
     {
         whole = (s->level <= 3u) ? deflate_zlib_fast(s) : deflate_zlib_slow(s);
     }
-    if (whole != 0u)
+    if ((whole != 0u) && (raw == 0u))
     {
         const unsigned long long adler = zip_adler32(request->in, request->in_bytes);
         for (unsigned int shift = 24u;; shift -= 8u)
@@ -1319,4 +1324,102 @@ long long deflate_zlib_encode(const DeflateZlibRequest *request)
         return DEFLATE_ZLIB_DIFFERS;
     }
     return (overflow != 0u) ? ENGINE_BYTES_ERROR : (long long)written;
+}
+
+long long deflate_zlib_encode(const DeflateZlibRequest *request)
+{
+    return deflate_zlib_written(request, 0u);
+}
+
+long long deflate_zlib_raw_encode(const DeflateZlibRequest *request)
+{
+    return deflate_zlib_written(request, 1u);
+}
+
+// The orders of the raw search. Each one puts zlib's default first, then the settings that common writers use. They
+// are level 6 of zipfile and numpy, 9 of Python's gzip, and 1 of nibabel
+static const unsigned char deflate_zlib_level_order[9] = {6u, 9u, 1u, 2u, 3u, 4u, 5u, 7u, 8u};
+
+static const unsigned char deflate_zlib_memory_order[9] = {8u, 9u, 7u, 6u, 5u, 4u, 3u, 2u, 1u};
+
+static const unsigned char deflate_zlib_window_order[7] = {15u, 14u, 13u, 12u, 11u, 10u, 9u};
+
+static const unsigned char deflate_zlib_strategy_order[5] = {
+    DEFLATE_ZLIB_DEFAULT, DEFLATE_ZLIB_FILTERED, DEFLATE_ZLIB_FIXED, DEFLATE_ZLIB_HUFFMAN_ONLY, DEFLATE_ZLIB_RLE};
+
+// The flags of the zlib header that `level` and `strategy` give, as deflate_zlib_written writes them
+static unsigned int deflate_zlib_flags(unsigned int level, unsigned int strategy)
+{
+    return ((strategy >= DEFLATE_ZLIB_HUFFMAN_ONLY) || (level < 2u)) ? 0u
+                                                                     : ((level < 6u) ? 1u : ((level == 6u) ? 2u : 3u));
+}
+
+// The search of deflate_zlib_raw_found and deflate_zlib_found. It tries the windows from `window_first` to
+// `window_last` of deflate_zlib_window_order. Where `flags` is below 4, it tries only the settings whose zlib header
+// has those flags
+static int deflate_zlib_searched(const unsigned char *in, unsigned long long in_bytes, const unsigned char *stream,
+                                 unsigned long long stream_bytes, unsigned int raw, unsigned int window_first,
+                                 unsigned int window_last, unsigned int flags, DeflateZlibRecipe *recipe)
+{
+    if ((recipe == EMBED_NULL) || (stream == EMBED_NULL) || ((in == EMBED_NULL) && (in_bytes != 0ULL)))
+    {
+        return 0;
+    }
+    for (unsigned int window = window_first; window <= window_last; window += 1u)
+    {
+        for (unsigned int memory = 0u; memory < 9u; memory += 1u)
+        {
+            for (unsigned int level = 0u; level < 9u; level += 1u)
+            {
+                for (unsigned int strategy = 0u; strategy < 5u; strategy += 1u)
+                {
+                    const DeflateZlibRecipe tried = {deflate_zlib_level_order[level], deflate_zlib_memory_order[memory],
+                                                     deflate_zlib_window_order[window],
+                                                     deflate_zlib_strategy_order[strategy]};
+                    // A level of 1 to 3 takes no account of the filtered strategy. Huffman-only and RLE take no
+                    // account of the level. The search thus tries the first twin of each pair alone
+                    const unsigned int level_blind =
+                        (tried.strategy == DEFLATE_ZLIB_HUFFMAN_ONLY) || (tried.strategy == DEFLATE_ZLIB_RLE);
+                    const unsigned int twin = ((tried.strategy == DEFLATE_ZLIB_FILTERED) && (tried.level <= 3u)) ||
+                                              (level_blind && (tried.level != 6u));
+                    const unsigned int flagged =
+                        (flags > 3u) || (deflate_zlib_flags(tried.level, tried.strategy) == flags);
+                    if ((twin != 0u) || (flagged == 0u))
+                    {
+                        continue;
+                    }
+                    const DeflateZlibRequest request = {in, in_bytes, EMBED_NULL, 0ULL, stream, stream_bytes, tried};
+                    const long long written = deflate_zlib_written(&request, raw);
+                    if ((written >= 0LL) && ((unsigned long long)written == stream_bytes))
+                    {
+                        *recipe = tried;
+                        return 1;
+                    }
+                }
+            }
+        }
+    }
+    return 0;
+}
+
+int deflate_zlib_raw_found(const unsigned char *in, unsigned long long in_bytes, const unsigned char *raw,
+                           unsigned long long raw_bytes, DeflateZlibRecipe *recipe)
+{
+    return deflate_zlib_searched(in, in_bytes, raw, raw_bytes, 1u, 0u, 6u, 4u, recipe);
+}
+
+int deflate_zlib_found(const unsigned char *in, unsigned long long in_bytes, const unsigned char *stream,
+                       unsigned long long stream_bytes, DeflateZlibRecipe *recipe)
+{
+    // The header names the window and the flags of the level (RFC 1950, Section 2.2). zlib writes a window of 8 bits
+    // as one of 9, and so the window of 9 stands for both
+    if ((stream == EMBED_NULL) || (stream_bytes < 6ULL) || ((stream[0] & 0x0Fu) != 8u))
+    {
+        return 0;
+    }
+    const unsigned int window_bits = (unsigned int)(stream[0] >> 4u) + 8u;
+    const unsigned int window = 15u - window_bits;
+    return (window_bits >= 9u) && (window_bits <= 15u) &&
+           deflate_zlib_searched(in, in_bytes, stream, stream_bytes, 0u, window, window, (unsigned int)stream[1] >> 6u,
+                                 recipe);
 }

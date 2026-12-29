@@ -26,6 +26,59 @@ int platform_wide(const char *text, wchar_t *wide, unsigned int capacity)
     return MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS, text, -1, wide, room) != 0;
 }
 
+// the units of a path past which a file call of Windows needs the prefix \\?\, MAX_PATH less the 12 of a name of 8.3
+#define PLATFORM_WIDE_SHORT (MAX_PATH - 12u)
+
+int platform_wide_path(const char *path, wchar_t *wide, unsigned int capacity)
+{
+    // a capacity past what an int counts reads as the most that it counts
+    const int room = (capacity < 0x7FFFFFFFu) ? (int)capacity : 0x7FFFFFFF;
+    // the conversion gives the units that it wrote, its terminator among them, or 0
+    const int converted = MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS, path, -1, wide, room);
+    if (converted <= 0)
+    {
+        return 0;
+    }
+    // Explicit cast widens the count of units, above 0 here, to the type of a size
+    const size_t units = (size_t)converted - 1u;
+    // a path that has a prefix already, \\?\ or \\.\, goes as it is
+    const int prefixed = (units >= 4u) && (wide[0] == L'\\') && (wide[1] == L'\\') &&
+                         ((wide[2] == L'?') || (wide[2] == L'.')) && (wide[3] == L'\\');
+    if ((units < PLATFORM_WIDE_SHORT) || prefixed)
+    {
+        return 1;
+    }
+    // GetFullPathNameW makes the path whole, turns each / into \, and takes out each . and .., since the prefix
+    // turns off each of those steps in the file call. The given path is a copy, as the whole path goes into `wide`
+    wchar_t given[PLATFORM_WIDE_PATH];
+    if (units >= PLATFORM_WIDE_PATH)
+    {
+        return 0;
+    }
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = given, .src = wide, .bytes = (embed_word)((units + 1u) * sizeof(wchar_t)));
+    wchar_t whole[PLATFORM_WIDE_PATH];
+    const DWORD whole_units = GetFullPathNameW(given, PLATFORM_WIDE_PATH, whole, EMBED_NULL);
+    if ((whole_units == 0u) || (whole_units >= PLATFORM_WIDE_PATH))
+    {
+        return 0;
+    }
+    // a share's path starts with \\server. Its prefix \\?\UNC\ takes the place of the first two units
+    const int share = (whole[0] == L'\\') && (whole[1] == L'\\');
+    const wchar_t *const prefix = share ? L"\\\\?\\UNC\\" : L"\\\\?\\";
+    const size_t prefix_units = share ? 8u : 4u;
+    const size_t skipped = share ? 2u : 0u;
+    const size_t kept = (size_t)whole_units - skipped;
+    if ((prefix_units + kept + 1u) > (size_t)capacity)
+    {
+        return 0;
+    }
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = wide, .src = prefix,
+               .bytes = (embed_word)(prefix_units * sizeof(wchar_t)));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &wide[prefix_units], .src = &whole[skipped],
+               .bytes = (embed_word)((kept + 1u) * sizeof(wchar_t)));
+    return 1;
+}
+
 int platform_narrow(const wchar_t *wide, char *text, unsigned int capacity)
 {
     // a capacity past what an int counts reads as the most that it counts
@@ -192,7 +245,7 @@ void platform_stack_put(VerbaLinea *line)
     }
 }
 
-unsigned int platform_processors(void)
+unsigned int platform_processors_system(void)
 {
     const DWORD count = GetActiveProcessorCount(ALL_PROCESSOR_GROUPS);
     return (count != 0u) ? (unsigned int)count : 1u;
@@ -361,7 +414,8 @@ int platform_file_modified(const char *path, unsigned long long *microseconds)
     *microseconds = 0ULL;
     wchar_t wide[PLATFORM_WIDE_PATH];
     WIN32_FILE_ATTRIBUTE_DATA found;
-    if (!platform_wide(path, wide, PLATFORM_WIDE_PATH) || !GetFileAttributesExW(wide, GetFileExInfoStandard, &found))
+    if (!platform_wide_path(path, wide, PLATFORM_WIDE_PATH) ||
+        !GetFileAttributesExW(wide, GetFileExInfoStandard, &found))
     {
         return 0;
     }
@@ -373,12 +427,74 @@ int platform_file_modified(const char *path, unsigned long long *microseconds)
     return 1;
 }
 
+int platform_file_modified_set(const char *path, unsigned long long microseconds)
+{
+    wchar_t wide[PLATFORM_WIDE_PATH];
+    // a folder opens only with the flag of a backup, and a file opens with it too
+    const HANDLE file = platform_wide_path(path, wide, PLATFORM_WIDE_PATH)
+                            ? CreateFileW(wide, FILE_WRITE_ATTRIBUTES, FILE_SHARE_READ | FILE_SHARE_WRITE, EMBED_NULL,
+                                          OPEN_EXISTING, FILE_FLAG_BACKUP_SEMANTICS, EMBED_NULL)
+                            : INVALID_HANDLE_VALUE;
+    if (file == INVALID_HANDLE_VALUE)
+    {
+        return 0;
+    }
+    // the steps of 100 nanoseconds from 1601, as platform_file_modified reads them
+    const unsigned long long steps = (microseconds + 11644473600000000ULL) * 10ULL;
+    FILETIME time;
+    // a FILETIME is the two halves of the steps
+    time.dwLowDateTime = (DWORD)(steps & 0xffffffffULL);
+    time.dwHighDateTime = (DWORD)(steps >> 32u);
+    const int set = SetFileTime(file, EMBED_NULL, EMBED_NULL, &time) != 0;
+    CloseHandle(file);
+    return set;
+}
+
+int platform_file_mode(const char *path, unsigned int *mode)
+{
+    *mode = 0u;
+    wchar_t wide[PLATFORM_WIDE_PATH];
+    const DWORD attributes =
+        platform_wide_path(path, wide, PLATFORM_WIDE_PATH) ? GetFileAttributesW(wide) : INVALID_FILE_ATTRIBUTES;
+    if (attributes == INVALID_FILE_ATTRIBUTES)
+    {
+        return 0;
+    }
+    *mode = ((attributes & FILE_ATTRIBUTE_READONLY) != 0u) ? 0444u : 0666u;
+    return 1;
+}
+
+int platform_file_mode_set(const char *path, unsigned int mode)
+{
+    wchar_t wide[PLATFORM_WIDE_PATH];
+    const DWORD attributes =
+        platform_wide_path(path, wide, PLATFORM_WIDE_PATH) ? GetFileAttributesW(wide) : INVALID_FILE_ATTRIBUTES;
+    if (attributes == INVALID_FILE_ATTRIBUTES)
+    {
+        return 0;
+    }
+    const DWORD marked = ((mode & 0222u) == 0u) ? (attributes | FILE_ATTRIBUTE_READONLY)
+                                                : (attributes & ~(DWORD)FILE_ATTRIBUTE_READONLY);
+    // a file with no attribute takes the normal one, which stands alone
+    const DWORD given = (marked == 0u) ? (DWORD)FILE_ATTRIBUTE_NORMAL : marked;
+    return (given == attributes) || (SetFileAttributesW(wide, given) != 0);
+}
+
+int platform_path_linked(const char *path)
+{
+    wchar_t wide[PLATFORM_WIDE_PATH];
+    const DWORD attributes =
+        platform_wide_path(path, wide, PLATFORM_WIDE_PATH) ? GetFileAttributesW(wide) : INVALID_FILE_ATTRIBUTES;
+    return (attributes != INVALID_FILE_ATTRIBUTES) && ((attributes & FILE_ATTRIBUTE_REPARSE_POINT) != 0u);
+}
+
 int platform_file_size(const char *path, unsigned long long *bytes)
 {
     *bytes = 0ULL;
     wchar_t wide[PLATFORM_WIDE_PATH];
     WIN32_FILE_ATTRIBUTE_DATA found;
-    if (!platform_wide(path, wide, PLATFORM_WIDE_PATH) || !GetFileAttributesExW(wide, GetFileExInfoStandard, &found))
+    if (!platform_wide_path(path, wide, PLATFORM_WIDE_PATH) ||
+        !GetFileAttributesExW(wide, GetFileExInfoStandard, &found))
     {
         return 0;
     }
@@ -390,7 +506,7 @@ int platform_file_size(const char *path, unsigned long long *bytes)
 static HANDLE platform_file_opened(const char *path)
 {
     wchar_t wide[PLATFORM_WIDE_PATH];
-    return platform_wide(path, wide, PLATFORM_WIDE_PATH)
+    return platform_wide_path(path, wide, PLATFORM_WIDE_PATH)
                ? CreateFileW(wide, GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, EMBED_NULL,
                              OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, EMBED_NULL)
                : INVALID_HANDLE_VALUE;
@@ -459,7 +575,7 @@ int platform_file_read_uncached(const char *path, unsigned long long from, void 
     *got = 0ULL;
     wchar_t wide[PLATFORM_WIDE_PATH];
     const HANDLE file =
-        platform_wide(path, wide, PLATFORM_WIDE_PATH)
+        platform_wide_path(path, wide, PLATFORM_WIDE_PATH)
             ? CreateFileW(wide, GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, EMBED_NULL,
                           OPEN_EXISTING, FILE_FLAG_NO_BUFFERING | FILE_FLAG_SEQUENTIAL_SCAN, EMBED_NULL)
             : INVALID_HANDLE_VALUE;
@@ -513,7 +629,7 @@ int platform_file_read_uncached(const char *path, unsigned long long from, void 
 long long platform_file_made(const char *path)
 {
     wchar_t wide[PLATFORM_WIDE_PATH];
-    const HANDLE file = platform_wide(path, wide, PLATFORM_WIDE_PATH)
+    const HANDLE file = platform_wide_path(path, wide, PLATFORM_WIDE_PATH)
                             ? CreateFileW(wide, GENERIC_WRITE, FILE_SHARE_READ, EMBED_NULL, CREATE_ALWAYS,
                                           FILE_ATTRIBUTE_NORMAL, EMBED_NULL)
                             : INVALID_HANDLE_VALUE;
@@ -586,8 +702,8 @@ int platform_file_placed(const char *beside, const char *placed)
 {
     wchar_t wide_beside[PLATFORM_WIDE_PATH];
     wchar_t wide_placed[PLATFORM_WIDE_PATH];
-    const int named = platform_wide(beside, wide_beside, PLATFORM_WIDE_PATH) &&
-                      platform_wide(placed, wide_placed, PLATFORM_WIDE_PATH);
+    const int named = platform_wide_path(beside, wide_beside, PLATFORM_WIDE_PATH) &&
+                      platform_wide_path(placed, wide_placed, PLATFORM_WIDE_PATH);
     if (named && platform_wide_moved(wide_beside, wide_placed, MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH))
     {
         return 1;
@@ -606,7 +722,7 @@ static int platform_path_put(const char *path, const void *data, unsigned long l
 {
     wchar_t wide[PLATFORM_WIDE_PATH];
     const HANDLE file =
-        platform_wide(path, wide, PLATFORM_WIDE_PATH)
+        platform_wide_path(path, wide, PLATFORM_WIDE_PATH)
             ? CreateFileW(wide, (fresh != 0) ? GENERIC_WRITE : FILE_APPEND_DATA, (fresh != 0) ? 0u : FILE_SHARE_READ,
                           EMBED_NULL, (fresh != 0) ? CREATE_ALWAYS : OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, EMBED_NULL)
             : INVALID_HANDLE_VALUE;
@@ -628,7 +744,7 @@ const unsigned char *platform_file_mapped(const char *path, unsigned long long *
 {
     static const unsigned char s_none[1] = {0u};
     wchar_t wide[PLATFORM_WIDE_PATH];
-    const HANDLE file = platform_wide(path, wide, PLATFORM_WIDE_PATH)
+    const HANDLE file = platform_wide_path(path, wide, PLATFORM_WIDE_PATH)
                             ? CreateFileW(wide, GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE, EMBED_NULL,
                                           OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, EMBED_NULL)
                             : INVALID_HANDLE_VALUE;
@@ -671,7 +787,7 @@ int platform_file_written_at(const char *path, unsigned long long at, const void
 {
     wchar_t wide[PLATFORM_WIDE_PATH];
     const HANDLE file =
-        platform_wide(path, wide, PLATFORM_WIDE_PATH)
+        platform_wide_path(path, wide, PLATFORM_WIDE_PATH)
             ? CreateFileW(wide, GENERIC_WRITE, 0u, EMBED_NULL, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, EMBED_NULL)
             : INVALID_HANDLE_VALUE;
     if (file == INVALID_HANDLE_VALUE)
@@ -715,7 +831,7 @@ unsigned long long platform_stream_opened(const char *path, int type)
     // The file shares reads and writes with the other handles of it, as fopen shares them. A read then opens a file
     // that another handle holds open to write. A handle that shares no write keeps the refusal it asks for
     wchar_t wide[PLATFORM_WIDE_PATH];
-    const HANDLE file = platform_wide(path, wide, PLATFORM_WIDE_PATH)
+    const HANDLE file = platform_wide_path(path, wide, PLATFORM_WIDE_PATH)
                             ? CreateFileW(wide, access, FILE_SHARE_READ | FILE_SHARE_WRITE, EMBED_NULL, disposition,
                                           FILE_ATTRIBUTE_NORMAL, EMBED_NULL)
                             : INVALID_HANDLE_VALUE;
@@ -781,7 +897,8 @@ int platform_file_relocated(const char *from, const char *to)
 {
     wchar_t wide_from[PLATFORM_WIDE_PATH];
     wchar_t wide_to[PLATFORM_WIDE_PATH];
-    if (!platform_wide(from, wide_from, PLATFORM_WIDE_PATH) || !platform_wide(to, wide_to, PLATFORM_WIDE_PATH))
+    if (!platform_wide_path(from, wide_from, PLATFORM_WIDE_PATH) ||
+        !platform_wide_path(to, wide_to, PLATFORM_WIDE_PATH))
     {
         return PLATFORM_MOVE_FAILED;
     }
@@ -795,13 +912,13 @@ int platform_file_relocated(const char *from, const char *to)
 int platform_file_removed(const char *path)
 {
     wchar_t wide[PLATFORM_WIDE_PATH];
-    return platform_wide(path, wide, PLATFORM_WIDE_PATH) && (DeleteFileW(wide) != 0);
+    return platform_wide_path(path, wide, PLATFORM_WIDE_PATH) && (DeleteFileW(wide) != 0);
 }
 
 int platform_folder_removed(const char *path)
 {
     wchar_t wide[PLATFORM_WIDE_PATH];
-    return platform_wide(path, wide, PLATFORM_WIDE_PATH) && (RemoveDirectoryW(wide) != 0);
+    return platform_wide_path(path, wide, PLATFORM_WIDE_PATH) && (RemoveDirectoryW(wide) != 0);
 }
 
 // 1 where the UTF-16 `wide` names a folder
@@ -814,7 +931,7 @@ static int platform_folder_is_wide(const wchar_t *wide)
 int platform_folder_is(const char *path)
 {
     wchar_t wide[PLATFORM_WIDE_PATH];
-    return platform_wide(path, wide, PLATFORM_WIDE_PATH) && platform_folder_is_wide(wide);
+    return platform_wide_path(path, wide, PLATFORM_WIDE_PATH) && platform_folder_is_wide(wide);
 }
 
 // the separators of a path on Windows, the one that Windows writes, and the mark that ends a drive's name
@@ -851,7 +968,7 @@ int platform_folder_made_as(const char *path, unsigned int mode)
     // a folder made on Windows takes the rights of the folder above it, and so the mode names nothing here
     (void)mode;
     wchar_t wide[PLATFORM_WIDE_PATH];
-    return platform_wide(path, wide, PLATFORM_WIDE_PATH) &&
+    return platform_wide_path(path, wide, PLATFORM_WIDE_PATH) &&
            ((CreateDirectoryW(wide, EMBED_NULL) != 0) || platform_folder_is_wide(wide));
 }
 
@@ -867,8 +984,8 @@ int platform_folder_listed(const char *path, PlatformFolderEntry each, void *con
     (void)mmgr_line_finish(&line);
     wchar_t wide[PLATFORM_WIDE_PATH];
     wchar_t wide_pattern[PLATFORM_WIDE_PATH];
-    if (!mmgr_line_ok(&line) || !platform_wide(path, wide, PLATFORM_WIDE_PATH) || !platform_folder_is_wide(wide) ||
-        !platform_wide(pattern, wide_pattern, PLATFORM_WIDE_PATH))
+    if (!mmgr_line_ok(&line) || !platform_wide_path(path, wide, PLATFORM_WIDE_PATH) || !platform_folder_is_wide(wide) ||
+        !platform_wide_path(pattern, wide_pattern, PLATFORM_WIDE_PATH))
     {
         return 0;
     }
@@ -1087,7 +1204,7 @@ static HANDLE platform_run_file(const char *path, int append)
 {
     SECURITY_ATTRIBUTES inherited = {EMBED_SIZEOF(SECURITY_ATTRIBUTES), EMBED_NULL, TRUE};
     wchar_t wide[PLATFORM_WIDE_PATH];
-    return platform_wide(path, wide, PLATFORM_WIDE_PATH)
+    return platform_wide_path(path, wide, PLATFORM_WIDE_PATH)
                ? CreateFileW(wide, (append != 0) ? FILE_APPEND_DATA : GENERIC_WRITE, FILE_SHARE_READ, &inherited,
                              (append != 0) ? OPEN_ALWAYS : CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, EMBED_NULL)
                : INVALID_HANDLE_VALUE;
