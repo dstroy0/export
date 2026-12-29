@@ -372,7 +372,7 @@ def suite_keys(root, library):
         shared.update(("%s %s\n" % (path, ids[path])).encode("utf-8", "surrogateescape"))
     shared.update(UNITY_TAG.encode())
     shared.update(archive_digest(library).encode())
-    window = archive_digest(window_archive(root, library)) if os.path.isdir(os.path.join(root, "ui")) else ""
+    window = archive_digest(window_archive(root, library)) if os.path.isdir(os.path.join(root, "ui", "gui")) else ""
     return ids, shared.hexdigest(), window
 
 

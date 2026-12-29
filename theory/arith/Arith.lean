@@ -31,4 +31,7 @@ import Arith.ExpFamily
 import Arith.TrigBound
 import Arith.AtanBound
 import Arith.ArcBound
+import Arith.Near32
+import Arith.NarrowBound
 import Arith.Hypotheses
+import Arith.Hypotheses32

@@ -12,7 +12,10 @@
 //
 // The floor and the ceiling as integers, the whole root at each square, and the clamp. The cube root, the tangent and
 // the arc sine, two to a power and the logarithm of base ten. The logarithm and the root of a subnormal value. The
-// scale of a value into the subnormal range, which rounds once
+// scale of a value into the subnormal range, which rounds once.
+//
+// The whole part, the half to the even value, the exponent, the sign and the split of a value. The error of a product,
+// the logarithm and the exponential near zero, and the angle of a point in each quadrant
 #include "base/arith/arith.h"
 #include "utils/test/support/suite.h"
 
@@ -288,6 +291,73 @@ void test_two_to_a_power_and_the_logarithm_of_base_ten(void)
     TEST_ASSERT_TRUE(arith_log10(0.0) < -1.0e308);
     TEST_ASSERT_FLOAT_WITHIN(1e-6F, 0.6931472F, arith_log_f32(2.0F));
     TEST_ASSERT_FLOAT_WITHIN(1e-6F, 3.0F, arith_log2_f32(8.0F));
+}
+
+void test_whole_part_and_half_to_even(void)
+{
+    TEST_ASSERT_EQUAL_DOUBLE(2.0, arith_whole(2.7));
+    TEST_ASSERT_EQUAL_DOUBLE(-2.0, arith_whole(-2.7));
+    TEST_ASSERT_EQUAL_DOUBLE(0.0, arith_whole(0.7));
+    TEST_ASSERT_TRUE(arith_sign_bit(arith_whole(-0.7)));
+    TEST_ASSERT_TRUE(arith_is_infinite(arith_whole(arith_infinity())));
+    TEST_ASSERT_EQUAL_DOUBLE(2.0, arith_round_even(2.5));
+    TEST_ASSERT_EQUAL_DOUBLE(4.0, arith_round_even(3.5));
+    TEST_ASSERT_EQUAL_DOUBLE(-2.0, arith_round_even(-2.5));
+    TEST_ASSERT_EQUAL_DOUBLE(0.0, arith_round_even(0.5));
+    TEST_ASSERT_EQUAL_DOUBLE(3.0, arith_round_even(2.75));
+    TEST_ASSERT_EQUAL_DOUBLE(-1.0, arith_round_even(-1.25));
+}
+
+void test_exponent_sign_and_split_of_a_value(void)
+{
+    TEST_ASSERT_EQUAL_INT64(0LL, arith_exponent(1.0));
+    TEST_ASSERT_EQUAL_INT64(-1LL, arith_exponent(0.75));
+    TEST_ASSERT_EQUAL_INT64(10LL, arith_exponent(-1024.0));
+    TEST_ASSERT_EQUAL_DOUBLE(-3.0, arith_copysign(3.0, -1.0));
+    TEST_ASSERT_EQUAL_DOUBLE(3.0, arith_copysign(-3.0, 1.0));
+    TEST_ASSERT_EQUAL_DOUBLE(-2.0, arith_copysign(2.0, -0.0));
+    int power = 7;
+    TEST_ASSERT_EQUAL_DOUBLE(0.75, arith_frexp(12.0, &power));
+    TEST_ASSERT_EQUAL_INT(4, power);
+    TEST_ASSERT_EQUAL_DOUBLE(-0.625, arith_frexp(-0.15625, &power));
+    TEST_ASSERT_EQUAL_INT(-2, power);
+    TEST_ASSERT_EQUAL_DOUBLE(0.5, arith_frexp(arith_value(1ULL), &power));
+    TEST_ASSERT_EQUAL_INT(-1073, power);
+    TEST_ASSERT_EQUAL_DOUBLE(0.0, arith_frexp(0.0, &power));
+    TEST_ASSERT_EQUAL_INT(0, power);
+}
+
+void test_error_of_a_product_and_remainder_of_floats(void)
+{
+    // (1 + 2^-52)^2 is 1 + 2^-51 + 2^-104, and the double nearest it leaves out the last term
+    const double above_one = arith_value(0x3FF0000000000001ULL);
+    TEST_ASSERT_EQUAL_UINT64(0x3970000000000000ULL, arith_bits(arith_product_error(above_one, above_one)));
+    TEST_ASSERT_EQUAL_DOUBLE(0.0, arith_product_error(3.0, 7.0));
+    TEST_ASSERT_EQUAL_FLOAT(1.5F, arith_remainder_f32(7.5F, 2.0F));
+    TEST_ASSERT_EQUAL_FLOAT(0.5F, arith_remainder_f32(-7.5F, 2.0F));
+}
+
+void test_logarithm_and_exponential_near_zero(void)
+{
+    TEST_ASSERT_DOUBLE_WITHIN(1e-24, 9.9999999995e-11, arith_log1p(1.0e-10));
+    TEST_ASSERT_DOUBLE_WITHIN(1e-15, 0.6931471805599453, arith_log1p(1.0));
+    TEST_ASSERT_DOUBLE_WITHIN(1e-24, 1.00000000005e-10, arith_expm1(1.0e-10));
+    TEST_ASSERT_DOUBLE_WITHIN(1e-14, 1.718281828459045, arith_expm1(1.0));
+    TEST_ASSERT_DOUBLE_WITHIN(1e-15, -0.6321205588285577, arith_expm1(-1.0));
+    TEST_ASSERT_FLOAT_WITHIN(1e-6F, 2.7182818F, arith_exp_f32(1.0F));
+}
+
+void test_angle_of_a_point_in_each_quadrant(void)
+{
+    TEST_ASSERT_DOUBLE_WITHIN(1e-13, ARITH_PI / 4.0, arith_atan2(1.0, 1.0));
+    TEST_ASSERT_DOUBLE_WITHIN(1e-13, 3.0 * ARITH_PI / 4.0, arith_atan2(1.0, -1.0));
+    TEST_ASSERT_DOUBLE_WITHIN(1e-13, -3.0 * ARITH_PI / 4.0, arith_atan2(-1.0, -1.0));
+    TEST_ASSERT_DOUBLE_WITHIN(1e-13, -ARITH_PI / 4.0, arith_atan2(-1.0, 1.0));
+    TEST_ASSERT_EQUAL_DOUBLE(ARITH_PI / 2.0, arith_atan2(2.0, 0.0));
+    TEST_ASSERT_EQUAL_DOUBLE(-ARITH_PI / 2.0, arith_atan2(-2.0, 0.0));
+    TEST_ASSERT_DOUBLE_WITHIN(1e-13, ARITH_PI, arith_atan2(0.0, -1.0));
+    TEST_ASSERT_EQUAL_DOUBLE(0.0, arith_atan2(0.0, 0.0));
+    TEST_ASSERT_FLOAT_WITHIN(1e-6F, 0.7853982F, arith_atan2_f32(1.0F, 1.0F));
 }
 
 void test_scale_into_the_subnormal_range_rounds_once(void)
