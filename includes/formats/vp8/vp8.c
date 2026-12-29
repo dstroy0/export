@@ -18,20 +18,8 @@
 #include "vp8_internal.h"
 #include "vp8_tables.h"
 
-// the pixels of a macroblock across, and of its chroma
-#define VP8_MACRO 16u
-#define VP8_HALF 8u
-// The blocks of a macroblock: 16 of luma, 4 of each chroma, and the one of the first coefficients. `full` of a
-// macroblock has a place for each column of blocks: 4 of luma, 2 of each chroma, and that last one
-#define VP8_BLOCKS 25u
-#define VP8_FIRSTS 24u
-#define VP8_FULLS 9u
-#define VP8_FULL_FIRSTS 8u
-// the bytes of the frame before its first partition, and the bits that the size of that partition has
-#define VP8_HEAD_BYTES 10ULL
+// the bits that the size of the first partition has
 #define VP8_PART_MOST ((1ULL << 19u) - 1ULL)
-// the room round the pixels of a frame that the predictions read: the column to the left, and four pixels to the right
-#define VP8_BORDER 32u
 // the most size of a level
 #define VP8_LEVEL_MOST 2047
 // The effort from which the blocks of 4 by 4 have modes. The next one is that from which the choice makes a block in
@@ -46,13 +34,6 @@ static const unsigned char s_steps[VP8_QUALITY_MOST + 1u] = {
     44u,  43u,  43u, 42u, 41u, 41u, 40u, 40u, 39u, 38u, 38u, 37u, 37u, 36u, 36u, 35u, 34u, 34u, 33u, 33u, 32u,
     32u,  31u,  31u, 30u, 30u, 29u, 29u, 28u, 28u, 28u, 27u, 27u, 26u, 25u, 24u, 22u, 21u, 20u, 19u, 18u, 16u,
     15u,  14u,  13u, 12u, 11u, 10u, 9u,  8u,  7u,  6u,  5u,  4u,  3u,  3u,  2u,  1u,  0u};
-// the places of the coefficients of a block in the order of the tokens
-static const unsigned char s_zigzag[16] = {0u, 1u, 4u, 8u, 5u, 2u, 3u, 6u, 9u, 12u, 13u, 10u, 7u, 11u, 14u, 15u};
-// the chances of the modes of a key frame: luma, then chroma
-static const unsigned char s_luma_modes[4] = {145u, 156u, 163u, 128u};
-static const unsigned char s_chroma_modes[3] = {142u, 114u, 183u};
-// the mode of a block that a mode of the whole luma stands for
-static const unsigned char s_stands[4] = {VP8_BLOCK_DC, VP8_BLOCK_ABOVE, VP8_BLOCK_LEFT, VP8_BLOCK_MOTION};
 // The mode of a block as the format puts it: its bits from the first branch on, their count, and the branch of each
 typedef struct
 {
@@ -96,13 +77,6 @@ typedef struct
     unsigned char empty;
     unsigned char blocks[16];
 } Vp8Macro;
-
-// a plane: its pixels, and the bytes from a row to the next
-typedef struct
-{
-    unsigned char *pixels;
-    unsigned int stride;
-} Vp8Plane;
 
 // The work of a frame. `from` holds the planes of the raster, and `made` the planes that a decoder makes. `above` has
 // for each column of macroblocks which columns of blocks end in a block with a level, and `left` the same for the rows
@@ -178,7 +152,7 @@ static unsigned int vp8_quantized(const Vp8Steps *steps, const short *in, unsign
     unsigned int full = 0u;
     for (unsigned int at = start; at < 16u; at += 1u)
     {
-        const unsigned int place = s_zigzag[at];
+        const unsigned int place = vp8_zigzag[at];
         const Vp8Step *const step = (at == 0u) ? &steps->first : &steps->rest;
         const int value = in[place];
         const int size = (((value < 0) ? -value : value) + step->added) * step->reciprocal / 65536;
@@ -240,19 +214,19 @@ static unsigned int vp8_mode_near(Vp8Place *place, unsigned int first, unsigned 
 // The bits of the modes of a whole luma and of a chroma, in 256ths
 static void vp8_mode_prices(const unsigned short *prices, unsigned int *luma, unsigned int *chroma)
 {
-    const unsigned int whole = prices[256u - s_luma_modes[0]];
-    const unsigned int low = whole + prices[s_luma_modes[1]];
-    const unsigned int high = whole + prices[256u - s_luma_modes[1]];
-    luma[VP8_MODE_DC] = low + prices[s_luma_modes[2]];
-    luma[VP8_MODE_ABOVE] = low + prices[256u - s_luma_modes[2]];
-    luma[VP8_MODE_LEFT] = high + prices[s_luma_modes[3]];
-    luma[VP8_MODE_MOTION] = high + prices[256u - s_luma_modes[3]];
-    chroma[VP8_MODE_DC] = prices[s_chroma_modes[0]];
-    const unsigned int other = prices[256u - s_chroma_modes[0]];
-    chroma[VP8_MODE_ABOVE] = other + prices[s_chroma_modes[1]];
-    const unsigned int last = other + prices[256u - s_chroma_modes[1]];
-    chroma[VP8_MODE_LEFT] = last + prices[s_chroma_modes[2]];
-    chroma[VP8_MODE_MOTION] = last + prices[256u - s_chroma_modes[2]];
+    const unsigned int whole = prices[256u - s_vp8_luma_modes[0]];
+    const unsigned int low = whole + prices[s_vp8_luma_modes[1]];
+    const unsigned int high = whole + prices[256u - s_vp8_luma_modes[1]];
+    luma[VP8_MODE_DC] = low + prices[s_vp8_luma_modes[2]];
+    luma[VP8_MODE_ABOVE] = low + prices[256u - s_vp8_luma_modes[2]];
+    luma[VP8_MODE_LEFT] = high + prices[s_vp8_luma_modes[3]];
+    luma[VP8_MODE_MOTION] = high + prices[256u - s_vp8_luma_modes[3]];
+    chroma[VP8_MODE_DC] = prices[s_vp8_chroma_modes[0]];
+    const unsigned int other = prices[256u - s_vp8_chroma_modes[0]];
+    chroma[VP8_MODE_ABOVE] = other + prices[s_vp8_chroma_modes[1]];
+    const unsigned int last = other + prices[256u - s_vp8_chroma_modes[1]];
+    chroma[VP8_MODE_LEFT] = last + prices[s_vp8_chroma_modes[2]];
+    chroma[VP8_MODE_MOTION] = last + prices[256u - s_vp8_chroma_modes[2]];
 }
 
 // the cost of `error` with `price` bits in 256ths
@@ -409,7 +383,7 @@ static unsigned long long vp8_blocks_made(Vp8Place *place, unsigned long long mo
         above[at] = place->above[at];
         left[at] = work->left[at];
     }
-    unsigned long long cost = vp8_cost(work, 0ULL, work->prices[s_luma_modes[0]]);
+    unsigned long long cost = vp8_cost(work, 0ULL, work->prices[s_vp8_luma_modes[0]]);
     for (unsigned int block = 0u; (block < 16u) && (cost < most); block += 1u)
     {
         const unsigned int column = block % 4u;
@@ -547,7 +521,7 @@ static void vp8_macro_made(Vp8Work *work, unsigned int x, unsigned int y, const 
     {
         // a mode is below VP8_MODE_BLOCKS
         macro->mode = (unsigned char)mode;
-        EMBED_CALL(memor.set, MemoriaCfg, .dst = macro->blocks, .val = s_stands[mode], .bytes = 16u);
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = macro->blocks, .val = s_vp8_stands[mode], .bytes = 16u);
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = macro->levels, .src = whole, .bytes = 16u * EMBED_SIZEOF(whole[0]));
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = macro->levels[VP8_FIRSTS], .src = whole[VP8_FIRSTS],
                    .bytes = EMBED_SIZEOF(whole[0]));
@@ -638,12 +612,12 @@ static void vp8_modes_put(Vp8Work *work, Vp8Bits *bits, unsigned int x, unsigned
     const Vp8Place place = {.work = work, .macro = macro, .x = x, .y = y};
     vp8_bit_put(bits, macro->empty, skip);
     const unsigned int whole = (macro->mode != VP8_MODE_BLOCKS) ? 1u : 0u;
-    vp8_bit_put(bits, whole, s_luma_modes[0]);
+    vp8_bit_put(bits, whole, s_vp8_luma_modes[0]);
     if (whole != 0u)
     {
         const unsigned int high = macro->mode >> 1u;
-        vp8_bit_put(bits, high, s_luma_modes[1]);
-        vp8_bit_put(bits, macro->mode & 1u, s_luma_modes[2u + high]);
+        vp8_bit_put(bits, high, s_vp8_luma_modes[1]);
+        vp8_bit_put(bits, macro->mode & 1u, s_vp8_luma_modes[2u + high]);
     }
     for (unsigned int block = 0u; (whole == 0u) && (block < 16u); block += 1u)
     {
@@ -654,14 +628,14 @@ static void vp8_modes_put(Vp8Work *work, Vp8Bits *bits, unsigned int x, unsigned
             vp8_bit_put(bits, ((unsigned int)put->bits >> (put->count - 1u - at)) & 1u, chances[put->branches[at]]);
         }
     }
-    vp8_bit_put(bits, (macro->chroma != VP8_MODE_DC) ? 1u : 0u, s_chroma_modes[0]);
+    vp8_bit_put(bits, (macro->chroma != VP8_MODE_DC) ? 1u : 0u, s_vp8_chroma_modes[0]);
     if (macro->chroma != VP8_MODE_DC)
     {
-        vp8_bit_put(bits, (macro->chroma != VP8_MODE_ABOVE) ? 1u : 0u, s_chroma_modes[1]);
+        vp8_bit_put(bits, (macro->chroma != VP8_MODE_ABOVE) ? 1u : 0u, s_vp8_chroma_modes[1]);
     }
     if (macro->chroma >= VP8_MODE_LEFT)
     {
-        vp8_bit_put(bits, (macro->chroma == VP8_MODE_MOTION) ? 1u : 0u, s_chroma_modes[2]);
+        vp8_bit_put(bits, (macro->chroma == VP8_MODE_MOTION) ? 1u : 0u, s_vp8_chroma_modes[2]);
     }
 }
 
@@ -778,18 +752,6 @@ static void vp8_work_begun(Vp8Work *work)
     work->near_factor = (rest * 96u) / 256u;
     vp8_prices_filled(work->prices);
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &work->chances, .src = s_vp8_tokens, .bytes = EMBED_SIZEOF(work->chances));
-}
-
-// The plane `plane` that a decoder makes, over `pixels`. The row over it is 127, and the column to its left 129
-static void vp8_plane_begun(Vp8Plane *plane, unsigned char *pixels, unsigned int width, unsigned int height)
-{
-    plane->stride = width + VP8_BORDER;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = pixels, .val = 127, .bytes = plane->stride);
-    plane->pixels = pixels + plane->stride + (VP8_BORDER / 2u);
-    for (unsigned int y = 0u; y < height; y += 1u)
-    {
-        plane->pixels[((unsigned long long)y * plane->stride) - 1ULL] = 129u;
-    }
 }
 
 unsigned long long vp8_bound(const Vp8Cfg *args)

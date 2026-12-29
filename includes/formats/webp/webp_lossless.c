@@ -80,7 +80,7 @@ _Static_assert(((WEBP_COPY_MOST - 1u) >> (32u - WEBP_TOKEN_BITS)) == 0u, "webp_l
 
 // The places near a pixel in the order of their codes. The first number of a pair is the columns to the left, and the
 // second the rows above
-static const signed char s_near[WEBP_NEAR][2] = {
+const signed char webp_near[120][2] = {
     {0, 1},  {1, 0},  {1, 1},  {-1, 1}, {0, 2},  {2, 0},  {1, 2},  {-1, 2}, {2, 1},  {-2, 1}, {2, 2}, {-2, 2},
     {0, 3},  {3, 0},  {1, 3},  {-1, 3}, {3, 1},  {-3, 1}, {2, 3},  {-2, 3}, {3, 2},  {-3, 2}, {0, 4}, {4, 0},
     {1, 4},  {-1, 4}, {4, 1},  {-4, 1}, {3, 3},  {-3, 3}, {2, 4},  {-2, 4}, {4, 2},  {-4, 2}, {0, 5}, {3, 4},
@@ -97,8 +97,8 @@ static const signed char s_near[WEBP_NEAR][2] = {
 #define WEBP_NEAR_MIDDLE 7u
 
 // the order of the lengths of the codes that hold the lengths of the codes
-static const unsigned char s_length_order[WEBP_LENGTH_CODES] = {17u, 18u, 0u, 1u,  2u,  3u,  4u,  5u,  16u, 6u,
-                                                                7u,  8u,  9u, 10u, 11u, 12u, 13u, 14u, 15u};
+const unsigned char webp_length_order[19] = {17u, 18u, 0u, 1u,  2u,  3u,  4u,  5u,  16u, 6u,
+                                             7u,  8u,  9u, 10u, 11u, 12u, 13u, 14u, 15u};
 static const unsigned int s_symbols[WEBP_CODES] = {WEBP_SYMBOLS, WEBP_LITERALS, WEBP_LITERALS, WEBP_LITERALS,
                                                    WEBP_DISTANCES};
 // the places of a chain that a find reads, for each effort
@@ -228,8 +228,8 @@ static void webp_room_begun(WebpRoom *room)
     for (unsigned int code = 0u; code < WEBP_NEAR; code += 1u)
     {
         // the column is 0 to 15, and a code fits a byte
-        const unsigned int column = (unsigned int)((int)WEBP_NEAR_MIDDLE + s_near[code][0]);
-        room->near[(unsigned int)s_near[code][1]][column] = (unsigned char)(code + 1u);
+        const unsigned int column = (unsigned int)((int)WEBP_NEAR_MIDDLE + webp_near[code][0]);
+        room->near[(unsigned int)webp_near[code][1]][column] = (unsigned char)(code + 1u);
     }
 }
 
@@ -744,7 +744,7 @@ static void webp_code_put(WebpBits *writer, WebpRoom *room, const WebpCode *code
     deflate_lengths(counts, WEBP_LENGTH_CODES, WEBP_LENGTH_BITS, lengths, &room->lengths);
     deflate_codes(lengths, WEBP_LENGTH_CODES, codes);
     unsigned int kept = WEBP_LENGTH_CODES;
-    while ((kept > 4u) && (lengths[s_length_order[kept - 1u]] == 0u))
+    while ((kept > 4u) && (lengths[webp_length_order[kept - 1u]] == 0u))
     {
         kept -= 1u;
     }
@@ -752,7 +752,7 @@ static void webp_code_put(WebpBits *writer, WebpRoom *room, const WebpCode *code
     webp_bits_put(writer, kept - 4u, 4u);
     for (unsigned int at = 0u; at < kept; at += 1u)
     {
-        webp_bits_put(writer, lengths[s_length_order[at]], 3u);
+        webp_bits_put(writer, lengths[webp_length_order[at]], 3u);
     }
     // each symbol of the alphabet has a length
     webp_bits_put(writer, 0u, 1u);

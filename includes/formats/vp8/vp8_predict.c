@@ -237,11 +237,13 @@ void vp8_forward(const unsigned char *from, unsigned int from_stride, const unsi
 // `value` times the square root of 2 and the cosine of an eighth of pi, and times the sine of it
 EMBED_INLINE int vp8_cosine(int value)
 {
-    return value + ((value * 20091) >> 16);
+    // a damaged frame gives values past 2^16, whose product needs 64 bits. The shift brings it back into an int
+    return value + (int)(((long long)value * 20091LL) >> 16u);
 }
 EMBED_INLINE int vp8_sine(int value)
 {
-    return (value * 35468) >> 16;
+    // the same as for the cosine
+    return (int)(((long long)value * 35468LL) >> 16u);
 }
 
 void vp8_backward(const short *in, const unsigned char *guess, unsigned char *to, unsigned int to_stride)
@@ -342,4 +344,15 @@ unsigned int vp8_difference(const unsigned char *from, unsigned int from_stride,
         sum += (unsigned int)((values[at] < 0) ? -values[at] : values[at]);
     }
     return sum;
+}
+
+void vp8_plane_begun(Vp8Plane *plane, unsigned char *pixels, unsigned int width, unsigned int height)
+{
+    plane->stride = width + VP8_BORDER;
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = pixels, .val = 127, .bytes = plane->stride);
+    plane->pixels = pixels + plane->stride + (VP8_BORDER / 2u);
+    for (unsigned int y = 0u; y < height; y += 1u)
+    {
+        plane->pixels[((unsigned long long)y * plane->stride) - 1ULL] = 129u;
+    }
 }

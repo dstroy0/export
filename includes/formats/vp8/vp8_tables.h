@@ -3,6 +3,7 @@
 // vp8_tables.h: the tables of RFC 6386 that a key frame of VP8 reads
 #ifndef VP8_TABLES_H
 #define VP8_TABLES_H
+#include "vp8_internal.h"
 
 // the kinds of the blocks of coefficients, the bands of their places, the contexts, and the branches of a token
 #define VP8_KINDS 4u
@@ -333,5 +334,11 @@ static const unsigned char s_vp8_updates[VP8_KINDS][VP8_BANDS][VP8_CONTEXTS][VP8
      {{255u, 255u, 255u, 255u, 255u, 255u, 255u, 255u, 255u, 255u, 255u},
       {254u, 255u, 255u, 255u, 255u, 255u, 255u, 255u, 255u, 255u, 255u},
       {255u, 255u, 255u, 255u, 255u, 255u, 255u, 255u, 255u, 255u, 255u}}}};
+
+// the chances of the modes of a key frame: luma, then chroma
+static const unsigned char s_vp8_luma_modes[4] = {145u, 156u, 163u, 128u};
+static const unsigned char s_vp8_chroma_modes[3] = {142u, 114u, 183u};
+// the mode of a block that a mode of the whole luma stands for
+static const unsigned char s_vp8_stands[4] = {VP8_BLOCK_DC, VP8_BLOCK_ABOVE, VP8_BLOCK_LEFT, VP8_BLOCK_MOTION};
 
 #endif

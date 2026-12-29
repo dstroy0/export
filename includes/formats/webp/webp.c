@@ -124,7 +124,7 @@ static unsigned int webp_alpha_read(const WebpCfg *args, Color *out)
 
 // The colors of the raster into `out`. A clear pixel takes the color of the pixel before it in its row. In a row with
 // none before, it takes that of the row above. Thus the edge of a shape has its own color on both sides, and codes in
-// fewer bits
+// fewer bits. Where the colors carry their alpha, a clear pixel is black, and it stays so
 static void webp_colors_filled(const WebpCfg *args, Color *out)
 {
     for (unsigned int y = 0u; y < args->height; y += 1u)
@@ -135,7 +135,7 @@ static void webp_colors_filled(const WebpCfg *args, Color *out)
         Color before = 0u;
         for (unsigned int x = 0u; x < args->width; x += 1u)
         {
-            const int clear = ALPHA_OF(row[x]) == 0u;
+            const int clear = (ALPHA_OF(row[x]) == 0u) && !args->multiplied;
             const Color over = (above != EMBED_NULL) ? above[x] : 0u;
             before = clear ? ((before != 0u) ? before : over) : row[x];
             to[x] = before;

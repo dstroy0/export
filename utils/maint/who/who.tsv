@@ -399,3 +399,12 @@ number	source
 0x018e	utils/test/includes/program/machine/test_file_cell/unity_runner.c
 0x018f	utils/test/includes/text/test_text/test_text.c
 0x0190	utils/test/includes/text/test_text/unity_runner.c
+0x0191	includes/formats/vp8/vp8_colors.c
+0x0192	includes/formats/vp8/vp8_filter.c
+0x0193	includes/formats/vp8/vp8_read.c
+0x0194	includes/formats/webp/webp_back.c
+0x0195	includes/formats/webp/webp_lossless_read.c
+0x0196	includes/formats/webp/webp_predict.h
+0x0197	includes/formats/webp/webp_read.c
+0x0198	utils/test/includes/formats/webp/test_webp/test_webp.c
+0x0199	utils/test/includes/formats/webp/test_webp/unity_runner.c

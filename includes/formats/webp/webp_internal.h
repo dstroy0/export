@@ -1,6 +1,7 @@
 // export - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
-// webp_internal.h: what the sources of the WebP writer share: the writer of bits, and the lossless image of RFC 9649
+// webp_internal.h: what the sources of the writer and of the reader of WebP share. That is the writer of bits, the
+// lossless image of RFC 9649, and its transforms
 #ifndef WEBP_INTERNAL_H
 #define WEBP_INTERNAL_H
 #include "../../graphics/raster/raster.h"
@@ -9,6 +10,7 @@
 #include "locus_carcerum/locus_carcerum.h"
 
 typedef struct WebpLosslessCfg WebpLosslessCfg;
+typedef struct WebpLosslessReadCfg WebpLosslessReadCfg;
 
 // the tile of the prediction as a power of two, the colors of a palette at most, and an opaque black
 #define WEBP_TILE_BITS 4u
@@ -70,6 +72,20 @@ EMBED_INLINE Color webp_apart(Color one, Color other)
     return (high & 0xff00ff00u) | (low & 0x00ff00ffu);
 }
 
+// each channel of `one` and that of `other` summed, each of which wraps in its byte
+EMBED_INLINE Color webp_joined(Color one, Color other)
+{
+    const Color high = (one & 0xff00ff00u) + (other & 0xff00ff00u);
+    const Color low = (one & 0x00ff00ffu) + (other & 0x00ff00ffu);
+    return (high & 0xff00ff00u) | (low & 0x00ff00ffu);
+}
+
+// the count of the parts of `1 << bits` pixels that hold `side`
+EMBED_INLINE unsigned int webp_parts(unsigned int side, unsigned int bits)
+{
+    return (side + (1u << bits) - 1u) >> bits;
+}
+
 // the count of the tiles of `side` pixels
 EMBED_INLINE unsigned int webp_tiles(unsigned int side)
 {
@@ -103,6 +119,40 @@ void webp_palette_read(const WebpLosslessCfg *args, WebpPalette *palette);
 // The pixels of the raster as places in the palette, each in the green of a pixel. The answer is the pixels across
 unsigned int webp_palette_placed(const WebpLosslessCfg *args, const WebpPalette *palette, Color *pixels);
 
+// The places near a pixel in the order of their codes. Then the order of the lengths of the codes that hold the lengths
+// of the codes (webp_lossless.c)
+extern const signed char webp_near[120][2];
+extern const unsigned char webp_length_order[19];
+
+// The transforms of an image by their numbers in the file, and the count of them
+#define WEBP_BACK_PREDICTION 0u
+#define WEBP_BACK_COLOR 1u
+#define WEBP_BACK_GREEN 2u
+#define WEBP_BACK_PALETTE 3u
+#define WEBP_BACKS 4u
+
+// A transform of an image that a read undoes. `width` is the pixels across after that work. `bits` is the side of a
+// tile as a power of two, or for a palette the pixels in one. `data` has the modes, the parts of the colors or the
+// palette
+typedef struct
+{
+    unsigned int kind;
+    unsigned int width;
+    unsigned int bits;
+    Color *data;
+} WebpBack;
+
+// the transform `back` undone over the `height` rows at `pixels` (webp_back.c)
+void webp_back_put(const WebpBack *back, Color *pixels, unsigned int height);
+
+// The sides of the lossless image of `size` bytes at `bytes` into `width_out` and `height_out`, from its head. The
+// answer is WEBP_READ or WEBP_UNREAD (webp.h)
+unsigned int webp_lossless_sized(const WebpLosslessReadCfg *args);
+// The lossless image of `width` by `height` read into `pixels`, with no head before it where `headed` is 0. The call
+// takes its cells from `owner` and gives them back before it returns. The answer is WEBP_READ, WEBP_UNREAD or
+// WEBP_NO_CELL (webp_lossless_read.c)
+unsigned int webp_lossless_read(const WebpLosslessReadCfg *args);
+
 struct WebpLosslessCfg
 {
     unsigned int width;
@@ -111,6 +161,19 @@ struct WebpLosslessCfg
     unsigned int effort;
     int headed;
     WebpBits *writer;
+    const CellOwner *owner;
+};
+
+struct WebpLosslessReadCfg
+{
+    const unsigned char *bytes;
+    unsigned long long size;
+    unsigned int width;
+    unsigned int height;
+    unsigned int *width_out;
+    unsigned int *height_out;
+    int headed;
+    Color *pixels;
     const CellOwner *owner;
 };
 
