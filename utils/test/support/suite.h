@@ -1,7 +1,7 @@
 // export - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
-// suite.h: what each Unity suite shares (suite.c). It starts the memory pool once, gives a test a clean folder, fills the
-// pool so that it refuses a cell, and writes the report
+// suite.h: what each Unity suite shares (suite.c). It starts the memory pool once and gives a test a clean folder. It fills
+// the pool so that it refuses a cell, parses JSON for a test to read, and writes the report
 #ifndef SUITE_H
 #define SUITE_H
 
@@ -46,4 +46,14 @@ void cli_unity_file(const char *root, const char *name, const char *text);
 void cli_unity_pool_filled(const CellOwner *owner);
 // each cell that cli_unity_pool_filled took given back
 void cli_unity_pool_emptied(void);
+// `size` bytes of JSON parsed into a tree the suite shares, in place of the last one. Returns the tree, its root in
+// `*root`, JSON_NONE where the text is not JSON
+const Json *cli_unity_parsed(const char *text, unsigned long long size, unsigned int *root);
+// that tree's memory released, for a test that needs no cell allocated
+void cli_unity_parsed_released(void);
+// a string member of a node of that tree, the empty string where it has none
+const char *cli_unity_member_text(unsigned int node, const char *name);
+// The first item of the findings array `found` of that tree with the code `code` and a message that contains `part`,
+// either EMBED_NULL for any. Returns its node, JSON_NONE where none has them
+unsigned int cli_unity_finding(unsigned int found, const char *code, const char *part);
 #endif
