@@ -57,12 +57,15 @@ extern "C"
 
     // the result of zstd_libzstd_encode where the frame it writes is not the one it must match
 #define ZSTD_LIBZSTD_DIFFERS (-2LL)
-    // The releases of libzstd whose frames the writer gives: 1.5.6, 1.5.7 and 1.5.5. Below btopt, 1.5.5 and 1.5.6 write
-    // the same frames. From btopt up, the parse of 1.5.5 differs from the parse of 1.5.6
+    // The releases of libzstd whose frames the writer gives: 1.5.6, 1.5.7, 1.5.5, 1.5.4 and 1.5.2. Below btopt, 1.5.5
+    // and 1.5.6 write the same frames. From btopt up, the parse of 1.5.5 differs from the parse of 1.5.6. The lazy
+    // searches of 1.5.4 differ from those of 1.5.5. 1.5.2 differs from 1.5.4 at each strategy. No release 1.5.3 exists
 #define ZSTD_LIBZSTD_RELEASE_156 0u
 #define ZSTD_LIBZSTD_RELEASE_157 1u
 #define ZSTD_LIBZSTD_RELEASE_155 2u
-#define ZSTD_LIBZSTD_RELEASES 3u
+#define ZSTD_LIBZSTD_RELEASE_154 3u
+#define ZSTD_LIBZSTD_RELEASE_152 4u
+#define ZSTD_LIBZSTD_RELEASES 5u
     // The settings of libzstd that a frame records: the level, 0 for libzstd's default, and 1 where a checksum ends
     // the frame. The release names the libzstd that wrote the frame. `unsized` is 0 for
     // ZSTD_compress, which takes the input whole. It is 1 for a stream that never knew the input's size, as libtiff

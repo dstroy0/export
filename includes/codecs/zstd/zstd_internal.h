@@ -218,10 +218,11 @@ void zstd_bytes_put(ZstdWriter *writer, unsigned long long value, unsigned int c
 
 unsigned long long zstd_xxh64(const unsigned char *bytes, unsigned long long length);
 
-// `raw` is 1 where libzstd sends the literals with no table (ZSTD_literalsCompressionIsDisabled)
+// `raw` is 1 where libzstd sends the literals with no table (ZSTD_literalsCompressionIsDisabled). `release` is the
+// release of the recipe
 int zstd_libzstd_literals_put(ZstdWriter *writer, const unsigned char *literals, unsigned long long count,
                               const ZstdLibzstdEntropy *previous, ZstdLibzstdEntropy *next, unsigned int strategy,
-                              unsigned int suspect, unsigned int raw);
+                              unsigned int release, unsigned int suspect, unsigned int raw);
 
 int zstd_libzstd_sequences_put(ZstdWriter *writer, const ZstdLibzstdSequences *block,
                                const ZstdLibzstdEntropy *previous, ZstdLibzstdEntropy *next, unsigned int strategy);
@@ -240,7 +241,7 @@ void zstd_libzstd_codes_made(const ZstdLibzstdSequences *block);
 // estimate takes the tables of `previous`, and the block's header. zstd_libzstd_codes_made makes its codes first
 unsigned long long zstd_libzstd_block_estimated(const unsigned char *literals, unsigned long long literal_count,
                                                 const ZstdLibzstdSequences *block, const ZstdLibzstdEntropy *previous,
-                                                unsigned int strategy);
+                                                unsigned int strategy, unsigned int release);
 
 void zstd_advance(ZstdSpan *span, unsigned long long count);
 
