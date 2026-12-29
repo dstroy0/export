@@ -81,6 +81,26 @@ EMBED_INLINE unsigned int av1_price(const unsigned short *row, unsigned int symb
     // a chance is at most 32767, as each other value of the row has some of it
     return av1_prices[(((unsigned int)row[symbol] - before) >> 6u) & 511u];
 }
+// the symbol put where there is a coder, else its price
+EMBED_INLINE unsigned int av1_said(Av1Coder *coder, unsigned short *row, unsigned int count, unsigned int symbol)
+{
+    if (coder == EMBED_NULL)
+    {
+        return av1_price(row, symbol);
+    }
+    av1_symbol(coder, row, count, symbol);
+    return 0u;
+}
+
+// `bits` bits of `value` put where there is a coder, else their price
+EMBED_INLINE unsigned int av1_bits_said(Av1Coder *coder, unsigned int value, unsigned int bits)
+{
+    if (coder != EMBED_NULL)
+    {
+        av1_literal(coder, value, bits);
+    }
+    return bits * AV1_PRICE;
+}
 // the counts of the rows of `chances` back at 0, as a new frame starts from them
 void av1_chances_rested(Av1Chances *chances);
 

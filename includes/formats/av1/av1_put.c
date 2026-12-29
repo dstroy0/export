@@ -175,6 +175,16 @@ static void av1_modes_put(const Av1Place *place, const Av1Block *block)
     {
         av1_symbol(coder, modes->angles[block->chroma - AV1_UP], 7u, av1_turn_symbol(block->chroma_turned));
     }
+    if (mode == AV1_DC)
+    {
+        (void)av1_palette_head_said(place, coder, &block->unit);
+    }
+    if (block->chroma == AV1_DC)
+    {
+        // the chroma has no palette
+        av1_symbol(coder, modes->palette_chroma[(block->unit.colors != 0u) ? 1u : 0u], 2u, 0u);
+    }
+    (void)av1_palette_pixels_said(place, coder, &block->unit);
 }
 
 // the symbols of one block

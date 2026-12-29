@@ -52,6 +52,18 @@ typedef struct
     unsigned short bits[2][10][3];
     unsigned short part[2][5];
     unsigned short half[2][3];
+    // whether the luma of a block has a palette, by its size and the blocks round it, and the same for its chroma
+    unsigned short palette[7][3][3];
+    unsigned short palette_chroma[2][3];
+    // the values of a palette, by the size of the block, and a pixel for each count of them
+    unsigned short palette_size[7][8];
+    unsigned short pixels_2[5][3];
+    unsigned short pixels_3[5][4];
+    unsigned short pixels_4[5][5];
+    unsigned short pixels_5[5][6];
+    unsigned short pixels_6[5][7];
+    unsigned short pixels_7[5][8];
+    unsigned short pixels_8[5][9];
 } Av1ModeChances;
 
 // the chances of the coefficients of a transform
@@ -94,7 +106,7 @@ typedef struct
     unsigned short count;
 } Av1Rows;
 
-#define AV1_MODE_ROWS 29u
+#define AV1_MODE_ROWS 39u
 #define AV1_TOKEN_ROWS 13u
 // the first chances, those of the coefficients by the step of the quantizer
 #define AV1_TOKEN_STEPS 4u

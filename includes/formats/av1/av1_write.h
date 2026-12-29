@@ -19,6 +19,9 @@
 // the pixels of the least block, and the count of such blocks in a superblock
 #define AV1_LITTLE 8u
 #define AV1_LITTLES 64u
+// the most values of a palette, and the most palettes that a block tries
+#define AV1_COLORS 8u
+#define AV1_PALETTES 14u
 // the levels of a superblock in its three planes, and the first one of each plane
 #define AV1_LEVELS 6144u
 #define AV1_LEVELS_LUMA 4096u
@@ -40,7 +43,7 @@ typedef struct
 } Av1Vector;
 
 // What a unit of 8 by 8 pixels tells the blocks after it. `wide` and `high` are those of its block, and `mode` its
-// luma mode.
+// luma mode. `colors` counts the values of the palette of its luma, 0 for none.
 // `moved` is 1 where the block comes from the frame before through `vector`, and `how` is then one of AV1_MOVED_*.
 // `skip` is 1 where the block has no level
 typedef struct
@@ -52,6 +55,8 @@ typedef struct
     unsigned char moved;
     unsigned char how;
     unsigned char skip;
+    unsigned char colors;
+    unsigned char palette[AV1_COLORS];
 } Av1Unit;
 
 // A block of the frame. `turned` is its luma mode with its turn, and `chroma_turned` the same for the chroma.
@@ -202,6 +207,17 @@ typedef struct
 // 1 where a reader has the block above and to the right of `place`, and 1 where it has the one below and to the left
 int av1_corner_ready(const Av1Place *place);
 int av1_foot_ready(const Av1Place *place);
+
+// The palettes for the luma of `place` into `units`, which has room for AV1_PALETTES of them. The answer is their count
+unsigned int av1_palettes_found(const Av1Place *place, Av1Unit *units);
+// the luma of `place` with the palette of `unit`, into `out` as a prediction
+void av1_palette_guessed(const Av1Place *place, const Av1Unit *unit, unsigned char *out);
+// The palette of `unit` or that it has none, and then the places of the pixels in it. They go to `coder`, or the
+// answer is their price where that is EMBED_NULL
+unsigned int av1_palette_head_said(const Av1Place *place, Av1Coder *coder, const Av1Unit *unit);
+unsigned int av1_palette_pixels_said(const Av1Place *place, Av1Coder *coder, const Av1Unit *unit);
+// the price of a block with the mode AV1_DC that has no palette
+unsigned int av1_palette_none(const Av1Place *place);
 
 // The vectors of the blocks round a block, the best one first. `rows` has the rows of the chances for the choice among
 // them, and the last two members those for the ways to a vector

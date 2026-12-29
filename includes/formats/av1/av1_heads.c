@@ -144,10 +144,12 @@ unsigned int av1_video_head(const Av1Work *work, unsigned char *out)
     av1_put(&bits, (height_bits > 0u) ? (height_bits - 1u) : 0u, 4u);
     av1_put(&bits, work->width - 1u, (width_bits > 0u) ? width_bits : 1u);
     av1_put(&bits, work->height - 1u, (height_bits > 0u) ? height_bits : 1u);
-    // No numbers of frames, superblocks of 64, and no filter in a prediction from this frame. Then no mixed blocks, no
-    // masks, no warp, no second filter, no order of the frames, and no tools for a screen
+    // No numbers of frames, superblocks of 64, and no filter in a prediction from this frame. The frames have no mixed
+    // blocks, no masks, no warp, one filter, and no numbers for their order
     av1_put(&bits, 0u, 4u);
     av1_put(&bits, 0u, 5u);
+    // each frame can have palettes, and the vectors keep their parts of a pixel
+    av1_put(&bits, 1u, 2u);
     av1_put(&bits, 0u, 2u);
     // no other size in the frames, no filter of directions, and no restoration
     av1_put(&bits, 0u, 3u);
@@ -238,7 +240,8 @@ unsigned int av1_frame_head(const Av1Work *work, unsigned long long tile_bytes, 
     }
     else
     {
-        // the size that shows is that of the frame
+        // the size that shows is that of the frame, and no block copies another one of this frame
+        av1_put(&bits, 0u, 1u);
         av1_put(&bits, 0u, 1u);
     }
     // the next frame can take the chances of this one

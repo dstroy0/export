@@ -300,17 +300,6 @@ void av1_near_found(const Av1Place *place, Av1Near *near)
     }
 }
 
-// the symbol put where there is a coder, else its price
-EMBED_INLINE unsigned int av1_said(Av1Coder *coder, unsigned short *row, unsigned int count, unsigned int symbol)
-{
-    if (coder == EMBED_NULL)
-    {
-        return av1_price(row, symbol);
-    }
-    av1_symbol(coder, row, count, symbol);
-    return 0u;
-}
-
 // one number of a step, which is not 0, for the direction `down`
 static unsigned int av1_number_said(Av1Coder *coder, Av1ModeChances *modes, unsigned int down, int value)
 {

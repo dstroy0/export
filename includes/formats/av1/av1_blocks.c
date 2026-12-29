@@ -353,16 +353,17 @@ static unsigned int av1_mode_price(const Av1Place *place, unsigned int turned)
     const unsigned int mode = AV1_MODE(turned);
     const Av1Work *const work = place->work;
     const Av1ModeChances *const modes = &place->worker->chances->modes;
+    const unsigned int none = (mode == AV1_DC) ? av1_palette_none(place) : 0u;
     const unsigned int turn =
         AV1_HAS_DIRECTION(mode) ? av1_price(modes->angles[mode - AV1_UP], av1_turn_symbol(turned)) : 0u;
     if (work->inter != 0u)
     {
         const unsigned int row = av1_lesser(place->wide, place->high) - 2u;
-        return turn + av1_price(modes->modes[(row > 3u) ? 3u : row], mode);
+        return none + turn + av1_price(modes->modes[(row > 3u) ? 3u : row], mode);
     }
     const unsigned int above = place->above ? av1_unit(work, place->x, place->y - 1u)->mode : AV1_DC;
     const unsigned int left = place->left ? av1_unit(work, place->x - 1u, place->y)->mode : AV1_DC;
-    return turn + av1_price(modes->key_modes[s_kinds[above]][s_kinds[left]], mode);
+    return none + turn + av1_price(modes->key_modes[s_kinds[above]][s_kinds[left]], mode);
 }
 
 // the kind of transform that goes with a mode, as the format gives it for the chroma
@@ -416,6 +417,43 @@ static void av1_slants_listed(const Av1Place *place, Av1List *list, unsigned int
     }
 }
 
+// the kinds of transform that the luma of `place` tries for the mode `mode`
+static unsigned int av1_luma_kinds(const Av1Place *place, unsigned int mode)
+{
+    unsigned int kinds = AV1_KIND(AV1_COSINES);
+    if (av1_greater(place->wide, place->high) <= 4u)
+    {
+        const unsigned int each = AV1_KIND(AV1_SINES_DOWN) | AV1_KIND(AV1_SINES_ACROSS) | AV1_KIND(AV1_SINES);
+        kinds |= AV1_KIND(av1_mode_kind(mode)) | AV1_KIND(AV1_NONE) | ((place->work->effort > 3u) ? each : 0u);
+    }
+    return kinds;
+}
+
+// The palettes of `place` tried against `best`. The answer is the place of the best one in `units`, or AV1_PALETTES
+// where none is better
+static unsigned int av1_palettes_tried(const Av1Place *place, Av1Unit *units, Av1Coded *best)
+{
+    unsigned char guess[AV1_SIDE_MOST * AV1_SIDE_MOST];
+    const unsigned int count = av1_palettes_found(place, units);
+    const unsigned int mode = av1_mode_price(place, AV1_DC) - av1_palette_none(place);
+    unsigned int chosen = AV1_PALETTES;
+    for (unsigned int at = 0u; at < count; at += 1u)
+    {
+        const unsigned long long before = best->cost;
+        const unsigned int head = mode + av1_palette_head_said(place, EMBED_NULL, &units[at]);
+        // the places of the pixels take time to count, and a palette with a dear head needs no count
+        if (av1_cost(place->work, 0ULL, head) >= before)
+        {
+            continue;
+        }
+        const unsigned int price = head + av1_palette_pixels_said(place, EMBED_NULL, &units[at]);
+        av1_palette_guessed(place, &units[at], guess);
+        av1_plane_tried(place, 0u, guess, av1_luma_kinds(place, AV1_DC), AV1_DC, price, best);
+        chosen = (best->cost < before) ? at : chosen;
+    }
+    return chosen;
+}
+
 // The luma of `place` from this frame. The best mode goes into `block`, and its pixels into the frame. The answer is
 // its cost, or AV1_COST_MOST where the cost is not below `most`, and then the frame stays
 static unsigned long long av1_luma_made(const Av1Place *place, Av1Block *block, unsigned long long most)
@@ -441,16 +479,14 @@ static unsigned long long av1_luma_made(const Av1Place *place, Av1Block *block, 
     {
         const unsigned int mode = list.modes[at];
         const unsigned long long before = best.cost;
-        unsigned int kinds = AV1_KIND(AV1_COSINES);
-        if (av1_greater(place->wide, place->high) <= 4u)
-        {
-            const unsigned int each = AV1_KIND(AV1_SINES_DOWN) | AV1_KIND(AV1_SINES_ACROSS) | AV1_KIND(AV1_SINES);
-            kinds |= AV1_KIND(av1_mode_kind(mode)) | AV1_KIND(AV1_NONE) | ((work->effort > 3u) ? each : 0u);
-        }
+        const unsigned int kinds = av1_luma_kinds(place, mode);
         av1_guessed(place, 0u, mode, guess);
         av1_plane_tried(place, 0u, guess, kinds, AV1_MODE(mode), av1_mode_price(place, mode), &best);
         chosen = (best.cost < before) ? mode : chosen;
     }
+    Av1Unit palettes[AV1_PALETTES];
+    const unsigned int palette = av1_palettes_tried(place, palettes, &best);
+    chosen = (palette < AV1_PALETTES) ? AV1_DC : chosen;
     if (chosen == AV1_NO_MODE)
     {
         return AV1_COST_MOST;
@@ -459,7 +495,17 @@ static unsigned long long av1_luma_made(const Av1Place *place, Av1Block *block, 
     block->unit.mode = (unsigned char)AV1_MODE(chosen);
     block->turned = (unsigned char)chosen;
     block->kind = (unsigned char)best.kind;
-    av1_guessed(place, 0u, chosen, guess);
+    if (palette < AV1_PALETTES)
+    {
+        block->unit.colors = palettes[palette].colors;
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = block->unit.palette, .src = palettes[palette].palette,
+                   .bytes = AV1_COLORS);
+        av1_palette_guessed(place, &block->unit, guess);
+    }
+    else
+    {
+        av1_guessed(place, 0u, chosen, guess);
+    }
     av1_plane_settled(place, 0u, guess, &best, block);
     return best.cost;
 }
@@ -516,11 +562,14 @@ static unsigned int av1_chroma_price(const Av1Place *place, const Av1Block *bloc
     const unsigned int mode = AV1_MODE(turned);
     const unsigned int turn =
         AV1_HAS_DIRECTION(mode) ? av1_price(modes->angles[mode - AV1_UP], av1_turn_symbol(turned)) : 0u;
+    // a block with palettes says that its chroma has none
+    const unsigned int none =
+        (mode == AV1_DC) ? av1_price(modes->palette_chroma[(block->unit.colors != 0u) ? 1u : 0u], 0u) : 0u;
     if (av1_greater(place->wide, place->high) == AV1_BLOCK_MOST)
     {
-        return turn + av1_price(modes->chroma_wide[luma], mode);
+        return none + turn + av1_price(modes->chroma_wide[luma], mode);
     }
-    unsigned int price = turn + av1_price(modes->chroma[luma], mode);
+    unsigned int price = none + turn + av1_price(modes->chroma[luma], mode);
     // that mode has a part that is not 0
     if ((mode == AV1_FROM_LUMA) && ((alphas[0] | alphas[1]) != 0))
     {
