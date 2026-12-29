@@ -408,3 +408,4 @@ number	source
 0x0197	includes/formats/webp/webp_read.c
 0x0198	utils/test/includes/formats/webp/test_webp/test_webp.c
 0x0199	utils/test/includes/formats/webp/test_webp/unity_runner.c
+0x019a	includes/text/file_paging/file_paging_changes.c

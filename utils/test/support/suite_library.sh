@@ -40,6 +40,12 @@ if [[ -n "$WINDOW" ]]; then
     SOURCES+=("${WINDOW_SOURCES[@]}")
     MMGR_LIBRARY_WORDS+=(-I "$WINDOW/includes")
 fi
+# A repository with sources of its own in the library lists them in utils/test/support/suite_sources.sh. That file adds to
+# SOURCES and to MMGR_LIBRARY_WORDS. It puts each folder of messages in SUITE_MESSAGES
+SUITE_MESSAGES=()
+if [[ -f "$TOP/utils/test/support/suite_sources.sh" ]]; then
+    source "$TOP/utils/test/support/suite_sources.sh"
+fi
 
 LIBRARY_WORDS=()
 case "$(uname -s)" in
@@ -72,7 +78,8 @@ LIBRARY_OBJECTS=("${OBJECTS[@]}" "${MMGR_OBJECTS[@]}")
 archived "$OUT/bundle/library.a" "${LIBRARY_OBJECTS[@]}" || { echo "  build failed: the library was not archived"; exit 1; }
 bundler_linked "$OUT/bundle/library_bundle$SUFFIX" "$OUT/bundle/library.a" \
     "$EXPORT_TOP/includes/program/bundle/library_bundle.c" || { echo "  build failed: the bundler did not link"; exit 1; }
-library_bundled "$OUT/bundle/library_bundle$SUFFIX" "$OUT/library_bundled.c" "$SUPPORT/commands.json" "$SUPPORT/release_notes.md" ||
+library_bundled "$OUT/bundle/library_bundle$SUFFIX" "$OUT/library_bundled.c" "$SUPPORT/commands.json" "$SUPPORT/release_notes.md" \
+    ${SUITE_MESSAGES[@]+"${SUITE_MESSAGES[@]}"} ||
     { echo "  build failed: the bundler did not write library_bundled.c"; exit 1; }
 compile_objects "$OUT/bundled_objects" "$OUT/library_bundled.c" || exit 1
 archived "$OUT/libsuites.a" "${OBJECTS[@]}" "${LIBRARY_OBJECTS[@]}" || { echo "  build failed: the library was not archived"; exit 1; }
