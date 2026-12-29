@@ -61,16 +61,19 @@ extern "C"
 #define ZSTD_LIBZSTD_RELEASE_156 0u
 #define ZSTD_LIBZSTD_RELEASE_157 1u
 #define ZSTD_LIBZSTD_RELEASES 2u
-    // The settings of libzstd's ZSTD_compress that a frame records: the level, 0 for libzstd's default, and 1 where
-    // a checksum ends the frame. The release names the libzstd that wrote the frame, and 0 names 1.5.2 to 1.5.6. A
-    // file's frame comes back byte for byte only from the settings that wrote it
+    // The settings of libzstd that a frame records: the level, 0 for libzstd's default, and 1 where a checksum ends
+    // the frame. The release names the libzstd that wrote the frame, and 0 names 1.5.2 to 1.5.6. `unsized` is 0 for
+    // ZSTD_compress, which takes the input whole. It is 1 for a stream that never knew the input's size, as libtiff
+    // writes through ZSTD_compressStream and ZSTD_endStream. A file's frame comes back byte for byte only from the
+    // settings that wrote it
     typedef struct
     {
         int level;
         unsigned int checksum;
         unsigned int release;
+        unsigned int unsized;
     } ZstdLibzstdRecipe;
-    // The bytes `in` as one zstd frame into `out`, as libzstd writes them under `recipe` with the input whole.
+    // The bytes `in` as one zstd frame into `out`, as libzstd writes them under `recipe`.
     // `against`, where not EMBED_NULL, holds the frame the writer must give, and bytes past it may follow. The writer
     // then stops at the first block that differs, and `out` may be EMBED_NULL
     typedef struct
@@ -96,7 +99,8 @@ extern "C"
     } ZstdLibzstdStream;
 
     // The stream begun for an input of `in_bytes` bytes under `recipe`. A recipe with a checksum has no stream, since
-    // the checksum covers the input whole. 0, or -1 for a request out of range or no room in the pool
+    // the checksum covers the input whole, and an unsized recipe has none either. 0, or -1 for a request out of range
+    // or no room in the pool
     long zstd_libzstd_stream_begun(ZstdLibzstdStream *stream, unsigned long long in_bytes, ZstdLibzstdRecipe recipe,
                                    unsigned char *out, unsigned long long out_capacity);
 
