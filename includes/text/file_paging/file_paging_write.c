@@ -210,6 +210,17 @@ static void starts_moved(WriteGoing *going, unsigned long long from, unsigned lo
     }
 }
 
+// a range of the file put, and noted among those that the write took from it
+static void span_put(WriteGoing *going, unsigned long long from, unsigned long long to)
+{
+    if (to > from)
+    {
+        going->starts->span[going->starts->spans] = (FilePageSpan){from, going->written + going->used, to - from};
+        going->starts->spans += 1ULL;
+    }
+    range_put(going, from, to);
+}
+
 // a piece of the file put: its lines from `piece->from` on, `lines` of them
 static void file_piece_put(WriteGoing *going, const FilePagePiece *piece, unsigned long long lines)
 {
@@ -220,7 +231,7 @@ static void file_piece_put(WriteGoing *going, const FilePagePiece *piece, unsign
     starts_moved(going, piece->from, to, from_byte);
     if (whole)
     {
-        range_put(going, from_byte, going->paged->size);
+        span_put(going, from_byte, going->paged->size);
     }
     else
     {
@@ -228,7 +239,7 @@ static void file_piece_put(WriteGoing *going, const FilePagePiece *piece, unsign
         const unsigned long long to_byte = line_byte(going, to);
         if (going->answer == FILE_PAGE_DONE)
         {
-            range_put(going, from_byte, to_byte - going->eol_size);
+            span_put(going, from_byte, to_byte - going->eol_size);
         }
     }
     going->lines += lines - 1ULL;
@@ -296,6 +307,7 @@ static void pieces_put(WriteGoing *going)
 void file_paging_starts_free(FilePageStarts *starts)
 {
     g_platform_guard->buf_release(starts->at, starts->owner);
+    g_platform_guard->buf_release(starts->span, starts->owner);
     memor.set(&(MemoriaCfg){.dst = starts, .val = 0, .bytes = EMBED_SIZEOF(*starts)});
 }
 
@@ -320,7 +332,10 @@ FilePageAnswer file_paging_write(const FilePagingOpenCfg *args)
     starts->capacity = FILE_PAGE_STARTS_FIRST;
     starts->at =
         g_platform_guard->temporary_buf_alloc(2ULL * FILE_PAGE_STARTS_FIRST * EMBED_SIZEOF(*starts->at), owner);
-    if ((cell == EMBED_NULL) || (starts->at == EMBED_NULL))
+    // each piece gives one range at most
+    starts->span =
+        g_platform_guard->temporary_buf_alloc((unsigned long long)paged->pieces * EMBED_SIZEOF(*starts->span), owner);
+    if ((cell == EMBED_NULL) || (starts->at == EMBED_NULL) || (starts->span == EMBED_NULL))
     {
         g_platform_guard->buf_release(cell, owner);
         file_paging_starts_free(starts);
@@ -331,6 +346,7 @@ FilePageAnswer file_paging_write(const FilePagingOpenCfg *args)
     starts->line[0] = 0ULL;
     starts->count = 1ULL;
     starts->known = 1;
+    starts->spanned = 1;
     WriteGoing going = {.paged = paged,
                         .path = args->path,
                         .stage = cell,

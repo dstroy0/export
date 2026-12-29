@@ -307,3 +307,128 @@ void test_two_texts_of_one_file_write_no_file_of_each_other(void)
     file_is("one\nB\nthree\n");
     text_let_go(1u);
 }
+
+// What the worker found of the changes of a save. That is how many saves it saw, and whether one was wrong. Then the
+// bytes that the changes of the last one have in the new file
+static embed_atomic_u32 s_checked;
+static embed_atomic_u32 s_wrong;
+static unsigned long long s_changed_bytes;
+
+// whether `size` bytes of the two files are the same, from `before` of the one and from `after` of the other
+static int bytes_same(const char *one, unsigned long long before, const char *other, unsigned long long after,
+                      unsigned long long size)
+{
+    return (size == 0ULL) ||
+           (memor.cmp(&(MemoriaCfg){.src = one + before, .other = other + after, .bytes = (embed_word)size}) == 0);
+}
+
+// The bytes between the changes are the same in the two files, and the changes go up and reach both ends. The check
+// runs on the worker, and a case reads the result after the save
+static void written_checked(const FileSavingWrittenCfg *args)
+{
+    unsigned long long sizes[2] = {0ULL, 0ULL};
+    unsigned long long got[2] = {0ULL, 0ULL};
+    int right = args->changed && platform_file_size(args->file, &sizes[0]) &&
+                platform_file_size(args->adjacent, &sizes[1]) && (sizes[0] == args->before_size) &&
+                (sizes[1] == args->after_size);
+    char *const one = g_platform_guard->temporary_buf_alloc(sizes[0] + 1ULL, g_checks_owner);
+    char *const other = g_platform_guard->temporary_buf_alloc(sizes[1] + 1ULL, g_checks_owner);
+    right = right && (one != EMBED_NULL) && (other != EMBED_NULL) &&
+            platform_file_read_at(args->file, 0ULL, one, sizes[0], &got[0]) &&
+            platform_file_read_at(args->adjacent, 0ULL, other, sizes[1], &got[1]) && (got[0] == sizes[0]) &&
+            (got[1] == sizes[1]);
+    unsigned long long before = 0ULL;
+    unsigned long long after = 0ULL;
+    s_changed_bytes = 0ULL;
+    for (unsigned long long at = 0ULL; right && (at < args->changes); at += 1ULL)
+    {
+        const FilePageChange change = args->change[at];
+        right = (change.before >= before) && (change.after >= after) &&
+                ((change.before - before) == (change.after - after)) &&
+                ((change.before + change.before_size) <= sizes[0]) &&
+                ((change.after + change.after_size) <= sizes[1]) &&
+                bytes_same(one, before, other, after, change.before - before);
+        before = change.before + change.before_size;
+        after = change.after + change.after_size;
+        s_changed_bytes += change.after_size;
+    }
+    right = right && ((sizes[0] - before) == (sizes[1] - after)) &&
+            bytes_same(one, before, other, after, sizes[0] - before);
+    g_platform_guard->buf_release(other, g_checks_owner);
+    g_platform_guard->buf_release(one, g_checks_owner);
+    if (!right)
+    {
+        EMBED_ATOMIC_STORE(&s_wrong, 1u);
+    }
+    EMBED_ATOMIC_STORE(&s_checked, EMBED_ATOMIC_LOAD(&s_checked) + 1u);
+}
+
+// 200 lines with the end `ending`, and random edits of them saved 60 times. Each third save has an edit in its time,
+// and the text then goes on from the file before
+static void changes_followed(const char *ending)
+{
+    static char s_text[8192];
+    unsigned int state = 2463534242u;
+    VerbaLinea text = {s_text, EMBED_SIZEOF(s_text), 0ULL};
+    for (unsigned int at = 0u; at < 200u; at += 1u)
+    {
+        mmgr_line_put(&text, "line ");
+        mmgr_line_decimal(&text, at, 1u);
+        mmgr_line_put(&text, ending);
+    }
+    TEST_ASSERT_NOT_EQUAL_UINT64(0ULL, mmgr_line_finish(&text));
+    file_put(s_text);
+    text_opened(0u);
+    EMBED_ATOMIC_STORE(&s_checked, 0u);
+    EMBED_ATOMIC_STORE(&s_wrong, 0u);
+    for (unsigned int save = 0u; save < 60u; save += 1u)
+    {
+        for (unsigned int edit = 0u; edit < (save % 5u); edit += 1u)
+        {
+            state = (state * 1664525u) + 1013904223u;
+            // each fourth edit is at the end of the text, up to its last line
+            int whole = 0;
+            const unsigned long long total =
+                EMBED_CALL(file_paging_total, FilePagingCfg, .paged = &s_paged[0], .done = &whole);
+            const unsigned long long from = ((edit % 4u) == 3u) ? total - 2ULL : (state >> 8u) % 150u;
+            const unsigned long long to = from + ((state >> 20u) % 3u);
+            const char *const put = ((state >> 24u) % 3u == 0u) ? "" : "put\nand put\n";
+            TEST_ASSERT_EQUAL_INT(FILE_PAGE_DONE, EMBED_CALL(file_saving_edit, FileSavingCfg, .saving = &s_saving[0]));
+            TEST_ASSERT_EQUAL_INT(FILE_PAGE_DONE,
+                                  EMBED_CALL(file_paging_put, FilePagingPutCfg, .paged = &s_paged[0], .from = from,
+                                             .to = to, .text = put, .size = CLI_UNITY_LENGTH(put)));
+        }
+        TEST_ASSERT_EQUAL_INT(FILE_PAGE_DONE, EMBED_CALL(file_saving_begin, FileSavingCfg, .saving = &s_saving[0],
+                                                         .written = written_checked));
+        if ((save % 3u) != 0u)
+        {
+            line_put(0u, save, "in the time of the save\n");
+        }
+        TEST_ASSERT_EQUAL_INT(FILE_SAVING_DONE, save_ended(0u));
+        TEST_ASSERT_EQUAL_UINT32(save + 1u, EMBED_ATOMIC_LOAD(&s_checked));
+        TEST_ASSERT_EQUAL_UINT32(0u, EMBED_ATOMIC_LOAD(&s_wrong));
+    }
+}
+
+void test_a_save_tells_the_changes_from_the_file_that_it_replaces(void)
+{
+    changes_followed("\n");
+}
+
+void test_a_save_tells_the_changes_of_a_text_with_carriage_returns(void)
+{
+    changes_followed("\r\n");
+}
+
+void test_the_changes_of_a_save_are_the_lines_of_its_edit_alone(void)
+{
+    file_put("one\ntwo\nthree\nfour\nfive\n");
+    text_opened(0u);
+    line_put(0u, 2ULL, "THREE\n");
+    EMBED_ATOMIC_STORE(&s_wrong, 0u);
+    TEST_ASSERT_EQUAL_INT(
+        FILE_PAGE_DONE, EMBED_CALL(file_saving_run, FileSavingCfg, .saving = &s_saving[0], .written = written_checked));
+    TEST_ASSERT_EQUAL_UINT32(0u, EMBED_ATOMIC_LOAD(&s_wrong));
+    // the line and the two ends about it, as a write puts the end between two pieces itself
+    TEST_ASSERT_LESS_OR_EQUAL_UINT64(8ULL, s_changed_bytes);
+}

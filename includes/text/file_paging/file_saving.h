@@ -45,6 +45,11 @@ typedef enum
 // `before` is 1 where the text reads the file before, beside its own. `kept` is 1 where an edit asked for a copy since
 // the last save, which a refusal of the system does not repeat. `mark` is the mark of the file as the text read it.
 //
+// `saved` is 1 where a save made the file on the disk, and the text goes on from the one before it. `span` then has
+// the `spans` ranges that the save took from that one, and `saved_size` is the bytes of the file that it made.
+// `spanned` is 0 where the save has no ranges. A copy of the file before the first edit has the bytes of the file, and
+// `saved` stays 0 for it.
+//
 // The rest tells the last save: how it stands, its step, its answer, and the error of the system where a move failed
 typedef struct
 {
@@ -56,6 +61,11 @@ typedef struct
     int before;
     int kept;
     unsigned long long mark;
+    int saved;
+    const CarcerMovableEntry *span;
+    unsigned long long spans;
+    unsigned long long saved_size;
+    int spanned;
     FileSavingState state;
     FileSavingStep step;
     FilePageAnswer answer;
@@ -119,11 +129,18 @@ struct FileSavingPathCfg
     unsigned long long capacity;
 };
 
-// a file that a save is to replace, and the new file written beside it
+// A file that a save is to replace, and the new file written beside it. The `changes` changes at `change` make the
+// new file from the one before, in order. They are there for the time of the call. `changed` is 0 where the save does
+// not know them, as for a file with two kinds of line ends
 struct FileSavingWrittenCfg
 {
     const char *file;
     const char *adjacent;
+    const FilePageChange *change;
+    unsigned long long changes;
+    unsigned long long before_size;
+    unsigned long long after_size;
+    int changed;
     void *context;
 };
 

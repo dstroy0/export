@@ -18,6 +18,9 @@ extern void test_a_change_of_the_file_changes_no_line_of_a_text_with_an_edit(voi
 extern void test_an_edit_of_a_file_that_changed_is_refused(void);
 extern void test_a_save_that_cannot_write_or_move_leaves_the_file_and_the_text(void);
 extern void test_two_texts_of_one_file_write_no_file_of_each_other(void);
+extern void test_a_save_tells_the_changes_from_the_file_that_it_replaces(void);
+extern void test_a_save_tells_the_changes_of_a_text_with_carriage_returns(void);
+extern void test_the_changes_of_a_save_are_the_lines_of_its_edit_alone(void);
 
 
 /*=======Mock Management=====*/
@@ -103,6 +106,12 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
       UNITY_PRINT_EOL();
       UnityPrint("  test_two_texts_of_one_file_write_no_file_of_each_other");
       UNITY_PRINT_EOL();
+      UnityPrint("  test_a_save_tells_the_changes_from_the_file_that_it_replaces");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_save_tells_the_changes_of_a_text_with_carriage_returns");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_the_changes_of_a_save_are_the_lines_of_its_edit_alone");
+      UNITY_PRINT_EOL();
       return 0;
     }
     return parse_status;
@@ -117,6 +126,9 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
   run_test(test_an_edit_of_a_file_that_changed_is_refused, "test_an_edit_of_a_file_that_changed_is_refused", 248);
   run_test(test_a_save_that_cannot_write_or_move_leaves_the_file_and_the_text, "test_a_save_that_cannot_write_or_move_leaves_the_file_and_the_text", 257);
   run_test(test_two_texts_of_one_file_write_no_file_of_each_other, "test_two_texts_of_one_file_write_no_file_of_each_other", 289);
+  run_test(test_a_save_tells_the_changes_from_the_file_that_it_replaces, "test_a_save_tells_the_changes_from_the_file_that_it_replaces", 413);
+  run_test(test_a_save_tells_the_changes_of_a_text_with_carriage_returns, "test_a_save_tells_the_changes_of_a_text_with_carriage_returns", 418);
+  run_test(test_the_changes_of_a_save_are_the_lines_of_its_edit_alone, "test_the_changes_of_a_save_are_the_lines_of_its_edit_alone", 423);
 
   return UNITY_END();
 }

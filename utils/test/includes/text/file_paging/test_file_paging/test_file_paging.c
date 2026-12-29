@@ -1219,3 +1219,94 @@ void test_a_small_text_is_written_by_ranges_as_by_lines(void)
         tearDown();
     }
 }
+
+// the bytes of the file that two writes take from, and the most ranges and bytes of one write
+#define CHANGES_FILE 400u
+#define CHANGES_SPANS 64u
+#define CHANGES_BYTES 1200u
+
+// A write made of random ranges of a file, with new bytes between some of them. `source` has the byte of the file that
+// each byte of the write is, and one past the file for a new byte. The count of the ranges, and the bytes into `size`
+static unsigned long long ranges_made(FilePageSpan *span, unsigned int *source, unsigned long long *size,
+                                      unsigned int *state)
+{
+    unsigned long long count = 0ULL;
+    unsigned long long from = 0ULL;
+    *size = 0ULL;
+    while ((from < CHANGES_FILE) && (count < CHANGES_SPANS))
+    {
+        const unsigned int fresh = (next_random(state, 3u) == 0u) ? next_random(state, 9u) : 0u;
+        for (unsigned int at = 0u; at < fresh; at += 1u)
+        {
+            source[*size] = CHANGES_FILE;
+            *size += 1ULL;
+        }
+        from += (next_random(state, 2u) == 0u) ? next_random(state, 20u) : 0u;
+        const unsigned long long rest = (from < CHANGES_FILE) ? CHANGES_FILE - from : 0ULL;
+        const unsigned long long wish = 1ULL + next_random(state, 40u);
+        const unsigned long long take = (wish < rest) ? wish : rest;
+        if (take != 0ULL)
+        {
+            span[count] = (FilePageSpan){from, *size, take};
+            count += 1ULL;
+        }
+        for (unsigned long long at = 0ULL; at < take; at += 1ULL)
+        {
+            source[*size] = (unsigned int)(from + at);
+            *size += 1ULL;
+        }
+        from += take;
+    }
+    return count;
+}
+
+void test_the_changes_of_two_writes_are_the_bytes_that_they_do_not_share(void)
+{
+    static FilePageSpan s_span[2][CHANGES_SPANS];
+    static unsigned int s_source[2][CHANGES_BYTES];
+    static FilePageChange s_change[(2u * CHANGES_SPANS) + 1u];
+    static unsigned char s_has[2][CHANGES_FILE + 1u];
+    unsigned int state = 362436069u;
+    for (unsigned int round = 0u; round < 2000u; round += 1u)
+    {
+        unsigned long long size[2] = {0ULL, 0ULL};
+        unsigned long long spans[2] = {0ULL, 0ULL};
+        memor.set(&(MemoriaCfg){.dst = s_has, .val = 0, .bytes = EMBED_SIZEOF(s_has)});
+        for (unsigned int side = 0u; side < 2u; side += 1u)
+        {
+            spans[side] = ranges_made(s_span[side], s_source[side], &size[side], &state);
+            for (unsigned long long at = 0ULL; at < size[side]; at += 1ULL)
+            {
+                s_has[side][s_source[side][at]] = 1u;
+            }
+        }
+        const unsigned long long count = EMBED_CALL(file_paging_changes, FilePagingChangesCfg, .before = s_span[0],
+                                                    .befores = spans[0], .before_size = size[0], .after = s_span[1],
+                                                    .afters = spans[1], .after_size = size[1], .change = s_change);
+        TEST_ASSERT_LESS_OR_EQUAL_UINT64(spans[0] + spans[1] + 1ULL, count);
+        unsigned long long before = 0ULL;
+        unsigned long long after = 0ULL;
+        for (unsigned long long at = 0ULL; at <= count; at += 1ULL)
+        {
+            const FilePageChange change = (at < count) ? s_change[at] : (FilePageChange){size[0], 0ULL, size[1], 0ULL};
+            // each byte between two changes is one byte of the file in both
+            TEST_ASSERT_EQUAL_UINT64(change.before - before, change.after - after);
+            for (; before < change.before; before += 1ULL, after += 1ULL)
+            {
+                TEST_ASSERT_LESS_THAN_UINT32(CHANGES_FILE, s_source[0][before]);
+                TEST_ASSERT_EQUAL_UINT32(s_source[0][before], s_source[1][after]);
+            }
+            // no byte in a change is a byte of the file that the other write has too
+            for (; before < (change.before + change.before_size); before += 1ULL)
+            {
+                TEST_ASSERT_TRUE((s_source[0][before] == CHANGES_FILE) || !s_has[1][s_source[0][before]]);
+            }
+            for (; after < (change.after + change.after_size); after += 1ULL)
+            {
+                TEST_ASSERT_TRUE((s_source[1][after] == CHANGES_FILE) || !s_has[0][s_source[1][after]]);
+            }
+        }
+        TEST_ASSERT_EQUAL_UINT64(size[0], before);
+        TEST_ASSERT_EQUAL_UINT64(size[1], after);
+    }
+}
