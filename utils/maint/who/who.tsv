@@ -378,3 +378,4 @@ number	source
 0x0179	includes/codecs/lz4/lz4_internal.h
 0x017a	utils/test/includes/codecs/lz4/test_lz4/test_lz4.c
 0x017b	utils/test/includes/codecs/lz4/test_lz4/unity_runner.c
+0x017c	includes/text/file_paging/file_paging_write.c
