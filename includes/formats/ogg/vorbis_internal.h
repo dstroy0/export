@@ -226,6 +226,15 @@ unsigned int vorbis_tables_made(const unsigned char *packet, unsigned int bytes,
 
 // the slopes, the turns and the steps of `work` made for the blocks of `setup`
 void vorbis_work_begun(const VorbisSetup *setup, VorbisWork *work);
+// the height at `place` of the line from the place `below` of `floor` to the place `above`
+int vorbis_height(const VorbisFloor *floor, const int *heights, unsigned int below, unsigned int above,
+                  unsigned int place);
+// The `count` lines at `lines` times the curve of `floor` through its heights. A height of -1 is not in the curve
+void vorbis_curve_put(const VorbisWork *work, const VorbisFloor *floor, const int *heights, float *lines,
+                      unsigned int count);
+// The cosine transform of the fourth kind of the `count` values at `lines` into `out`, which can be the same place. The
+// transform of its own values gives the first ones times `count` / 2
+void vorbis_cosines(VorbisWork *work, const float *lines, unsigned int is_long, unsigned int count, float *out);
 // the head of the block of the packet at `bits` into `head`: 1, or 0 for a packet with no block
 int vorbis_head_read(const VorbisSetup *setup, VorbisBits *bits, VorbisHead *head);
 // the samples that a block of `size` ends after a block of `before`, which is 0 for the first block

@@ -409,3 +409,14 @@ number	source
 0x0198	utils/test/includes/formats/webp/test_webp/test_webp.c
 0x0199	utils/test/includes/formats/webp/test_webp/unity_runner.c
 0x019a	includes/text/file_paging/file_paging_changes.c
+0x019b	includes/formats/ogg/vorbis_write.c
+0x019c	includes/formats/ogg/vorbis_write.h
+0x019d	includes/formats/ogg/vorbis_write_internal.h
+0x019e	includes/formats/ogg/vorbis_write_setup.c
+0x019f	includes/formats/vp8/vp8_motion.c
+0x01a0	includes/formats/vp8/vp8_video.c
+0x01a1	includes/formats/vp8/vp8_write.h
+0x01a2	includes/formats/webm/webm.c
+0x01a3	includes/formats/webm/webm.h
+0x01a4	utils/test/includes/formats/webm/test_webm/test_webm.c
+0x01a5	utils/test/includes/formats/webm/test_webm/unity_runner.c

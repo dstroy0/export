@@ -96,9 +96,8 @@ static unsigned int vorbis_code_next(VorbisBits *bits, const VorbisBook *book)
 
 // ---- the floors ----------------------------------------------------------------------------------------------------
 
-// the height at `place` of the line from the place `below` of the floor to the place `above`
-static int vorbis_height(const VorbisFloor *floor, const int *heights, unsigned int below, unsigned int above,
-                         unsigned int place)
+int vorbis_height(const VorbisFloor *floor, const int *heights, unsigned int below, unsigned int above,
+                  unsigned int place)
 {
     // a place has 16 bits, and a height is from 0 to 255
     const int rise = heights[above] - heights[below];
@@ -192,9 +191,8 @@ static float vorbis_step(const VorbisWork *work, int height)
     return work->steps[(unsigned int)((height < 0) ? 0 : ((height > 255) ? 255 : height))];
 }
 
-// The `count` lines at `lines` times the curve of `floor` through its heights
-static void vorbis_curve_put(const VorbisWork *work, const VorbisFloor *floor, const int *heights, float *lines,
-                             unsigned int count)
+void vorbis_curve_put(const VorbisWork *work, const VorbisFloor *floor, const int *heights, float *lines,
+                      unsigned int count)
 {
     // the multiplier is from 1 to 4
     const int multiplier = (int)floor->multiplier;
@@ -421,11 +419,8 @@ static void vorbis_fourier(const VorbisWork *work, float (*values)[2], unsigned 
     }
 }
 
-// The samples of the block from its `size` / 2 lines at `lines`, into work->block. The cosine transform of the fourth
-// kind gives half of them. The rest have the same values in the other order, or with the other sign
-static void vorbis_block_turned(VorbisWork *work, const float *lines, unsigned int is_long, unsigned int size)
+void vorbis_cosines(VorbisWork *work, const float *lines, unsigned int is_long, unsigned int count, float *out)
 {
-    const unsigned int count = size / 2u;
     const unsigned int half = count / 2u;
     for (unsigned int at = 0u; at < half; at += 1u)
     {
@@ -433,21 +428,29 @@ static void vorbis_block_turned(VorbisWork *work, const float *lines, unsigned i
         vorbis_product(pair, work->before[is_long][at], work->turned[at]);
     }
     vorbis_fourier(work, work->turned, half);
-    float *const block = work->block;
     for (unsigned int at = 0u; at < half; at += 1u)
     {
         float pair[2];
         vorbis_product(work->turned[at], work->after[is_long][at], pair);
-        // each value of the transform has two places in the block
-        const unsigned int places[2] = {2u * at, count - 1u - (2u * at)};
-        const float values[2] = {pair[0], -pair[1]};
-        for (unsigned int own = 0u; own < 2u; own += 1u)
-        {
-            const unsigned int place = places[own];
-            const int upper = place >= half;
-            block[upper ? (place - half) : (count + half + place)] = upper ? values[own] : -values[own];
-            block[count + half - 1u - place] = -values[own];
-        }
+        out[2u * at] = pair[0];
+        out[count - 1u - (2u * at)] = -pair[1];
+    }
+}
+
+// The samples of the block from its `size` / 2 lines at `lines`, into work->block. The cosine transform of the fourth
+// kind gives half of them. The rest have the same values in the other order, or with the other sign
+static void vorbis_block_turned(VorbisWork *work, float *lines, unsigned int is_long, unsigned int size)
+{
+    const unsigned int count = size / 2u;
+    const unsigned int half = count / 2u;
+    float *const block = work->block;
+    vorbis_cosines(work, lines, is_long, count, lines);
+    for (unsigned int place = 0u; place < count; place += 1u)
+    {
+        const int upper = place >= half;
+        const float value = lines[place];
+        block[upper ? (place - half) : (count + half + place)] = upper ? value : -value;
+        block[count + half - 1u - place] = -value;
     }
 }
 

@@ -156,9 +156,10 @@ unsigned int vp8_difference(const unsigned char *from, unsigned int from_stride,
 // The plane `plane` that a read makes, over `pixels`. The row over it is 127, and the column to its left 129
 void vp8_plane_begun(Vp8Plane *plane, unsigned char *pixels, unsigned int width, unsigned int height);
 // The edges of the frame of `across` by `down` macroblocks filtered in its three planes. `edges` has the strength of
-// each macroblock. Where `simple` is 1, the simple filter goes over luma alone (vp8_filter.c)
+// each macroblock. Where `simple` is 1, the simple filter goes over luma alone. `inter` is 1 for a
+// frame that takes pixels from the one before (vp8_filter.c)
 void vp8_filtered(const Vp8Plane *planes, const Vp8Edge *edges, unsigned int across, unsigned int down,
-                  unsigned int simple, unsigned int sharpness);
+                  unsigned int simple, unsigned int sharpness, unsigned int inter);
 // the colors of the three planes into the pixels of `raster`, each one opaque (vp8_colors.c)
 void vp8_colored(const Vp8Plane *planes, const Raster *raster);
 

@@ -591,7 +591,7 @@ unsigned int vp8_read(const Vp8Cfg *args)
     }
     if (whole)
     {
-        vp8_filtered(frame->made, frame->edges, across, down, frame->simple, frame->sharpness);
+        vp8_filtered(frame->made, frame->edges, across, down, frame->simple, frame->sharpness, 0u);
         vp8_colored(frame->made, args->picture);
     }
     g_platform_guard->buf_release(cell, args->owner);

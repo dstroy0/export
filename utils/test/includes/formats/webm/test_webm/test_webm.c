@@ -1,0 +1,312 @@
+// export - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
+// test_webm.c: the cases of the sources, named below.
+// Each function of the sources gets a case that shows what it does. The sources:
+// includes/formats/webm/webm.c
+// includes/formats/vp8/vp8_video.c
+// includes/formats/vp8/vp8_motion.c
+// includes/formats/ogg/vorbis_write.c
+// includes/formats/ogg/vorbis_write_setup.c
+//
+// The sum of the video is the CRC-32 of frames that the decoder of ffmpeg reads to the planes of the writer, byte for
+// byte. The writer of a video works in whole numbers, and thus the sum is the same on each system
+#include "base/arith/arith.h"
+#include "codecs/zip/zip.h"
+#include "formats/ogg/vorbis_internal.h"
+#include "formats/ogg/vorbis_write.h"
+#include "formats/vp8/vp8_write.h"
+#include "formats/webm/webm.h"
+#include "platform/owners.h"
+#include "platform/platform_pool.h"
+#include "utils/test/support/suite.h"
+
+#define WIDTH 278u
+#define HEIGHT 155u
+#define PIXELS (WIDTH * HEIGHT)
+#define FILE_BYTES (1u << 20u)
+#define VIDEO_SUM 0x43c82e25u
+#define RATE 44100u
+#define COUNT 22050u
+
+static Color s_pixels[PIXELS];
+static unsigned char s_file[FILE_BYTES];
+static embed_i16 s_samples[COUNT];
+static float s_back[COUNT + 4096u];
+
+void setUp(void)
+{
+    cli_unity_begun();
+}
+
+void tearDown(void)
+{
+}
+
+// squares of colors that a frame draws anew, with the ones of the frame before in one half
+static void squares_drawn(unsigned int frame)
+{
+    for (unsigned int at = 0u; at < PIXELS; at += 1u)
+    {
+        const unsigned int square = (((at / WIDTH) / 5u) * 97u) + ((at % WIDTH) / 7u);
+        const unsigned int turn = ((at % WIDTH) < (WIDTH / 2u)) ? (frame / 2u) : frame;
+        unsigned int value = (square + (turn * 7919u) + 1u) * 2654435761u;
+        value ^= value >> 15u;
+        s_pixels[at] = 0xff000000u | ((value * 2246822519u) >> 8u);
+    }
+}
+
+// a cell of `bytes` bytes for a case
+static void *cell_taken(unsigned long long bytes)
+{
+    void *const cell = g_platform_guard->temporary_buf_alloc((embed_word)bytes, g_checks_owner);
+    TEST_ASSERT_NOT_NULL(cell);
+    return cell;
+}
+
+void test_the_frames_of_a_video_have_the_sum_that_a_decoder_reads(void)
+{
+    const Raster raster = {.width = WIDTH, .height = HEIGHT, .pixels = s_pixels};
+    unsigned long long size = 0ULL;
+    Vp8Cfg video = {.width = WIDTH,
+                    .height = HEIGHT,
+                    .quality = 40u,
+                    .effort = 5u,
+                    .raster = &raster,
+                    .size_out = &size,
+                    .owner = g_checks_owner};
+    video.video = cell_taken(vp8_video_bytes(&video));
+    TEST_ASSERT_EQUAL_UINT(VP8_WRITTEN, vp8_video_begun(&video));
+    unsigned long long at = 0ULL;
+    for (unsigned int frame = 0u; frame < 4u; frame += 1u)
+    {
+        squares_drawn(frame);
+        video.key = (frame == 0u) ? 1u : 0u;
+        video.out = &s_file[at];
+        video.room = FILE_BYTES - at;
+        TEST_ASSERT_EQUAL_UINT(VP8_WRITTEN, vp8_video_frame(&video));
+        at += size;
+    }
+    g_platform_guard->buf_release(video.video, g_checks_owner);
+    TEST_ASSERT_EQUAL_UINT64(VIDEO_SUM, zip_crc32(s_file, at));
+}
+
+void test_a_frame_that_does_not_change_takes_few_bytes(void)
+{
+    const Raster raster = {.width = WIDTH, .height = HEIGHT, .pixels = s_pixels};
+    unsigned long long size = 0ULL;
+    Vp8Cfg video = {.width = WIDTH,
+                    .height = HEIGHT,
+                    .quality = 75u,
+                    .effort = 4u,
+                    .raster = &raster,
+                    .key = 1u,
+                    .out = s_file,
+                    .room = FILE_BYTES,
+                    .size_out = &size,
+                    .owner = g_checks_owner};
+    video.video = cell_taken(vp8_video_bytes(&video));
+    TEST_ASSERT_EQUAL_UINT(VP8_WRITTEN, vp8_video_begun(&video));
+    // clear pixels take no bits, whatever their colors are
+    memor.set(&(MemoriaCfg){.dst = s_pixels, .val = 0, .bytes = sizeof(s_pixels)});
+    TEST_ASSERT_EQUAL_UINT(VP8_WRITTEN, vp8_video_frame(&video));
+    TEST_ASSERT_TRUE(size < 200ULL);
+    video.key = 0u;
+    TEST_ASSERT_EQUAL_UINT(VP8_WRITTEN, vp8_video_frame(&video));
+    TEST_ASSERT_TRUE(size < 60ULL);
+    const Raster other = {.width = WIDTH - 1u, .height = HEIGHT, .pixels = s_pixels};
+    video.raster = &other;
+    TEST_ASSERT_EQUAL_UINT(VP8_RANGE, vp8_video_frame(&video));
+    g_platform_guard->buf_release(video.video, g_checks_owner);
+}
+
+void test_a_tone_comes_back_near_what_it_was(void)
+{
+    static unsigned char s_head[VORBIS_WRITE_HEAD];
+    static unsigned char s_packet[VORBIS_WRITE_PACKET];
+    unsigned int packets[3] = {0u, 0u, 0u};
+    unsigned long long size = 0ULL;
+    unsigned long long time = 0ULL;
+    VorbisWriteCfg stream = {.rate = RATE,
+                             .channels = 1u,
+                             .quality = 6u,
+                             .packets = packets,
+                             .out = s_head,
+                             .room = sizeof(s_head),
+                             .size_out = &size,
+                             .time_out = &time};
+    stream.cell = cell_taken(vorbis_write_bytes(&stream));
+    TEST_ASSERT_EQUAL_UINT(VORBIS_WRITTEN, vorbis_write_begun(&stream));
+    VorbisSetup *const setup = (VorbisSetup *)cell_taken(sizeof(VorbisSetup));
+    const unsigned char *const third = s_head + packets[0] + packets[1];
+    TEST_ASSERT_EQUAL_UINT(OGG_READ, vorbis_begun(s_head, packets[0], setup));
+    TEST_ASSERT_EQUAL_UINT(OGG_READ, vorbis_setup_read(third, packets[2], setup));
+    VorbisWork *const work = (VorbisWork *)cell_taken(sizeof(VorbisWork) + setup->tables);
+    TEST_ASSERT_EQUAL_UINT(OGG_READ, vorbis_tables_made(third, packets[2], setup, work + 1));
+    memor.set(&(MemoriaCfg){.dst = work, .val = 0, .bytes = sizeof(VorbisWork)});
+    vorbis_work_begun(setup, work);
+    for (unsigned int at = 0u; at < COUNT; at += 1u)
+    {
+        // a third of a full sample at 440 hertz
+        s_samples[at] = (embed_i16)(10000.0 * arith_sin(6.283185307179586 * 440.0 * (double)at / (double)RATE));
+    }
+    unsigned int count = 0u;
+    stream.out = s_packet;
+    stream.room = sizeof(s_packet) - VORBIS_PAST;
+    for (unsigned int from = 0u; from < COUNT; from += stream.count)
+    {
+        stream.samples = &s_samples[from];
+        stream.count = ((COUNT - from) < 1000u) ? (COUNT - from) : 1000u;
+        TEST_ASSERT_EQUAL_UINT(VORBIS_WRITTEN, vorbis_write_put(&stream));
+        stream.ends = (from + stream.count) == COUNT;
+        while (vorbis_write_packet(&stream) == VORBIS_WRITTEN)
+        {
+            TEST_ASSERT_EQUAL_UINT64(count, time);
+            memor.set(&(MemoriaCfg){.dst = &s_packet[size], .val = 0, .bytes = VORBIS_PAST});
+            VorbisBits bits = {.text = s_packet, .end = size * 8ULL};
+            VorbisHead head;
+            TEST_ASSERT_TRUE(vorbis_head_read(setup, &bits, &head) != 0);
+            const unsigned int ended = vorbis_block_read(setup, work, &bits, &head);
+            TEST_ASSERT_TRUE((count + ended) <= (COUNT + 4096u));
+            memor.cpy(&(MemoriaCfg){.dst = &s_back[count], .src = work->lines[0], .bytes = ended * sizeof(float)});
+            count += ended;
+        }
+    }
+    g_platform_guard->buf_release(work, g_checks_owner);
+    g_platform_guard->buf_release(setup, g_checks_owner);
+    g_platform_guard->buf_release(stream.cell, g_checks_owner);
+    TEST_ASSERT_TRUE(count >= COUNT);
+    double sound = 0.0;
+    double error = 0.0;
+    for (unsigned int at = 0u; at < COUNT; at += 1u)
+    {
+        const double was = (double)s_samples[at] / 32768.0;
+        const double apart = (double)s_back[at] - was;
+        sound += was * was;
+        error += apart * apart;
+    }
+    // 25 decibels
+    TEST_ASSERT_TRUE(error < (sound / 316.0));
+}
+
+void test_a_stream_outside_its_range_is_a_refusal(void)
+{
+    static unsigned char s_head[VORBIS_WRITE_HEAD];
+    unsigned int packets[3] = {0u, 0u, 0u};
+    unsigned long long size = 0ULL;
+    VorbisWriteCfg stream = {
+        .rate = RATE, .channels = 3u, .packets = packets, .out = s_head, .room = sizeof(s_head), .size_out = &size};
+    stream.cell = cell_taken(vorbis_write_bytes(&stream));
+    TEST_ASSERT_EQUAL_UINT(VORBIS_RANGE, vorbis_write_begun(&stream));
+    stream.channels = 2u;
+    stream.room = 100ULL;
+    TEST_ASSERT_EQUAL_UINT(VORBIS_LARGE, vorbis_write_begun(&stream));
+    // a refusal writes no count
+    TEST_ASSERT_EQUAL_UINT64(0ULL, size);
+    stream.room = sizeof(s_head);
+    TEST_ASSERT_EQUAL_UINT(VORBIS_WRITTEN, vorbis_write_begun(&stream));
+    stream.count = VORBIS_WRITE_RUN + 1u;
+    TEST_ASSERT_EQUAL_UINT(VORBIS_LARGE, vorbis_write_put(&stream));
+    g_platform_guard->buf_release(stream.cell, g_checks_owner);
+}
+
+void test_the_head_of_a_file_has_the_same_size_at_the_end(void)
+{
+    static const unsigned char s_setup[5] = {2u, 1u, 1u, 7u, 7u};
+    unsigned long long size = 0ULL;
+    WebmCfg webm = {.width = 640u,
+                    .height = 360u,
+                    .alpha = 1u,
+                    .sound_rate = RATE,
+                    .channels = 2u,
+                    .setup = s_setup,
+                    .setup_bytes = 5u,
+                    .out = s_file,
+                    .room = FILE_BYTES,
+                    .size_out = &size};
+    const unsigned long long before = webm_head_bytes(&webm);
+    webm.time = 1ULL << 40u;
+    webm.file_bytes = 1ULL << 41u;
+    webm.cues_place = 1ULL << 40u;
+    TEST_ASSERT_EQUAL_UINT(WEBM_WRITTEN, webm_head(&webm));
+    TEST_ASSERT_EQUAL_UINT64(before, size);
+    static const unsigned char s_kind[4] = {0x1au, 0x45u, 0xdfu, 0xa3u};
+    static const unsigned char s_segment[4] = {0x18u, 0x53u, 0x80u, 0x67u};
+    TEST_ASSERT_EQUAL_MEMORY(s_kind, s_file, 4u);
+    TEST_ASSERT_EQUAL_MEMORY(s_segment, &s_file[43], 4u);
+    webm.room = before - 1ULL;
+    TEST_ASSERT_EQUAL_UINT(WEBM_LARGE, webm_head(&webm));
+    webm.width = 0u;
+    TEST_ASSERT_EQUAL_UINT(WEBM_RANGE, webm_head(&webm));
+}
+
+void test_a_frame_has_its_bytes_round_it(void)
+{
+    unsigned long long size = 0ULL;
+    memor.set(&(MemoriaCfg){.dst = s_file, .val = 0x5a, .bytes = 256u});
+    WebmCfg webm = {.bytes = 9ULL,
+                    .alpha_bytes = 5ULL,
+                    .time = 0x0123ULL,
+                    .gone = 33u,
+                    .lasts = 40ULL,
+                    .out = s_file,
+                    .room = 256ULL,
+                    .size_out = &size};
+    TEST_ASSERT_EQUAL_UINT(WEBM_WRITTEN, webm_frame(&webm));
+    // the group, the block and its number, its time and its flags
+    static const unsigned char s_before[WEBM_FRAME_BEFORE] = {0xa0u, 1u, 0u, 0u, 0u, 0u, 0u,  0u,    68u, 0xa1u, 1u,
+                                                              0u,    0u, 0u, 0u, 0u, 0u, 13u, 0x81u, 1u,  0x23u, 0u};
+    TEST_ASSERT_EQUAL_MEMORY(s_before, s_file, WEBM_FRAME_BEFORE);
+    TEST_ASSERT_EQUAL_UINT8(0x5au, s_file[WEBM_FRAME_BEFORE + 8u]);
+    TEST_ASSERT_EQUAL_UINT8(0x75u, s_file[WEBM_FRAME_BEFORE + 9u]);
+    TEST_ASSERT_EQUAL_UINT8(0xa5u, s_file[WEBM_FRAME_BEFORE + 9u + 22u]);
+    TEST_ASSERT_EQUAL_UINT8(0x5au, s_file[WEBM_FRAME_BEFORE + 9u + WEBM_ALPHA_BEFORE]);
+    // the frame before lies 33 milliseconds back, and this one lasts 40
+    static const unsigned char s_after[WEBM_FRAME_AFTER] = {0xfbu, 0x82u, 0xffu, 0xdfu, 0x9bu, 0x84u, 0u, 0u, 0u, 40u};
+    TEST_ASSERT_EQUAL_MEMORY(s_after, &s_file[size - WEBM_FRAME_AFTER], WEBM_FRAME_AFTER);
+    TEST_ASSERT_EQUAL_UINT64(9ULL + 68ULL, size);
+    webm.time = WEBM_CLUSTER_TIME + 1ULL;
+    TEST_ASSERT_EQUAL_UINT(WEBM_RANGE, webm_frame(&webm));
+    webm.time = 0ULL;
+    webm.room = 70ULL;
+    TEST_ASSERT_EQUAL_UINT(WEBM_LARGE, webm_frame(&webm));
+}
+
+void test_the_clusters_the_sounds_and_the_cues_have_their_sizes(void)
+{
+    unsigned long long size = 0ULL;
+    static const WebmCue s_cues[2] = {{0ULL, 400ULL}, {2000ULL, 9000ULL}};
+    WebmCfg webm = {.time = 7ULL,
+                    .bytes = 100ULL,
+                    .cues = s_cues,
+                    .count = 2u,
+                    .out = s_file,
+                    .room = FILE_BYTES,
+                    .size_out = &size};
+    TEST_ASSERT_EQUAL_UINT(WEBM_WRITTEN, webm_cluster(&webm));
+    TEST_ASSERT_EQUAL_UINT64(WEBM_CLUSTER_BYTES, size);
+    TEST_ASSERT_EQUAL_UINT8(110u, s_file[11]);
+    TEST_ASSERT_EQUAL_UINT(WEBM_WRITTEN, webm_sound(&webm));
+    TEST_ASSERT_EQUAL_UINT64(WEBM_SOUND_BEFORE + 100ULL, size);
+    TEST_ASSERT_EQUAL_UINT(WEBM_WRITTEN, webm_cues(&webm));
+    TEST_ASSERT_EQUAL_UINT64(WEBM_CUES_BYTES + (2ULL * WEBM_CUE_BYTES), size);
+    // the place of the second cue counts from the data of the segment, 55 bytes into the file
+    TEST_ASSERT_EQUAL_UINT8((9000u - 55u) >> 8u, s_file[size - 2ULL]);
+    TEST_ASSERT_EQUAL_UINT8((9000u - 55u) & 255u, s_file[size - 1ULL]);
+    webm.room = 10ULL;
+    TEST_ASSERT_EQUAL_UINT(WEBM_LARGE, webm_cluster(&webm));
+    TEST_ASSERT_EQUAL_UINT(WEBM_LARGE, webm_cues(&webm));
+    TEST_ASSERT_EQUAL_UINT(WEBM_LARGE, webm_sound(&webm));
+}
+
+void test_the_head_packets_of_a_sound_join_with_their_sizes(void)
+{
+    static unsigned char s_packets[600];
+    static const unsigned int s_sizes[3] = {30u, 300u, 270u};
+    unsigned long long size = 0ULL;
+    s_packets[0] = 9u;
+    const WebmCfg webm = {.setup = s_packets, .packets = s_sizes, .out = s_file, .room = FILE_BYTES, .size_out = &size};
+    TEST_ASSERT_EQUAL_UINT(WEBM_WRITTEN, webm_setup(&webm));
+    static const unsigned char s_start[5] = {2u, 30u, 255u, 45u, 9u};
+    TEST_ASSERT_EQUAL_MEMORY(s_start, s_file, 5u);
+    TEST_ASSERT_EQUAL_UINT64(604ULL, size);
+}

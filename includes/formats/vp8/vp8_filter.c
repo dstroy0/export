@@ -171,7 +171,7 @@ static void vp8_outer_edge(unsigned char *at, long long step, long long next, un
 
 // The limits of a macroblock of the strength `strength`. The first are those of an edge between two macroblocks, and
 // the second those of an edge inside one
-static void vp8_limits_made(Vp8Limits *limits, int strength, unsigned int sharpness)
+static void vp8_limits_made(Vp8Limits *limits, int strength, unsigned int sharpness, unsigned int inter)
 {
     int inner = strength;
     if (sharpness != 0u)
@@ -182,7 +182,9 @@ static void vp8_limits_made(Vp8Limits *limits, int strength, unsigned int sharpn
         inner = (inner > most) ? most : inner;
     }
     inner = (inner < 1) ? 1 : inner;
-    const int sharp = (strength >= 40) ? 2 : ((strength >= 15) ? 1 : 0);
+    // a frame that takes pixels from the one before has one more limit
+    const int middle = ((inter != 0u) && (strength >= 20)) ? 1 : 0;
+    const int sharp = ((strength >= 40) ? 2 : ((strength >= 15) ? 1 : 0)) + middle;
     limits[0] = (Vp8Limits){((strength + 2) * 2) + inner, inner, sharp};
     limits[1] = (Vp8Limits){(strength * 2) + inner, inner, sharp};
 }
@@ -217,7 +219,7 @@ static void vp8_edges_simple(unsigned char *at, long long step, long long next, 
 }
 
 void vp8_filtered(const Vp8Plane *planes, const Vp8Edge *edges, unsigned int across, unsigned int down,
-                  unsigned int simple, unsigned int sharpness)
+                  unsigned int simple, unsigned int sharpness, unsigned int inter)
 {
     for (unsigned int y = 0u; y < down; y += 1u)
     {
@@ -229,7 +231,7 @@ void vp8_filtered(const Vp8Plane *planes, const Vp8Edge *edges, unsigned int acr
                 continue;
             }
             Vp8Limits limits[2];
-            vp8_limits_made(limits, edge.strength, sharpness);
+            vp8_limits_made(limits, edge.strength, sharpness, inter);
             const int within = edge.inner != 0u;
             const unsigned int count = (simple != 0u) ? 1u : 3u;
             for (unsigned int plane = 0u; plane < count; plane += 1u)
