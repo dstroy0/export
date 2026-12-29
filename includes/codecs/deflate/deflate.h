@@ -96,6 +96,51 @@ extern "C"
     int deflate_zlib_found(const unsigned char *in, unsigned long long in_bytes, const unsigned char *stream,
                            unsigned long long stream_bytes, DeflateZlibRecipe *recipe);
 
+    // The releases of libdeflate that deflate_libdeflate_encode follows. Releases 1.0 to 1.8 share one compressor.
+    // From 1.7 on, an input below 56 less 4 times the level goes stored. Before 1.7, an input below 16 bytes does
+#define DEFLATE_LIBDEFLATE_RELEASE_1_7 0u
+#define DEFLATE_LIBDEFLATE_RELEASE_1_0 1u
+#define DEFLATE_LIBDEFLATE_RELEASES 2u
+
+    // The levels of libdeflate_alloc_compressor that the writer follows: 1 to 4 are greedy, 5 to 7 lazy, and 8 to 12
+    // near-optimal
+#define DEFLATE_LIBDEFLATE_LEVEL_LEAST 1u
+#define DEFLATE_LIBDEFLATE_LEVEL_MOST 12u
+
+    // The settings of a stream of libdeflate: the level of its compressor, and the release that wrote it
+    typedef struct
+    {
+        unsigned int level;
+        unsigned int release;
+    } DeflateLibdeflateRecipe;
+
+    // The bytes `in` as a zlib stream into `out`, as libdeflate_zlib_compress writes them under `recipe`. The other
+    // members are those of DeflateZlibRequest
+    typedef struct
+    {
+        const unsigned char *in;
+        unsigned long long in_bytes;
+        unsigned char *out;
+        unsigned long long out_capacity;
+        const unsigned char *against;
+        unsigned long long against_bytes;
+        DeflateLibdeflateRecipe recipe;
+    } DeflateLibdeflateRequest;
+
+    // The bytes of the zlib stream, or DEFLATE_ZLIB_DIFFERS where it is not the start of `against`.
+    // ENGINE_BYTES_ERROR marks a request out of range, no memory, or a stream past `out_capacity`
+    long long deflate_libdeflate_encode(const DeflateLibdeflateRequest *request);
+
+    // The raw Deflate stream of the same request, as libdeflate_deflate_compress writes it. The answers are those of
+    // deflate_libdeflate_encode
+    long long deflate_libdeflate_raw_encode(const DeflateLibdeflateRequest *request);
+
+    // 1 where libdeflate 1.0 to 1.8 writes the zlib stream `stream` from `in` at some level, which `recipe` then
+    // takes. The flags of the stream's header limit the levels. The search tries level 7 first, the level that libtiff
+    // gives libdeflate at zlib's default. 0 where no level writes the stream
+    int deflate_libdeflate_found(const unsigned char *in, unsigned long long in_bytes, const unsigned char *stream,
+                                 unsigned long long stream_bytes, DeflateLibdeflateRecipe *recipe);
+
 #ifdef __cplusplus
 }
 #endif
