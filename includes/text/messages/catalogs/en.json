@@ -368,6 +368,8 @@
     "state-save.too-large-not-enough": "{path}: it is too large, or there is not enough memory for it",
     "statusbar.lines-selected": "{ull} lines selected",
     "statusbar.silence": "Silence",
+    "symbols.unread-file": "This file could not be read, and its symbols are missing",
+    "symbols.unread-room": "There is not enough memory for the symbols of this file, and they are missing",
     "system.error": "{what}: system error {code}",
     "system.error-code": "(OS error {code})",
     "system.reason": ": {reason} (OS error {code})",
