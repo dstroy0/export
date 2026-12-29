@@ -347,6 +347,53 @@ void test_a_file_with_sound_has_a_second_track_and_the_place_of_each_run(void)
     TEST_ASSERT_EQUAL_UINT(MOV_RANGE, formats_mov.end(&call));
 }
 
+void test_a_file_of_mpeg4_has_its_setup_and_its_key_frames(void)
+{
+    static const unsigned int s_keys[3] = {0u, 16u, 32u};
+    static unsigned char s_setup[MOV_SETUP_MOST];
+    unsigned long long size = 0ULL;
+    s_size = 0ULL;
+    for (unsigned int at = 0u; at < MOV_SETUP_MOST; at += 1u)
+    {
+        // the count is at most 64
+        s_setup[at] = (unsigned char)(at + 1u);
+    }
+    MovCfg call = mov_call(MOV_MPEG4, &size);
+    call.keys = s_keys;
+    call.keys_count = 3u;
+    call.setup = s_setup;
+    call.setup_bytes = MOV_SETUP_MOST;
+    call.room = MOV_END_BYTES + (MOV_SIZE_BYTES * FRAMES) + MOV_KEYS_BYTES + (3u * MOV_KEY_BYTES) + MOV_SETUP_BYTES;
+    TEST_ASSERT_EQUAL_UINT(MOV_WRITTEN, formats_mov.end(&call));
+    // with the loop, the end takes all of its room but the colors
+    TEST_ASSERT_TRUE(size == (call.room - COLORS_BYTES));
+    const unsigned long long table = atom_in(atom_in(atom_in(atom_in(0ULL, "trak"), "mdia"), "minf"), "stbl");
+    const unsigned long long keys = atom_in(table, "stss");
+    TEST_ASSERT_EQUAL_UINT(3u, word_at(keys + 12ULL));
+    TEST_ASSERT_EQUAL_UINT(17u, word_at(keys + 20ULL));
+    const unsigned long long image = atom_in(table, "stsd") + 16ULL;
+    TEST_ASSERT_EQUAL_CHAR_ARRAY("mp4v", s_file + image + 4u, 4u);
+    const unsigned long long stream = atom_found(image + 86ULL, image + word_at(image), "esds");
+    TEST_ASSERT_EQUAL_UINT(MOV_SETUP_BYTES, word_at(stream));
+    // each part ends where the one round it does: the stream, the kind of its data, the setup, and the last part
+    const unsigned char *const parts = s_file + stream + 12u;
+    TEST_ASSERT_EQUAL_HEX8(3u, parts[0]);
+    TEST_ASSERT_EQUAL_UINT(MOV_SETUP_BYTES - 12u - 2u, parts[1]);
+    TEST_ASSERT_EQUAL_HEX8(4u, parts[5]);
+    TEST_ASSERT_EQUAL_UINT(13u + 2u + MOV_SETUP_MOST, parts[6]);
+    TEST_ASSERT_EQUAL_HEX8(0x20u, parts[7]);
+    TEST_ASSERT_EQUAL_HEX8(5u, parts[20]);
+    TEST_ASSERT_EQUAL_UINT(MOV_SETUP_MOST, parts[21]);
+    TEST_ASSERT_EQUAL_HEX8_ARRAY(s_setup, parts + 22u, MOV_SETUP_MOST);
+    TEST_ASSERT_EQUAL_HEX8(6u, parts[22u + MOV_SETUP_MOST]);
+    call.room -= 1u;
+    TEST_ASSERT_EQUAL_UINT(MOV_LARGE, formats_mov.end(&call));
+    call.setup_bytes = MOV_SETUP_MOST + 1u;
+    TEST_ASSERT_EQUAL_UINT(MOV_RANGE, formats_mov.end(&call));
+    call.setup_bytes = 0u;
+    TEST_ASSERT_EQUAL_UINT(MOV_RANGE, formats_mov.end(&call));
+}
+
 void test_a_value_outside_its_range_and_a_small_room_refuse(void)
 {
     unsigned long long size = 7ULL;

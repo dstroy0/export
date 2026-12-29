@@ -274,6 +274,36 @@ void test_a_file_with_sound_has_a_second_stream_whose_chunks_follow_the_frames(v
     TEST_ASSERT_EQUAL_UINT(AVI_RANGE, formats_avi.head(&call));
 }
 
+void test_a_file_of_mpeg4_marks_its_key_frames_in_the_index(void)
+{
+    static const unsigned int s_keys[2] = {0u, 3u};
+    unsigned long long size = 0ULL;
+    s_size = 0ULL;
+    for (unsigned int frame = 0u; frame < FRAMES; frame += 1u)
+    {
+        s_sizes[frame] = 100u + frame;
+    }
+    AviCfg call = avi_call(AVI_MPEG4, &size);
+    TEST_ASSERT_EQUAL_UINT(AVI_WRITTEN, formats_avi.head(&call));
+    // the names of the stream and of the image
+    name_at(112ULL, "MP4V");
+    name_at(188ULL, "MP4V");
+    call.keys = s_keys;
+    call.keys_count = 2u;
+    TEST_ASSERT_EQUAL_UINT(AVI_WRITTEN, formats_avi.end(&call));
+    for (unsigned int frame = 0u; frame < FRAMES; frame += 1u)
+    {
+        const unsigned long long row = AVI_CHUNK_BYTES + ((unsigned long long)AVI_INDEX_BYTES * frame);
+        name_at(row, "00dc");
+        TEST_ASSERT_EQUAL_HEX(((frame % 3u) == 0u) ? 0x10u : 0u, word_at(row + 4ULL));
+        TEST_ASSERT_EQUAL_UINT(s_sizes[frame], word_at(row + 12ULL));
+    }
+    // with no list each frame is a key frame
+    call.keys = EMBED_NULL;
+    TEST_ASSERT_EQUAL_UINT(AVI_WRITTEN, formats_avi.end(&call));
+    TEST_ASSERT_EQUAL_HEX(0x10u, word_at(AVI_CHUNK_BYTES + AVI_INDEX_BYTES + 4ULL));
+}
+
 void test_a_value_outside_its_range_a_small_room_and_a_file_past_4_gib_refuse(void)
 {
     unsigned long long size = 7ULL;
@@ -290,7 +320,7 @@ void test_a_value_outside_its_range_a_small_room_and_a_file_past_4_gib_refuse(vo
     wrong.rate = 0u;
     TEST_ASSERT_EQUAL_UINT(AVI_RANGE, formats_avi.head(&wrong));
     wrong = call;
-    wrong.encoding = AVI_PNG + 1u;
+    wrong.encoding = AVI_ENCODINGS;
     TEST_ASSERT_EQUAL_UINT(AVI_RANGE, formats_avi.head(&wrong));
     TEST_ASSERT_EQUAL_UINT(AVI_RANGE, formats_avi.end(&wrong));
     wrong = call;

@@ -26,6 +26,12 @@ typedef struct MovCfg MovCfg;
 // the same two for a file with sound, whose end has the place of each run of both tracks
 #define MOV_SOUND_END_BYTES 1042u
 #define MOV_SOUND_SIZE_BYTES 32u
+// What the end has more for frames that take from those before them: a list with these bytes for each key frame. A
+// setup has MOV_SETUP_MOST bytes at most, and the end has more for it too
+#define MOV_KEYS_BYTES 16u
+#define MOV_KEY_BYTES 4u
+#define MOV_SETUP_MOST 64u
+#define MOV_SETUP_BYTES 101u
 // The sound is PCM of 16 bits in two channels with the low byte first. This is the count of the bytes of one of its
 // samples in both. The most samples in a second follow
 #define MOV_SOUND_STEP 4u
@@ -36,7 +42,8 @@ typedef struct MovCfg MovCfg;
 #define MOV_JPEG 1u
 #define MOV_PNG 2u
 #define MOV_PRORES 3u
-#define MOV_ENCODINGS 4u
+#define MOV_MPEG4 4u
+#define MOV_ENCODINGS 5u
 
 // the answers of a write: its bytes are there, a value is outside its range, or the bytes do not fit the room
 #define MOV_WRITTEN 0u
@@ -51,7 +58,10 @@ unsigned int mov_head(const MovCfg *args);
 unsigned int mov_raw(const MovCfg *args);
 // The description of the track put into `out` after the last frame. The `frames` frames have the bytes at `sizes`. They
 // are `width` by `height`, `rate` of them a second, in the encoding `encoding`. Where `forever` is 1, the file asks a
-// player to repeat it with no end. A file with sound has `sounds`, and its sound has `sound_rate` samples a second
+// player to repeat it with no end. A file with sound has `sounds`, and its sound has `sound_rate` samples a second.
+//
+// Frames of MPEG-4 have the head of their video at `setup`. Where frames take from those before them, `keys` has the
+// numbers of the `keys_count` key frames
 unsigned int mov_end(const MovCfg *args);
 
 // Each write puts its bytes into `out` of `room` bytes, and their count into `size_out`. A refusal writes no count
@@ -61,6 +71,10 @@ struct MovCfg
     unsigned int height;
     unsigned int rate;
     unsigned int encoding;
+    const unsigned int *keys;
+    unsigned int keys_count;
+    const unsigned char *setup;
+    unsigned int setup_bytes;
     int forever;
     unsigned int frames;
     const unsigned int *sizes;

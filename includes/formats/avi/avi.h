@@ -36,6 +36,8 @@ typedef struct AviCfg AviCfg;
 #define AVI_RAW 0u
 #define AVI_JPEG 1u
 #define AVI_PNG 2u
+#define AVI_MPEG4 3u
+#define AVI_ENCODINGS 4u
 
 // The answers of a write. The first is a write that put its bytes. Then a value outside its range. Last, bytes that do
 // not fit the room, or a file past the 4 GiB of the format
@@ -53,7 +55,8 @@ unsigned int avi_raw(const AviCfg *args);
 // The chunk round the `bytes` bytes of data at AVI_CHUNK_BYTES in `out`. An odd count takes a zero byte after it. The
 // count in `size_out` is that of the whole chunk. With `sound`, the chunk is one of the sound
 unsigned int avi_frame(const AviCfg *args);
-// the index of the `frames` frames whose data has the bytes at `sizes`, put into `out` after the last frame
+// The index of the `frames` frames whose data has the bytes at `sizes`, put into `out` after the last frame. Where the
+// frames take from those before them, `keys` has the numbers of the `keys_count` key frames, from the first one on
 unsigned int avi_end(const AviCfg *args);
 
 // Each write puts its bytes into `out` of `room` bytes, and their count into `size_out`. A refusal writes no count
@@ -63,6 +66,8 @@ struct AviCfg
     unsigned int height;
     unsigned int rate;
     unsigned int encoding;
+    const unsigned int *keys;
+    unsigned int keys_count;
     unsigned int frames;
     const unsigned int *sizes;
     const unsigned int *sounds;

@@ -18,6 +18,7 @@ extern void test_a_jpeg_file_holds_a_whole_image_in_each_frame(void);
 extern void test_a_png_file_names_its_encoding(void);
 extern void test_an_odd_count_of_bytes_takes_a_zero_byte_after_it(void);
 extern void test_a_file_with_sound_has_a_second_stream_whose_chunks_follow_the_frames(void);
+extern void test_a_file_of_mpeg4_marks_its_key_frames_in_the_index(void);
 extern void test_a_value_outside_its_range_a_small_room_and_a_file_past_4_gib_refuse(void);
 
 
@@ -98,6 +99,8 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
       UNITY_PRINT_EOL();
       UnityPrint("  test_a_file_with_sound_has_a_second_stream_whose_chunks_follow_the_frames");
       UNITY_PRINT_EOL();
+      UnityPrint("  test_a_file_of_mpeg4_marks_its_key_frames_in_the_index");
+      UNITY_PRINT_EOL();
       UnityPrint("  test_a_value_outside_its_range_a_small_room_and_a_file_past_4_gib_refuse");
       UNITY_PRINT_EOL();
       return 0;
@@ -111,7 +114,8 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
   run_test(test_a_png_file_names_its_encoding, "test_a_png_file_names_its_encoding", 208);
   run_test(test_an_odd_count_of_bytes_takes_a_zero_byte_after_it, "test_an_odd_count_of_bytes_takes_a_zero_byte_after_it", 215);
   run_test(test_a_file_with_sound_has_a_second_stream_whose_chunks_follow_the_frames, "test_a_file_with_sound_has_a_second_stream_whose_chunks_follow_the_frames", 229);
-  run_test(test_a_value_outside_its_range_a_small_room_and_a_file_past_4_gib_refuse, "test_a_value_outside_its_range_a_small_room_and_a_file_past_4_gib_refuse", 277);
+  run_test(test_a_file_of_mpeg4_marks_its_key_frames_in_the_index, "test_a_file_of_mpeg4_marks_its_key_frames_in_the_index", 277);
+  run_test(test_a_value_outside_its_range_a_small_room_and_a_file_past_4_gib_refuse, "test_a_value_outside_its_range_a_small_room_and_a_file_past_4_gib_refuse", 307);
 
   return UNITY_END();
 }

@@ -29,10 +29,10 @@
 #define AVI_SIZE_MAX 0xffffffffULL
 
 // the names of the encodings in the head of the stream and in the head of the image, where 0 is pixels with no code
-static const char s_stream_codes[3][5] = {"DIB ", "MJPG", "MPNG"};
-static const char s_image_codes[3][5] = {"\0\0\0\0", "MJPG", "MPNG"};
+static const char s_stream_codes[AVI_ENCODINGS][5] = {"DIB ", "MJPG", "MPNG", "MP4V"};
+static const char s_image_codes[AVI_ENCODINGS][5] = {"\0\0\0\0", "MJPG", "MPNG", "MP4V"};
 // the bits of a pixel of each encoding
-static const unsigned int s_pixel_bits[3] = {32u, 24u, 32u};
+static const unsigned int s_pixel_bits[AVI_ENCODINGS] = {32u, 24u, 32u, 24u};
 
 // where the next bytes of a head go
 typedef struct
@@ -134,7 +134,7 @@ static void avi_sound_head(AviLine *line, const AviCfg *args)
 unsigned int avi_head(const AviCfg *args)
 {
     if ((args->width == 0u) || (args->height == 0u) || (args->width > AVI_SIDE_MAX) || (args->height > AVI_SIDE_MAX) ||
-        (args->rate == 0u) || (args->rate > AVI_RATE_MAX) || (args->encoding > AVI_PNG) || (args->frames == 0u))
+        (args->rate == 0u) || (args->rate > AVI_RATE_MAX) || (args->encoding >= AVI_ENCODINGS) || (args->frames == 0u))
     {
         return AVI_RANGE;
     }
@@ -256,7 +256,7 @@ unsigned int avi_raw(const AviCfg *args)
 
 unsigned int avi_frame(const AviCfg *args)
 {
-    if ((args->bytes == 0u) || (args->encoding > AVI_PNG))
+    if ((args->bytes == 0u) || (args->encoding >= AVI_ENCODINGS))
     {
         return AVI_RANGE;
     }
@@ -277,7 +277,7 @@ unsigned int avi_frame(const AviCfg *args)
 
 unsigned int avi_end(const AviCfg *args)
 {
-    if ((args->frames == 0u) || (args->encoding > AVI_PNG))
+    if ((args->frames == 0u) || (args->encoding >= AVI_ENCODINGS))
     {
         return AVI_RANGE;
     }
@@ -291,10 +291,14 @@ unsigned int avi_end(const AviCfg *args)
     avi_chunk(&line, "idx1", (unsigned int)(whole - AVI_CHUNK_BYTES));
     // the place of a frame counts from the name of the list of the frames
     unsigned long long place = 4ULL;
+    unsigned int key = 0u;
     for (unsigned int frame = 0u; frame < args->frames; frame += 1u)
     {
+        // a file with no list of key frames has whole frames alone
+        const int whole_frame = (args->keys == EMBED_NULL) || ((key < args->keys_count) && (args->keys[key] == frame));
+        key += whole_frame ? 1u : 0u;
         avi_name(&line, (args->encoding == AVI_RAW) ? "00db" : "00dc");
-        avi_word(&line, AVI_WHOLE_FRAME);
+        avi_word(&line, whole_frame ? AVI_WHOLE_FRAME : 0u);
         avi_word(&line, (unsigned int)place);
         avi_word(&line, args->sizes[frame]);
         place += avi_chunk_bytes(args->sizes[frame]);

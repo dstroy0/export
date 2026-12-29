@@ -10,8 +10,8 @@
 #define MOV_PIXEL 4u
 
 // the names of the encodings, and the bits of a pixel of each one
-static const char s_codes[MOV_ENCODINGS][5] = {"raw ", "jpeg", "png ", "ap4h"};
-static const unsigned int s_pixel_bits[MOV_ENCODINGS] = {32u, 24u, 32u, 32u};
+static const char s_codes[MOV_ENCODINGS][5] = {"raw ", "jpeg", "png ", "ap4h", "mp4v"};
+static const unsigned int s_pixel_bits[MOV_ENCODINGS] = {32u, 24u, 32u, 32u, 24u};
 
 // the handler of a kind of atoms, with an empty name
 static void mov_handler(MovLine *line, const char *kind, const char *subkind)
@@ -140,6 +140,46 @@ static void mov_sound_table(MovLine *line, const MovCfg *args, unsigned int samp
     mov_ended(line, table);
 }
 
+// The stream of MPEG-4 of the frames. It has its number, and the kind of its data, which is video of MPEG-4. Its bytes
+// in a second stay open, and the head of its video follows. Each part has its tag and the count of its bytes
+static void mov_stream(MovLine *line, const MovCfg *args)
+{
+    const unsigned long long stream = mov_begun(line, "esds");
+    mov_word(line, 0u);
+    // the setup has at most MOV_SETUP_MOST bytes, and thus each count fits 7 bits
+    const unsigned char head[] = {3u,
+                                  (unsigned char)(23u + args->setup_bytes),
+                                  0u,
+                                  1u,
+                                  0u,
+                                  4u,
+                                  (unsigned char)(15u + args->setup_bytes),
+                                  0x20u,
+                                  0x11u,
+                                  0u,
+                                  0u,
+                                  0u,
+                                  0u,
+                                  0u,
+                                  0u,
+                                  0u,
+                                  0u,
+                                  0u,
+                                  0u,
+                                  0u,
+                                  5u,
+                                  (unsigned char)args->setup_bytes};
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = line->out + line->at, .src = head, .bytes = EMBED_SIZEOF(head));
+    line->at += EMBED_SIZEOF(head);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = line->out + line->at, .src = args->setup, .bytes = args->setup_bytes);
+    line->at += args->setup_bytes;
+    // the last part says that the file has the times of the frames
+    mov_half(line, 0x0601u);
+    line->out[line->at] = 2u;
+    line->at += 1ULL;
+    mov_ended(line, stream);
+}
+
 // The table of the frames: their encoding, their time, their runs in the data, the size of each, and the places of the
 // runs. With no sound between the frames, all frames are one run
 static void mov_table(MovLine *line, const MovCfg *args)
@@ -173,8 +213,24 @@ static void mov_table(MovLine *line, const MovCfg *args)
         mov_half(line, 1u);
         mov_ended(line, colors);
     }
+    if (args->encoding == MOV_MPEG4)
+    {
+        mov_stream(line, args);
+    }
     mov_ended(line, image);
     mov_ended(line, kinds);
+    if (args->keys != EMBED_NULL)
+    {
+        // a reader can start at these frames, whose first one has the number 1
+        const unsigned long long keys = mov_begun(line, "stss");
+        mov_word(line, 0u);
+        mov_word(line, args->keys_count);
+        for (unsigned int at = 0u; at < args->keys_count; at += 1u)
+        {
+            mov_word(line, args->keys[at] + 1u);
+        }
+        mov_ended(line, keys);
+    }
     const unsigned long long times = mov_begun(line, "stts");
     mov_word(line, 0u);
     mov_word(line, 1u);
@@ -283,6 +339,13 @@ unsigned int mov_end(const MovCfg *args)
     {
         return MOV_RANGE;
     }
+    const unsigned int coded = (args->encoding == MOV_MPEG4) ? 1u : 0u;
+    if ((coded != 0u) && ((args->setup_bytes == 0u) || (args->setup_bytes > MOV_SETUP_MOST)))
+    {
+        return MOV_RANGE;
+    }
+    const unsigned long long keyed =
+        (args->keys != EMBED_NULL) ? (MOV_KEYS_BYTES + ((unsigned long long)args->keys_count * MOV_KEY_BYTES)) : 0ULL;
     const int sounds = args->sounds != EMBED_NULL;
     if (sounds && ((args->sound_rate == 0u) || (args->sound_rate > MOV_SOUND_RATE_MAX)))
     {
@@ -294,7 +357,8 @@ unsigned int mov_end(const MovCfg *args)
     {
         samples += args->sounds[frame] / MOV_SOUND_STEP;
     }
-    if ((args->room < ((sounds ? MOV_SOUND_END_BYTES : MOV_END_BYTES) + (each * args->frames))) ||
+    if ((args->room < ((sounds ? MOV_SOUND_END_BYTES : MOV_END_BYTES) + (each * args->frames) + keyed +
+                       (coded * MOV_SETUP_BYTES))) ||
         (samples > 0xffffffffULL))
     {
         return MOV_LARGE;
