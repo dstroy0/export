@@ -11,6 +11,14 @@
 
 typedef struct FilePagingWindowCfg FilePagingWindowCfg;
 
+// a start of the index of a file: its place in the index, its line, and the byte that the line starts at
+typedef struct
+{
+    unsigned long long at_index;
+    unsigned long long line;
+    unsigned long long at;
+} FilePageRecord;
+
 // `count` bytes of the file at `path` from its byte `from`, read into a cell of the temporary tier that `owner` holds.
 // Their count goes into `size`, fewer where the file ends. The caller gives the cell back before it returns. EMBED_NULL
 // where the pool does not meet the cell or the file does not open (file_paging_index.c)
@@ -28,6 +36,12 @@ unsigned int file_paging_piece_found(const FilePaged *paged, unsigned long long 
                                      unsigned long long *start_line);
 // the piece `at` of `paged`, into `piece` (file_paging_lines.c)
 void file_paging_piece_read(const FilePaged *paged, unsigned int at, FilePagePiece *piece);
+// the last start of the index of `paged` at the line `line` or before it, into `record` (file_paging_lines.c)
+void file_paging_record_before(const FilePaged *paged, unsigned long long line, FilePageRecord *record);
+// the start at the place `record->at_index`: 1, or 0 where the index has none there (file_paging_lines.c)
+int file_paging_record_at(const FilePaged *paged, FilePageRecord *record);
+// the write of file_paging_write a line at a time, each with the end of the first line (file_paging_edit.c)
+FilePageAnswer file_paging_lines_write(const FilePagingOpenCfg *args);
 
 struct FilePagingWindowCfg
 {

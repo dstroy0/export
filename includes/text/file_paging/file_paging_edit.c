@@ -1,7 +1,7 @@
 // export - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // file_paging_edit.c: the puts of a paged file, each written to its shadow and put over its pieces. Also the write of
-// every piece in turn into a file
+// a text a line at a time, for a file with two kinds of line ends (file_paging_write.c has the others)
 #include "file_paging_internal.h"
 
 // The pieces that a put keeps as it builds them, after the file's pieces in one cell. The cell has room for the most
@@ -434,7 +434,7 @@ FilePageAnswer file_paging_put(const FilePagingPutCfg *args)
     return EMBED_CALL(file_paging_put_each, FilePagingPutEachCfg, .paged = args->paged, .edit = &edit, .count = 1ULL);
 }
 
-FilePageAnswer file_paging_write(const FilePagingOpenCfg *args)
+FilePageAnswer file_paging_lines_write(const FilePagingOpenCfg *args)
 {
     FilePaged *const paged = args->paged;
     int done = 0;

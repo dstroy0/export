@@ -137,38 +137,50 @@ void file_paging_lines_free(const FilePagingLinesCfg *args)
     file_paging_lines_clear(args);
 }
 
-// the start at or before line `from` that the index records, into `start`, and its line into `first_line`: 1, or 0
-// where the index records no start
-EMBED_INLINE int index_adjacent(const FilePagingLinesCtx *args)
+int file_paging_record_at(const FilePaged *paged, FilePageRecord *record)
 {
-    const FilePageIndex *const index = &args->paged->index;
+    const FilePageIndex *const index = &paged->index;
+    const embed_word offset = (embed_word)record->at_index * EMBED_SIZEOF(record->at);
+    if (record->at_index >= EMBED_ATOMIC_LOAD(&index->starts))
+    {
+        return 0;
+    }
+    (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){
+        .cell = index->start, .offset = offset, .dst = &record->at, .bytes = EMBED_SIZEOF(record->at)});
+    (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){
+        .cell = index->line, .offset = offset, .dst = &record->line, .bytes = EMBED_SIZEOF(record->line)});
+    return 1;
+}
+
+void file_paging_record_before(const FilePaged *paged, unsigned long long line, FilePageRecord *record)
+{
+    const FilePageIndex *const index = &paged->index;
     unsigned long long low = 0ULL;
     unsigned long long high = EMBED_ATOMIC_LOAD(&index->starts);
     while ((high - low) > 1ULL)
     {
         const unsigned long long middle = low + ((high - low) / 2ULL);
-        unsigned long long line = 0ULL;
+        unsigned long long there = 0ULL;
         (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){.cell = index->line,
-                                                                     .offset = (embed_word)middle * EMBED_SIZEOF(line),
-                                                                     .dst = &line,
-                                                                     .bytes = EMBED_SIZEOF(line)});
-        low = (line <= args->from) ? middle : low;
-        high = (line <= args->from) ? high : middle;
+                                                                     .offset = (embed_word)middle * EMBED_SIZEOF(there),
+                                                                     .dst = &there,
+                                                                     .bytes = EMBED_SIZEOF(there)});
+        low = (there <= line) ? middle : low;
+        high = (there <= line) ? high : middle;
     }
-    const int indexed = EMBED_ATOMIC_LOAD(&index->starts) != 0ULL;
-    unsigned long long start = 0ULL;
-    unsigned long long line = 0ULL;
-    (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){.cell = index->start,
-                                                                 .offset = (embed_word)low * EMBED_SIZEOF(start),
-                                                                 .dst = &start,
-                                                                 .bytes = EMBED_SIZEOF(start)});
-    (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){.cell = index->line,
-                                                                 .offset = (embed_word)low * EMBED_SIZEOF(line),
-                                                                 .dst = &line,
-                                                                 .bytes = EMBED_SIZEOF(line)});
-    *args->start = indexed ? start : 0ULL;
-    *args->first_line = indexed ? line : 0ULL;
-    return indexed;
+    *record = (FilePageRecord){.at_index = low};
+    (void)file_paging_record_at(paged, record);
+}
+
+// the start at or before line `from` that the index records, into `start`, and its line into `first_line`: 1, or 0
+// where the index records no start
+EMBED_INLINE int index_adjacent(const FilePagingLinesCtx *args)
+{
+    FilePageRecord record = {0};
+    file_paging_record_before(args->paged, args->from, &record);
+    *args->start = record.at;
+    *args->first_line = record.line;
+    return EMBED_ATOMIC_LOAD(&args->paged->index.starts) != 0ULL;
 }
 
 // The byte that the lines before `to` end by, in a file of `whole` bytes. That is the start of the first line that the
@@ -278,8 +290,12 @@ EMBED_INLINE FilePageAnswer file_lines(const FilePagingLinesCtx *args)
     const unsigned long long count = window->end - window->begin;
     // The window is no wider than the text that the lines hold, and one more word of the pool's alignment. The code
     // cannot keep what lies past that. A cut window ends the lines at its last whole line and marks them full. The
-    // caller then reads again with fewer lines
-    const unsigned long long cap = lines->text_max + (unsigned long long)MMGR_CARCER_ALIGN;
+    // caller then reads again with fewer lines.
+    //
+    // A window over more than one range has the lines between them too, and the lines hold no text of those. It is
+    // FILE_PAGE_CHUNK bytes at most, and the code reads it whole
+    const unsigned long long room = lines->text_max + (unsigned long long)MMGR_CARCER_ALIGN;
+    const unsigned long long cap = (room > FILE_PAGE_CHUNK) ? room : FILE_PAGE_CHUNK;
     const int cut = count > cap;
     unsigned long long size = 0ULL;
     const unsigned char *const bytes =

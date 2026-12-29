@@ -211,8 +211,8 @@ FilePageAnswer file_saving_edit(const FileSavingCfg *args)
 
 // ---- the save ----
 
-// The work of a save: the copy written beside the file, and that file opened and indexed. It takes no claim. Where the
-// pool closed first, the process ends. The answer is then 0, and the worker ends
+// The work of a save: the copy written beside the file, and that file opened with the index of the write. It takes no
+// claim. Where the pool closed first, the process ends. The answer is then 0, and the worker ends
 static int work_ran(void *job)
 {
     // Explicit cast reads the job as the save that the push gave
@@ -222,7 +222,9 @@ static int work_ran(void *job)
     {
         return 0;
     }
-    work->written = EMBED_CALL(file_paging_write, FilePagingOpenCfg, .paged = &work->copy, .path = work->adjacent);
+    FilePageStarts starts = {0};
+    work->written = EMBED_CALL(file_paging_write, FilePagingOpenCfg, .paged = &work->copy, .path = work->adjacent,
+                               .starts = &starts);
     if ((work->written == FILE_PAGE_DONE) && (work->told != EMBED_NULL))
     {
         work->told(&(FileSavingWrittenCfg){.file = work->file, .adjacent = work->adjacent, .context = work->context});
@@ -230,10 +232,13 @@ static int work_ran(void *job)
     if (work->written == FILE_PAGE_DONE)
     {
         work->opened = EMBED_CALL(file_paging_open, FilePagingOpenCfg, .paged = &work->next, .path = work->adjacent,
-                                  .shadow = work->copy.shadow, .owner = work->copy.owner);
+                                  .shadow = work->copy.shadow, .starts = &starts, .owner = work->copy.owner);
     }
+    file_paging_starts_free(&starts);
     platform_pool_pass_left(&pass);
-    if ((work->written == FILE_PAGE_DONE) && (work->opened == FILE_PAGE_DONE))
+    // a file with two kinds of line ends has no index from its write
+    if ((work->written == FILE_PAGE_DONE) && (work->opened == FILE_PAGE_DONE) &&
+        !EMBED_ATOMIC_LOAD(&work->next.index.done))
     {
         EMBED_CALL(file_paging_index_read, FilePagingCfg, .paged = &work->next);
     }

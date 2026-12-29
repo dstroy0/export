@@ -15,6 +15,7 @@
 #include "memoria_operor/memoria_operor.h"
 #include "platform/owners.h"
 #include "text/file_paging/file_paging.h"
+#include "text/file_paging/file_paging_internal.h"
 #include "utils/test/support/suite.h"
 
 static char s_folder[PLATFORM_PATH_BYTES];
@@ -425,6 +426,29 @@ void test_a_list_of_ranges_reads_as_the_ranges_one_by_one_do(void)
 
 // the first line of the read that a list past the bound leaves out
 #define RANGES_LINES 40000u
+
+void test_two_lines_with_many_between_them_read_with_none_of_those(void)
+{
+    file_opened("apart.txt", s_text, lines_written(2u * SCATTERED));
+    FilePageLines lines = {0};
+    FilePageLines one = {0};
+    lines.owner = g_checks_owner;
+    one.owner = g_checks_owner;
+    // one read of the file has both lines, and it is longer than the text of the two
+    const FilePageRange ranges[2] = {{3ULL, 4ULL}, {15000ULL, 15001ULL}};
+    TEST_ASSERT_EQUAL_INT(FILE_PAGE_DONE, ranges_read(ranges, 2ULL, &lines));
+    TEST_ASSERT_FALSE(lines.full);
+    TEST_ASSERT_EQUAL_UINT64(2ULL, lines.count);
+    for (unsigned int at = 0u; at < 2u; at += 1u)
+    {
+        TEST_ASSERT_EQUAL_INT(FILE_PAGE_DONE, EMBED_CALL(file_paging_lines_get, FilePagingReadCfg, .paged = &s_paged,
+                                                         .from = ranges[at].from, .to = ranges[at].to, .lines = &one));
+        TEST_ASSERT_EQUAL_UINT64(one.length[0], lines.length[at]);
+        TEST_ASSERT_EQUAL_MEMORY(one.text + one.start[0], lines.text + lines.start[at], one.length[0]);
+    }
+    EMBED_CALL(file_paging_lines_free, FilePagingLinesCfg, .lines = &one);
+    EMBED_CALL(file_paging_lines_free, FilePagingLinesCfg, .lines = &lines);
+}
 
 void test_a_list_past_the_bound_of_a_read_gives_its_first_lines_with_none_left_out(void)
 {
@@ -1010,4 +1034,188 @@ void test_lines_that_the_shadow_has_are_in_a_table_with_no_new_byte(void)
     TEST_ASSERT_EQUAL_INT(FILE_PAGE_PAST_TEXT, file_paging_table_lines(&span));
     file_paging_table_free(&(FilePagingTableCfg){.table = &table, .owner = g_checks_owner});
     EMBED_CALL(file_paging_copy_free, FilePagingCopyCfg, .copy = &copy);
+}
+
+// the next number of the generator at `state`, below `below`
+static unsigned int next_random(unsigned int *state, unsigned int below)
+{
+    *state ^= *state << 13u;
+    *state ^= *state >> 17u;
+    *state ^= *state << 5u;
+    return *state % below;
+}
+
+// `count` lines into `text`: empty ones, short ones, and some that a span of the index does not have. Each ends in the
+// end that `ends` gives in its turn, and the last one has no end where `open` is 1
+static unsigned long long ends_written(char *text, unsigned long long capacity, unsigned int count,
+                                       const char *const ends[4], int open, unsigned int *state)
+{
+    VerbaLinea line = {text, capacity, 0ULL};
+    for (unsigned int at = 0u; at < count; at += 1u)
+    {
+        const unsigned int size = (next_random(state, 200u) == 0u) ? 3000u : next_random(state, 12u);
+        for (unsigned int each = 0u; each < size; each += 1u)
+        {
+            mmgr_line_ch(&line, (char)('a' + (int)next_random(state, 26u)));
+        }
+        if (!open || ((at + 1u) < count))
+        {
+            mmgr_line_put(&line, ends[at % 4u]);
+        }
+    }
+    TEST_ASSERT_TRUE(mmgr_line_ok(&line));
+    return line.at;
+}
+
+// the whole file at `path`, `size` bytes, in a cell that the caller gives back
+static char *file_whole(const char *path, unsigned long long *size)
+{
+    unsigned long long got = 0ULL;
+    TEST_ASSERT_TRUE(platform_file_size(path, size));
+    char *const bytes = g_platform_guard->temporary_buf_alloc(*size + 1ULL, g_checks_owner);
+    TEST_ASSERT_NOT_NULL(bytes);
+    TEST_ASSERT_TRUE((*size == 0ULL) || platform_file_read_at(path, 0ULL, bytes, *size, &got));
+    TEST_ASSERT_EQUAL_UINT64(*size, got);
+    return bytes;
+}
+
+// The write of the open text gives the bytes of the write a line at a time. Its index has the lines and the starts of
+// the file, as a read of the file tells them
+static void write_is_whole(int expects_known)
+{
+    char fast[PLATFORM_PATH_BYTES];
+    char slow[PLATFORM_PATH_BYTES];
+    path_joined("fast.txt", fast);
+    path_joined("slow.txt", slow);
+    FilePageStarts starts = {0};
+    TEST_ASSERT_EQUAL_INT(FILE_PAGE_DONE, EMBED_CALL(file_paging_write, FilePagingOpenCfg, .paged = &s_paged,
+                                                     .path = fast, .starts = &starts));
+    TEST_ASSERT_EQUAL_INT(FILE_PAGE_DONE,
+                          EMBED_CALL(file_paging_lines_write, FilePagingOpenCfg, .paged = &s_paged, .path = slow));
+    unsigned long long size = 0ULL;
+    unsigned long long slow_size = 0ULL;
+    char *const bytes = file_whole(fast, &size);
+    char *const slow_bytes = file_whole(slow, &slow_size);
+    TEST_ASSERT_EQUAL_UINT64(slow_size, size);
+    TEST_ASSERT_TRUE((size == 0ULL) ||
+                     (memor.cmp(&(MemoriaCfg){.src = bytes, .other = slow_bytes, .bytes = (embed_word)size}) == 0));
+    static FilePaged s_given;
+    static FilePaged s_read;
+    TEST_ASSERT_EQUAL_INT(FILE_PAGE_DONE,
+                          EMBED_CALL(file_paging_open, FilePagingOpenCfg, .paged = &s_given, .path = fast, .shadow = "",
+                                     .starts = &starts, .owner = g_checks_owner));
+    TEST_ASSERT_EQUAL_INT(FILE_PAGE_DONE, EMBED_CALL(file_paging_open, FilePagingOpenCfg, .paged = &s_read,
+                                                     .path = fast, .shadow = "", .owner = g_checks_owner));
+    EMBED_CALL(file_paging_index_read, FilePagingCfg, .paged = &s_read);
+    if (expects_known)
+    {
+        TEST_ASSERT_TRUE(starts.known);
+    }
+    if (EMBED_ATOMIC_LOAD(&s_given.index.done))
+    {
+        TEST_ASSERT_EQUAL_UINT64(EMBED_ATOMIC_LOAD(&s_read.index.lines), EMBED_ATOMIC_LOAD(&s_given.index.lines));
+        TEST_ASSERT_EQUAL_INT(s_read.index.mixed, s_given.index.mixed);
+        unsigned long long line = 0ULL;
+        unsigned long long at = 0ULL;
+        FilePageRecord before = {0};
+        for (FilePageRecord record = {0}; file_paging_record_at(&s_given, &record); record.at_index += 1ULL)
+        {
+            while ((line < record.line) && (at < size))
+            {
+                line += (bytes[at] == '\n') ? 1ULL : 0ULL;
+                at += 1ULL;
+            }
+            TEST_ASSERT_EQUAL_UINT64(line, record.line);
+            TEST_ASSERT_EQUAL_UINT64(at, record.at);
+            // the lines between two starts stay few, and thus a read of one line stays short
+            TEST_ASSERT_LESS_THAN_UINT64(4ULL * FILE_PAGE_STEP, record.line - before.line);
+            before = record;
+        }
+    }
+    else
+    {
+        TEST_ASSERT_FALSE(expects_known);
+    }
+    EMBED_CALL(file_paging_close, FilePagingCfg, .paged = &s_given);
+    EMBED_CALL(file_paging_close, FilePagingCfg, .paged = &s_read);
+    file_paging_starts_free(&starts);
+    g_platform_guard->buf_release(bytes, g_checks_owner);
+    g_platform_guard->buf_release(slow_bytes, g_checks_owner);
+}
+
+// random edits of a text with the ends `ends`, with a write after some of them
+static void writes_after_edits(const char *name, const char *const ends[4], int open, int expects_known)
+{
+    static char s_put[1u << 18u];
+    static const char *const s_ends_put[4] = {"\n", "\n", "\n", "\n"};
+    static const char *const s_ends_odd[4] = {"\n", "\r\n", "\n", "\n"};
+    unsigned int state = 88172645u + (unsigned int)open;
+    const unsigned long long size = ends_written(s_text, EMBED_SIZEOF(s_text), 9000u, ends, open, &state);
+    file_opened(name, s_text, size);
+    write_is_whole(expects_known);
+    for (unsigned int step = 0u; step < 60u; step += 1u)
+    {
+        const unsigned long long total = total_whole();
+        const unsigned long long from = next_random(&state, (unsigned int)total + 1u);
+        const unsigned int most = ((step % 9u) == 8u) ? 4000u : 4u;
+        const unsigned long long taken = next_random(&state, most);
+        const unsigned long long to = ((from + taken) < total) ? (from + taken) : total;
+        const unsigned int count = ((step % 7u) == 6u) ? 3000u : next_random(&state, 4u);
+        const unsigned long long bytes =
+            ends_written(s_put, EMBED_SIZEOF(s_put), count, ((step % 11u) == 10u) ? s_ends_odd : s_ends_put, 0, &state);
+        // a text has one line at least
+        if (((to - from) < total) || (count != 0u))
+        {
+            TEST_ASSERT_EQUAL_INT(FILE_PAGE_DONE, EMBED_CALL(file_paging_put, FilePagingPutCfg, .paged = &s_paged,
+                                                             .from = from, .to = to, .text = s_put, .size = bytes));
+        }
+        if ((step % 4u) == 3u)
+        {
+            write_is_whole(expects_known);
+        }
+    }
+}
+
+void test_a_write_by_ranges_gives_the_bytes_of_a_write_by_lines_and_the_index_of_its_file(void)
+{
+    static const char *const s_ends[4] = {"\n", "\n", "\n", "\n"};
+    writes_after_edits("ends.txt", s_ends, 0, 1);
+}
+
+void test_a_write_by_ranges_of_a_text_with_no_last_line_end(void)
+{
+    static const char *const s_ends[4] = {"\n", "\n", "\n", "\n"};
+    writes_after_edits("open.txt", s_ends, 1, 1);
+}
+
+void test_a_write_by_ranges_puts_a_carriage_return_after_each_line_of_the_shadow(void)
+{
+    static const char *const s_ends[4] = {"\r\n", "\r\n", "\r\n", "\r\n"};
+    writes_after_edits("carriage.txt", s_ends, 0, 1);
+}
+
+void test_a_file_with_two_kinds_of_line_ends_gets_the_first_kind(void)
+{
+    static const char *const s_ends[4] = {"\n", "\n", "\r\n", "\n"};
+    static const char *const s_carriage[4] = {"\r\n", "\r\n", "\n", "\r\n"};
+    writes_after_edits("mixed.txt", s_ends, 0, 0);
+    tearDown();
+    writes_after_edits("mixed_carriage.txt", s_carriage, 1, 0);
+}
+
+void test_a_small_text_is_written_by_ranges_as_by_lines(void)
+{
+    static const char *const s_texts[8] = {"", "\n", "a", "a\r", "a\n", "a\r\n", "\r\n\r\n", "a\n\r\nb\r"};
+    static const char *const s_puts[4] = {"\n", "x\n", "x\r\n", "x\n\n"};
+    for (unsigned int at = 0u; at < 32u; at += 1u)
+    {
+        const char *const text = s_texts[at % 8u];
+        file_opened("small.txt", text, cellul.len(&(CatenaFinitaCfg){.src = text, .cap = 16u}));
+        write_is_whole(0);
+        TEST_ASSERT_EQUAL_INT(FILE_PAGE_DONE, put(0ULL, 0ULL, s_puts[at / 8u]));
+        write_is_whole(0);
+        TEST_ASSERT_EQUAL_INT(FILE_PAGE_DONE, put(total_whole(), total_whole(), s_puts[at / 8u]));
+        write_is_whole(0);
+        tearDown();
+    }
 }

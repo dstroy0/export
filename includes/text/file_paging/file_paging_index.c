@@ -80,6 +80,28 @@ EMBED_INLINE const char *index_eol(const FilePagingIndexCtx *args)
     return crlf ? "\r\n" : "\n";
 }
 
+// The index of `paged` taken from `starts`, and whole. Where they are not of this file, the index stays with its first
+// start for the read of the file
+static void index_given(FilePaged *paged, const FilePageStarts *starts)
+{
+    FilePageIndex *const index = &paged->index;
+    if ((starts == EMBED_NULL) || !starts->known || (starts->size != paged->size) ||
+        (starts->crlf != (paged->eol[0] == '\r')) || (starts->count > index->starts_max))
+    {
+        return;
+    }
+    const embed_word bytes = (embed_word)starts->count * EMBED_SIZEOF(*starts->at);
+    (void)g_platform_guard->movable_buf_write(
+        &(CarcerMovableCfg){.cell = index->start, .offset = 0u, .src = starts->at, .bytes = bytes});
+    (void)g_platform_guard->movable_buf_write(
+        &(CarcerMovableCfg){.cell = index->line, .offset = 0u, .src = starts->line, .bytes = bytes});
+    index->mixed = starts->mixed;
+    EMBED_ATOMIC_STORE(&index->starts, starts->count);
+    EMBED_ATOMIC_STORE(&index->lines, starts->lines);
+    EMBED_ATOMIC_STORE(&index->done, 1u);
+    EMBED_ATOMIC_STORE(&index->read_state, 0u);
+}
+
 FilePageAnswer file_paging_open(const FilePagingOpenCfg *args)
 {
     FilePaged *const paged = args->paged;
@@ -108,6 +130,7 @@ FilePageAnswer file_paging_open(const FilePagingOpenCfg *args)
     EMBED_ATOMIC_STORE(&paged->index.read_state, 1u);
     paged->size = size;
     paged->eol = EMBED_CALL(index_eol, FilePagingIndexCtx, .paged = paged);
+    index_given(paged, args->starts);
     const FilePagePiece whole = {0, 0ULL, 0ULL, 1, 0ULL, 0ULL};
     (void)g_platform_guard->movable_buf_write(
         &(CarcerMovableCfg){.cell = paged->piece, .src = &whole, .bytes = EMBED_SIZEOF(whole)});
@@ -174,6 +197,10 @@ void file_paging_index_read(const FilePagingCfg *args)
     unsigned long long lines = 1ULL;
     FilePageStart last = index_start_last(index);
     int stop = 0;
+    // the last byte of the chunk before, and whether a line ends in another way than the first one
+    unsigned char before = 0u;
+    const int crlf = paged->eol[0] == '\r';
+    int mixed = 0;
     // a chunk at a time in a cell, with its newlines found where they lie. A line that runs over a chunk's end counts
     // at its newline in the next chunk
     for (unsigned long long offset = 0ULL; sized && !stop && (offset < size); offset += FILE_PAGE_CHUNK)
@@ -189,12 +216,14 @@ void file_paging_index_read(const FilePagingCfg *args)
         {
             // a newline found lies in the chunk
             const unsigned long long at = offset + (unsigned long long)(newline - chunk) + 1ULL;
+            mixed = mixed || ((((newline != chunk) ? newline[-1] : before) == '\r') != crlf);
             index_start_put(index, &last, (FilePageStart){at, lines});
             lines += 1ULL;
             newline = (at < end)
                           ? memor.chr(&(MemoriaCfg){.src = chunk + (at - offset), .val = '\n', .bytes = end - at})
                           : EMBED_NULL;
         }
+        before = (len != 0ULL) ? chunk[len - 1ULL] : before;
         EMBED_ATOMIC_STORE(&index->lines, lines);
         stop = EMBED_ATOMIC_LOAD(&index->cancel) || (chunk == EMBED_NULL) || (len == 0ULL);
         g_platform_guard->buf_release((void *)(embed_word)chunk, paged->owner);
@@ -205,6 +234,7 @@ void file_paging_index_read(const FilePagingCfg *args)
             return;
         }
     }
+    index->mixed = mixed;
     EMBED_ATOMIC_STORE(&index->lines, lines);
     EMBED_ATOMIC_STORE(&index->done, 1u);
     EMBED_ATOMIC_STORE(&index->read_state, 0u);

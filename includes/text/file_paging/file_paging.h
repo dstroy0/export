@@ -77,7 +77,9 @@ typedef enum
 // The index of a file's lines as far as the code read it. That is the byte that a line starts at, recorded
 // FILE_PAGE_STEP lines or FILE_PAGE_SPAN bytes after the one before, whichever comes first. Also the line that each
 // is, in order. Each list is a movable cell of `starts_max`, sized to the file, at most FILE_PAGE_STARTS. Also how
-// many lines there are, whether the index is whole, whether its read goes on, and whether the read must stop
+// many lines there are, whether the index is whole, whether its read goes on, and whether the read must stop.
+//
+// `mixed` is 1 where a line of the file has another end than its first line. It counts once the index is whole
 typedef struct
 {
     const CarcerMovableEntry *start;
@@ -88,7 +90,30 @@ typedef struct
     embed_atomic_u32 done;
     embed_atomic_u32 read_state;
     embed_atomic_u32 cancel;
+    int mixed;
 } FilePageIndex;
+
+// the starts that FilePageStarts has room for at first. It doubles as it is full
+#define FILE_PAGE_STARTS_FIRST 512ULL
+
+// The index of a file as its write made it, for the open of that file. The first `count` numbers at `at` are the
+// bytes of the starts, and those at `line` are their lines. One cell has both, with room for `capacity` of each.
+//
+// Then the lines and the bytes of the file. `mixed` is as in FilePageIndex, and `crlf` is 1 where the lines end in
+// "\r\n". `known` is 0 where the write made no index, and the open then reads the file for it
+typedef struct
+{
+    unsigned long long *at;
+    unsigned long long *line;
+    unsigned long long count;
+    unsigned long long capacity;
+    unsigned long long lines;
+    unsigned long long size;
+    int mixed;
+    int crlf;
+    int known;
+    const CellOwner *owner;
+} FilePageStarts;
 
 // A run of lines. Of the file, it is from a line to before another, with `open` for up to the file's end, however many
 // lines the index finds. Else it is `lines` lines in the shadow, from its byte `from` to before its byte `to`, each
@@ -198,7 +223,10 @@ typedef struct
 
 // the file at `path` open as `paged`, its shadow at `shadow`, every cell taken for `owner`. Its index has its first
 // start and has not read. The caller reads it through file_paging_index_read. An empty `shadow` opens the file for
-// reads alone, and each put gives FILE_PAGE_SHADOW_UNWRITTEN (file_paging_index.c)
+// reads alone, and each put gives FILE_PAGE_SHADOW_UNWRITTEN.
+//
+// With `starts` of the write that made the file, the index is whole at once where they fit it. The caller then has
+// no index to read (file_paging_index.c)
 FilePageAnswer file_paging_open(const FilePagingOpenCfg *args);
 // the index of `paged` read a chunk at a time to the file's end, or until its `cancel` is 1. The read holds a pass
 // of the pool between chunks. It ends where the pool refuses a pass (file_paging_index.c)
@@ -248,8 +276,13 @@ FilePageAnswer file_paging_put(const FilePagingPutCfg *args);
 // it is with the refusal given (file_paging_edit.c)
 FilePageAnswer file_paging_put_each(const FilePagingPutEachCfg *args);
 // every line of `paged` written to the file at `path`, which the call makes or replaces. The lines end in the end of
-// line of the file's first line. The index must be whole (file_paging_edit.c)
+// line of the file's first line. The index must be whole.
+//
+// The index of the new file goes into `starts` where the caller has one, and the caller frees it
+// (file_paging_write.c)
 FilePageAnswer file_paging_write(const FilePagingOpenCfg *args);
+// the cell of `starts` given back (file_paging_write.c)
+void file_paging_starts_free(FilePageStarts *starts);
 // The text of `paged_read` as it is now, into `copy`, whose index must be whole. The copy has its own pieces, and it
 // reads the file, the shadow and the index of `paged_read`. Thus a write of the copy gives this text while edits change
 // `paged_read`, which must stay open. The free gives back the pieces of the copy, and no other cell
@@ -307,6 +340,7 @@ struct FilePagingOpenCfg
     FilePaged *paged;
     const char *path;
     const char *shadow;
+    FilePageStarts *starts;
     const CellOwner *owner;
 };
 
