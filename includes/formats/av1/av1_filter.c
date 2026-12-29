@@ -150,38 +150,37 @@ static void av1_edge_filtered(unsigned char *pixel, long long step, long long al
     }
 }
 
-void av1_filtered(const Av1Plane *planes, const Av1Edge *edges, unsigned int across, unsigned int width,
-                  unsigned int height)
+void av1_filtered(const Av1Filter *args)
 {
-    const unsigned int columns = (width + 7u) / 8u;
-    const unsigned int rows = (height + 7u) / 8u;
-    for (unsigned int pass = 0u; pass < (2u * AV1_PLANES); pass += 1u)
+    const unsigned int unit = (args->plane == 0u) ? 8u : 4u;
+    const long long stride = args->out.stride;
+    for (unsigned int level = 0u; level < 2u; level += 1u)
     {
-        const unsigned int plane = pass / 2u;
-        const int level = (pass % 2u) != 0u;
-        const unsigned int which = (plane == 0u) ? (level ? 1u : 0u) : (plane + 1u);
-        const unsigned int unit = (plane == 0u) ? 8u : 4u;
-        const long long stride = planes[plane].stride;
-        for (unsigned int at = 0u; at < (rows * columns); at += 1u)
+        // a strength is at most 63
+        const int strength = (int)args->strengths[level];
+        const unsigned int end = args->bottom * args->across;
+        for (unsigned int at = args->top * args->across; (strength != 0) && (at < end); at += 1u)
         {
-            const unsigned int row = at / columns;
-            const unsigned int column = at % columns;
-            const Av1Edge *const here = &edges[((unsigned long long)row * across) + column];
-            const unsigned int place = level ? row : column;
+            const unsigned int row = at / args->across;
+            const unsigned int column = at % args->across;
+            const Av1Edge *const here = &args->edges[at];
+            const unsigned int place = (level != 0u) ? row : column;
+            const unsigned int first = (level != 0u) ? args->top : 0u;
             // a block starts at a multiple of its own side
-            if ((place == 0u) || ((place & ((1u << (here->size - 3u)) - 1u)) != 0u))
+            if ((place == first) || ((place & ((1u << (here->size - 3u)) - 1u)) != 0u))
             {
                 continue;
             }
-            const Av1Edge *const before = level ? (here - across) : (here - 1);
-            const int strength = (here->strengths[which] != 0u) ? here->strengths[which] : before->strengths[which];
-            const unsigned int side =
-                ((here->size < before->size) ? here->size : before->size) - ((plane != 0u) ? 1u : 0u);
-            unsigned char *const pixel = &planes[plane].pixels[(row * unit * stride) + (column * unit)];
-            if (strength != 0)
+            const Av1Edge *const before = (level != 0u) ? (here - args->across) : (here - 1);
+            if ((here->stays != 0u) && (before->stays != 0u))
             {
-                av1_edge_filtered(pixel, level ? stride : 1, level ? 1 : stride, plane, side, strength);
+                continue;
             }
+            const unsigned int side =
+                ((here->size < before->size) ? here->size : before->size) - ((args->plane != 0u) ? 1u : 0u);
+            unsigned char *const pixel = &args->out.pixels[((row - args->top) * unit * stride) + (column * unit)];
+            av1_edge_filtered(pixel, (level != 0u) ? stride : 1, (level != 0u) ? 1 : stride, args->plane, side,
+                              strength);
         }
     }
 }

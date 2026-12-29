@@ -4,6 +4,7 @@
 // Each function of the source gets a case that shows what it does. The source:
 // includes/formats/av1/av1_video.c
 // includes/formats/av1/av1_heads.c
+// includes/formats/av1/av1_strength.c
 #include "formats/av1/av1.h"
 #include "formats/av1/av1_write.h"
 #include "memoria_operor/memoria_operor.h"
@@ -64,8 +65,8 @@ static unsigned long long frame_put(unsigned int key)
     return size;
 }
 
-// the mean square of the luma that a reader makes, in hundredths
-static unsigned int apart(void)
+// the mean square between the luma of the raster and the plane `plane`, in hundredths
+static unsigned int apart_from(const Av1Plane *plane)
 {
     // the cell has the work at its start
     const Av1Work *const work = (const Av1Work *)s_video;
@@ -74,12 +75,37 @@ static unsigned int apart(void)
     {
         const unsigned int x = at % WIDTH;
         const unsigned int y = at / WIDTH;
-        const int less = (int)work->from[0].pixels[(y * work->from[0].stride) + x] -
-                         (int)work->last[0].pixels[(y * work->last[0].stride) + x];
+        const int less =
+            (int)work->from[0].pixels[(y * work->from[0].stride) + x] - (int)plane->pixels[(y * plane->stride) + x];
         // a square is not below 0
         sum += (unsigned long long)(less * less);
     }
     return (unsigned int)((sum * 100ULL) / PIXELS);
+}
+
+// the same for the luma that a reader makes
+static unsigned int apart(void)
+{
+    return apart_from(&((const Av1Work *)s_video)->last[0]);
+}
+
+// a ramp that a low quality cuts into flat blocks
+static void ramp_drawn(void)
+{
+    for (unsigned int at = 0u; at < PIXELS; at += 1u)
+    {
+        const unsigned int gray = 40u + (at % WIDTH) + (at / WIDTH);
+        s_pixels[at] = RGBA(gray, gray, gray, 255u);
+    }
+}
+
+// the video begun again with a quality that leaves edges between the blocks
+static void video_rough(void)
+{
+    TEST_ASSERT_EQUAL_UINT(
+        AV1_WRITTEN,
+        av1_video_begun(
+            &(Av1Cfg){.video = s_video, .width = WIDTH, .height = HEIGHT, .rate = 30u, .quality = 10u, .effort = 3u}));
 }
 
 void test_a_key_frame_has_the_head_of_the_video(void)
@@ -182,4 +208,32 @@ void test_a_frame_shows_the_colors_that_a_reader_gives(void)
         TEST_ASSERT_LESS_THAN_UINT(200u, (unsigned int)((red * red) + (green * green) + (blue * blue)));
         TEST_ASSERT_EQUAL_UINT(255u, ALPHA_OF(back));
     }
+}
+
+void test_the_filter_brings_a_frame_nearer_to_its_raster(void)
+{
+    const Av1Work *const work = (const Av1Work *)s_video;
+    video_rough();
+    ramp_drawn();
+    (void)frame_put(1u);
+    // the filter has a strength, and its frame is nearer than the one before the filter
+    TEST_ASSERT_GREATER_THAN_UINT(0u, work->strengths[0]);
+    TEST_ASSERT_LESS_OR_EQUAL_UINT(AV1_STRENGTH_MOST, work->strengths[0]);
+    TEST_ASSERT_EQUAL_UINT(work->strengths[0], work->strengths[1]);
+    TEST_ASSERT_LESS_THAN_UINT(apart_from(&work->made[0]), apart());
+}
+
+void test_a_frame_has_the_same_bytes_for_each_count_of_processors(void)
+{
+    static unsigned char s_alone[FILE_BYTES];
+    ramp_drawn();
+    platform_processors_limited(1u);
+    video_rough();
+    const unsigned long long alone = frame_put(1u);
+    TEST_ASSERT_EQUAL_UINT(1u, ((const Av1Work *)s_video)->workers_count);
+    memor.cpy(&(MemoriaCfg){.dst = s_alone, .src = s_file, .bytes = (embed_word)alone});
+    platform_processors_limited(0u);
+    video_rough();
+    TEST_ASSERT_EQUAL_UINT64(alone, frame_put(1u));
+    TEST_ASSERT_EQUAL_MEMORY(s_alone, s_file, (embed_word)alone);
 }

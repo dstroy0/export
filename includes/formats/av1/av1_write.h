@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // av1_write.h: the work of a frame of AV1 and its blocks. The choice of the blocks is in av1_blocks.c, and what a block
 // takes from the frame before is in av1_motion.c. Their symbols come from av1_put.c, and the heads from av1_heads.c.
-// The frames in a row come from av1_video.c
+// The frames in a row come from av1_video.c, and their edge filter from av1_strength.c
 #ifndef AV1_WRITE_H
 #define AV1_WRITE_H
 #include "av1_internal.h"
@@ -28,6 +28,9 @@
 // the most tiles of a frame, and the most workers on one
 #define AV1_TILES 64u
 #define AV1_WORKERS 32u
+
+// the bytes that a worker needs for a strip of the edge filter, in a frame of `across_` units
+#define AV1_STRIP_ROOM(across_) ((unsigned long long)(across_) * AV1_LITTLE * 80ULL)
 
 // a step of a block from its place in the frame before, in eighths of a pixel of luma
 typedef struct
@@ -115,9 +118,10 @@ typedef struct
 // frame before.
 //
 // `units` has a row of `across` units. `above` has what the last transform of each column says, for each 4 pixels of a
-// plane. `blocks` and `levels` have those of each superblock, at the place of their first unit in its order. `rows`
-// says how far each row of superblocks is. `chances` are those that the frame starts with. `inter` is 1 for a frame
-// that takes pixels from the frame before
+// plane. `blocks` and `levels` have those of each superblock, at the place of their first unit in its order.
+//
+// `rows` says how far each row of superblocks is. `strips` has the room of each worker for the edge filter. `chances`
+// are those that the frame starts with. `inter` is 1 for a frame that takes pixels from the frame before
 typedef struct
 {
     unsigned int width;
@@ -133,7 +137,7 @@ typedef struct
     unsigned int near_factor;
     Av1Step first;
     Av1Step rest;
-    unsigned int strength;
+    unsigned int strengths[AV1_STRENGTHS];
     unsigned int workers_count;
     Av1Tiles tiles;
     Av1Plane from[AV1_PLANES];
@@ -146,6 +150,7 @@ typedef struct
     short *levels;
     Av1Row *rows;
     struct Av1Worker *workers;
+    unsigned char *strips;
     Av1Chances chances;
     Av1Bases bases;
 } Av1Work;
@@ -254,5 +259,10 @@ unsigned int av1_frame_head(const Av1Work *work, unsigned long long tile_bytes, 
 // the level of the video for the players, and the tiles of a frame
 unsigned int av1_level(const Av1Work *work);
 void av1_tiles_found(Av1Work *work);
+
+// the strengths of the edge filter that bring the frame nearest to its raster
+void av1_strengths_found(Av1Work *work);
+// the edges of the frame filtered with its strengths, into the frame that the next one reads
+void av1_frame_filtered(Av1Work *work);
 
 #endif

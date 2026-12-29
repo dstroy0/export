@@ -196,12 +196,11 @@ static void av1_tiles_put(const Av1Work *work, Av1Bits *bits)
 
 static void av1_strengths_put(const Av1Work *work, Av1Bits *bits)
 {
-    av1_put(bits, work->strength, 6u);
-    av1_put(bits, work->strength, 6u);
-    if (work->strength != 0u)
+    const unsigned int luma = work->strengths[0] | work->strengths[1];
+    for (unsigned int at = 0u; at < AV1_STRENGTHS; at += 1u)
     {
-        av1_put(bits, work->strength, 6u);
-        av1_put(bits, work->strength, 6u);
+        // with no strength for the luma, the head has none for the chroma
+        av1_put(bits, work->strengths[at], ((at < 2u) || (luma != 0u)) ? 6u : 0u);
     }
     // no sharpness, and the strengths change with the kind of a block
     av1_put(bits, 0u, 3u);

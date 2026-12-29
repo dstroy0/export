@@ -144,16 +144,30 @@ unsigned int av1_tokens_sum(const short *levels, unsigned int size, unsigned int
 // the places of the coefficients of the size `size` in the order of the tokens
 const unsigned short *av1_scan(unsigned int size);
 
-// What the filter knows of a unit of 8 by 8 pixels. That is the size of its block and the strengths of its edges. They
-// are for the upright ones, for the level ones, and for the two chromas
+// What the filter knows of a unit of 8 by 8 pixels: the size of its block, and 1 in `stays` where its edges have the
+// strength 0
 typedef struct
 {
     unsigned char size;
-    unsigned char strengths[4];
+    unsigned char stays;
 } Av1Edge;
-// The edges of the frame of `width` by `height` pixels filtered in its three planes. `edges` has a row of `across`
-// units
-void av1_filtered(const Av1Plane *planes, const Av1Edge *edges, unsigned int across, unsigned int width,
-                  unsigned int height);
+// the strengths of a frame: the upright edges of the luma, its level ones, and the edges of the two chromas
+#define AV1_STRENGTHS 4u
+#define AV1_STRENGTH_MOST 63u
+// The filter over the rows of units `top` to `bottom` of the plane `plane`, which stand in `out` from its first pixel
+// on. `strengths` has that of the upright edges and that of the level ones. `edges` has a row of `across` units for
+// each row of the frame
+typedef struct
+{
+    Av1Plane out;
+    unsigned int plane;
+    unsigned int strengths[2];
+    const Av1Edge *edges;
+    unsigned int across;
+    unsigned int top;
+    unsigned int bottom;
+} Av1Filter;
+// each edge between two units of the rows of `args` filtered, the upright ones first
+void av1_filtered(const Av1Filter *args);
 
 #endif

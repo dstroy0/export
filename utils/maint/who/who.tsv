@@ -443,3 +443,4 @@ number	source
 0x01ba	includes/formats/av1/av1_write.h
 0x01bb	utils/test/includes/formats/av1/test_av1/test_av1.c
 0x01bc	utils/test/includes/formats/av1/test_av1/unity_runner.c
+0x01bd	includes/formats/av1/av1_strength.c

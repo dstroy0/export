@@ -19,6 +19,8 @@ extern void test_the_setup_has_the_head_of_the_video(void);
 extern void test_the_bytes_of_the_cell_hold_for_each_count_of_processors(void);
 extern void test_a_wrong_side_and_a_short_room_are_refusals(void);
 extern void test_a_frame_shows_the_colors_that_a_reader_gives(void);
+extern void test_the_filter_brings_a_frame_nearer_to_its_raster(void);
+extern void test_a_frame_has_the_same_bytes_for_each_count_of_processors(void);
 
 
 /*=======Mock Management=====*/
@@ -100,18 +102,24 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
       UNITY_PRINT_EOL();
       UnityPrint("  test_a_frame_shows_the_colors_that_a_reader_gives");
       UNITY_PRINT_EOL();
+      UnityPrint("  test_the_filter_brings_a_frame_nearer_to_its_raster");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_frame_has_the_same_bytes_for_each_count_of_processors");
+      UNITY_PRINT_EOL();
       return 0;
     }
     return parse_status;
   }
 #endif
   UnityBegin("utils/test/includes/formats/av1/test_av1/test_av1.c");
-  run_test(test_a_key_frame_has_the_head_of_the_video, "test_a_key_frame_has_the_head_of_the_video", 85);
-  run_test(test_a_frame_after_it_takes_the_one_before, "test_a_frame_after_it_takes_the_one_before", 95);
-  run_test(test_the_setup_has_the_head_of_the_video, "test_the_setup_has_the_head_of_the_video", 111);
-  run_test(test_the_bytes_of_the_cell_hold_for_each_count_of_processors, "test_the_bytes_of_the_cell_hold_for_each_count_of_processors", 128);
-  run_test(test_a_wrong_side_and_a_short_room_are_refusals, "test_a_wrong_side_and_a_short_room_are_refusals", 137);
-  run_test(test_a_frame_shows_the_colors_that_a_reader_gives, "test_a_frame_shows_the_colors_that_a_reader_gives", 159);
+  run_test(test_a_key_frame_has_the_head_of_the_video, "test_a_key_frame_has_the_head_of_the_video", 111);
+  run_test(test_a_frame_after_it_takes_the_one_before, "test_a_frame_after_it_takes_the_one_before", 121);
+  run_test(test_the_setup_has_the_head_of_the_video, "test_the_setup_has_the_head_of_the_video", 137);
+  run_test(test_the_bytes_of_the_cell_hold_for_each_count_of_processors, "test_the_bytes_of_the_cell_hold_for_each_count_of_processors", 154);
+  run_test(test_a_wrong_side_and_a_short_room_are_refusals, "test_a_wrong_side_and_a_short_room_are_refusals", 163);
+  run_test(test_a_frame_shows_the_colors_that_a_reader_gives, "test_a_frame_shows_the_colors_that_a_reader_gives", 185);
+  run_test(test_the_filter_brings_a_frame_nearer_to_its_raster, "test_the_filter_brings_a_frame_nearer_to_its_raster", 213);
+  run_test(test_a_frame_has_the_same_bytes_for_each_count_of_processors, "test_a_frame_has_the_same_bytes_for_each_count_of_processors", 226);
 
   return UNITY_END();
 }

@@ -107,6 +107,11 @@ static unsigned long long av1_parts_placed(Av1Work *work, unsigned char *cell, u
     at += av1_aligned((unsigned long long)av1_workers_most(high / AV1_SIDE_MOST) * EMBED_SIZEOF(Av1Worker));
     if (cell != EMBED_NULL)
     {
+        work->strips = &cell[at];
+    }
+    at += av1_workers_most(high / AV1_SIDE_MOST) * AV1_STRIP_ROOM(across);
+    if (cell != EMBED_NULL)
+    {
         work->rows = (Av1Row *)(void *)&cell[at];
         EMBED_CALL(memor.set, MemoriaCfg, .dst = work->rows, .val = 0,
                    .bytes = (high / AV1_SIDE_MOST) * EMBED_SIZEOF(Av1Row));
@@ -225,17 +230,6 @@ static void av1_row_read(const Av1Work *work, const Raster *raster, unsigned int
         blue[x / 2u] = (unsigned char)(blues >> 18);
         red[x / 2u] = (unsigned char)(reds >> 18);
     }
-}
-
-// The strength of the filter of a frame for the step of its quantizer. A line through the steps gives it, as a frame
-// from the frame before needs less of it
-static unsigned int av1_strength_of(const Av1Work *work)
-{
-    const long long rest = work->rest.step;
-    const long long value = (work->inter != 0u) ? ((rest * 6017LL) + 650707LL) : ((rest * 17563LL) - 421574LL);
-    const long long strength = (value + (1LL << 17u)) >> 18u;
-    // the strength is 0 to 63
-    return (unsigned int)((strength < 0LL) ? 0LL : ((strength > 63LL) ? 63LL : strength));
 }
 
 // the rows of the superblocks of a tile that the workers share, with the count of those that a worker took
@@ -408,30 +402,6 @@ static void av1_border_filled(const Av1Work *work, const Av1Plane *planes)
     }
 }
 
-// the edges of the frame filtered as a reader does it, and the frame made the one that the next frame reads
-static void av1_frame_kept(Av1Work *work)
-{
-    for (unsigned int at = 0u; at < (work->across * work->down); at += 1u)
-    {
-        const Av1Unit *const unit = &work->units[at];
-        const int stays = (unit->moved != 0u) && (unit->how == AV1_MOVED_ZERO);
-        // the strength is at most 63
-        const unsigned char strength = (unsigned char)(stays ? 0u : work->strength);
-        work->edges[at] = (Av1Edge){.size = unit->size, .strengths = {strength, strength, strength, strength}};
-    }
-    if (work->strength != 0u)
-    {
-        av1_filtered(work->made, work->edges, work->across, work->width, work->height);
-    }
-    av1_border_filled(work, work->made);
-    for (unsigned int plane = 0u; plane < AV1_PLANES; plane += 1u)
-    {
-        const Av1Plane made = work->made[plane];
-        work->made[plane] = work->last[plane];
-        work->last[plane] = made;
-    }
-}
-
 // `value` with 14 bits after the point as the byte of a color
 EMBED_INLINE unsigned int av1_color_byte(int value)
 {
@@ -493,7 +463,6 @@ unsigned int av1_video_frame(const Av1Cfg *args)
     // ninth in a key frame and a fifth in another one. The error of a key frame goes into each frame after it
     const unsigned int rest = work->rest.step;
     work->factor = (((rest * rest) * ((work->inter != 0u) ? 230u : 130u)) >> 8u) + 1u;
-    work->strength = av1_strength_of(work);
     // the tiles go behind the room of the heads first, and then down to them
     const unsigned int tiles = work->tiles.across * work->tiles.down;
     const unsigned long long before = AV1_FRAME_HEAD + AV1_SETUP;
@@ -521,6 +490,7 @@ unsigned int av1_video_frame(const Av1Cfg *args)
         }
         at += size + bytes;
     }
+    av1_strengths_found(work);
     const unsigned int video = (work->inter == 0u) ? av1_video_head(work, args->out) : 0u;
     const unsigned int head = av1_frame_head(work, at - before, &args->out[video]);
     EMBED_CALL(memor.move_down, MemoriaCfg, .dst = &args->out[video + head], .src = &args->out[before],
@@ -528,7 +498,8 @@ unsigned int av1_video_frame(const Av1Cfg *args)
     *args->size_out = (unsigned long long)video + head + (at - before);
     av1_chances_rested(&next);
     work->chances = next;
-    av1_frame_kept(work);
+    av1_frame_filtered(work);
+    av1_border_filled(work, work->last);
     work->started = 1u;
     if (args->shown != EMBED_NULL)
     {
