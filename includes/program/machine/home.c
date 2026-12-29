@@ -15,8 +15,8 @@
     "name, "                                                                                                           \
     "\\\"label\\\": text, \\\"icon\\\": name }, or \\\"-\\\" for a line; { \\\"label\\\": text, \\\"items\\\": [...] " \
     "} "                                                                                                               \
-    "contains more. A menu named as one of " PROGRAM_NAME                                                              \
-    "'s is in its place, the others are before Help, and hide takes " PROGRAM_NAME                                     \
+    "contains more. A menu named as one of " PROGRAM_HOME_NAME                                                         \
+    "'s is in its place, the others are before Help, and hide takes " PROGRAM_HOME_NAME                                \
     "'s away by name.\",\n  \"menus\": [],\n  \"hide\": [],\n  \"toolbar\": []\n}\n"
 
 typedef struct
