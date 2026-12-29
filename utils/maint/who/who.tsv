@@ -372,3 +372,9 @@ number	source
 0x0173	includes/formats/vp8/vp8_internal.h
 0x0174	includes/formats/vp8/vp8_predict.c
 0x0175	includes/formats/vp8/vp8_tables.h
+0x0176	includes/codecs/lz4/lz4_block.h
+0x0177	includes/codecs/lz4/lz4_decode.c
+0x0178	includes/codecs/lz4/lz4_encode.c
+0x0179	includes/codecs/lz4/lz4_internal.h
+0x017a	utils/test/includes/codecs/lz4/test_lz4/test_lz4.c
+0x017b	utils/test/includes/codecs/lz4/test_lz4/unity_runner.c
