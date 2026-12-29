@@ -27,8 +27,13 @@ typedef struct AviCfg AviCfg;
 #define AVI_CHUNK_BYTES 8u
 #define AVI_INDEX_BYTES 16u
 
-// The sound is PCM of 16 bits in two channels, and this is the count of the bytes of one of its samples in both. The
-// most samples in a second follow
+// The sound is PCM of 16 bits in two channels, or frames of AC-3 for two channels (ac3.h). The head of AC-3 has
+// AVI_AC3_HEAD_BYTES in place of AVI_SOUND_HEAD_BYTES
+#define AVI_SOUND_PCM 0u
+#define AVI_SOUND_AC3 1u
+#define AVI_SOUNDS 2u
+#define AVI_AC3_HEAD_BYTES 102u
+// the bytes of a sample of PCM in both channels, and the most samples in a second
 #define AVI_SOUND_STEP 4u
 #define AVI_SOUND_RATE_MAX 192000u
 
@@ -47,7 +52,8 @@ typedef struct AviCfg AviCfg;
 
 // The head of a file of `frames` frames put into `out`, whose data has the bytes at `sizes`. The frames are `width` by
 // `height`, `rate` of them a second, in the encoding `encoding`. A file with sound has the bytes of the sound of each
-// frame at `sounds`, at `sound_rate` samples a second, and the head then has AVI_SOUND_HEAD_BYTES more
+// frame at `sounds`, at `sound_rate` samples a second, and the head then has AVI_SOUND_HEAD_BYTES more. Sound of the
+// kind `sound_kind` with a code takes `sound_second` bytes a second. A frame with 0 bytes of sound has no chunk of it
 unsigned int avi_head(const AviCfg *args);
 // The data of a raw frame: the rows of `raster` from the last one up, as the raster holds its pixels. It goes to
 // AVI_CHUNK_BYTES in `out`, and `size_out` takes the bytes of the data
@@ -72,6 +78,8 @@ struct AviCfg
     const unsigned int *sizes;
     const unsigned int *sounds;
     unsigned int sound_rate;
+    unsigned int sound_kind;
+    unsigned int sound_second;
     const Raster *raster;
     unsigned int bytes;
     int sound;

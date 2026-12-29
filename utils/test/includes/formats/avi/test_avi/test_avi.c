@@ -304,6 +304,50 @@ void test_a_file_of_mpeg4_marks_its_key_frames_in_the_index(void)
     TEST_ASSERT_EQUAL_HEX(0x10u, word_at(AVI_CHUNK_BYTES + AVI_INDEX_BYTES + 4ULL));
 }
 
+void test_a_sound_of_ac3_has_its_own_head(void)
+{
+    static const unsigned int s_sounds[FRAMES] = {768u, 0u, 768u, 1536u, 0u};
+    unsigned long long size = 0ULL;
+    s_size = 0ULL;
+    for (unsigned int frame = 0u; frame < FRAMES; frame += 1u)
+    {
+        s_sizes[frame] = 100u;
+    }
+    AviCfg call = avi_call(AVI_JPEG, &size);
+    call.sounds = s_sounds;
+    call.sound_rate = 48000u;
+    call.sound_kind = AVI_SOUND_AC3;
+    // a sound with a code says its bytes in a second
+    TEST_ASSERT_EQUAL_UINT(AVI_RANGE, formats_avi.head(&call));
+    call.sound_second = 24000u;
+    call.room = AVI_HEAD_BYTES + AVI_AC3_HEAD_BYTES - 1u;
+    TEST_ASSERT_EQUAL_UINT(AVI_LARGE, formats_avi.head(&call));
+    call.room += 1u;
+    TEST_ASSERT_EQUAL_UINT(AVI_WRITTEN, formats_avi.head(&call));
+    TEST_ASSERT_EQUAL_UINT(AVI_HEAD_BYTES + AVI_AC3_HEAD_BYTES, size);
+    // The list of the sound comes before that of the frames. Its form has the tag of AC-3, two channels, the rate, the
+    // bytes in a second, steps of one byte, and no bytes more
+    const unsigned long long list = AVI_HEAD_BYTES - 12ULL;
+    name_at(list, "LIST");
+    TEST_ASSERT_EQUAL_UINT(AVI_AC3_HEAD_BYTES - 8u, word_at(list + 4ULL));
+    const unsigned long long form = list + 12ULL + 8ULL + 56ULL;
+    name_at(form, "strf");
+    TEST_ASSERT_EQUAL_UINT(18u, word_at(form + 4ULL));
+    TEST_ASSERT_EQUAL_HEX(0x00022000u, word_at(form + 8ULL));
+    TEST_ASSERT_EQUAL_UINT(48000u, word_at(form + 12ULL));
+    TEST_ASSERT_EQUAL_UINT(24000u, word_at(form + 16ULL));
+    TEST_ASSERT_EQUAL_HEX(1u, word_at(form + 20ULL));
+    // a frame with no sound has no chunk of it, and no row in the index
+    call.room = EMBED_SIZEOF(s_file);
+    TEST_ASSERT_EQUAL_UINT(AVI_WRITTEN, formats_avi.end(&call));
+    TEST_ASSERT_EQUAL_UINT(AVI_CHUNK_BYTES + (AVI_INDEX_BYTES * (FRAMES + 3u)), size);
+    name_at(AVI_CHUNK_BYTES + AVI_INDEX_BYTES, "01wb");
+    name_at(AVI_CHUNK_BYTES + (2u * AVI_INDEX_BYTES), "00dc");
+    name_at(AVI_CHUNK_BYTES + (3u * AVI_INDEX_BYTES), "00dc");
+    call.sound_kind = AVI_SOUNDS;
+    TEST_ASSERT_EQUAL_UINT(AVI_RANGE, formats_avi.head(&call));
+}
+
 void test_a_value_outside_its_range_a_small_room_and_a_file_past_4_gib_refuse(void)
 {
     unsigned long long size = 7ULL;
