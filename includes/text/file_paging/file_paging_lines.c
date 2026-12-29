@@ -379,6 +379,29 @@ EMBED_INLINE void piece_read(const FilePaged *paged, unsigned int at, FilePagePi
                                                                  .bytes = EMBED_SIZEOF(*piece)});
 }
 
+// The piece that has the line `line` of the text, or the last piece for a line past the text. Its first line goes into
+// `start_line`. The search halves the pieces, as a text of many bytes has too many to read each
+EMBED_INLINE unsigned int piece_found(const FilePaged *paged, unsigned long long indexed, unsigned long long line,
+                                      unsigned long long *start_line)
+{
+    const unsigned long long open_lines = file_paging_open_lines(paged, indexed);
+    unsigned int from = 0u;
+    unsigned int to = paged->pieces;
+    *start_line = 0ULL;
+    while ((from + 1u) < to)
+    {
+        const unsigned int middle = from + ((to - from) / 2u);
+        FilePagePiece piece = {0};
+        piece_read(paged, middle, &piece);
+        const unsigned long long start = piece.first + ((middle > paged->open_at) ? open_lines : 0ULL);
+        const int past = start > line;
+        to = past ? middle : to;
+        from = past ? from : middle;
+        *start_line = past ? *start_line : start;
+    }
+    return from;
+}
+
 // The walk of the ranges over the pieces. With `lines`, it reads their lines into them, until the lines are full. With
 // `required_out`, it reads nothing, and gives the bytes that the lines take at max
 EMBED_INLINE FilePageAnswer ranges_walked(const FilePagingLinesCtx *args)
@@ -391,9 +414,9 @@ EMBED_INLINE FilePageAnswer ranges_walked(const FilePagingLinesCtx *args)
     FilePageAnswer answer = FILE_PAGE_DONE;
     unsigned long long start_line = 0ULL;
     unsigned long long next = 0ULL;
-    for (unsigned int index = 0u; (answer == FILE_PAGE_DONE) && (index < paged->pieces) && (next < args->ranges) &&
-                                  ((lines == EMBED_NULL) || !lines->full);
-         index += 1u)
+    unsigned int index = (args->ranges != 0ULL) ? piece_found(paged, indexed, args->range[0].from, &start_line) : 0u;
+    for (; (answer == FILE_PAGE_DONE) && (index < paged->pieces) && (next < args->ranges) &&
+           ((lines == EMBED_NULL) || !lines->full);)
     {
         FilePagePiece piece = {0};
         piece_read(paged, index, &piece);
@@ -450,7 +473,13 @@ EMBED_INLINE FilePageAnswer ranges_walked(const FilePagingLinesCtx *args)
         {
             next += 1ULL;
         }
+        index += 1u;
         start_line = end_line;
+        if ((next < args->ranges) && (args->range[next].from > end_line))
+        {
+            // the pieces between this range and the one before have no line to read
+            index = (index < paged->pieces) ? piece_found(paged, indexed, args->range[next].from, &start_line) : index;
+        }
     }
     return answer;
 }

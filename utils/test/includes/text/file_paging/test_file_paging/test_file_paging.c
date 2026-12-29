@@ -2,7 +2,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // test_file_paging.c: the cases of one module, named below.
 // Each call of the module gets a case that shows what it does. The module:
-// deps/export/includes/text/file_paging/file_paging_index.c, file_paging_lines.c and file_paging_edit.c
+// deps/export/includes/text/file_paging/file_paging_index.c, file_paging_lines.c, file_paging_edit.c and
+// file_paging_table.c
 //
 // A file opens and its index reads. Its lines read from anywhere, across the starts that the index records. A put
 // takes the place of the lines that it reaches, and a later put cuts the piece of an earlier one. A write gives the
@@ -10,6 +11,7 @@
 //
 // The code refuses a put past the text. A file opened with no shadow reads, and
 // the code refuses each put to it. A close removes the shadow
+#include "cellularum_laboro/cellularum_laboro.h"
 #include "memoria_operor/memoria_operor.h"
 #include "platform/owners.h"
 #include "text/file_paging/file_paging.h"
@@ -594,4 +596,244 @@ void test_a_text_in_the_shadow_with_no_line_end_gives_no_piece(void)
     TEST_ASSERT_EQUAL_INT(FILE_PAGE_SHADOW_UNREAD, EMBED_CALL(file_paging_shadow_runs, FilePagingShadowCfg,
                                                               .paged = &s_paged, .at = at, .size = 6ULL, .run = run,
                                                               .runs = &runs, .opening = &opening, .closing = &closing));
+}
+
+// the pieces of a text in the shadow, as a call gives them
+typedef struct
+{
+    FilePagePiece run[64];
+    unsigned long long runs;
+    unsigned long long opening;
+    unsigned long long closing;
+} TestRuns;
+
+static FilePageAnswer runs_read(unsigned long long at, unsigned long long size, unsigned long long table, TestRuns *out)
+{
+    memor.set(&(MemoriaCfg){.dst = out, .val = 0, .bytes = EMBED_SIZEOF(*out)});
+    return EMBED_CALL(file_paging_shadow_runs, FilePagingShadowCfg, .paged = &s_paged, .at = at, .size = size,
+                      .table = table, .run = out->run, .runs = &out->runs, .opening = &out->opening,
+                      .closing = &out->closing);
+}
+
+static void runs_same(const TestRuns *want, const TestRuns *have)
+{
+    TEST_ASSERT_EQUAL_UINT64(want->opening, have->opening);
+    TEST_ASSERT_EQUAL_UINT64(want->closing, have->closing);
+    TEST_ASSERT_EQUAL_UINT64(want->runs, have->runs);
+    for (unsigned long long at = 0ULL; at < want->runs; at += 1ULL)
+    {
+        TEST_ASSERT_EQUAL_INT(want->run[at].written, have->run[at].written);
+        TEST_ASSERT_EQUAL_UINT64(want->run[at].from, have->run[at].from);
+        TEST_ASSERT_EQUAL_UINT64(want->run[at].to, have->run[at].to);
+        TEST_ASSERT_EQUAL_UINT64(want->run[at].lines, have->run[at].lines);
+    }
+}
+
+// a text of `copies` times the first `size` bytes of s_text put into the shadow, with its table made `step` bytes at a
+// time. The place of the text goes into `at`, and the return is the place of the table
+static unsigned long long text_tabled(unsigned int copies, unsigned long long size, unsigned long long step,
+                                      unsigned long long *at)
+{
+    FilePageTable table = {0};
+    for (unsigned int copy = 0u; copy < copies; copy += 1u)
+    {
+        unsigned long long copy_at = 0ULL;
+        TEST_ASSERT_EQUAL_INT(FILE_PAGE_DONE, EMBED_CALL(file_paging_shadow_put, FilePagingShadowCfg, .paged = &s_paged,
+                                                         .text = s_text, .size = size, .at_out = &copy_at));
+        *at = (copy == 0u) ? copy_at : *at;
+        table.at = *at;
+        for (unsigned long long from = 0ULL; from < size; from += step)
+        {
+            file_paging_table_text(&(FilePagingTableCfg){.table = &table,
+                                                         .text = s_text + from,
+                                                         .size = ((size - from) < step) ? (size - from) : step,
+                                                         .owner = g_checks_owner});
+        }
+    }
+    const unsigned long long placed =
+        file_paging_table_put(&(FilePagingTableCfg){.table = &table, .paged = &s_paged, .owner = g_checks_owner});
+    TEST_ASSERT_NULL(table.run);
+    return placed;
+}
+
+void test_a_table_gives_the_pieces_that_the_walk_of_its_text_gives(void)
+{
+    file_opened("tabled.txt", "one\n", 4ULL);
+    const unsigned long long whole = lines_written(20000u);
+    static TestRuns s_walked;
+    static TestRuns s_tabled;
+    // a text that ends inside a line, one that ends at a line end, one line with no end, and parts of any size
+    const unsigned long long size[4] = {whole - 5ULL, whole, 4ULL, whole};
+    const unsigned long long step[4] = {7777ULL, whole, 1ULL, 65536ULL};
+    const unsigned int copies[4] = {6u, 6u, 1u, 1u};
+    for (unsigned int each = 0u; each < 4u; each += 1u)
+    {
+        unsigned long long at = 0ULL;
+        const unsigned long long table = text_tabled(copies[each], size[each], step[each], &at);
+        const unsigned long long bytes = copies[each] * size[each];
+        TEST_ASSERT_TRUE(table >= (at + bytes));
+        TEST_ASSERT_EQUAL_INT(FILE_PAGE_DONE, runs_read(at, bytes, 0ULL, &s_walked));
+        TEST_ASSERT_EQUAL_INT(FILE_PAGE_DONE, runs_read(at, bytes, table, &s_tabled));
+        runs_same(&s_walked, &s_tabled);
+    }
+}
+
+void test_a_table_is_read_with_no_byte_of_its_text(void)
+{
+    file_opened("unread.txt", "one\n", 4ULL);
+    const unsigned long long size = lines_written(20000u);
+    static TestRuns s_walked;
+    static TestRuns s_tabled;
+    unsigned long long at = 0ULL;
+    const unsigned long long table = text_tabled(1u, size, size, &at);
+    TEST_ASSERT_EQUAL_INT(FILE_PAGE_DONE, runs_read(at, size, 0ULL, &s_walked));
+    // the shadow again with its table alone, and with no line end where the text was
+    static char s_shadow[(1u << 18u) + 4096u];
+    const unsigned long long used = s_paged.shadow_used;
+    TEST_ASSERT_TRUE(used <= EMBED_SIZEOF(s_shadow));
+    TEST_ASSERT_EQUAL_INT(FILE_PAGE_DONE, EMBED_CALL(file_paging_shadow_read, FilePagingShadowCfg, .paged = &s_paged,
+                                                     .at = 0ULL, .bytes = s_shadow, .size = used));
+    memor.set(&(MemoriaCfg){.dst = s_shadow + at, .val = 'x', .bytes = size});
+    TEST_ASSERT_TRUE(platform_file_written(s_paged.shadow, s_shadow, used));
+    TEST_ASSERT_EQUAL_INT(FILE_PAGE_DONE, runs_read(at, size, table, &s_tabled));
+    runs_same(&s_walked, &s_tabled);
+}
+
+void test_a_table_that_is_not_the_one_of_the_text_is_not_taken(void)
+{
+    file_opened("damaged.txt", "one\n", 4ULL);
+    const unsigned long long size = lines_written(20000u);
+    static TestRuns s_walked;
+    static TestRuns s_read;
+    unsigned long long first = 0ULL;
+    unsigned long long second = 0ULL;
+    const unsigned long long first_table = text_tabled(1u, size, size, &first);
+    const unsigned long long second_table = text_tabled(1u, size, size, &second);
+    TEST_ASSERT_EQUAL_INT(FILE_PAGE_DONE, runs_read(first, size, 0ULL, &s_walked));
+    // the table of another text, a place inside the text, a place inside the table, and one past the shadow
+    const unsigned long long wrong[4] = {second_table, first + 8ULL, first_table + 8ULL, s_paged.shadow_used};
+    for (unsigned int each = 0u; each < 4u; each += 1u)
+    {
+        TEST_ASSERT_EQUAL_INT(FILE_PAGE_DONE, runs_read(first, size, wrong[each], &s_read));
+        runs_same(&s_walked, &s_read);
+    }
+    // each byte of the table changed in turn: the walk gives the pieces, or the change is in no member
+    static char s_shadow[(1u << 18u) + 4096u];
+    const unsigned long long used = first_table + 256ULL;
+    TEST_ASSERT_TRUE(used <= EMBED_SIZEOF(s_shadow));
+    TEST_ASSERT_EQUAL_INT(FILE_PAGE_DONE, EMBED_CALL(file_paging_shadow_read, FilePagingShadowCfg, .paged = &s_paged,
+                                                     .at = 0ULL, .bytes = s_shadow, .size = used));
+    for (unsigned long long byte = first_table; byte < (first_table + 40ULL); byte += 1ULL)
+    {
+        s_shadow[byte] ^= 0x55;
+        TEST_ASSERT_TRUE(platform_file_written(s_paged.shadow, s_shadow, used));
+        s_shadow[byte] ^= 0x55;
+        TEST_ASSERT_EQUAL_INT(FILE_PAGE_DONE, runs_read(first, size, first_table, &s_read));
+        runs_same(&s_walked, &s_read);
+    }
+}
+
+// the lines of the text of a case as an array has them, each by its number, and the most that it has room for
+#define MODEL_LINES 4096u
+static unsigned int s_model[MODEL_LINES];
+static unsigned int s_modeled;
+
+// the lines from `from` to before `to` of the array changed to `count` lines numbered from `number`
+static void model_put(unsigned int from, unsigned int to, unsigned int count, unsigned int number)
+{
+    static unsigned int s_after[MODEL_LINES];
+    const unsigned int rest = s_modeled - to;
+    TEST_ASSERT_TRUE((from + count + rest) <= MODEL_LINES);
+    memor.cpy(&(MemoriaCfg){.dst = s_after, .src = &s_model[to], .bytes = rest * EMBED_SIZEOF(s_after[0])});
+    for (unsigned int at = 0u; at < count; at += 1u)
+    {
+        s_model[from + at] = number + at;
+    }
+    memor.cpy(&(MemoriaCfg){.dst = &s_model[from + count], .src = s_after, .bytes = rest * EMBED_SIZEOF(s_after[0])});
+    s_modeled = from + count + rest;
+}
+
+// the text of the line numbered `number`, into `text`
+static void model_line(unsigned int number, char *text)
+{
+    VerbaLinea line = {text, 32u, 0ULL};
+    mmgr_line_put(&line, "line ");
+    mmgr_line_decimal(&line, number, 1u);
+    TEST_ASSERT_NOT_EQUAL_UINT64(0ULL, mmgr_line_finish(&line));
+}
+
+void test_many_edits_give_the_lines_that_an_array_gives(void)
+{
+    // the lines of the file, with none after its last line end
+    s_modeled = 1000u;
+    const unsigned long long size = lines_written(s_modeled) - 1ULL;
+    file_opened("modeled.txt", s_text, size);
+    for (unsigned int at = 0u; at < s_modeled; at += 1u)
+    {
+        s_model[at] = at;
+    }
+    unsigned int number = 100000u;
+    unsigned int seed = 2463534242u;
+    FilePageLines lines = {.owner = g_checks_owner};
+    for (unsigned int edit = 0u; edit < 400u; edit += 1u)
+    {
+        seed ^= seed << 13u;
+        seed ^= seed >> 17u;
+        seed ^= seed << 5u;
+        const unsigned int from = seed % (s_modeled + 1u);
+        const unsigned int room = s_modeled - from;
+        const unsigned int taken = (seed >> 12u) % 5u;
+        const unsigned int to = from + ((taken < room) ? taken : room);
+        const unsigned int count = (seed >> 20u) % 5u;
+        char text[256];
+        VerbaLinea put = {text, EMBED_SIZEOF(text), 0ULL};
+        for (unsigned int at = 0u; at < count; at += 1u)
+        {
+            char one[32];
+            model_line(number + at, one);
+            mmgr_line_put(&put, one);
+            mmgr_line_ch(&put, '\n');
+        }
+        TEST_ASSERT_EQUAL_INT(FILE_PAGE_DONE, EMBED_CALL(file_paging_put, FilePagingPutCfg, .paged = &s_paged,
+                                                         .from = from, .to = to, .text = text, .size = put.at));
+        model_put(from, to, count, number);
+        number += count;
+        int done = 0;
+        TEST_ASSERT_EQUAL_UINT64(s_modeled,
+                                 EMBED_CALL(file_paging_total, FilePagingCfg, .paged = &s_paged, .done = &done));
+        // three lines far apart in one read, one of them at the edit, and the last line
+        const unsigned int last = s_modeled - 1u;
+        const unsigned int near = (from < last) ? from : last;
+        const unsigned int place[3] = {near / 2u, near, last};
+        FilePageRange range[3];
+        unsigned int ranges = 0u;
+        for (unsigned int at = 0u; at < 3u; at += 1u)
+        {
+            if ((ranges == 0u) || (place[at] >= range[ranges - 1u].to))
+            {
+                range[ranges] = (FilePageRange){place[at], place[at] + 1ULL};
+                ranges += 1u;
+            }
+        }
+        TEST_ASSERT_EQUAL_INT(FILE_PAGE_DONE, EMBED_CALL(file_paging_ranges_get, FilePagingRangesCfg, .paged = &s_paged,
+                                                         .range = range, .count = ranges, .lines = &lines));
+        TEST_ASSERT_EQUAL_UINT64(ranges, lines.count);
+        for (unsigned int at = 0u; at < ranges; at += 1u)
+        {
+            char want[32];
+            model_line(s_model[range[at].from], want);
+            // the lines of a read have no zero between them
+            TEST_ASSERT_EQUAL_UINT64(cellul.len(&(CatenaFinitaCfg){.src = want, .cap = EMBED_SIZEOF(want)}),
+                                     lines.length[at]);
+            TEST_ASSERT_EQUAL_MEMORY(want, lines.text + lines.start[at], lines.length[at]);
+        }
+    }
+    EMBED_CALL(file_paging_lines_free, FilePagingLinesCfg, .lines = &lines);
+    // each line of the text on its own at the end
+    for (unsigned int at = 0u; at < s_modeled; at += 1u)
+    {
+        char want[32];
+        model_line(s_model[at], want);
+        line_is(at, want);
+    }
 }

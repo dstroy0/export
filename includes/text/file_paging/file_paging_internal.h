@@ -16,6 +16,12 @@ typedef struct FilePagingWindowCfg FilePagingWindowCfg;
 // where the pool does not meet the cell or the file does not open (file_paging_index.c)
 unsigned char *file_paging_window_alloc(const FilePagingWindowCfg *args);
 
+// the lines of the open piece of `paged` where the index has `indexed` lines, or 0 where no piece is open
+EMBED_INLINE unsigned long long file_paging_open_lines(const FilePaged *paged, unsigned long long indexed)
+{
+    return ((paged->open_at < paged->pieces) && (indexed > paged->open_from)) ? (indexed - paged->open_from) : 0ULL;
+}
+
 struct FilePagingWindowCfg
 {
     const char *path;

@@ -108,10 +108,13 @@ FilePageAnswer file_paging_open(const FilePagingOpenCfg *args)
     EMBED_ATOMIC_STORE(&paged->index.read_state, 1u);
     paged->size = size;
     paged->eol = EMBED_CALL(index_eol, FilePagingIndexCtx, .paged = paged);
-    const FilePagePiece whole = {0, 0ULL, 0ULL, 1, 0ULL};
+    const FilePagePiece whole = {0, 0ULL, 0ULL, 1, 0ULL, 0ULL};
     (void)g_platform_guard->movable_buf_write(
         &(CarcerMovableCfg){.cell = paged->piece, .src = &whole, .bytes = EMBED_SIZEOF(whole)});
     paged->pieces = 1u;
+    paged->open_at = 0u;
+    paged->open_from = 0ULL;
+    paged->lines_closed = 0ULL;
     return FILE_PAGE_DONE;
 }
 
@@ -243,18 +246,7 @@ unsigned long long file_paging_piece_lines(const FilePagingPieceCfg *args)
 unsigned long long file_paging_total(const FilePagingCfg *args)
 {
     const FilePaged *const paged = args->paged;
-    int *done = args->done;
     const unsigned long long indexed = EMBED_ATOMIC_LOAD(&paged->index.lines);
-    *done = (int)EMBED_ATOMIC_LOAD(&paged->index.done);
-    unsigned long long lines = 0ULL;
-    for (unsigned int at = 0u; at < paged->pieces; at += 1u)
-    {
-        FilePagePiece piece = {0};
-        (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){.cell = paged->piece,
-                                                                     .offset = (embed_word)at * EMBED_SIZEOF(piece),
-                                                                     .dst = &piece,
-                                                                     .bytes = EMBED_SIZEOF(piece)});
-        lines += EMBED_CALL(file_paging_piece_lines, FilePagingPieceCfg, .piece = &piece, .indexed = indexed);
-    }
-    return lines;
+    *args->done = (int)EMBED_ATOMIC_LOAD(&paged->index.done);
+    return paged->lines_closed + file_paging_open_lines(paged, indexed);
 }

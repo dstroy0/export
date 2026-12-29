@@ -124,11 +124,11 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
   run_test(test_edits_of_one_type_join_by_time, "test_edits_of_one_type_join_by_time", 121);
   run_test(test_a_refused_write_leaves_the_step, "test_a_refused_write_leaves_the_step", 131);
   run_test(test_the_text_is_as_saved_only_at_the_step_of_its_save, "test_the_text_is_as_saved_only_at_the_step_of_its_save", 140);
-  run_test(test_a_text_that_the_caller_keeps_goes_to_the_write_as_its_place, "test_a_text_that_the_caller_keeps_goes_to_the_write_as_its_place", 178);
-  run_test(test_the_members_of_the_caller_stay_with_their_step, "test_the_members_of_the_caller_stay_with_their_step", 202);
-  run_test(test_a_step_goes_under_the_undone_steps, "test_a_step_goes_under_the_undone_steps", 228);
-  run_test(test_an_undone_edit_in_the_lines_of_the_change_stays, "test_an_undone_edit_in_the_lines_of_the_change_stays", 256);
-  run_test(test_past_the_most_steps_the_oldest_goes, "test_past_the_most_steps_the_oldest_goes", 267);
+  run_test(test_a_text_that_the_caller_keeps_goes_to_the_write_as_its_place, "test_a_text_that_the_caller_keeps_goes_to_the_write_as_its_place", 180);
+  run_test(test_the_members_of_the_caller_stay_with_their_step, "test_the_members_of_the_caller_stay_with_their_step", 204);
+  run_test(test_a_step_goes_under_the_undone_steps, "test_a_step_goes_under_the_undone_steps", 230);
+  run_test(test_an_undone_edit_in_the_lines_of_the_change_stays, "test_an_undone_edit_in_the_lines_of_the_change_stays", 258);
+  run_test(test_past_the_most_steps_the_oldest_goes, "test_past_the_most_steps_the_oldest_goes", 269);
 
   return UNITY_END();
 }

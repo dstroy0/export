@@ -13,7 +13,8 @@
 // text it put in ends. Then the lengths of that text and of the text it took out, and the step's edits before and
 // after it. The text put in follows the record, with its zero, and the text taken out follows that.
 //
-// A text that the caller keeps is not in the cell. Its place there is in `put_at` or `taken_at`, and its flag is 1
+// A text that the caller keeps is not in the cell. Its place there is in `put_at` or `taken_at`, and its flag is 1. The
+// place of its table is in `put_table` or `taken_table`
 typedef struct
 {
     Position from;
@@ -27,6 +28,8 @@ typedef struct
     int taken_kept;
     unsigned long long put_at;
     unsigned long long taken_at;
+    unsigned long long put_table;
+    unsigned long long taken_table;
 } UndoEdit;
 
 // a record of a step on the stack, with room for the members of the caller
@@ -176,7 +179,9 @@ static const CarcerMovableEntry *edit_published(const UndoStepsCfg *args, const 
                            .put_kept = args->put_kept,
                            .taken_kept = args->taken_kept,
                            .put_at = args->put_at,
-                           .taken_at = args->taken_at};
+                           .taken_at = args->taken_at,
+                           .put_table = args->put_table,
+                           .taken_table = args->taken_table};
     // a text that the caller keeps takes no byte of the cell
     const unsigned long long put_bytes = args->put_kept ? 0ULL : (args->put_length + 1ULL);
     const unsigned long long taken_bytes = args->taken_kept ? 0ULL : (args->taken_length + 1ULL);
@@ -346,6 +351,7 @@ static unsigned int step_walked(const UndoStepsCfg *args, int redo)
                                                         .length = redo ? edit.put_length : edit.taken_length,
                                                         .kept = kept,
                                                         .at = redo ? edit.put_at : edit.taken_at,
+                                                        .table = redo ? edit.put_table : edit.taken_table,
                                                         .context = args->context});
         g_platform_guard->buf_release(text, args->steps->owner);
         if (!written)

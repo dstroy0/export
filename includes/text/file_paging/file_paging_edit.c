@@ -107,7 +107,7 @@ EMBED_INLINE void edit_append(const FilePagingEditCtx *args)
         if (((at - start) >= FILE_PAGE_SPAN) || (at == edit->size))
         {
             EMBED_CALL(piece_append, FilePagingEditCtx, .pieces = args->pieces,
-                       .piece = (FilePagePiece){1, args->shadow_from + start, args->shadow_from + at, 0, lines});
+                       .piece = (FilePagePiece){1, args->shadow_from + start, args->shadow_from + at, 0, lines, 0ULL});
             start = at;
             lines = 0ULL;
         }
@@ -206,6 +206,27 @@ EMBED_INLINE FilePageAnswer pieces_built(const FilePagingEditCtx *args)
     return read ? FILE_PAGE_DONE : FILE_PAGE_SHADOW_UNREAD;
 }
 
+// The `count` pieces at `piece` given the lines before each, and the counts of `counted` made from them
+EMBED_INLINE void pieces_counted(FilePagePiece *piece, unsigned int count, FilePaged *counted)
+{
+    counted->open_at = count;
+    counted->open_from = 0ULL;
+    counted->lines_closed = 0ULL;
+    for (unsigned int at = 0u; at < count; at += 1u)
+    {
+        piece[at].first = counted->lines_closed;
+        if (piece[at].open)
+        {
+            counted->open_at = at;
+            counted->open_from = piece[at].from;
+        }
+        else
+        {
+            counted->lines_closed += EMBED_CALL(file_paging_piece_lines, FilePagingPieceCfg, .piece = &piece[at]);
+        }
+    }
+}
+
 // The edits put over the pieces. The old pieces and the new ones share a cell of the temporary tier, sized to the most
 // that there can be. The new ones then go into a movable cell of their count, and the cell before goes back
 EMBED_INLINE FilePageAnswer pieces_replaced(const FilePagingEditCtx *args)
@@ -238,6 +259,7 @@ EMBED_INLINE FilePageAnswer pieces_replaced(const FilePagingEditCtx *args)
         (answer == FILE_PAGE_DONE) ? g_platform_guard->movable_buf_alloc(bytes, paged->owner) : EMBED_NULL;
     if (kept != EMBED_NULL)
     {
+        pieces_counted(pieces.piece, pieces.count, paged);
         (void)g_platform_guard->movable_buf_write(
             &(CarcerMovableCfg){.cell = kept, .src = pieces.piece, .bytes = bytes});
         (void)g_platform_guard->movable_buf_release(paged->piece, paged->owner);
@@ -340,80 +362,6 @@ FilePageAnswer file_paging_shadow_lines(const FilePagingShadowCfg *args)
         *args->runs += pieces.count;
     }
     return written;
-}
-
-// The walk of a text in the shadow. It has the byte that the open piece starts at and the lines in it. Then come the
-// byte past the last line end, and whether the walk is past the first line end
-typedef struct
-{
-    unsigned long long start;
-    unsigned long long lines;
-    unsigned long long ended;
-    int opened;
-} FilePageWalk;
-
-// the open piece of the walk put after the runs, where it has a line. The next piece starts after it
-EMBED_INLINE void walk_piece(const FilePagingShadowCfg *args, FilePageWalk *walk)
-{
-    if (walk->lines != 0ULL)
-    {
-        args->run[*args->runs] = (FilePagePiece){1, walk->start, walk->ended, 0, walk->lines};
-        *args->runs += 1ULL;
-    }
-    walk->start = walk->ended;
-    walk->lines = 0ULL;
-}
-
-FilePageAnswer file_paging_shadow_runs(const FilePagingShadowCfg *args)
-{
-    const unsigned long long end = args->at + args->size;
-    FilePageWalk walk = {0};
-    *args->opening = args->size;
-    *args->closing = args->size;
-    for (unsigned long long from = args->at; from < end;)
-    {
-        const unsigned long long count = ((end - from) < FILE_PAGE_CHUNK) ? (end - from) : FILE_PAGE_CHUNK;
-        unsigned long long size = 0ULL;
-        unsigned char *const bytes =
-            EMBED_CALL(file_paging_window_alloc, FilePagingWindowCfg, .path = args->paged->shadow, .from = from,
-                       .count = count, .size = &size, .owner = args->paged->owner);
-        if ((bytes == EMBED_NULL) || (size != count))
-        {
-            g_platform_guard->buf_release(bytes, args->paged->owner);
-            return FILE_PAGE_SHADOW_UNREAD;
-        }
-        for (unsigned long long at = 0ULL; at < count;)
-        {
-            const unsigned char *const newline =
-                memor.chr(&(MemoriaCfg){.src = bytes + at, .val = '\n', .bytes = count - at});
-            if (newline == EMBED_NULL)
-            {
-                break;
-            }
-            // the line end is inside the window, at or past `at`
-            at = (unsigned long long)(newline - bytes) + 1ULL;
-            walk.ended = from + at;
-            walk.lines += walk.opened ? 1ULL : 0ULL;
-            if (!walk.opened)
-            {
-                walk.opened = 1;
-                walk.start = walk.ended;
-                *args->opening = walk.ended - args->at;
-            }
-            if ((walk.ended - walk.start) >= FILE_PAGE_SPAN)
-            {
-                walk_piece(args, &walk);
-            }
-        }
-        g_platform_guard->buf_release(bytes, args->paged->owner);
-        from += count;
-    }
-    if (walk.opened)
-    {
-        *args->closing = walk.ended - args->at;
-        walk_piece(args, &walk);
-    }
-    return FILE_PAGE_DONE;
 }
 
 FilePageAnswer file_paging_shadow_read(const FilePagingShadowCfg *args)

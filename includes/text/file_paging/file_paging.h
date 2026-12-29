@@ -28,6 +28,7 @@ typedef struct FilePagingPutEachCfg FilePagingPutEachCfg;
 typedef struct FilePagingPieceCfg FilePagingPieceCfg;
 typedef struct FilePagingCopyCfg FilePagingCopyCfg;
 typedef struct FilePagingShadowCfg FilePagingShadowCfg;
+typedef struct FilePagingTableCfg FilePagingTableCfg;
 
 // How many lines apart the index records a start, and how many bytes apart at max. Thus a read of long lines starts
 // near them. A long put makes pieces of about that many bytes too, as a read of a line of it reads a whole piece.
@@ -89,7 +90,9 @@ typedef struct
 
 // A run of lines. Of the file, it is from a line to before another, with `open` for up to the file's end, however many
 // lines the index finds. Else it is `lines` lines in the shadow, from its byte `from` to before its byte `to`, each
-// ended by "\n"
+// ended by "\n".
+//
+// `first` is the lines of the text before the piece, with none counted for the open piece. A put sets it
 typedef struct
 {
     int written;
@@ -97,11 +100,36 @@ typedef struct
     unsigned long long to;
     int open;
     unsigned long long lines;
+    unsigned long long first;
 } FilePagePiece;
+
+// The table of a text in the shadow, as its bytes come. `at` is the byte that the text starts at, which the caller
+// gives, and `size` is the bytes that came. The byte past the first line end follows, then the open piece: its start,
+// the last line end and its lines. These four count from `at`.
+//
+// `opened` is 1 past the first line end. Then come the whole pieces, their count and the room for them. `lost` is 1
+// where the pool had no room for one
+typedef struct
+{
+    unsigned long long at;
+    unsigned long long size;
+    unsigned long long opening;
+    unsigned long long start;
+    unsigned long long ended;
+    unsigned long long lines;
+    int opened;
+    int lost;
+    FilePagePiece *run;
+    unsigned long long runs;
+    unsigned long long capacity;
+} FilePageTable;
 
 // A file open paged. That is its path and its shadow's, the shadow's bytes, the file's size and the end of line that
 // its first line ends with. Also its index, and its pieces in a movable cell sized to them. Also the count of the puts
-// that changed it since it opened, and the owner of every cell that the code takes for it
+// that changed it since it opened, and the owner of every cell that the code takes for it.
+//
+// At most one piece is open. `open_at` is its place among the pieces, or their count where none is, and `open_from` is
+// its first line of the file. `lines_closed` is the lines of all the others. A count of the lines reads no piece
 typedef struct
 {
     char path[PLATFORM_PATH_BYTES];
@@ -112,6 +140,9 @@ typedef struct
     FilePageIndex index;
     const CarcerMovableEntry *piece;
     unsigned int pieces;
+    unsigned int open_at;
+    unsigned long long open_from;
+    unsigned long long lines_closed;
     unsigned long long edits;
     const CellOwner *owner;
 } FilePaged;
@@ -232,8 +263,19 @@ FilePageAnswer file_paging_shadow_lines(const FilePagingShadowCfg *args);
 // last line starts at goes into `closing`. The lines between the two get pieces as file_paging_shadow_lines gives them.
 // Both are `size` for a text with no line end.
 //
-// The call reads FILE_PAGE_CHUNK bytes at a time (file_paging_edit.c)
+// `table` is the byte of the table of that text, or 0 for a text with none. With the table, the call reads no byte of
+// the text. Else it reads all of them, FILE_PAGE_CHUNK bytes at a time. It does so too where the table is not whole
+// (file_paging_table.c)
 FilePageAnswer file_paging_shadow_runs(const FilePagingShadowCfg *args);
+
+// The next `size` bytes at `text` of the text of `table`, which starts as zeros and its `at`. The call reads no paged
+// text, and any thread can make the table while edits go on (file_paging_table.c)
+void file_paging_table_text(const FilePagingTableCfg *args);
+// The table put after the bytes of the shadow, and its cell given back. The return is the byte that it starts at. It is
+// 0 where the pool or the shadow had no room, and the text then has no table (file_paging_table.c)
+unsigned long long file_paging_table_put(const FilePagingTableCfg *args);
+// the cell of a table given back, and the table made empty (file_paging_table.c)
+void file_paging_table_free(const FilePagingTableCfg *args);
 
 struct FilePagingOpenCfg
 {
@@ -261,6 +303,16 @@ struct FilePagingShadowCfg
     unsigned long long *runs;
     unsigned long long *opening;
     unsigned long long *closing;
+    unsigned long long table;
+};
+
+struct FilePagingTableCfg
+{
+    FilePageTable *table;
+    FilePaged *paged;
+    const char *text;
+    unsigned long long size;
+    const CellOwner *owner;
 };
 
 struct FilePagingCfg
