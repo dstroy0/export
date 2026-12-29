@@ -4,77 +4,14 @@
 // file is the kind of the file, one atom with the data of all frames, and the movie with its track. The track gives all
 // frames as one run from the start of the data. Each call works in the room of its caller and takes no cell
 #include "mov.h"
-
-#include "endian/endian.h"
-#include "memoria_operor/memoria_operor.h"
+#include "mov_atoms.h"
 
 // the bytes of a pixel of a raw frame
 #define MOV_PIXEL 4u
-// a whole number with 16 bits after the point, and the density of 72 dots to the inch in it
-#define MOV_ONE 0x00010000u
-#define MOV_DENSITY 0x00480000u
 
 // the names of the encodings, and the bits of a pixel of each one
 static const char s_codes[MOV_ENCODINGS][5] = {"raw ", "jpeg", "png ", "ap4h"};
 static const unsigned int s_pixel_bits[MOV_ENCODINGS] = {32u, 24u, 32u, 32u};
-
-// where the next bytes of an atom go
-typedef struct
-{
-    unsigned char *out;
-    unsigned long long at;
-} MovLine;
-
-static void mov_word(MovLine *line, unsigned int value)
-{
-    line->at +=
-        EMBED_CALL(magna_extremitas.wr, EndianCfg, .dst = line->out + line->at, .val = value, .width = MMGR_ENDIAN_32);
-}
-
-static void mov_half(MovLine *line, unsigned int value)
-{
-    line->at +=
-        EMBED_CALL(magna_extremitas.wr, EndianCfg, .dst = line->out + line->at, .val = value, .width = MMGR_ENDIAN_16);
-}
-
-// the four letters of a name
-static void mov_name(MovLine *line, const char *name)
-{
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = line->out + line->at, .src = name, .bytes = 4u);
-    line->at += 4ULL;
-}
-
-static void mov_zeros(MovLine *line, unsigned int bytes)
-{
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = line->out + line->at, .val = 0, .bytes = bytes);
-    line->at += bytes;
-}
-
-// the atom `name` begun. The answer is its place, for its end
-static unsigned long long mov_begun(MovLine *line, const char *name)
-{
-    const unsigned long long place = line->at;
-    mov_word(line, 0u);
-    mov_name(line, name);
-    return place;
-}
-
-// the atom at `place` ended, with its size put at its start
-static void mov_ended(const MovLine *line, unsigned long long place)
-{
-    // the description of a track is far below 4 GiB
-    (void)EMBED_CALL(magna_extremitas.wr, EndianCfg, .dst = line->out + place, .val = line->at - place,
-                     .width = MMGR_ENDIAN_32);
-}
-
-// the matrix that leaves an image as it is, whose last number has 30 bits after the point
-static void mov_matrix(MovLine *line)
-{
-    for (unsigned int place = 0u; place < 9u; place += 1u)
-    {
-        mov_word(line, (place == 8u) ? 0x40000000u : (((place % 4u) == 0u) ? MOV_ONE : 0u));
-    }
-}
 
 // the handler of a kind of atoms, with an empty name
 static void mov_handler(MovLine *line, const char *kind, const char *subkind)

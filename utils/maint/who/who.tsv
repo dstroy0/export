@@ -444,3 +444,12 @@ number	source
 0x01bb	utils/test/includes/formats/av1/test_av1/test_av1.c
 0x01bc	utils/test/includes/formats/av1/test_av1/unity_runner.c
 0x01bd	includes/formats/av1/av1_strength.c
+0x01be	includes/formats/flac/flac.c
+0x01bf	includes/formats/flac/flac.h
+0x01c0	includes/formats/mov/mov_atoms.h
+0x01c1	includes/formats/mp4/mp4.c
+0x01c2	includes/formats/mp4/mp4.h
+0x01c3	utils/test/includes/formats/flac/test_flac/test_flac.c
+0x01c4	utils/test/includes/formats/flac/test_flac/unity_runner.c
+0x01c5	utils/test/includes/formats/mp4/test_mp4/test_mp4.c
+0x01c6	utils/test/includes/formats/mp4/test_mp4/unity_runner.c
