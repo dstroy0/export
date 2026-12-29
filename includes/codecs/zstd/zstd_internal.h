@@ -151,6 +151,7 @@ typedef struct
 #define ZSTD_LIBZSTD_FAST 1u
 #define ZSTD_LIBZSTD_DFAST 2u
 #define ZSTD_LIBZSTD_LAZY 4u
+#define ZSTD_LIBZSTD_BTULTRA 8u
 #define ZSTD_LIBZSTD_REPEAT_NONE 0u
 #define ZSTD_LIBZSTD_REPEAT_CHECK 1u
 #define ZSTD_LIBZSTD_REPEAT_VALID 2u
@@ -224,6 +225,22 @@ int zstd_libzstd_literals_put(ZstdWriter *writer, const unsigned char *literals,
 
 int zstd_libzstd_sequences_put(ZstdWriter *writer, const ZstdLibzstdSequences *block,
                                const ZstdLibzstdEntropy *previous, ZstdLibzstdEntropy *next, unsigned int strategy);
+// ZSTD_LLcode and ZSTD_MLcode: the code of a literal length, and the code of a match length less 3
+unsigned int zstd_libzstd_literal_code(unsigned int length);
+unsigned int zstd_libzstd_match_code(unsigned int base);
+// ZSTD_minGain: the bytes that a section or a block of `size` bytes must save to go compressed. btultra and btultra2
+// ask for more
+unsigned long long zstd_libzstd_gain(unsigned long long size, unsigned int strategy);
+// ZSTD_seqToCodes: the code of the literal length, the offset and the match length of each sequence of `block`
+void zstd_libzstd_codes_made(const ZstdLibzstdSequences *block);
+// the bytes of a block's header, and the answer of zstd_libzstd_block_estimated where libzstd gives an error
+#define ZSTD_BLOCK_HEADER 3ULL
+#define ZSTD_LIBZSTD_ESTIMATE_FAILED (~0ULL)
+// ZSTD_buildEntropyStatisticsAndEstimateSubBlockSize: the bytes of a block of these literals and these sequences. The
+// estimate takes the tables of `previous`, and the block's header. zstd_libzstd_codes_made makes its codes first
+unsigned long long zstd_libzstd_block_estimated(const unsigned char *literals, unsigned long long literal_count,
+                                                const ZstdLibzstdSequences *block, const ZstdLibzstdEntropy *previous,
+                                                unsigned int strategy);
 
 void zstd_advance(ZstdSpan *span, unsigned long long count);
 
