@@ -460,9 +460,9 @@ unsigned int av1_video_frame(const Av1Cfg *args)
             av1_token_chances[(step <= 20u) ? 0u : ((step <= 60u) ? 1u : ((step <= 120u) ? 2u : 3u))];
     }
     // A step of the quantizer has `rest` eighths of a pixel. A bit costs a share of its square, about a
-    // ninth in a key frame and a fifth in another one. The error of a key frame goes into each frame after it
+    // fourteenth in a key frame and a fifth in another one. The error of a key frame goes into each frame after it
     const unsigned int rest = work->rest.step;
-    work->factor = (((rest * rest) * ((work->inter != 0u) ? 230u : 130u)) >> 8u) + 1u;
+    work->factor = (((rest * rest) * ((work->inter != 0u) ? 230u : 75u)) >> 8u) + 1u;
     // the tiles go behind the room of the heads first, and then down to them
     const unsigned int tiles = work->tiles.across * work->tiles.down;
     const unsigned long long before = AV1_FRAME_HEAD + AV1_SETUP;

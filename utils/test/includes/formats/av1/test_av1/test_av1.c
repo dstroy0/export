@@ -5,8 +5,13 @@
 // includes/formats/av1/av1_video.c
 // includes/formats/av1/av1_heads.c
 // includes/formats/av1/av1_strength.c
+// includes/formats/av1/av1_blocks.c
+// includes/formats/av1/av1_put.c
+// The suite leaves whole videos in av1_files as MP4 files. The planes that a reader must make stand beside them, for
+// another reader
 #include "formats/av1/av1.h"
 #include "formats/av1/av1_write.h"
+#include "formats/mp4/mp4.h"
 #include "memoria_operor/memoria_operor.h"
 #include "platform/owners.h"
 #include "platform/platform.h"
@@ -20,6 +25,12 @@
 // the kinds of the parts of a stream: the head of the video, and a frame
 #define PART_VIDEO 0x0au
 #define PART_FRAME 0x32u
+// the frames of a video that the suite leaves, and the count of frames from one key frame to the next one
+#define FRAMES 24u
+#define KEYS 10u
+#define VIDEO_BYTES (1u << 20u)
+// the bytes of the three planes of a frame
+#define PLANES_BYTES (PIXELS + (2u * (WIDTH / 2u) * (HEIGHT / 2u)))
 
 static Color s_pixels[PIXELS];
 static unsigned char s_file[FILE_BYTES];
@@ -120,9 +131,10 @@ void test_a_key_frame_has_the_head_of_the_video(void)
 
 void test_a_frame_after_it_takes_the_one_before(void)
 {
-    squares_drawn(0u);
+    // no edge of these squares is at the edge of a block
+    squares_drawn(5u);
     const unsigned long long key = frame_put(0u);
-    squares_drawn(3u);
+    squares_drawn(8u);
     const unsigned long long moved = frame_put(0u);
     TEST_ASSERT_EQUAL_UINT(PART_FRAME, s_file[0]);
     TEST_ASSERT_LESS_THAN_UINT64(key, moved);
@@ -236,4 +248,183 @@ void test_a_frame_has_the_same_bytes_for_each_count_of_processors(void)
     video_rough();
     TEST_ASSERT_EQUAL_UINT64(alone, frame_put(1u));
     TEST_ASSERT_EQUAL_MEMORY(s_alone, s_file, (embed_word)alone);
+}
+
+// two colors, the second one from the pixel `x` to the right and from the pixel `y` down
+static void corner_drawn(unsigned int x, unsigned int y)
+{
+    for (unsigned int at = 0u; at < PIXELS; at += 1u)
+    {
+        const int second = ((at % WIDTH) >= x) || ((at / WIDTH) >= y);
+        s_pixels[at] = second ? RGBA(20u, 90u, 160u, 255u) : RGBA(200u, 60u, 30u, 255u);
+    }
+}
+
+// the block at the pixel `x`, `y` has the sides 2 to the power `wide` and 2 to the power `high`
+static void block_checked(unsigned int x, unsigned int y, unsigned int wide, unsigned int high)
+{
+    const Av1Unit *const unit = av1_unit((const Av1Work *)s_video, x, y);
+    TEST_ASSERT_EQUAL_UINT(wide, unit->wide);
+    TEST_ASSERT_EQUAL_UINT(high, unit->high);
+}
+
+void test_the_edge_of_a_frame_takes_the_half_inside_it(void)
+{
+    // The frame has 152 by 72 pixels in whole units. The third superblock has 24 pixels across, and the second row 8
+    corner_drawn(WIDTH, HEIGHT);
+    for (unsigned int frame = 0u; frame < 2u; frame += 1u)
+    {
+        (void)frame_put(1u - frame);
+        block_checked(0u, 0u, 6u, 6u);
+        block_checked(128u, 0u, 5u, 6u);
+        block_checked(0u, 64u, 6u, 5u);
+        // both edges cut the last square, which is thus four squares, and the lower edge cuts the first of them once
+        // more
+        block_checked(128u, 64u, 5u, 4u);
+        TEST_ASSERT_LESS_THAN_UINT(400u, apart());
+    }
+}
+
+void test_the_least_effort_tries_no_halves(void)
+{
+    const Av1Work *const work = (const Av1Work *)s_video;
+    TEST_ASSERT_EQUAL_UINT(
+        AV1_WRITTEN,
+        av1_video_begun(
+            &(Av1Cfg){.video = s_video, .width = WIDTH, .height = HEIGHT, .rate = 30u, .quality = 80u, .effort = 1u}));
+    corner_drawn(32u, 32u);
+    (void)frame_put(1u);
+    for (unsigned int at = 0u; at < (work->across * work->down); at += 1u)
+    {
+        TEST_ASSERT_EQUAL_UINT(work->units[at].wide, work->units[at].high);
+    }
+}
+
+// squares that go to the right and down over a ramp, a thin bar that goes against them, and a field that looks like
+// chance
+static void scene_drawn(unsigned int frame)
+{
+    for (unsigned int at = 0u; at < PIXELS; at += 1u)
+    {
+        const unsigned int x = at % WIDTH;
+        const unsigned int y = at / WIDTH;
+        const unsigned int ramp = (x + 192u) - (3u * frame);
+        const unsigned int low = (y + 64u) - frame;
+        const unsigned int bar = (x + (5u * frame)) % 70u;
+        unsigned int value = ((((x > 100u) && (y > 40u)) ? (frame / 4u) : 0u) * PIXELS + at) * 2654435769u;
+        value ^= value >> 15u;
+        value *= 2246822519u;
+        value ^= value >> 13u;
+        Color color = ((((ramp / 24u) + (low / 12u)) & 1u) != 0u) ? RGBA(190u, 40u + (ramp & 31u), 30u, 255u)
+                                                                  : RGBA(20u, 90u, 120u + (low & 31u), 255u);
+        color = (bar < 5u) ? RGBA(240u, 240u, 60u, 255u) : color;
+        s_pixels[at] =
+            ((x > 100u) && (y > 40u)) ? RGBA(value & 255u, (value >> 8u) & 255u, (value >> 16u) & 255u, 255u) : color;
+    }
+}
+
+// the planes that a reader makes put at `out`, without the pixels past the frame
+static void planes_kept(unsigned char *out)
+{
+    const Av1Work *const work = (const Av1Work *)s_video;
+    for (unsigned int plane = 0u; plane < AV1_PLANES; plane += 1u)
+    {
+        const unsigned int half = (plane != 0u) ? 1u : 0u;
+        for (unsigned int y = 0u; y < (HEIGHT >> half); y += 1u)
+        {
+            memor.cpy(
+                &(MemoriaCfg){.dst = out,
+                              .src = work->last[plane].pixels + ((unsigned long long)y * work->last[plane].stride),
+                              .bytes = WIDTH >> half});
+            out += WIDTH >> half;
+        }
+    }
+}
+
+// the scene as an MP4 file at `path` with its planes at `planes`
+static void video_left(unsigned int quality, unsigned int effort, const char *path, const char *planes)
+{
+    static unsigned char s_whole[VIDEO_BYTES];
+    static unsigned char s_planes[FRAMES * PLANES_BYTES];
+    unsigned int sizes[FRAMES];
+    unsigned int lasts[FRAMES];
+    unsigned int keys[FRAMES];
+    unsigned long long places[FRAMES];
+    unsigned int keys_count = 0u;
+    unsigned char setup[AV1_SETUP];
+    unsigned long long setup_bytes = 0ULL;
+    TEST_ASSERT_EQUAL_UINT(
+        AV1_WRITTEN,
+        av1_video_begun(&(Av1Cfg){
+            .video = s_video, .width = WIDTH, .height = HEIGHT, .rate = 30u, .quality = quality, .effort = effort}));
+    TEST_ASSERT_EQUAL_UINT(
+        AV1_WRITTEN, av1_setup(&(Av1Cfg){.video = s_video, .out = setup, .room = AV1_SETUP, .size_out = &setup_bytes}));
+    unsigned long long size = 0ULL;
+    Mp4Cfg file = {.width = WIDTH,
+                   .height = HEIGHT,
+                   .rate = 30u,
+                   .frames = FRAMES,
+                   .sizes = sizes,
+                   .places = places,
+                   .lasts = lasts,
+                   .keys = keys,
+                   .keys_count = FRAMES,
+                   .setup = setup,
+                   // a setup has at most AV1_SETUP bytes
+                   .setup_bytes = (unsigned int)setup_bytes,
+                   .out = s_whole,
+                   .size_out = &size};
+    file.head = formats_mp4.head_bytes(&file);
+    file.room = file.head;
+    unsigned long long at = file.head;
+    for (unsigned int frame = 0u; frame < FRAMES; frame += 1u)
+    {
+        const unsigned int key = ((frame % KEYS) == 0u) ? 1u : 0u;
+        scene_drawn(frame);
+        const unsigned long long bytes = frame_put(key);
+        TEST_ASSERT_LESS_OR_EQUAL_UINT64(VIDEO_BYTES, at + bytes);
+        memor.cpy(&(MemoriaCfg){.dst = &s_whole[at], .src = s_file, .bytes = (embed_word)bytes});
+        places[frame] = at;
+        // a frame of the suite is far below 4 GiB
+        sizes[frame] = (unsigned int)bytes;
+        lasts[frame] = 1u;
+        keys[keys_count] = frame;
+        keys_count += key;
+        at += bytes;
+        planes_kept(&s_planes[(unsigned long long)frame * PLANES_BYTES]);
+    }
+    file.keys_count = keys_count;
+    file.bytes = at - file.head;
+    TEST_ASSERT_EQUAL_UINT(MP4_WRITTEN, formats_mp4.head(&file));
+    (void)platform_folder_made("av1_files");
+    TEST_ASSERT_TRUE(platform_file_written(path, s_whole, at));
+    TEST_ASSERT_TRUE(platform_file_written(planes, s_planes, EMBED_SIZEOF(s_planes)));
+}
+
+void test_a_scene_has_both_ways_of_the_halves(void)
+{
+    const Av1Work *const work = (const Av1Work *)s_video;
+    unsigned int level = 0u;
+    unsigned int upright = 0u;
+    for (unsigned int frame = 0u; frame < 4u; frame += 1u)
+    {
+        scene_drawn(frame);
+        (void)frame_put(0u);
+        // the units of the two superblocks that no edge of the frame cuts
+        for (unsigned int at = 0u; at < (16u * 8u); at += 1u)
+        {
+            const Av1Unit *const unit = &work->units[((at / 16u) * work->across) + (at % 16u)];
+            level += (unit->wide > unit->high) ? 1u : 0u;
+            upright += (unit->wide < unit->high) ? 1u : 0u;
+        }
+    }
+    TEST_ASSERT_GREATER_THAN_UINT(0u, level);
+    TEST_ASSERT_GREATER_THAN_UINT(0u, upright);
+}
+
+void test_whole_videos_go_into_mp4_files(void)
+{
+    video_left(80u, 3u, "av1_files/middle.mp4", "av1_files/middle.yuv");
+    video_left(5u, 2u, "av1_files/rough.mp4", "av1_files/rough.yuv");
+    video_left(100u, 5u, "av1_files/best.mp4", "av1_files/best.yuv");
 }

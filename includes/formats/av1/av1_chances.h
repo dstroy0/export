@@ -61,8 +61,11 @@ typedef struct
     unsigned short empty[5][13][3];
     // the range of the end, by the count of the places
     unsigned short ends_16[2][2][6];
+    unsigned short ends_32[2][2][7];
     unsigned short ends_64[2][2][8];
+    unsigned short ends_128[2][2][9];
     unsigned short ends_256[2][2][10];
+    unsigned short ends_512[2][11];
     unsigned short ends_1024[2][12];
     // the high bit of the end in its range
     unsigned short ends_more[5][2][9][3];
@@ -92,7 +95,7 @@ typedef struct
 } Av1Rows;
 
 #define AV1_MODE_ROWS 29u
-#define AV1_TOKEN_ROWS 10u
+#define AV1_TOKEN_ROWS 13u
 // the first chances, those of the coefficients by the step of the quantizer
 #define AV1_TOKEN_STEPS 4u
 extern const Av1ModeChances av1_mode_chances;

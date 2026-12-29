@@ -107,7 +107,7 @@ static unsigned int av1_line_walked(Av1Walk *walk, unsigned int apart, int down)
 {
     const Av1Place *const place = walk->place;
     const Av1Work *const work = place->work;
-    const unsigned int side = (1u << place->size) / AV1_UNIT;
+    const unsigned int side = (1u << (down ? place->wide : place->high)) / AV1_UNIT;
     const unsigned int start = down ? (place->x / AV1_UNIT) : (place->y / AV1_UNIT);
     const unsigned int limit = (down ? work->across : work->down) * 2u;
     const unsigned int end = ((limit - start) < side) ? (limit - start) : side;
@@ -128,7 +128,8 @@ static unsigned int av1_line_walked(Av1Walk *walk, unsigned int apart, int down)
         const unsigned int across = (line - apart) * AV1_UNIT;
         const unsigned int x = down ? along : across;
         const unsigned int y = down ? across : along;
-        const unsigned int other = (1u << av1_unit(work, x, y)->size) / AV1_UNIT;
+        const Av1Unit *const unit = av1_unit(work, x, y);
+        const unsigned int other = (1u << (down ? unit->wide : unit->high)) / AV1_UNIT;
         unsigned int length = (other < side) ? other : side;
         length = ((side >= AV1_SUPER) && (length < 4u)) ? 4u : length;
         av1_near_added(walk, x, y, length * 2u);
@@ -137,11 +138,23 @@ static unsigned int av1_line_walked(Av1Walk *walk, unsigned int apart, int down)
     return walk->found;
 }
 
+// The place of the unit at the pixel `x`, `y` of a superblock in the order of its squares. It has the bits of its
+// column and of its row by turns
+static unsigned int av1_order_of(unsigned int x, unsigned int y)
+{
+    unsigned int order = 0u;
+    for (unsigned int bit = 0u; bit < 3u; bit += 1u)
+    {
+        order |= (((x / AV1_LITTLE) >> bit) & 1u) << (2u * bit);
+        order |= (((y / AV1_LITTLE) >> bit) & 1u) << ((2u * bit) + 1u);
+    }
+    return order;
+}
+
 // 1 where a reader has the block above and to the right of `place`
 static int av1_corner_ready(const Av1Place *place)
 {
-    const unsigned int side = 1u << place->size;
-    const unsigned int x = place->x + side;
+    const unsigned int x = place->x + (1u << place->wide);
     if (!place->above || (x >= place->worker->tile.right))
     {
         return 0;
@@ -154,15 +167,8 @@ static int av1_corner_ready(const Av1Place *place)
     {
         return 0;
     }
-    // the order of a unit in its superblock has the bits of its column and its row by turns
-    const unsigned int column = (x % AV1_SIDE_MOST) / AV1_LITTLE;
-    const unsigned int row = ((place->y % AV1_SIDE_MOST) / AV1_LITTLE) - 1u;
-    unsigned int order = 0u;
-    for (unsigned int bit = 0u; bit < 3u; bit += 1u)
-    {
-        order |= (((column >> bit) & 1u) << (2u * bit)) | (((row >> bit) & 1u) << ((2u * bit) + 1u));
-    }
-    return order < place->order;
+    return av1_order_of(x % AV1_SIDE_MOST, (place->y % AV1_SIDE_MOST) - 1u) <
+           av1_order_of(place->x % AV1_SIDE_MOST, place->y % AV1_SIDE_MOST);
 }
 
 // The vectors right beside the block that the walks passed over, for a list of less than two. A walk of a block of 64
@@ -171,11 +177,9 @@ static void av1_near_filled(Av1Walk *walk)
 {
     const Av1Place *const place = walk->place;
     const Av1Work *const work = place->work;
-    const unsigned int side = 1u << place->size;
-    const unsigned int right = (work->across * AV1_LITTLE) - place->x;
-    const unsigned int below = (work->down * AV1_LITTLE) - place->y;
-    const unsigned int inside = (right < below) ? right : below;
-    const unsigned int end = (inside < side) ? inside : side;
+    const unsigned int right = av1_lesser((work->across * AV1_LITTLE) - place->x, 1u << place->wide);
+    const unsigned int below = av1_lesser((work->down * AV1_LITTLE) - place->y, 1u << place->high);
+    const unsigned int end = av1_lesser(right, below);
     for (unsigned int pass = 0u; pass < 2u; pass += 1u)
     {
         const int beside = (pass == 0u) ? place->above : place->left;
@@ -190,7 +194,7 @@ static void av1_near_filled(Av1Walk *walk)
             {
                 walk->near->weights[count] = 2u;
             }
-            at += 1u << av1_unit(work, x, y)->size;
+            at += 1u << ((pass == 0u) ? av1_unit(work, x, y)->wide : av1_unit(work, x, y)->high);
         }
     }
 }
@@ -233,7 +237,8 @@ static short av1_vector_kept(int value, unsigned int start, unsigned int side, u
 void av1_near_found(const Av1Place *place, Av1Near *near)
 {
     const Av1Work *const work = place->work;
-    const unsigned int side = 1u << place->size;
+    const unsigned int width = 1u << place->wide;
+    const unsigned int height = 1u << place->high;
     *near = (Av1Near){.count = 0u};
     Av1Walk walk = {.place = place, .near = near};
     unsigned int above = av1_line_walked(&walk, 1u, 1);
@@ -241,7 +246,7 @@ void av1_near_found(const Av1Place *place, Av1Near *near)
     walk.found = 0u;
     if (av1_corner_ready(place))
     {
-        av1_near_added(&walk, place->x + side, place->y - 1u, 4u);
+        av1_near_added(&walk, place->x + width, place->y - 1u, 4u);
     }
     above |= walk.found;
     const unsigned int close = above + left;
@@ -275,8 +280,8 @@ void av1_near_found(const Av1Place *place, Av1Near *near)
     for (unsigned int at = 0u; at < near->count; at += 1u)
     {
         Av1Vector *const vector = &near->vectors[at];
-        vector->y = av1_vector_kept(vector->y, place->y, side, work->down * AV1_LITTLE);
-        vector->x = av1_vector_kept(vector->x, place->x, side, work->across * AV1_LITTLE);
+        vector->y = av1_vector_kept(vector->y, place->y, height, work->down * AV1_LITTLE);
+        vector->x = av1_vector_kept(vector->x, place->x, width, work->across * AV1_LITTLE);
     }
 }
 
@@ -399,33 +404,33 @@ EMBED_INLINE unsigned char av1_pixel(int value)
     return (unsigned char)((value < 0) ? 0 : ((value > 255) ? 255 : value));
 }
 
-// the square of `side` pixels at `from` between the pixels by the 16ths `across` and `down`
-static void av1_filtered_between(const unsigned char *from, long long stride, unsigned int side, unsigned int across,
-                                 unsigned int down, unsigned char *out)
+// the `width` by `height` pixels at `from` between the pixels by the 16ths `across` and `down`
+static void av1_filtered_between(const unsigned char *from, long long stride, unsigned int width, unsigned int height,
+                                 unsigned int across, unsigned int down, unsigned char *out)
 {
-    const signed char *const level = (side <= 4u) ? s_filter_short[across] : s_filter[across];
-    const signed char *const upright = (side <= 4u) ? s_filter_short[down] : s_filter[down];
+    const signed char *const level = (width <= 4u) ? s_filter_short[across] : s_filter[across];
+    const signed char *const upright = (height <= 4u) ? s_filter_short[down] : s_filter[down];
     short middle[(AV1_SIDE_MOST + AV1_FILTER_ROUND) * AV1_SIDE_MOST];
     if (down == 0u)
     {
-        av1_filtered_across(from, stride, side, side, level, middle);
-        for (unsigned int y = 0u; y < side; y += 1u)
+        av1_filtered_across(from, stride, width, height, level, middle);
+        for (unsigned int y = 0u; y < height; y += 1u)
         {
             const short *const line = &middle[y * AV1_SIDE_MOST];
             unsigned char *const row = &out[y * AV1_SIDE_MOST];
-            for (unsigned int x = 0u; x < side; x += 1u)
+            for (unsigned int x = 0u; x < width; x += 1u)
             {
                 row[x] = av1_pixel((line[x] + 8) >> 4);
             }
         }
         return;
     }
-    av1_filtered_across(from - (3 * stride), stride, side, side + AV1_FILTER_ROUND, level, middle);
-    for (unsigned int y = 0u; y < side; y += 1u)
+    av1_filtered_across(from - (3 * stride), stride, width, height + AV1_FILTER_ROUND, level, middle);
+    for (unsigned int y = 0u; y < height; y += 1u)
     {
         const short *const line = &middle[(y + 1u) * AV1_SIDE_MOST];
         unsigned char *const row = &out[y * AV1_SIDE_MOST];
-        for (unsigned int x = 0u; x < side; x += 1u)
+        for (unsigned int x = 0u; x < width; x += 1u)
         {
             // the first tap and the last one are 0
             const int sum =
@@ -440,7 +445,8 @@ static void av1_filtered_between(const unsigned char *from, long long stride, un
 void av1_moved_guess(const Av1Place *place, unsigned int plane, Av1Vector vector, unsigned char *out)
 {
     const unsigned int half = (plane != 0u) ? 1u : 0u;
-    const unsigned int side = (1u << place->size) >> half;
+    const unsigned int width = (1u << place->wide) >> half;
+    const unsigned int height = (1u << place->high) >> half;
     const long long stride = place->work->last[plane].stride;
     // a vector in 16ths of a pixel of the plane
     const int across = (half != 0u) ? vector.x : (2 * vector.x);
@@ -451,12 +457,12 @@ void av1_moved_guess(const Av1Place *place, unsigned int plane, Av1Vector vector
     const unsigned int part_down = (unsigned int)down & 15u;
     if ((part_across | part_down) != 0u)
     {
-        av1_filtered_between(from, stride, side, part_across, part_down, out);
+        av1_filtered_between(from, stride, width, height, part_across, part_down, out);
         return;
     }
-    for (unsigned int y = 0u; y < side; y += 1u)
+    for (unsigned int y = 0u; y < height; y += 1u)
     {
-        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &out[y * AV1_SIDE_MOST], .src = &from[y * stride], .bytes = side);
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &out[y * AV1_SIDE_MOST], .src = &from[y * stride], .bytes = width);
     }
 }
 
@@ -465,14 +471,14 @@ static unsigned int av1_apart(const Av1Place *place, const unsigned char *other,
 {
     const Av1Plane *const from = &place->work->from[0];
     const unsigned char *const pixels = av1_at(place->work->from, place, 0u);
-    const unsigned int side = 1u << place->size;
+    const unsigned int width = 1u << place->wide;
     unsigned int sum = 0u;
-    for (unsigned int y = 0u; y < side; y += 1u)
+    for (unsigned int y = 0u; y < (1u << place->high); y += 1u)
     {
         const unsigned char *const one = &pixels[(unsigned long long)y * from->stride];
         const unsigned char *const two = &other[(unsigned long long)y * stride];
         unsigned int line = 0u;
-        for (unsigned int x = 0u; x < side; x += 1u)
+        for (unsigned int x = 0u; x < width; x += 1u)
         {
             line += (one[x] > two[x]) ? ((unsigned int)one[x] - two[x]) : ((unsigned int)two[x] - one[x]);
         }
@@ -543,9 +549,8 @@ static int av1_vector_tried(Av1Search *search, int y, int x)
 {
     const Av1Place *const place = search->place;
     const Av1Work *const work = place->work;
-    const unsigned int side = 1u << place->size;
-    const Av1Vector vector = {av1_vector_kept(y, place->y, side, work->down * AV1_LITTLE),
-                              av1_vector_kept(x, place->x, side, work->across * AV1_LITTLE)};
+    const Av1Vector vector = {av1_vector_kept(y, place->y, 1u << place->high, work->down * AV1_LITTLE),
+                              av1_vector_kept(x, place->x, 1u << place->wide, work->across * AV1_LITTLE)};
     if (!av1_step_fits((Av1Vector){0, 0}, vector) && ((vector.x | vector.y) != 0))
     {
         return 0;
@@ -602,7 +607,7 @@ unsigned int av1_moved_searched(const Av1Place *place, const Av1Near *near, Av1B
     search.best.unit.moved = 1u;
     (void)av1_vector_tried(&search, 0, 0);
     // a block with less than an eighth of a step of the quantizer for a pixel does not move
-    const unsigned int calm = ((1u << (2u * place->size)) * place->work->rest.step) / 128u;
+    const unsigned int calm = ((1u << (place->wide + place->high)) * place->work->rest.step) / 128u;
     for (unsigned int at = 0u; (at < near->count) && (at < 4u) && (search.cost > calm); at += 1u)
     {
         (void)av1_vector_tried(&search, near->vectors[at].y, near->vectors[at].x);
@@ -619,7 +624,9 @@ unsigned int av1_moved_searched(const Av1Place *place, const Av1Near *near, Av1B
     (void)av1_vector_tried(&search, start.y & ~7, start.x & ~7);
     // a square of a larger one starts from the vector of that one, and does not go far from it
     const int wide = (place->work->effort > 3u) ? 256 : 128;
-    const int far = (place->size == AV1_BLOCK_MOST) ? wide : 32;
+    // a half starts from the vector of its square, which went far already
+    const int near_by = (place->wide != place->high) ? 8 : 32;
+    const int far = ((place->wide == AV1_BLOCK_MOST) && (place->high == AV1_BLOCK_MOST)) ? wide : near_by;
     for (int step = far; step >= 8; step /= 2)
     {
         av1_vectors_round(&search, step, (step == 8) ? 6u : 2u);

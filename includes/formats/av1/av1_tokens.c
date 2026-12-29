@@ -24,18 +24,32 @@
 // the symbols of the kinds: the first row for a block from this frame, and the second one for another block
 static const unsigned char s_kinds[2][10] = {{1u, 3u, 4u, 2u, 0u, 0u, 0u, 0u, 0u, 0u},
                                              {1u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u}};
-// the first row of the chances of a level by its place, for the first 5 rows and columns
-static const unsigned char s_places[5][5] = {{0u, 1u, 6u, 6u, 21u},
-                                             {1u, 6u, 6u, 21u, 21u},
-                                             {6u, 6u, 21u, 21u, 21u},
-                                             {6u, 21u, 21u, 21u, 21u},
-                                             {21u, 21u, 21u, 21u, 21u}};
+// The first row of the chances of a level by its place, for the first 5 rows and columns. The first table is that of a
+// square. Then come those of a transform with more rows, and of one with more columns
+static const unsigned char s_places[3][5][5] = {{{0u, 1u, 6u, 6u, 21u},
+                                                 {1u, 6u, 6u, 21u, 21u},
+                                                 {6u, 6u, 21u, 21u, 21u},
+                                                 {6u, 21u, 21u, 21u, 21u},
+                                                 {21u, 21u, 21u, 21u, 21u}},
+                                                {{0u, 11u, 11u, 11u, 11u},
+                                                 {11u, 11u, 11u, 11u, 11u},
+                                                 {6u, 6u, 21u, 21u, 21u},
+                                                 {6u, 21u, 21u, 21u, 21u},
+                                                 {21u, 21u, 21u, 21u, 21u}},
+                                                {{0u, 16u, 6u, 6u, 21u},
+                                                 {16u, 16u, 6u, 21u, 21u},
+                                                 {16u, 16u, 21u, 21u, 21u},
+                                                 {16u, 16u, 21u, 21u, 21u},
+                                                 {16u, 16u, 21u, 21u, 21u}}};
 
-const unsigned short *av1_scan(unsigned int size)
+const unsigned short *av1_scan(unsigned int wide, unsigned int high)
 {
-    static const unsigned short *const s_scans[AV1_SIZES] = {av1_scan_4, av1_scan_8, av1_scan_16, av1_scan_32,
-                                                             av1_scan_32};
-    return s_scans[size - AV1_LEAST];
+    // a transform of 64 has the first 32 waves
+    static const unsigned short *const s_scans[4][4] = {{av1_scan_4, av1_scan_4_8, EMBED_NULL, EMBED_NULL},
+                                                        {av1_scan_8_4, av1_scan_8, av1_scan_8_16, EMBED_NULL},
+                                                        {EMBED_NULL, av1_scan_16_8, av1_scan_16, av1_scan_16_32},
+                                                        {EMBED_NULL, EMBED_NULL, av1_scan_32_16, av1_scan_32}};
+    return s_scans[av1_lesser(wide, 5u) - AV1_LEAST][av1_lesser(high, 5u) - AV1_LEAST];
 }
 
 // the symbol put where there is a coder, else its price
@@ -73,8 +87,11 @@ static unsigned int av1_end_said(Av1Coder *coder, Av1TokenChances *tokens, const
     // the ranges of the end are 1, 2, 3 to 4, 5 to 8 and so on
     const unsigned int range = (end < 2u) ? 0u : av1_bits(end - 1u);
     unsigned short *const row = (twice == 4u)   ? tokens->ends_16[around->chroma][0]
+                                : (twice == 5u) ? tokens->ends_32[around->chroma][0]
                                 : (twice == 6u) ? tokens->ends_64[around->chroma][0]
+                                : (twice == 7u) ? tokens->ends_128[around->chroma][0]
                                 : (twice == 8u) ? tokens->ends_256[around->chroma][0]
+                                : (twice == 9u) ? tokens->ends_512[around->chroma]
                                                 : tokens->ends_1024[around->chroma];
     unsigned int price = av1_said(coder, row, twice + 1u, range);
     if (range >= 2u)
@@ -99,11 +116,6 @@ typedef struct
     unsigned int last_row;
 } Av1Level;
 
-EMBED_INLINE unsigned int av1_least(unsigned int one, unsigned int other)
-{
-    return (one < other) ? one : other;
-}
-
 static unsigned int av1_level_said(Av1Coder *coder, Av1TokenChances *tokens, const Av1Around *around,
                                    const Av1Level *level)
 {
@@ -118,12 +130,14 @@ static unsigned int av1_level_said(Av1Coder *coder, Av1TokenChances *tokens, con
     }
     else
     {
-        const unsigned int sum = av1_least(near[1], 3u) + av1_least(near[AV1_LEVEL_STRIDE], 3u) +
-                                 av1_least(near[AV1_LEVEL_STRIDE + 1u], 3u) + av1_least(near[2], 3u) +
-                                 av1_least(near[2u * AV1_LEVEL_STRIDE], 3u);
-        const unsigned int place = s_places[av1_least(level->row, 4u)][av1_least(level->column, 4u)];
+        const unsigned int sum = av1_lesser(near[1], 3u) + av1_lesser(near[AV1_LEVEL_STRIDE], 3u) +
+                                 av1_lesser(near[AV1_LEVEL_STRIDE + 1u], 3u) + av1_lesser(near[2], 3u) +
+                                 av1_lesser(near[2u * AV1_LEVEL_STRIDE], 3u);
+        const unsigned int place =
+            s_places[(around->wide == around->high) ? 0u : ((around->wide < around->high) ? 1u : 2u)]
+                    [av1_lesser(level->row, 4u)][av1_lesser(level->column, 4u)];
         const int start = (level->row + level->column) == 0u;
-        const unsigned int row = start ? av1_least((sum + 1u) >> 1u, 4u) : (place + av1_least((sum + 1u) >> 1u, 4u));
+        const unsigned int row = start ? av1_lesser((sum + 1u) >> 1u, 4u) : (place + av1_lesser((sum + 1u) >> 1u, 4u));
         // a level is not below 0
         price = av1_said(coder, tokens->levels[size][around->chroma][start ? 0u : row], 4u, (unsigned int)first);
     }
@@ -135,7 +149,7 @@ static unsigned int av1_level_said(Av1Coder *coder, Av1TokenChances *tokens, con
     const unsigned int first_place =
         ((level->row + level->column) == 0u) ? 0u : (((level->row < 2u) && (level->column < 2u)) ? 7u : 14u);
     unsigned short *const more =
-        tokens->more[av1_least(size, 3u)][around->chroma][first_place + av1_least((sum + 1u) >> 1u, 6u)];
+        tokens->more[av1_lesser(size, 3u)][around->chroma][first_place + av1_lesser((sum + 1u) >> 1u, 6u)];
     int left = level->level - (AV1_LEVEL_FIRST + 1);
     for (unsigned int step = 0u; step < AV1_LEVEL_STEPS; step += 1u)
     {
@@ -153,9 +167,9 @@ static unsigned int av1_level_said(Av1Coder *coder, Av1TokenChances *tokens, con
 
 // the levels of a transform with their border, each at most AV1_LEVEL_SEEN
 static void av1_levels_bordered(const short *levels, const unsigned short *scan, unsigned int end, unsigned int coded,
-                                unsigned char *out)
+                                unsigned int rows, unsigned char *out)
 {
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = out, .val = 0, .bytes = AV1_LEVEL_STRIDE * (coded + 2u));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = out, .val = 0, .bytes = AV1_LEVEL_STRIDE * (rows + 2u));
     for (unsigned int at = 0u; at < end; at += 1u)
     {
         const unsigned int place = scan[at];
@@ -170,7 +184,7 @@ static void av1_levels_bordered(const short *levels, const unsigned short *scan,
 static unsigned int av1_signs_said(Av1Coder *coder, Av1TokenChances *tokens, const Av1Around *around,
                                    const short *levels, unsigned int end)
 {
-    const unsigned short *const scan = av1_scan(around->size);
+    const unsigned short *const scan = av1_scan(around->wide, around->high);
     unsigned int price = 0u;
     for (unsigned int at = 0u; at < end; at += 1u)
     {
@@ -206,25 +220,27 @@ static unsigned int av1_tokens_said(Av1Coder *coder, Av1Chances *chances, const 
     {
         return price;
     }
-    const unsigned int place = around->size - AV1_LEAST;
+    // the kind of a transform has its chances by the lesser side
+    const unsigned int least = av1_lesser(around->wide, around->high) - AV1_LEAST;
     if (around->named != 0u)
     {
         const unsigned int symbol = s_kinds[(around->mode < AV1_MODES) ? 0u : 1u][around->kind];
-        price += (around->mode < AV1_MODES) ? av1_said(coder, chances->modes.turned[place][around->mode], 5u, symbol)
-                                            : av1_said(coder, chances->modes.turned_moved[place], 2u, symbol);
+        price += (around->mode < AV1_MODES) ? av1_said(coder, chances->modes.turned[least][around->mode], 5u, symbol)
+                                            : av1_said(coder, chances->modes.turned_moved[least], 2u, symbol);
     }
-    const unsigned int coded = 1u << av1_least(around->size, 5u);
-    const unsigned short *const scan = av1_scan(around->size);
+    const unsigned int coded = 1u << av1_lesser(around->wide, 5u);
+    const unsigned int rows = 1u << av1_lesser(around->high, 5u);
+    const unsigned short *const scan = av1_scan(around->wide, around->high);
     unsigned char bordered[AV1_LEVEL_STRIDE * AV1_LEVEL_STRIDE];
-    av1_levels_bordered(levels, scan, end, coded, bordered);
-    price += av1_end_said(coder, tokens, around, 2u * av1_least(around->size, 5u), end);
+    av1_levels_bordered(levels, scan, end, coded, rows, bordered);
+    price += av1_end_said(coder, tokens, around, av1_lesser(around->wide, 5u) + av1_lesser(around->high, 5u), end);
     for (unsigned int at = end; at > 0u; at -= 1u)
     {
         const unsigned int here = scan[at - 1u];
         const unsigned int row = here / coded;
         const unsigned int column = here % coded;
         const int level = levels[here];
-        const unsigned int part = coded * coded;
+        const unsigned int part = coded * rows;
         const Av1Level one = {.near = &bordered[(row * AV1_LEVEL_STRIDE) + column],
                               .row = row,
                               .column = column,
@@ -248,9 +264,9 @@ unsigned int av1_tokens_price(Av1Chances *chances, const Av1Around *around, cons
     return av1_tokens_said(EMBED_NULL, chances, around, levels, end);
 }
 
-unsigned int av1_tokens_sum(const short *levels, unsigned int size, unsigned int end)
+unsigned int av1_tokens_sum(const short *levels, unsigned int wide, unsigned int high, unsigned int end)
 {
-    const unsigned short *const scan = av1_scan(size);
+    const unsigned short *const scan = av1_scan(wide, high);
     unsigned int sum = 0u;
     for (unsigned int at = 0u; (at < end) && (sum < AV1_SUM_MOST); at += 1u)
     {
@@ -259,5 +275,5 @@ unsigned int av1_tokens_sum(const short *levels, unsigned int size, unsigned int
         sum += (unsigned int)((level < 0) ? -level : level);
     }
     const unsigned int sign = ((end == 0u) || (levels[0] == 0)) ? 0u : ((levels[0] < 0) ? 1u : 2u);
-    return av1_least(sum, AV1_SUM_MOST) | (sign << AV1_SUM_BITS);
+    return av1_lesser(sum, AV1_SUM_MOST) | (sign << AV1_SUM_BITS);
 }

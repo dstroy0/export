@@ -166,8 +166,9 @@ void av1_filtered(const Av1Filter *args)
             const Av1Edge *const here = &args->edges[at];
             const unsigned int place = (level != 0u) ? row : column;
             const unsigned int first = (level != 0u) ? args->top : 0u;
+            const unsigned int own = (level != 0u) ? here->high : here->wide;
             // a block starts at a multiple of its own side
-            if ((place == first) || ((place & ((1u << (here->size - 3u)) - 1u)) != 0u))
+            if ((place == first) || ((place & ((1u << (own - 3u)) - 1u)) != 0u))
             {
                 continue;
             }
@@ -177,7 +178,7 @@ void av1_filtered(const Av1Filter *args)
                 continue;
             }
             const unsigned int side =
-                ((here->size < before->size) ? here->size : before->size) - ((args->plane != 0u) ? 1u : 0u);
+                av1_lesser(own, (level != 0u) ? before->high : before->wide) - ((args->plane != 0u) ? 1u : 0u);
             unsigned char *const pixel = &args->out.pixels[((row - args->top) * unit * stride) + (column * unit)];
             av1_edge_filtered(pixel, (level != 0u) ? stride : 1, (level != 0u) ? 1 : stride, args->plane, side,
                               strength);

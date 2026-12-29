@@ -12,11 +12,18 @@ extern const unsigned short av1_cosines[65];
 // The weights of the smooth predictions for the sides 4, 8, 16, 32 and 64, one after another. A side of n starts at n -
 // 4
 extern const unsigned char av1_smooth[124];
-// the places of the coefficients in the order of the tokens, for the sides 4, 8, 16 and 32
+// The places of the coefficients in the order of the tokens, for the sides 4, 8, 16 and 32. The names with two sides
+// have the width first
 extern const unsigned short av1_scan_4[16];
 extern const unsigned short av1_scan_8[64];
 extern const unsigned short av1_scan_16[256];
 extern const unsigned short av1_scan_32[1024];
+extern const unsigned short av1_scan_4_8[32];
+extern const unsigned short av1_scan_8_4[32];
+extern const unsigned short av1_scan_8_16[128];
+extern const unsigned short av1_scan_16_8[128];
+extern const unsigned short av1_scan_16_32[512];
+extern const unsigned short av1_scan_32_16[512];
 // the price of a symbol in 256ths of a bit, by its chance in 512ths
 extern const unsigned short av1_prices[512];
 

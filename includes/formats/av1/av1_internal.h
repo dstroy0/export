@@ -9,8 +9,8 @@
 #include "av1_chances.h"
 #include "av1_tables.h"
 
-// The size of a square block or a transform is the power of 2 of its side: 2 for 4 pixels up to 6 for 64. A size less
-// AV1_LEAST is its place in the tables
+// The width and the height of a block or of a transform are powers of 2: 2 for 4 pixels up to 6 for 64. They are equal,
+// or one is the other and one more. The greater one less AV1_LEAST is the place of a transform in the tables
 #define AV1_LEAST 2u
 #define AV1_BLOCK_LEAST 3u
 #define AV1_BLOCK_MOST 6u
@@ -94,10 +94,21 @@ typedef struct
 void av1_bases_made(Av1Bases *bases);
 // The coefficients of the differences at `from`, whose rows are AV1_SIDE_MOST apart, for the kind `kind`. They are 8
 // times those of a transform that keeps the sum of the squares. A side of 64 gives the first 32 by 32 of them
-void av1_forward(const Av1Bases *bases, const short *from, unsigned int size, unsigned int kind, int *out);
+void av1_forward(const Av1Bases *bases, const short *from, unsigned int wide, unsigned int high, unsigned int kind,
+                 int *out);
 // The coefficients `in`, after the steps of the quantizer, back into differences and added to the pixels at `to`. The
 // arithmetic is that of each reader, bit for bit
-void av1_backward(const int *in, unsigned int size, unsigned int kind, unsigned char *to, unsigned int stride);
+void av1_backward(const int *in, unsigned int wide, unsigned int high, unsigned int kind, unsigned char *to,
+                  unsigned int stride);
+// the lesser of two numbers, and the greater one
+EMBED_INLINE unsigned int av1_lesser(unsigned int one, unsigned int other)
+{
+    return (one < other) ? one : other;
+}
+EMBED_INLINE unsigned int av1_greater(unsigned int one, unsigned int other)
+{
+    return (one > other) ? one : other;
+}
 
 // The pixels of a block that a prediction starts from. `to` is the first pixel of the block, and `above` and `left` are
 // 1 where the tile has pixels there. The frame has `across` columns and `down` rows of the block, and its last pixels
@@ -106,7 +117,8 @@ typedef struct
 {
     const unsigned char *to;
     unsigned int stride;
-    unsigned int size;
+    unsigned int wide;
+    unsigned int high;
     int above;
     int left;
     unsigned int across;
@@ -115,13 +127,17 @@ typedef struct
 // the prediction of the mode `mode` into `out`, whose rows are AV1_SIDE_MOST apart
 void av1_predicted(const Av1Beside *beside, unsigned int mode, unsigned char *out);
 // the prediction `out` of a chroma with the shape of the luma at `luma` added, times `alpha` eighths
-void av1_luma_added(const unsigned char *luma, unsigned int stride, unsigned int size, int alpha, unsigned char *out);
+void av1_luma_added(const unsigned char *luma, unsigned int stride, unsigned int wide, unsigned int high, int alpha,
+                    unsigned char *out);
 
-// What the coder knows of a transform before its tokens. That is its size, its kind, and 1 in `chroma` for a chroma.
+// What the coder knows of a transform before its tokens. That is its width and its height, the greater of the two in
+// `size`, its kind, and 1 in `chroma` for a chroma.
 // The blocks round it give the rows for `empty` and for the sign of the first level. `mode` is the luma mode of its
 // block, or AV1_MODES for a block from another frame. With `named` at 1 the kind of the transform goes out too
 typedef struct
 {
+    unsigned int wide;
+    unsigned int high;
     unsigned int size;
     unsigned int chroma;
     unsigned int kind;
@@ -140,15 +156,16 @@ unsigned int av1_tokens_price(Av1Chances *chances, const Av1Around *around, cons
 // What the levels tell the blocks after them. The low AV1_SUM_BITS bits have their sum, up to 63. Over them, 1 stands
 // for a first level below 0 and 2 for one above it
 #define AV1_SUM_BITS 6u
-unsigned int av1_tokens_sum(const short *levels, unsigned int size, unsigned int end);
-// the places of the coefficients of the size `size` in the order of the tokens
-const unsigned short *av1_scan(unsigned int size);
+unsigned int av1_tokens_sum(const short *levels, unsigned int wide, unsigned int high, unsigned int end);
+// the places of the coefficients of a transform in the order of the tokens
+const unsigned short *av1_scan(unsigned int wide, unsigned int high);
 
-// What the filter knows of a unit of 8 by 8 pixels: the size of its block, and 1 in `stays` where its edges have the
-// strength 0
+// What the filter knows of a unit of 8 by 8 pixels. That is the width and the height of its block, and 1 in `stays`
+// where its edges have the strength 0
 typedef struct
 {
-    unsigned char size;
+    unsigned char wide;
+    unsigned char high;
     unsigned char stays;
 } Av1Edge;
 // the strengths of a frame: the upright edges of the luma, its level ones, and the edges of the two chromas

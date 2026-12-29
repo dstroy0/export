@@ -203,8 +203,9 @@ void av1_strengths_found(Av1Work *work)
     {
         const Av1Unit *const unit = &work->units[at];
         // A block that stays has the pixels of the frame before, which went through the filter
-        work->edges[at] =
-            (Av1Edge){.size = unit->size, .stays = ((unit->moved != 0u) && (unit->how == AV1_MOVED_ZERO)) ? 1u : 0u};
+        work->edges[at] = (Av1Edge){.wide = unit->wide,
+                                    .high = unit->high,
+                                    .stays = ((unit->moved != 0u) && (unit->how == AV1_MOVED_ZERO)) ? 1u : 0u};
     }
     Av1Strips strips = {.work = work};
     for (unsigned int plane = 0u; plane < AV1_PLANES; plane += 1u)

@@ -39,18 +39,19 @@ typedef struct
     short x;
 } Av1Vector;
 
-// What a unit of 8 by 8 pixels tells the blocks after it. `size` is that of its block, and `mode` its luma mode.
+// What a unit of 8 by 8 pixels tells the blocks after it. `wide` and `high` are those of its block, and `mode` its
+// luma mode.
 // `moved` is 1 where the block comes from the frame before through `vector`, and `how` is then one of AV1_MOVED_*.
 // `skip` is 1 where the block has no level
 typedef struct
 {
     Av1Vector vector;
-    unsigned char size;
+    unsigned char wide;
+    unsigned char high;
     unsigned char mode;
     unsigned char moved;
     unsigned char how;
     unsigned char skip;
-    unsigned char spare;
 } Av1Unit;
 
 // A block of the frame. `chroma` is its chroma mode, and `alphas` the parts of the luma where that is AV1_FROM_LUMA.
@@ -70,10 +71,16 @@ typedef struct
 // a block that stays while the write tries another one in its place
 typedef struct
 {
-    Av1Block block;
+    Av1Block blocks[2];
     unsigned char pixels[AV1_LEVELS];
     short levels[AV1_LEVELS];
 } Av1Kept;
+// what the blocks above a square and to its left said about their levels, for each 4 pixels of a plane
+typedef struct
+{
+    unsigned char above[AV1_PLANES][AV1_SUPER];
+    unsigned char left[AV1_PLANES][AV1_SUPER];
+} Av1Sums;
 
 // one step of the quantizer. `reciprocal` is 2 to the power 24 over the step
 typedef struct
@@ -171,7 +178,8 @@ typedef struct Av1Worker
     Av1Kept kept[AV1_KEPT];
 } Av1Worker;
 
-// A block in work: its first pixel and its size. `order` is the place of its first unit in the order of the superblock.
+// A block in work: its first pixel, its width and its height. `order` is its place in the superblock, where a block has
+// one for each of its units.
 // `above` and `left` are 1 where the tile has pixels there
 typedef struct
 {
@@ -179,8 +187,11 @@ typedef struct
     Av1Work *work;
     unsigned int x;
     unsigned int y;
-    unsigned int size;
+    unsigned int wide;
+    unsigned int high;
     unsigned int order;
+    // 1 where the block comes from the frame before with no other try
+    unsigned int moves;
     int above;
     int left;
 } Av1Place;
@@ -223,8 +234,19 @@ EMBED_INLINE unsigned long long av1_cost(const Av1Work *work, unsigned long long
     return (error * 65536ULL) + (work->factor * price);
 }
 
-// the block at `x`, `y` of the size `size`, whose first unit has the place `order` in its superblock
+// the block at `x`, `y` of the size `size` both ways, whose first unit has the place `order` in its superblock
 Av1Place av1_place(Av1Worker *worker, unsigned int x, unsigned int y, unsigned int size, unsigned int order);
+// the ways to cut a square: not at all, into two blocks one over the other, into two side by side, and into four
+#define AV1_CUT_NONE 0u
+#define AV1_CUT_LEVEL 1u
+#define AV1_CUT_UPRIGHT 2u
+#define AV1_CUT_FOUR 3u
+// the block `part` of the square `square` cut the way `way`, one of the two halves
+Av1Place av1_half(const Av1Place *square, unsigned int way, unsigned int part);
+// The price of the way `way` to cut `place`. At the edge of the frame, the reader knows a part of it. A way that the
+// edge does not leave has the price AV1_NO_WAY
+#define AV1_NO_WAY 0xffffffffu
+unsigned int av1_cut_price(const Av1Place *place, unsigned int way);
 // the row of the chances of a partition of `place`, and the count of its values
 unsigned short *av1_split_row(const Av1Place *place, unsigned int *count);
 // what stands round the transform of the plane `plane` of `place`, for a block of the luma mode `mode`

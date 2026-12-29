@@ -27,10 +27,24 @@ Av1Place av1_place(Av1Worker *worker, unsigned int x, unsigned int y, unsigned i
                       .work = worker->work,
                       .x = x,
                       .y = y,
-                      .size = size,
+                      .wide = size,
+                      .high = size,
                       .order = order,
                       .above = (y > worker->tile.top) ? 1 : 0,
                       .left = (x > worker->tile.left) ? 1 : 0};
+}
+
+Av1Place av1_half(const Av1Place *square, unsigned int way, unsigned int part)
+{
+    const unsigned int half = (1u << square->wide) / 2u;
+    const int level = way == AV1_CUT_LEVEL;
+    // a half has the places of half of the units of the square
+    Av1Place half_place = av1_place(square->worker, square->x + ((!level && (part != 0u)) ? half : 0u),
+                                    square->y + ((level && (part != 0u)) ? half : 0u), square->wide,
+                                    square->order + (part * ((half * half * 2u) / AV1_LITTLES)));
+    half_place.wide -= level ? 0u : 1u;
+    half_place.high -= level ? 1u : 0u;
+    return half_place;
 }
 
 unsigned short *av1_split_row(const Av1Place *place, unsigned int *count)
@@ -38,13 +52,13 @@ unsigned short *av1_split_row(const Av1Place *place, unsigned int *count)
     const Av1Work *const work = place->work;
     Av1ModeChances *const modes = &place->worker->chances->modes;
     const unsigned int above =
-        (place->above && (av1_unit(work, place->x, place->y - 1u)->size < place->size)) ? 1u : 0u;
-    const unsigned int left = (place->left && (av1_unit(work, place->x - 1u, place->y)->size < place->size)) ? 1u : 0u;
+        (place->above && (av1_unit(work, place->x, place->y - 1u)->wide < place->wide)) ? 1u : 0u;
+    const unsigned int left = (place->left && (av1_unit(work, place->x - 1u, place->y)->high < place->high)) ? 1u : 0u;
     const unsigned int row = (left * 2u) + above;
-    *count = (place->size == AV1_BLOCK_LEAST) ? 4u : 10u;
-    return (place->size == 3u)   ? modes->split_8[row]
-           : (place->size == 4u) ? modes->split_16[row]
-           : (place->size == 5u) ? modes->split_32[row]
+    *count = (place->wide == AV1_BLOCK_LEAST) ? 4u : 10u;
+    return (place->wide == 3u)   ? modes->split_8[row]
+           : (place->wide == 4u) ? modes->split_16[row]
+           : (place->wide == 5u) ? modes->split_32[row]
                                  : modes->split_64[row];
 }
 
@@ -56,7 +70,8 @@ void av1_around_found(const Av1Place *place, unsigned int plane, unsigned int mo
     // the units of 4 pixels of the plane: the first ones, their count, and those that the frame has
     const unsigned int x = (place->x >> half) / AV1_UNIT;
     const unsigned int y = (place->y >> half) / AV1_UNIT;
-    const unsigned int count = ((1u << place->size) >> half) / AV1_UNIT;
+    const unsigned int count = ((1u << place->wide) >> half) / AV1_UNIT;
+    const unsigned int rows = ((1u << place->high) >> half) / AV1_UNIT;
     const unsigned int across = (work->across * AV1_LITTLE >> half) / AV1_UNIT;
     const unsigned int down = (work->down * AV1_LITTLE >> half) / AV1_UNIT;
     const unsigned char *const above = &work->above[plane][x];
@@ -67,13 +82,18 @@ void av1_around_found(const Av1Place *place, unsigned int plane, unsigned int mo
     for (unsigned int at = 0u; at < count; at += 1u)
     {
         const unsigned int over = ((x + at) < across) ? above[at] : 0u;
-        const unsigned int beside = ((y + at) < down) ? left[at] : 0u;
         any_above |= over;
-        any_left |= beside;
         counts[over >> AV1_SUM_BITS] += 1u;
+    }
+    for (unsigned int at = 0u; at < rows; at += 1u)
+    {
+        const unsigned int beside = ((y + at) < down) ? left[at] : 0u;
+        any_left |= beside;
         counts[beside >> AV1_SUM_BITS] += 1u;
     }
-    const unsigned int size = place->size - half;
+    around->wide = place->wide - half;
+    around->high = place->high - half;
+    const unsigned int size = av1_greater(around->wide, around->high);
     around->size = size;
     around->chroma = half;
     around->kind = kind;
@@ -93,10 +113,11 @@ void av1_sums_told(const Av1Place *place, const Av1Block *block)
         const unsigned int half = (plane != 0u) ? 1u : 0u;
         const unsigned int x = (place->x >> half) / AV1_UNIT;
         const unsigned int y = ((place->y >> half) / AV1_UNIT) % (AV1_SUPER >> half);
-        const embed_word count = ((1u << place->size) >> half) / AV1_UNIT;
+        const embed_word count = ((1u << place->wide) >> half) / AV1_UNIT;
+        const embed_word rows = ((1u << place->high) >> half) / AV1_UNIT;
         EMBED_CALL(memor.set, MemoriaCfg, .dst = &work->above[plane][x], .val = block->sums[plane], .bytes = count);
         EMBED_CALL(memor.set, MemoriaCfg, .dst = &place->worker->left[plane][y], .val = block->sums[plane],
-                   .bytes = count);
+                   .bytes = rows);
     }
 }
 
@@ -117,14 +138,14 @@ static void av1_modes_put(const Av1Place *place, const Av1Block *block)
     }
     else
     {
-        const unsigned int row = place->size - 2u;
+        const unsigned int row = av1_lesser(place->wide, place->high) - 2u;
         av1_symbol(coder, modes->modes[(row > 3u) ? 3u : row], AV1_MODES, mode);
     }
     if ((mode >= AV1_UP) && (mode < AV1_SMOOTH))
     {
         av1_symbol(coder, modes->angles[mode - AV1_UP], 7u, AV1_NO_TURN);
     }
-    if (place->size == AV1_BLOCK_MOST)
+    if (av1_greater(place->wide, place->high) == AV1_BLOCK_MOST)
     {
         av1_symbol(coder, modes->chroma_wide[mode], AV1_MODES, block->chroma);
     }
@@ -208,11 +229,37 @@ static unsigned int av1_cut_chance(const unsigned short *row, int right)
     return AV1_WHOLE_CHANCE - sum;
 }
 
-// the square `place` of the superblock: its partition, and then its block or its four squares
+unsigned int av1_cut_price(const Av1Place *place, unsigned int way)
+{
+    const Av1Work *const work = place->work;
+    const unsigned int half = (1u << place->wide) / 2u;
+    const int has_right = (place->x + half) < (work->across * AV1_LITTLE);
+    const int has_below = (place->y + half) < (work->down * AV1_LITTLE);
+    unsigned int count = 0u;
+    const unsigned short *const row = av1_split_row(place, &count);
+    if (has_right && has_below)
+    {
+        return av1_price(row, way);
+    }
+    const unsigned int only = has_right ? AV1_CUT_LEVEL : AV1_CUT_UPRIGHT;
+    if (!has_right && !has_below)
+    {
+        return (way == AV1_CUT_FOUR) ? 0u : AV1_NO_WAY;
+    }
+    if ((way != AV1_CUT_FOUR) && (way != only))
+    {
+        return AV1_NO_WAY;
+    }
+    // the row of the symbol has two values, and the first one is the half
+    const unsigned short pair[3] = {(unsigned short)av1_cut_chance(row, has_below), AV1_WHOLE_CHANCE, 0u};
+    return av1_price(pair, (way == AV1_CUT_FOUR) ? 1u : 0u);
+}
+
+// the square `place` of the superblock: the way of its cut, and then its block, its halves or its four squares
 static void av1_square_put(const Av1Place *place)
 {
     Av1Work *const work = place->work;
-    const unsigned int side = 1u << place->size;
+    const unsigned int side = 1u << place->wide;
     const unsigned int right = work->across * AV1_LITTLE;
     const unsigned int bottom = work->down * AV1_LITTLE;
     if ((place->x >= right) || (place->y >= bottom))
@@ -222,27 +269,37 @@ static void av1_square_put(const Av1Place *place)
     const int has_right = (place->x + (side / 2u)) < right;
     const int has_below = (place->y + (side / 2u)) < bottom;
     const Av1Block *const block = &place->worker->blocks[place->order];
-    const int whole = block->unit.size == place->size;
+    const unsigned int way = (block->unit.wide == place->wide)
+                                 ? ((block->unit.high == place->high) ? AV1_CUT_NONE : AV1_CUT_LEVEL)
+                                 : ((block->unit.high == place->high) ? AV1_CUT_UPRIGHT : AV1_CUT_FOUR);
     unsigned int count = 0u;
     unsigned short *const row = av1_split_row(place, &count);
     if (has_right && has_below)
     {
-        av1_symbol(place->worker->coder, row, count, whole ? AV1_SPLIT_NONE : AV1_SPLIT_FOUR);
+        av1_symbol(place->worker->coder, row, count, way);
     }
     else if (has_right || has_below)
     {
-        av1_chance(place->worker->coder, av1_cut_chance(row, has_below), 1u);
+        av1_chance(place->worker->coder, av1_cut_chance(row, has_below), (way == AV1_CUT_FOUR) ? 1u : 0u);
     }
-    if (whole)
+    if (way == AV1_CUT_NONE)
     {
         av1_block_put(place, block);
         return;
     }
-    for (unsigned int part = 0u; part < 4u; part += 1u)
+    for (unsigned int part = 0u; (way != AV1_CUT_FOUR) && (part < 2u); part += 1u)
+    {
+        const Av1Place next = av1_half(place, way, part);
+        if ((next.x < right) && (next.y < bottom))
+        {
+            av1_block_put(&next, &place->worker->blocks[next.order]);
+        }
+    }
+    for (unsigned int part = 0u; (way == AV1_CUT_FOUR) && (part < 4u); part += 1u)
     {
         const Av1Place next =
             av1_place(place->worker, place->x + ((part & 1u) * (side / 2u)), place->y + ((part >> 1u) * (side / 2u)),
-                      place->size - 1u, place->order + (part * ((side * side) / 256u)));
+                      place->wide - 1u, place->order + (part * ((side * side) / 256u)));
         av1_square_put(&next);
     }
 }

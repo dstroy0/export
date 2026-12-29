@@ -22,8 +22,10 @@
 
 // the root of 2 over each side, times 8192, which gives a base its size
 static const int s_norms[AV1_SIZES] = {5793, 4096, 2896, 2048, 1448};
-// the shift after the rows of each side
-static const unsigned char s_shifts[AV1_SIZES] = {0u, 1u, 2u, 2u, 2u};
+// the shift after the rows of a square, and that of a transform with two sides, by the greater one
+static const unsigned char s_shifts[2][AV1_SIZES] = {{0u, 1u, 2u, 2u, 2u}, {0u, 0u, 1u, 1u, 1u}};
+// the root of a half times 4096, which each number of a transform with two sides takes first
+#define AV1_HALF_ROOT 2896
 // the base of the sines of 4, which are those of ninths of a half turn
 static const short s_fours[4][4] = {
     {2642, 4964, 6688, 7606}, {6688, 6688, 0, -6688}, {7606, -2642, -6688, 4964}, {4964, -7606, 6688, -2642}};
@@ -78,13 +80,16 @@ static const short *av1_base(const Av1Bases *bases, unsigned int place, unsigned
     return sines ? &bases->sines[place][0][0] : &bases->cosines[place][0][0];
 }
 
-void av1_forward(const Av1Bases *bases, const short *from, unsigned int size, unsigned int kind, int *out)
+void av1_forward(const Av1Bases *bases, const short *from, unsigned int wide, unsigned int high, unsigned int kind,
+                 int *out)
 {
-    const unsigned int side = 1u << size;
-    const unsigned int coded = (side < AV1_CODED) ? side : AV1_CODED;
+    const unsigned int width = 1u << wide;
+    const unsigned int height = 1u << high;
+    const unsigned int coded = av1_lesser(width, AV1_CODED);
+    const unsigned int coded_rows = av1_lesser(height, AV1_CODED);
     if (kind == AV1_NONE)
     {
-        for (unsigned int at = 0u; at < (coded * coded); at += 1u)
+        for (unsigned int at = 0u; at < (coded * coded_rows); at += 1u)
         {
             out[at] = 8 * from[((at / coded) * AV1_SIDE_MOST) + (at % coded)];
         }
@@ -92,19 +97,19 @@ void av1_forward(const Av1Bases *bases, const short *from, unsigned int size, un
     }
     unsigned int across = 0u;
     unsigned int down = 0u;
-    const short *const rows = av1_base(bases, size - AV1_LEAST, kind, 0, &across);
-    const short *const columns = av1_base(bases, size - AV1_LEAST, kind, 1, &down);
+    const short *const rows = av1_base(bases, wide - AV1_LEAST, kind, 0, &across);
+    const short *const columns = av1_base(bases, high - AV1_LEAST, kind, 1, &down);
     // The rows first, with 3 bits after the point. A value is at most 255 times the root of the side, and each sum
     // stays inside an int
     short middle[AV1_CODED][AV1_SIDE_MOST];
-    for (unsigned int y = 0u; y < side; y += 1u)
+    for (unsigned int y = 0u; y < height; y += 1u)
     {
         const short *const line = &from[y * AV1_SIDE_MOST];
         for (unsigned int own = 0u; own < coded; own += 1u)
         {
             const short *const base = &rows[own * across];
             int sum = 0;
-            for (unsigned int x = 0u; x < side; x += 1u)
+            for (unsigned int x = 0u; x < width; x += 1u)
             {
                 sum += line[x] * base[x];
             }
@@ -112,13 +117,13 @@ void av1_forward(const Av1Bases *bases, const short *from, unsigned int size, un
             middle[own][y] = (short)((sum + (1 << (AV1_BASE_BITS - 4u))) >> (AV1_BASE_BITS - 3u));
         }
     }
-    for (unsigned int own = 0u; own < coded; own += 1u)
+    for (unsigned int own = 0u; own < coded_rows; own += 1u)
     {
         const short *const base = &columns[own * down];
         for (unsigned int x = 0u; x < coded; x += 1u)
         {
             int sum = 0;
-            for (unsigned int y = 0u; y < side; y += 1u)
+            for (unsigned int y = 0u; y < height; y += 1u)
             {
                 sum += middle[x][y] * base[y];
             }
@@ -127,6 +132,7 @@ void av1_forward(const Av1Bases *bases, const short *from, unsigned int size, un
     }
 }
 
+// `value` with the bits after the point of a cosine rounded away
 EMBED_INLINE int av1_rounded(long long value)
 {
     // a value of a transform fits an int after the shift
@@ -457,34 +463,42 @@ static void av1_line_back(int *line, unsigned int n, unsigned int kind, int down
     }
 }
 
-void av1_backward(const int *in, unsigned int size, unsigned int kind, unsigned char *to, unsigned int stride)
+void av1_backward(const int *in, unsigned int wide, unsigned int high, unsigned int kind, unsigned char *to,
+                  unsigned int stride)
 {
-    const unsigned int side = 1u << size;
-    const unsigned int coded = (side < AV1_CODED) ? side : AV1_CODED;
-    const unsigned int shift = s_shifts[size - AV1_LEAST];
+    const unsigned int width = 1u << wide;
+    const unsigned int height = 1u << high;
+    const unsigned int coded = av1_lesser(width, AV1_CODED);
+    const unsigned int coded_rows = av1_lesser(height, AV1_CODED);
+    const int apart = wide != high;
+    const unsigned int shift = s_shifts[apart ? 1u : 0u][av1_greater(wide, high) - AV1_LEAST];
     const int half = (shift != 0u) ? (1 << (shift - 1u)) : 0;
     const embed_word bytes = coded * EMBED_SIZEOF(int);
     int middle[AV1_SIDE_MOST][AV1_SIDE_MOST];
     int line[AV1_SIDE_MOST];
-    for (unsigned int y = 0u; y < side; y += 1u)
+    for (unsigned int y = 0u; y < height; y += 1u)
     {
-        EMBED_CALL(memor.set, MemoriaCfg, .dst = line, .val = 0, .bytes = side * EMBED_SIZEOF(int));
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = line, .val = 0, .bytes = width * EMBED_SIZEOF(int));
         // a row of zeros stays one
-        if ((y < coded) &&
+        if ((y < coded_rows) &&
             (EMBED_CALL(memor.run, MemoriaCfg, .src = &in[y * coded], .bytes = bytes, .val = 0) != bytes))
         {
             EMBED_CALL(memor.cpy, MemoriaCfg, .dst = line, .src = &in[y * coded], .bytes = bytes);
-            av1_line_back(line, size, kind, 0);
+            for (unsigned int x = 0u; apart && (x < coded); x += 1u)
+            {
+                line[x] = av1_rounded((long long)line[x] * AV1_HALF_ROOT);
+            }
+            av1_line_back(line, wide, kind, 0);
         }
-        for (unsigned int x = 0u; x < side; x += 1u)
+        for (unsigned int x = 0u; x < width; x += 1u)
         {
             middle[x][y] = av1_kept((line[x] + half) >> shift);
         }
     }
-    for (unsigned int x = 0u; x < side; x += 1u)
+    for (unsigned int x = 0u; x < width; x += 1u)
     {
-        av1_line_back(middle[x], size, kind, 1);
-        for (unsigned int y = 0u; y < side; y += 1u)
+        av1_line_back(middle[x], high, kind, 1);
+        for (unsigned int y = 0u; y < height; y += 1u)
         {
             unsigned char *const pixel = &to[((unsigned long long)y * stride) + x];
             const int value = (int)*pixel + ((middle[x][y] + 8) >> 4);

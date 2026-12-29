@@ -22,19 +22,20 @@ static void av1_round_found(const Av1Beside *beside, Av1Round *round)
 {
     const unsigned char *const to = beside->to;
     const unsigned char *const row = to - beside->stride;
-    const unsigned int side = 1u << beside->size;
-    const unsigned int across = (beside->across < side) ? beside->across : side;
+    const unsigned int width = 1u << beside->wide;
+    const unsigned int height = 1u << beside->high;
+    const unsigned int across = av1_lesser(beside->across, width);
     if (beside->above)
     {
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = round->above, .src = row, .bytes = across);
         EMBED_CALL(memor.set, MemoriaCfg, .dst = &round->above[across], .val = row[across - 1u],
-                   .bytes = side - across);
+                   .bytes = width - across);
     }
     else
     {
-        EMBED_CALL(memor.set, MemoriaCfg, .dst = round->above, .val = beside->left ? to[-1] : 127, .bytes = side);
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = round->above, .val = beside->left ? to[-1] : 127, .bytes = width);
     }
-    for (unsigned int y = 0u; y < side; y += 1u)
+    for (unsigned int y = 0u; y < height; y += 1u)
     {
         const long long down = (y < beside->down) ? y : (beside->down - 1u);
         round->left[y] = beside->left ? to[(down * beside->stride) - 1LL] : (beside->above ? row[0] : 129u);
@@ -46,17 +47,22 @@ static void av1_round_found(const Av1Beside *beside, Av1Round *round)
 }
 
 // the mean of the pixels round the block that the tile has
-static unsigned char av1_mean(const Av1Round *round, unsigned int size, int above, int left)
+static unsigned char av1_mean(const Av1Round *round, const Av1Beside *beside)
 {
-    const unsigned int side = 1u << size;
-    unsigned int sum = 0u;
-    for (unsigned int at = 0u; at < side; at += 1u)
+    const unsigned int width = beside->above ? (1u << beside->wide) : 0u;
+    const unsigned int height = beside->left ? (1u << beside->high) : 0u;
+    const unsigned int count = width + height;
+    unsigned int sum = count / 2u;
+    for (unsigned int at = 0u; at < width; at += 1u)
     {
-        sum += (above ? round->above[at] : 0u) + (left ? round->left[at] : 0u);
+        sum += round->above[at];
     }
-    const unsigned int shift = size + ((above && left) ? 1u : 0u);
+    for (unsigned int at = 0u; at < height; at += 1u)
+    {
+        sum += round->left[at];
+    }
     // the mean of bytes is a byte
-    return (above || left) ? (unsigned char)((sum + (1u << (shift - 1u))) >> shift) : 128u;
+    return (count != 0u) ? (unsigned char)(sum / count) : 128u;
 }
 
 EMBED_INLINE int av1_apart(int one, int other)
@@ -80,33 +86,35 @@ void av1_predicted(const Av1Beside *beside, unsigned int mode, unsigned char *ou
 {
     // where the weights of each side start
     static const unsigned char s_starts[AV1_SIZES] = {0u, 4u, 12u, 28u, 60u};
-    const unsigned int side = 1u << beside->size;
+    const unsigned int width = 1u << beside->wide;
+    const unsigned int height = 1u << beside->high;
     Av1Round round;
     av1_round_found(beside, &round);
-    const unsigned char *const weights = &av1_smooth[s_starts[beside->size - AV1_LEAST]];
+    const unsigned char *const weights = &av1_smooth[s_starts[beside->wide - AV1_LEAST]];
+    const unsigned char *const weights_down = &av1_smooth[s_starts[beside->high - AV1_LEAST]];
     const unsigned int foot = round.foot;
     const unsigned int right = round.right;
-    const unsigned char mean = (mode == AV1_DC) ? av1_mean(&round, beside->size, beside->above, beside->left) : 0u;
-    for (unsigned int y = 0u; y < side; y += 1u)
+    const unsigned char mean = (mode == AV1_DC) ? av1_mean(&round, beside) : 0u;
+    for (unsigned int y = 0u; y < height; y += 1u)
     {
         unsigned char *const line = &out[y * AV1_SIDE_MOST];
         if ((mode == AV1_DC) || (mode == AV1_ACROSS))
         {
             const unsigned char value = (mode == AV1_DC) ? mean : round.left[y];
-            EMBED_CALL(memor.set, MemoriaCfg, .dst = line, .val = value, .bytes = side);
+            EMBED_CALL(memor.set, MemoriaCfg, .dst = line, .val = value, .bytes = width);
             continue;
         }
         if (mode == AV1_UP)
         {
-            EMBED_CALL(memor.cpy, MemoriaCfg, .dst = line, .src = round.above, .bytes = side);
+            EMBED_CALL(memor.cpy, MemoriaCfg, .dst = line, .src = round.above, .bytes = width);
             continue;
         }
-        for (unsigned int x = 0u; (mode == AV1_PAETH) && (x < side); x += 1u)
+        for (unsigned int x = 0u; (mode == AV1_PAETH) && (x < width); x += 1u)
         {
             line[x] = av1_nearest(round.above[x], round.left[y], round.corner);
         }
-        const unsigned int down = weights[y];
-        for (unsigned int x = 0u; (mode != AV1_PAETH) && (x < side); x += 1u)
+        const unsigned int down = weights_down[y];
+        for (unsigned int x = 0u; (mode != AV1_PAETH) && (x < width); x += 1u)
         {
             const unsigned int across = weights[x];
             const unsigned int upright = (down * round.above[x]) + ((256u - down) * foot);
@@ -119,16 +127,18 @@ void av1_predicted(const Av1Beside *beside, unsigned int mode, unsigned char *ou
     }
 }
 
-void av1_luma_added(const unsigned char *luma, unsigned int stride, unsigned int size, int alpha, unsigned char *out)
+void av1_luma_added(const unsigned char *luma, unsigned int stride, unsigned int wide, unsigned int high, int alpha,
+                    unsigned char *out)
 {
-    const unsigned int side = 1u << size;
+    const unsigned int width = 1u << wide;
+    const unsigned int height = 1u << high;
     // the mean of four pixels with 3 bits after the point
     short means[AV1_CODED][AV1_CODED];
     int sum = 0;
-    for (unsigned int y = 0u; y < side; y += 1u)
+    for (unsigned int y = 0u; y < height; y += 1u)
     {
         const unsigned char *const row = &luma[2ULL * y * stride];
-        for (unsigned int x = 0u; x < side; x += 1u)
+        for (unsigned int x = 0u; x < width; x += 1u)
         {
             const int four = row[2u * x] + row[(2u * x) + 1u] + row[stride + (2u * x)] + row[stride + (2u * x) + 1u];
             // twice the sum of four bytes is below 2048
@@ -136,11 +146,11 @@ void av1_luma_added(const unsigned char *luma, unsigned int stride, unsigned int
             sum += 2 * four;
         }
     }
-    const int mean = (sum + (1 << ((2u * size) - 1u))) >> (2u * size);
-    for (unsigned int y = 0u; y < side; y += 1u)
+    const int mean = (sum + (1 << (wide + high - 1u))) >> (wide + high);
+    for (unsigned int y = 0u; y < height; y += 1u)
     {
         unsigned char *const line = &out[y * AV1_SIDE_MOST];
-        for (unsigned int x = 0u; x < side; x += 1u)
+        for (unsigned int x = 0u; x < width; x += 1u)
         {
             const int apart = alpha * (means[y][x] - mean);
             const int more = (apart < 0) ? -((-apart + 32) >> 6) : ((apart + 32) >> 6);
