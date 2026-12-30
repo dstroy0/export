@@ -329,13 +329,15 @@ int platform_file_modified(const char *path, unsigned long long *microseconds);
 int platform_file_modified_set(const char *path, unsigned long long microseconds);
 
 // The permission bits of POSIX of the file at `path` into `mode`, the low twelve bits. Windows keeps no such bits, and
-// there the mode is 0444 for a file that is read only and 0666 for another. The answer is 1, or 0 where the system
-// has no file there
+// there the mode is 0444 for a file with the read-only mark and 0666 for another. The bits of a read (0444) are clear where
+// the access list of the file refuses its data to each user. The answer is 1, or 0 where the system has no file there
 int platform_file_mode(const char *path, unsigned int *mode);
 
 // The permission bits of POSIX of the file at `path` set to `mode`, the low twelve bits. On Windows a mode with no bit
-// of a write (0222) makes the file read only, and another mode makes it writable. The answer is 1, or 0 where the
-// system refused
+// of a write (0222) makes the file read only, and another mode makes it writable. A mode with no bit of a read (0444)
+// adds a rule to the access list of the file. The rule refuses the data of the file to each user. Another mode removes
+// that rule.
+// The answer is 1, or 0 where the system refused
 int platform_file_mode_set(const char *path, unsigned int mode);
 
 // 1 where `path` names a link to another path: a symbolic link, or on Windows a point of a reparse, as a junction is.
@@ -577,7 +579,8 @@ int platform_file_failed(const PlatformFile *file);
 // 1 once a read met the end of the file, as feof answers
 int platform_file_ended(const PlatformFile *file);
 
-// the file at `path` removed: 1, or 0 where the system refused or no file was there
+// the file at `path` removed: 1, or 0 where the system refused or no file was there. A file with the read-only mark goes too,
+// as on POSIX, where the mode of a file does not keep it
 int platform_file_removed(const char *path);
 
 // the empty folder at `path` removed: 1, or 0 where the system refused or no empty folder was there
@@ -640,7 +643,7 @@ int platform_calendar_read(PlatformCalendar *calendar);
 // count at or under it
 unsigned int platform_processors(void);
 
-// The count of platform_processors held at `most` or under it, for each thread of the process. A `most` of 0 takes the
+// The count of platform_processors kept at `most` or under it, for each thread of the process. A `most` of 0 takes the
 // limit away. A process sets the limit before it starts a thread
 void platform_processors_limited(unsigned int most);
 

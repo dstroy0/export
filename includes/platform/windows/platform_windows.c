@@ -8,6 +8,7 @@
 
 #if defined(_WIN32)
 #define NOMINMAX
+#include <aclapi.h>
 #include <windows.h>
 
 #include "platform_windows.h"
@@ -17,6 +18,7 @@
 #pragma comment(lib, "synchronization.lib")
 #pragma comment(lib, "kernel32.lib")
 #pragma comment(lib, "shell32.lib")
+#pragma comment(lib, "advapi32.lib")
 #endif
 
 int platform_wide(const char *text, wchar_t *wide, unsigned int capacity)
@@ -48,8 +50,8 @@ int platform_wide_path(const char *path, wchar_t *wide, unsigned int capacity)
     {
         return 1;
     }
-    // GetFullPathNameW makes the path whole, turns each / into \, and takes out each . and .., since the prefix
-    // turns off each of those steps in the file call. The given path is a copy, as the whole path goes into `wide`
+    // GetFullPathNameW makes the path whole, turns each / into \, and takes out each . and ... The prefix turns off
+    // each of those steps in the file call. The given path is a copy, as the whole path goes into `wide`
     wchar_t given[PLATFORM_WIDE_PATH];
     if (units >= PLATFORM_WIDE_PATH)
     {
@@ -450,6 +452,90 @@ int platform_file_modified_set(const char *path, unsigned long long microseconds
     return set;
 }
 
+// The bytes of the access list that a change of the rule of a read writes. The call refuses a list past it
+#define PLATFORM_ACCESS_LIST_BYTES 8192u
+
+// Whether `ace` is the rule of a read. That rule refuses the data of the file to each user. The file has the rule of
+// its own and not from its folder. The rule refuses FILE_READ_DATA alone. The owner thus still reads the attributes and
+// the list, changes the list, and removes the file
+static int platform_read_rule(const void *ace, PSID everyone)
+{
+    const ACCESS_DENIED_ACE *const denied = (const ACCESS_DENIED_ACE *)ace;
+    return (denied->Header.AceType == ACCESS_DENIED_ACE_TYPE) && ((denied->Header.AceFlags & INHERITED_ACE) == 0u) &&
+           (denied->Mask == FILE_READ_DATA) && EqualSid((PSID)&denied->SidStart, everyone);
+}
+
+// 1 where the access list of the file at `wide` holds the rule of a read, else 0. A list that does not read gives 0
+static int platform_read_refused(const wchar_t *wide)
+{
+    BYTE everyone[SECURITY_MAX_SID_SIZE];
+    DWORD everyone_bytes = EMBED_SIZEOF(everyone);
+    PACL list = EMBED_NULL;
+    PSECURITY_DESCRIPTOR described = EMBED_NULL;
+    if (!CreateWellKnownSid(WinWorldSid, EMBED_NULL, everyone, &everyone_bytes) ||
+        (GetNamedSecurityInfoW(wide, SE_FILE_OBJECT, DACL_SECURITY_INFORMATION, EMBED_NULL, EMBED_NULL, &list,
+                               EMBED_NULL, &described) != ERROR_SUCCESS))
+    {
+        return 0;
+    }
+    int refused = 0;
+    ACL_SIZE_INFORMATION counts = {0};
+    if ((list != EMBED_NULL) && GetAclInformation(list, &counts, EMBED_SIZEOF(counts), AclSizeInformation))
+    {
+        for (DWORD at = 0u; (at < counts.AceCount) && !refused; at += 1u)
+        {
+            void *ace = EMBED_NULL;
+            refused = GetAce(list, at, &ace) && platform_read_rule(ace, everyone);
+        }
+    }
+    (void)LocalFree(described);
+    return refused;
+}
+
+// The access list of the file at `wide` with the rule of a read where `refused` is 1, and without it where it is 0.
+// Each other rule stays in its order. The rule of a read goes first, as a rule that refuses comes before one that
+// grants. The answer is 1, or 0 where the system refused
+static int platform_read_rule_set(const wchar_t *wide, int refused)
+{
+    BYTE everyone[SECURITY_MAX_SID_SIZE];
+    DWORD everyone_bytes = EMBED_SIZEOF(everyone);
+    PACL list = EMBED_NULL;
+    PSECURITY_DESCRIPTOR described = EMBED_NULL;
+    if (!CreateWellKnownSid(WinWorldSid, EMBED_NULL, everyone, &everyone_bytes) ||
+        (GetNamedSecurityInfoW(wide, SE_FILE_OBJECT, DACL_SECURITY_INFORMATION, EMBED_NULL, EMBED_NULL, &list,
+                               EMBED_NULL, &described) != ERROR_SUCCESS))
+    {
+        return 0;
+    }
+    ACL_SIZE_INFORMATION counts = {0};
+    // a file with no list grants each access to each user, and the new list then starts empty
+    const int listed =
+        (list != EMBED_NULL) && GetAclInformation(list, &counts, EMBED_SIZEOF(counts), AclSizeInformation);
+    const DWORD rule_bytes = EMBED_SIZEOF(ACCESS_DENIED_ACE) - EMBED_SIZEOF(DWORD) + GetLengthSid(everyone);
+    const DWORD needed = (listed ? counts.AclBytesInUse : EMBED_SIZEOF(ACL)) + rule_bytes;
+    // Explicit cast keeps the bytes of the list on the alignment of a DWORD that the list needs
+    DWORD words[PLATFORM_ACCESS_LIST_BYTES / EMBED_SIZEOF(DWORD)];
+    PACL made = (PACL)words;
+    int done = (needed <= PLATFORM_ACCESS_LIST_BYTES) && InitializeAcl(made, needed, ACL_REVISION);
+    if (done && refused)
+    {
+        done = AddAccessDeniedAce(made, ACL_REVISION, FILE_READ_DATA, everyone);
+    }
+    for (DWORD at = 0u; done && listed && (at < counts.AceCount); at += 1u)
+    {
+        void *ace = EMBED_NULL;
+        done = GetAce(list, at, &ace);
+        if (done && !platform_read_rule(ace, everyone))
+        {
+            done = AddAce(made, made->AclRevision, MAXDWORD, ace, ((const ACE_HEADER *)ace)->AceSize);
+        }
+    }
+    (void)LocalFree(described);
+    // Explicit cast drops the const of the path, which the call reads and does not write
+    return done && (SetNamedSecurityInfoW((LPWSTR)wide, SE_FILE_OBJECT, DACL_SECURITY_INFORMATION, EMBED_NULL,
+                                          EMBED_NULL, made, EMBED_NULL) == ERROR_SUCCESS);
+}
+
 int platform_file_mode(const char *path, unsigned int *mode)
 {
     *mode = 0u;
@@ -460,7 +546,8 @@ int platform_file_mode(const char *path, unsigned int *mode)
     {
         return 0;
     }
-    *mode = ((attributes & FILE_ATTRIBUTE_READONLY) != 0u) ? 0444u : 0666u;
+    const unsigned int written = ((attributes & FILE_ATTRIBUTE_READONLY) != 0u) ? 0444u : 0666u;
+    *mode = platform_read_refused(wide) ? (written & ~0444u) : written;
     return 1;
 }
 
@@ -477,7 +564,10 @@ int platform_file_mode_set(const char *path, unsigned int mode)
                                                 : (attributes & ~(DWORD)FILE_ATTRIBUTE_READONLY);
     // a file with no attribute takes the normal one, which stands alone
     const DWORD given = (marked == 0u) ? (DWORD)FILE_ATTRIBUTE_NORMAL : marked;
-    return (given == attributes) || (SetFileAttributesW(wide, given) != 0);
+    const int refused = (mode & 0444u) == 0u;
+    // the list changes only where the rule of a read is to come or to go
+    const int listed = (refused == platform_read_refused(wide)) || platform_read_rule_set(wide, refused);
+    return listed && ((given == attributes) || (SetFileAttributesW(wide, given) != 0));
 }
 
 int platform_path_linked(const char *path)
@@ -912,7 +1002,28 @@ int platform_file_relocated(const char *from, const char *to)
 int platform_file_removed(const char *path)
 {
     wchar_t wide[PLATFORM_WIDE_PATH];
-    return platform_wide_path(path, wide, PLATFORM_WIDE_PATH) && (DeleteFileW(wide) != 0);
+    if (!platform_wide_path(path, wide, PLATFORM_WIDE_PATH))
+    {
+        return 0;
+    }
+    if (DeleteFileW(wide) != 0)
+    {
+        return 1;
+    }
+    // Windows keeps a file with the read-only mark, and POSIX removes a file whatever its own mode is. The call thus
+    // takes the mark away and removes the file. Where the system still refuses, the file takes its mark back
+    const DWORD attributes = GetFileAttributesW(wide);
+    if ((attributes == INVALID_FILE_ATTRIBUTES) || ((attributes & FILE_ATTRIBUTE_READONLY) == 0u) ||
+        (SetFileAttributesW(wide, attributes & ~(DWORD)FILE_ATTRIBUTE_READONLY) == 0))
+    {
+        return 0;
+    }
+    if (DeleteFileW(wide) != 0)
+    {
+        return 1;
+    }
+    (void)SetFileAttributesW(wide, attributes);
+    return 0;
 }
 
 int platform_folder_removed(const char *path)
