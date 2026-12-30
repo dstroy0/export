@@ -703,9 +703,15 @@ int reach_take(const ReachCfg *args)
     int taken = 0;
     ReachCommand *command = EMBED_NULL;
     embed_word stamp = 0u;
+    // A command that comes while these run waits for the next call, and its own thread wakes the window for it. A
+    // program that sends each command at the answer of the last would else hold the window in this loop. The window
+    // would then draw no frame, take no input and not close
+    const unsigned int waiting =
+        EMBED_CALL(embed_atomic_u32_table.load, EmbedAtomicU32LoadCfg, .word = &s_interface.ticket);
     // each command runs in the order of its ticket, and its entry goes back before its thread wakes. That is because
     // the command's stack frame ends when its thread wakes
-    while (reach_popped(&command, &stamp))
+    while ((EMBED_CALL(embed_atomic_u32_table.load, EmbedAtomicU32LoadCfg, .word = &s_interface.taken) != waiting) &&
+           reach_popped(&command, &stamp))
     {
         taken = 1;
         // A menu that the catalog of this program does not hold is the menu of another program. Its command goes on to

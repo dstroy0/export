@@ -64,8 +64,11 @@ void reach_forget(void);
 // the command on the queue with a compare and swap, and calls `woken`. That thread then sleeps on the command's address
 // until the window ran it, and the body stays as it was until then
 int reach_open(const ReachCfg *args);
-// on the window's thread, every command in the queue run by `run` in the order it came, with its name, words and their
-// count passed on. The call answers it on the command's own channel as `run` returns. That is 1 where it ran, 0 where
+// On the window's thread, the commands that the queue has at the call run by `run`, in the order they came. `run` gets
+// the name of each command, its words and their count. A command that comes during the call stays for the next one, and
+// it calls `woken`.
+//
+// The call answers each command on its own channel as `run` returns. That is 1 where it ran, 0 where
 // the window refused it, and REACH_NONE where the command is none of the window's. Then the call wakes the interface's
 // thread. 1 where any came.
 //

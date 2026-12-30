@@ -6,6 +6,7 @@
 #include "network/comms/comms.h"
 #include "network/comms/interface.h"
 #include "program/machine/reach.h"
+#include "program/program_names.h"
 #include "utils/test/support/suite.h"
 #include "platform/posix/posix_kernel.h"
 
@@ -19,6 +20,7 @@ extern void test_the_only_window_answers_with_no_tree_named(void);
 extern void test_a_window_is_stored(void);
 extern void test_a_window_whose_ipc_is_closed_does_not_answer(void);
 extern void test_a_window_whose_ipc_is_closed_is_forgotten(void);
+extern void test_a_command_that_comes_during_a_take_waits_for_the_next(void);
 extern void test_posix_the_stored_file_is_readable_only_by_its_owner(void);
 extern void test_posix_the_stored_folder_is_readable_only_by_its_owner(void);
 
@@ -104,6 +106,8 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
       UNITY_PRINT_EOL();
       UnityPrint("  test_a_window_whose_ipc_is_closed_is_forgotten");
       UNITY_PRINT_EOL();
+      UnityPrint("  test_a_command_that_comes_during_a_take_waits_for_the_next");
+      UNITY_PRINT_EOL();
       UnityPrint("  test_posix_the_stored_file_is_readable_only_by_its_owner");
       UNITY_PRINT_EOL();
       UnityPrint("  test_posix_the_stored_folder_is_readable_only_by_its_owner");
@@ -114,15 +118,16 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
   }
 #endif
   UnityBegin("utils/test/includes/program/machine/test_reach/test_reach.c");
-  run_test(test_a_window_on_the_tree_answers, "test_a_window_on_the_tree_answers", 155);
-  run_test(test_a_command_of_another_program_is_none_of_the_window, "test_a_command_of_another_program_is_none_of_the_window", 167);
-  run_test(test_no_window_answers_on_another_tree, "test_no_window_answers_on_another_tree", 183);
-  run_test(test_the_only_window_answers_with_no_tree_named, "test_the_only_window_answers_with_no_tree_named", 193);
-  run_test(test_a_window_is_stored, "test_a_window_is_stored", 203);
-  run_test(test_a_window_whose_ipc_is_closed_does_not_answer, "test_a_window_whose_ipc_is_closed_does_not_answer", 209);
-  run_test(test_a_window_whose_ipc_is_closed_is_forgotten, "test_a_window_whose_ipc_is_closed_is_forgotten", 217);
-  run_test(test_posix_the_stored_file_is_readable_only_by_its_owner, "test_posix_the_stored_file_is_readable_only_by_its_owner", 225);
-  run_test(test_posix_the_stored_folder_is_readable_only_by_its_owner, "test_posix_the_stored_folder_is_readable_only_by_its_owner", 240);
+  run_test(test_a_window_on_the_tree_answers, "test_a_window_on_the_tree_answers", 156);
+  run_test(test_a_command_of_another_program_is_none_of_the_window, "test_a_command_of_another_program_is_none_of_the_window", 168);
+  run_test(test_no_window_answers_on_another_tree, "test_no_window_answers_on_another_tree", 184);
+  run_test(test_the_only_window_answers_with_no_tree_named, "test_the_only_window_answers_with_no_tree_named", 194);
+  run_test(test_a_window_is_stored, "test_a_window_is_stored", 204);
+  run_test(test_a_window_whose_ipc_is_closed_does_not_answer, "test_a_window_whose_ipc_is_closed_does_not_answer", 210);
+  run_test(test_a_window_whose_ipc_is_closed_is_forgotten, "test_a_window_whose_ipc_is_closed_is_forgotten", 218);
+  run_test(test_a_command_that_comes_during_a_take_waits_for_the_next, "test_a_command_that_comes_during_a_take_waits_for_the_next", 280);
+  run_test(test_posix_the_stored_file_is_readable_only_by_its_owner, "test_posix_the_stored_file_is_readable_only_by_its_owner", 299);
+  run_test(test_posix_the_stored_folder_is_readable_only_by_its_owner, "test_posix_the_stored_folder_is_readable_only_by_its_owner", 314);
 
   return UNITY_END();
 }

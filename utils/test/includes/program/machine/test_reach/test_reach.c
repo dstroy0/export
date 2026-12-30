@@ -10,6 +10,7 @@
 #include "network/comms/comms.h"
 #include "network/comms/interface.h"
 #include "program/machine/reach.h"
+#include "program/program_names.h"
 #include "utils/test/support/suite.h"
 
 #if !defined(_WIN32)
@@ -220,6 +221,79 @@ void test_a_window_whose_ipc_is_closed_is_forgotten(void)
     (void)EMBED_CALL(reach_menu.request_in, ReachMenuCfg, .home = s_home, .root = s_tree, .menu = "file",
                      .command = "save", .request = EMBED_NULL, .count = 0u, .answer = &s_answer, .err_msg = &s_err_msg);
     TEST_ASSERT_EQUAL_UINT(0u, stored_windows());
+}
+
+// the commands that woke the window, those that it ran, and those whose thread has its answer
+static embed_atomic_u32 s_woken;
+static unsigned int s_ran;
+static embed_atomic_u32 s_answered;
+
+static void window_woken(void)
+{
+    (void)EMBED_ATOMIC_ADD_32(&s_woken, 1u);
+}
+
+// 1 where the count at `word` gets to `count` within some seconds
+static int count_reached(embed_atomic_u32 *word, unsigned int count)
+{
+    for (unsigned int waits = 0u; waits < 1000u; waits += 1u)
+    {
+        if (EMBED_CALL(embed_atomic_u32_table.load, EmbedAtomicU32LoadCfg, .word = word) >= count)
+        {
+            return 1;
+        }
+        EMBED_CALL(query_milliseconds_internal.pause, QueryMillisecondsCtx, .milliseconds = 10u);
+    }
+    return 0;
+}
+
+// a command that the command line sends from a thread of its own, which waits for the answer
+static void command_sent(void *context)
+{
+    ReachAnswer *const answer = context;
+    char why[256];
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
+    (void)EMBED_CALL(reach_menu.request_in, ReachMenuCfg, .home = s_home, .root = s_tree, .menu = "", .command = "step",
+                     .request = EMBED_NULL, .count = 0u, .answer = answer, .err_msg = &err_msg);
+    (void)EMBED_ATOMIC_ADD_32(&s_answered, 1u);
+}
+
+static ReachAnswer s_answers_of[2];
+static Thread s_senders[2] = {{.run = command_sent, .context = &s_answers_of[0]},
+                              {.run = command_sent, .context = &s_answers_of[1]}};
+
+// The first command runs until the second one is in the queue
+static int command_run(const char *command, const char *const *words, unsigned int count)
+{
+    (void)command;
+    (void)words;
+    (void)count;
+    s_ran += 1u;
+    if (s_ran == 1u)
+    {
+        TEST_ASSERT_TRUE(EMBED_CALL(thread_internal.thread_start, ThreadCtx, .thread = &s_senders[1]));
+        TEST_ASSERT_TRUE(count_reached(&s_woken, 2u));
+    }
+    return 1;
+}
+
+void test_a_command_that_comes_during_a_take_waits_for_the_next(void)
+{
+    (void)EMBED_CALL(query_name_internal.environment_set, QueryNameCtx, .name = PROGRAM_SHARED_SETTING "_HOME",
+                     .value = s_home);
+    TEST_ASSERT_TRUE_MESSAGE(reach_open(&(ReachCfg){.root = s_tree, .woken = window_woken, .err_msg = &s_err_msg}),
+                             s_error);
+    TEST_ASSERT_TRUE(EMBED_CALL(thread_internal.thread_start, ThreadCtx, .thread = &s_senders[0]));
+    TEST_ASSERT_TRUE(count_reached(&s_woken, 1u));
+    TEST_ASSERT_EQUAL_INT(1, reach_take(&(ReachCfg){.run = command_run}));
+    TEST_ASSERT_EQUAL_UINT(1u, s_ran);
+    TEST_ASSERT_EQUAL_INT(1, reach_take(&(ReachCfg){.run = command_run}));
+    TEST_ASSERT_EQUAL_UINT(2u, s_ran);
+    TEST_ASSERT_EQUAL_INT(0, reach_take(&(ReachCfg){.run = command_run}));
+    TEST_ASSERT_TRUE(count_reached(&s_answered, 2u));
+    TEST_ASSERT_TRUE(s_answers_of[0].done && s_answers_of[1].done);
+    reach_forget();
+    reach_close();
 }
 
 void test_posix_the_stored_file_is_readable_only_by_its_owner(void)
