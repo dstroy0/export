@@ -244,15 +244,6 @@ struct CommsPaneCfg
     unsigned long long *length_out;
 };
 
-// The Comms commands of the catalog run. They are send-request, copy-as-curl and private-environment
-// on the request that the displayed view's cursor is in. Also network, network-off, report, remote-rejoin and
-// remote-copy-address. A command that shows a view of the pane chooses it and answers 1 in `displayed_out`. One whose
-// text goes to the system's clipboard writes it into `clipboard`. One that opens a file writes its path in the tree
-// into `open_out`.
-//
-// The return is 1 where `name` is one of them. Else it is 0, and the run writes nothing
-int comms_command_run(const CommsCommandCfg *args);
-
 // the layer's cells let go at the end: every part's grants, every channel's stored messages, the stored rings and the
 // tables
 void comms_end(void);
@@ -396,15 +387,6 @@ EMBED_TABLE_STORAGE CommsPaneNs comms_pane EMBED_UNUSED = {
     .choose = comms_pane_choose,
     .summary = comms_pane_summary,
     .label = comms_pane_label,
-};
-
-typedef struct
-{
-    int (*run)(const CommsCommandCfg *args);
-} CommsCommandNs;
-EMBED_TABLE_LAYOUT(CommsCommandNs, run);
-EMBED_TABLE_STORAGE CommsCommandNs comms_command EMBED_UNUSED = {
-    .run = comms_command_run,
 };
 
 #endif

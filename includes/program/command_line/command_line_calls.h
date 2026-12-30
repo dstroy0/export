@@ -33,17 +33,6 @@ typedef struct
     unsigned int used;
 } Outcome;
 
-// the words given on the command line, `count` of them, run, into `outcome`. A command runs here, with the code to exit
-// with, or the window opens for one that acts there
-void command_line_run(const CommandLineInputCfg *args);
-// the words that name a launch's command, as the command line takes them, written into `out`
-void command_line_launch_words(const CommandLineLaunchOutCfg *args);
-// the word `at` of a launch's command
-const char *command_line_launch_arg(const CommandLineCfg *args);
-// the tree that a command works on, into `root`, sized for PATH_MAX_LEN: 1, or 0 with why given. That is the folder
-// that `named` names, else the one above which the code finds the tree's marker. It becomes the tree whose tools come
-// first
-int command_line_tree(const CommandLineNamedCfg *args);
 // the console let go where this process is the only one on it (windows_container.c, posix_container.c). That is the
 // console that Windows opens for a console program started from outside a terminal. A process started from a terminal
 // keeps the terminal's console, and elsewhere the call does nothing
