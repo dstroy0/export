@@ -489,3 +489,5 @@ number	source
 0x01e8	utils/test/includes/formats/mp3/test_mp3/unity_runner.c
 0x01e9	utils/test/includes/formats/png/test_png/test_png.c
 0x01ea	utils/test/includes/formats/png/test_png/unity_runner.c
+0x01eb	utils/test/includes/platform/posix/test_posix_kernel_shared/test_posix_kernel_shared.c
+0x01ec	utils/test/includes/platform/posix/test_posix_kernel_shared/unity_runner.c

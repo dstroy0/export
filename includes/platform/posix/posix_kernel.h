@@ -420,8 +420,13 @@ int kernel_gethostname(char *name, embed_word capacity);
 void kernel_environment_started(char **environment);
 
 // The environment of the process, each "name=value", EMBED_NULL after the last [BORROWS]. The platform keeps it, and a
-// set changes it for this process and for the programs that it starts from then on
+// set changes it for this process and for the programs that it starts from then on. The kernel reads the list as a
+// program starts. Code of the process reads it through kernel_environment_entry
 char **kernel_environment(void);
+
+// The entry `at` of the environment, from 0, or EMBED_NULL past the last [BORROWS]. Another thread can set an entry at
+// the same time, and the answer is a whole entry
+char *kernel_environment_entry(unsigned int at);
 
 // the value of `name` in the environment, or EMBED_NULL where it has none [BORROWS]
 const char *kernel_getenv(const char *name);

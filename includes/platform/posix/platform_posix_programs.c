@@ -47,14 +47,16 @@ static char **platform_settings_made(const PlatformStart *start)
     static char *s_entries[PLATFORM_ENVIRONMENT_ENTRIES + 1u];
     static char s_pairs[PLATFORM_SETTING_PAIRS];
     unsigned int entries = 0u;
-    for (char **entry = kernel_environment(); (*entry != EMBED_NULL) && (entries < PLATFORM_ENVIRONMENT_ENTRIES);
-         entry += 1)
+    unsigned int at_entry = 0u;
+    for (char *entry = kernel_environment_entry(0u);
+         (entry != EMBED_NULL) && (entries < PLATFORM_ENVIRONMENT_ENTRIES); entry = kernel_environment_entry(at_entry))
     {
-        if (!platform_entry_named(start, *entry))
+        if (!platform_entry_named(start, entry))
         {
-            s_entries[entries] = *entry;
+            s_entries[entries] = entry;
             entries += 1u;
         }
+        at_entry += 1u;
     }
     VerbaLinea pairs = mmgr_line_over(s_pairs, EMBED_SIZEOF(s_pairs));
     for (unsigned int at = 0u; (at < start->setting_count) && (entries < PLATFORM_ENVIRONMENT_ENTRIES); at += 1u)

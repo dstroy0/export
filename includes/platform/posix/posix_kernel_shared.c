@@ -7,6 +7,7 @@
 
 #include "../platform.h"
 #include "cellularum_laboro/cellularum_laboro.h"
+#include "embed_atomic.h"
 #include "memoria_operor/memoria_operor.h"
 #include "posix_kernel.h"
 
@@ -158,78 +159,86 @@ char *kernel_realpath(const char *path, char *resolved, embed_word capacity)
 #define POSIX_SETTING_BYTES 4096u
 
 // The environment that the process started with, and the entries that each set wrote, in one list that ends with
-// EMBED_NULL. A set writes its entry in a place of the table of the settings, and the list points at it
-static char **s_environment_started;
-static char *s_environment[POSIX_SETTINGS_MOST * 2u + 1u];
+// EMBED_NULL. A set writes its entry in the table of the settings, and the list points at it.
+//
+// The list of the environment, with a slot at 0 after the last entry. A slot holds the address of a whole entry. The
+// count goes up after its slot has the entry, and thus a reader on another thread finds no empty slot under the count.
+// One thread at a time sets an entry, the one that made s_environment_sets 1
+static embed_atomic_uptr s_environment[(POSIX_SETTINGS_MOST * 2u) + 1u];
+static embed_atomic_u32 s_environment_count = EMBED_ATOMIC_INIT(0u);
+static embed_atomic_u32 s_environment_sets = EMBED_ATOMIC_INIT(0u);
 static char s_settings[POSIX_SETTINGS_MOST][POSIX_SETTING_BYTES];
 static unsigned int s_setting_count;
-static unsigned int s_environment_count;
-static int s_environment_copied;
+_Static_assert(EMBED_SIZEOF(s_environment[0]) == EMBED_SIZEOF(char *),
+               "posix_kernel_shared.c: the kernel reads the list as an array of pointers");
 
-// the environment that the process started with, given by the entry of the system
+// The environment that the process started with, given by the entry of the system. The copy runs here, before the
+// process has a second thread, and no later call copies
 void kernel_environment_started(char **environment)
 {
-    s_environment_started = environment;
+    unsigned int count = 0u;
+    for (char **entry = environment; (entry != EMBED_NULL) && (*entry != EMBED_NULL) && (count < POSIX_SETTINGS_MOST);
+         entry += 1)
+    {
+        // Explicit casts keep the address of the entry in its slot
+        EMBED_ATOMIC_STORE(&s_environment[count], (embed_atomic_uptr_value)(embed_word)*entry);
+        count += 1u;
+    }
+    EMBED_ATOMIC_STORE(&s_environment_count, count);
 }
 
-// the list of the environment copied from the start of the process, where no set wrote it yet
-static void posix_environment_copied(void)
+char *kernel_environment_entry(unsigned int at)
 {
-    if (s_environment_copied)
-    {
-        return;
-    }
-    s_environment_copied = 1;
-    for (char **entry = s_environment_started; (entry != EMBED_NULL) && (*entry != EMBED_NULL); entry += 1)
-    {
-        if (s_environment_count < POSIX_SETTINGS_MOST)
-        {
-            s_environment[s_environment_count] = *entry;
-            s_environment_count += 1u;
-        }
-    }
-    s_environment[s_environment_count] = EMBED_NULL;
+    // Explicit casts read the address of the entry from its slot
+    return (at < EMBED_ATOMIC_LOAD(&s_environment_count)) ? (char *)(embed_word)EMBED_ATOMIC_LOAD(&s_environment[at])
+                                                          : EMBED_NULL;
 }
 
-// the place in the list of the entry of `name`, or the count of the list where it holds none
+// The place in the list of the entry of `name`, or the count of the list where it holds none
 static unsigned int posix_entry_found(const char *name, embed_word length)
 {
-    for (unsigned int at = 0u; at < s_environment_count; at += 1u)
+    unsigned int at = 0u;
+    for (const char *entry = kernel_environment_entry(at); entry != EMBED_NULL; entry = kernel_environment_entry(at))
     {
-        const char *const entry = s_environment[at];
         if (EMBED_CALL(cellul.starts, CatenaFinitaCfg, .src = entry, .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = name,
                        .other_cap = length, .ci = EMBED_FALSE) &&
             (entry[length] == '='))
         {
             return at;
         }
+        at += 1u;
     }
-    return s_environment_count;
+    return at;
 }
 
 char **kernel_environment(void)
 {
-    posix_environment_copied();
-    return s_environment;
+    // Explicit cast gives the slots as the pointers that they hold
+    return (char **)(void *)s_environment;
 }
 
 const char *kernel_getenv(const char *name)
 {
-    posix_environment_copied();
     const embed_word length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = name, .cap = POSIX_SETTING_BYTES);
-    const unsigned int at = posix_entry_found(name, length);
-    return (at < s_environment_count) ? (s_environment[at] + length + 1u) : EMBED_NULL;
+    const char *const entry = kernel_environment_entry(posix_entry_found(name, length));
+    // The place of a name stays for the life of the process. An entry that another thread adds after the search has
+    // another name, and the call then answers as the search found it
+    const int found = (entry != EMBED_NULL) &&
+                      EMBED_CALL(cellul.starts, CatenaFinitaCfg, .src = entry, .cap = PLATFORM_TEXT_TO_TERMINATOR,
+                                 .other = name, .other_cap = length, .ci = EMBED_FALSE) &&
+                      (entry[length] == '=');
+    return found ? (entry + length + 1u) : EMBED_NULL;
 }
 
-int kernel_setenv(const char *name, const char *value)
+// `name` set to `value`, by the one thread that sets now
+static int posix_entry_set(const char *name, const char *value)
 {
-    posix_environment_copied();
     const embed_word length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = name, .cap = POSIX_SETTING_BYTES);
     const embed_word value_length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = value, .cap = POSIX_SETTING_BYTES);
     const unsigned int at = posix_entry_found(name, length);
+    // the list has a slot for each entry of the start and for each set
     if ((length == 0u) || ((length + value_length + 2u) > POSIX_SETTING_BYTES) ||
-        (s_setting_count >= POSIX_SETTINGS_MOST) ||
-        ((at == s_environment_count) && (s_environment_count >= (POSIX_SETTINGS_MOST * 2u))))
+        (s_setting_count >= POSIX_SETTINGS_MOST))
     {
         return -1;
     }
@@ -238,13 +247,25 @@ int kernel_setenv(const char *name, const char *value)
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = entry, .src = name, .bytes = length);
     entry[length] = '=';
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = entry + length + 1u, .src = value, .bytes = value_length + 1u);
-    s_environment[at] = entry;
-    if (at == s_environment_count)
+    // the entry is whole before its slot has it, and the slot has it before the count goes past it
+    EMBED_ATOMIC_STORE(&s_environment[at], (embed_atomic_uptr_value)(embed_word)entry);
+    if (at == EMBED_ATOMIC_LOAD(&s_environment_count))
     {
-        s_environment_count += 1u;
-        s_environment[s_environment_count] = EMBED_NULL;
+        EMBED_ATOMIC_STORE(&s_environment_count, at + 1u);
     }
     return 0;
+}
+
+int kernel_setenv(const char *name, const char *value)
+{
+    // a set is a copy of 4096 bytes at most, and another thread waits for its end
+    while (EMBED_ATOMIC_EXCHANGE_32(&s_environment_sets, 1u) != 0u)
+    {
+        platform_paused(0u);
+    }
+    const int answer = posix_entry_set(name, value);
+    EMBED_ATOMIC_STORE(&s_environment_sets, 0u);
+    return answer;
 }
 
 // ---- the search along PATH ----
