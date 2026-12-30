@@ -475,3 +475,5 @@ number	source
 0x01da	utils/test/includes/graphics/raster/test_raster_pane/test_raster_pane.c
 0x01db	utils/test/includes/graphics/raster/test_raster_pane/unity_runner.c
 0x01dc	utils/test/support/linux_gcov.c
+0x01dd	utils/test/includes/codecs/deflate/test_deflate_libdeflate/test_deflate_libdeflate.c
+0x01de	utils/test/includes/codecs/deflate/test_deflate_libdeflate/unity_runner.c

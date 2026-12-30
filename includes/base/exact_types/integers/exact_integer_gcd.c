@@ -57,10 +57,12 @@ void limbs_ladder_product(embed_u32 *result, const embed_u32 *left, embed_word l
 static void magnitude_low_product(const embed_u32 *left, const embed_u32 *right, embed_word limbs, embed_u32 *result,
                                   embed_u32 *work)
 {
-    limbs_ladder_product(work, left, limbs, right, limbs);
-    memor.cpy(&(MemoriaCfg){.dst = result, .src = work, .bytes = limbs * EMBED_SIZEOF(embed_u32)});
+    // a magnitude has EXACT_LIMBS limbs, and no caller asks for more
+    const embed_word taken = (limbs < EXACT_LIMBS) ? limbs : EXACT_LIMBS;
+    limbs_ladder_product(work, left, taken, right, taken);
+    memor.cpy(&(MemoriaCfg){.dst = result, .src = work, .bytes = taken * EMBED_SIZEOF(embed_u32)});
     memor.set(
-        &(MemoriaCfg){.dst = &result[limbs], .bytes = (EXACT_LIMBS - limbs) * EMBED_SIZEOF(embed_u32), .val = 0u});
+        &(MemoriaCfg){.dst = &result[taken], .bytes = (EXACT_LIMBS - taken) * EMBED_SIZEOF(embed_u32), .val = 0u});
 }
 
 // the inverse of an odd magnitude modulo 2^(32 limbs) by Newton's step x (2 - d x), which doubles the bits that are

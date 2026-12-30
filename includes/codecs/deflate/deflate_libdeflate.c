@@ -593,11 +593,12 @@ static void libdeflate_lengths_counted(unsigned int *nodes, unsigned int root, u
         nodes[at] = (nodes[at] & LIBDEFLATE_SYMBOL_MASK) | (depth << LIBDEFLATE_SYMBOL_BITS);
         if (len >= max_codeword_len)
         {
-            len = max_codeword_len;
-            do
+            // the limit is above 0, and a length below it has a codeword
+            len = (max_codeword_len != 0u) ? (max_codeword_len - 1u) : 0u;
+            while ((len > 0u) && (len_counts[len] == 0u))
             {
                 len -= 1u;
-            } while ((len > 0u) && (len_counts[len] == 0u));
+            }
         }
         len_counts[len] -= 1u;
         len_counts[len + 1u] += 2u;

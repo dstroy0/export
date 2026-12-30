@@ -351,6 +351,11 @@ static void jpeg_write_unit(JpegWriteFile *file, const JpegWriteCfg *args, unsig
                             unsigned int side)
 {
     int sample[JPEG_WRITE_PARTS][JPEG_WRITE_UNIT * JPEG_WRITE_UNIT];
+    // a unit has one block of each part, or four of the luma
+    if ((side != 8u) && (side != JPEG_WRITE_UNIT))
+    {
+        return;
+    }
     for (unsigned int y = 0u; y < side; y += 1u)
     {
         const unsigned int row = ((top + y) < args->height) ? (top + y) : (args->height - 1u);

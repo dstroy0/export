@@ -168,8 +168,12 @@ void linux_destructors_ran(void)
     {
         return;
     }
-    // Explicit cast takes the count of the array, whose end is never before its start
-    for (embed_word left = (embed_word)(__fini_array_end - __fini_array_start); left > 0u; left -= 1u)
+    embed_word count = 0u;
+    for (const LinuxImageCall *call = __fini_array_start; call < __fini_array_end; call += 1)
+    {
+        count += 1u;
+    }
+    for (embed_word left = count; left > 0u; left -= 1u)
     {
         __fini_array_start[left - 1u](s_linux_start.count, s_linux_start.words, s_linux_start.environment);
     }
