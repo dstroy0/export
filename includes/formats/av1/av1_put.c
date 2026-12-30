@@ -105,7 +105,7 @@ void av1_around_found(const Av1Place *place, unsigned int plane, unsigned int mo
 
 void av1_sums_told(const Av1Place *place, const Av1Block *block)
 {
-    Av1Work *const work = place->work;
+    const Av1Work *const work = place->work;
     for (unsigned int plane = 0u; plane < AV1_PLANES; plane += 1u)
     {
         const unsigned int half = (plane != 0u) ? 1u : 0u;
@@ -124,7 +124,7 @@ static void av1_modes_put(const Av1Place *place, const Av1Block *block)
 {
     // the rows of the modes above and to the left, by the kind of the mode
     static const unsigned char s_kinds[AV1_MODES] = {0u, 1u, 2u, 3u, 4u, 4u, 4u, 4u, 3u, 0u, 1u, 2u, 0u};
-    Av1Work *const work = place->work;
+    const Av1Work *const work = place->work;
     Av1Coder *const coder = place->worker->coder;
     Av1ModeChances *const modes = &place->worker->chances->modes;
     const unsigned int mode = block->unit.mode;
@@ -191,7 +191,7 @@ static void av1_modes_put(const Av1Place *place, const Av1Block *block)
 static void av1_block_put(const Av1Place *place, const Av1Block *block)
 {
     // the transforms that a mode of the chroma has
-    Av1Work *const work = place->work;
+    const Av1Work *const work = place->work;
     Av1Coder *const coder = place->worker->coder;
     Av1Chances *const chances = place->worker->chances;
     const unsigned int skips = (place->above ? av1_unit(work, place->x, place->y - 1u)->skip : 0u) +
@@ -266,7 +266,7 @@ unsigned int av1_cut_price(const Av1Place *place, unsigned int way)
 // the square `place` of the superblock: the way of its cut, and then its block, its halves or its four squares
 static void av1_square_put(const Av1Place *place)
 {
-    Av1Work *const work = place->work;
+    const Av1Work *const work = place->work;
     const unsigned int side = 1u << place->wide;
     const unsigned int right = work->across * AV1_LITTLE;
     const unsigned int bottom = work->down * AV1_LITTLE;

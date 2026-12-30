@@ -338,7 +338,8 @@ static void platform_idle_pages_released(PlatformIdle *idle, unsigned long long 
             idle->spans += 1u;
         }
 #else
-        (void)idle;
+        // a discard needs no note of its place, and the record counts it alone
+        idle->spans += 1u;
         // Explicit cast takes the first page back as its address
         platform_pages_discarded((void *)(embed_address)first, end - first);
 #endif

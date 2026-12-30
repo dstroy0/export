@@ -287,7 +287,7 @@ int platform_file_char_get(PlatformFile *file)
     return platform_file_byte(file);
 }
 
-unsigned long long platform_file_mark(PlatformFile *file)
+unsigned long long platform_file_mark(const PlatformFile *file)
 {
     // Explicit casts widen the two counts of the line to the width of the mark. The mark reads the line and writes
     // nothing. A file for update thus keeps its turn

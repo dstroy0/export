@@ -194,7 +194,7 @@ static FilePageAnswer span_copied(const FilePagingSpanCfg *args, VerbaLinea *sta
 
 FilePageAnswer file_paging_table_lines(const FilePagingSpanCfg *args)
 {
-    FilePaged *const copy = args->copy;
+    const FilePaged *const copy = args->copy;
     const unsigned long long indexed = EMBED_ATOMIC_LOAD(&copy->index.lines);
     char *const cell = g_platform_guard->temporary_buf_alloc(FILE_PAGE_WRITE_STAGE, args->owner);
     if (cell == EMBED_NULL)

@@ -23,4 +23,5 @@ EMBED_WEAK unsigned long long EMBED_WEAK_NAME(rings_own_bytes)(const RingsPartCf
 EMBED_WEAK_DEFAULT(rings_own_positioned)
 EMBED_WEAK void EMBED_WEAK_NAME(rings_own_positioned)(void)
 {
+    // a program with no rings of its own has no place to set
 }

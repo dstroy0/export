@@ -372,8 +372,8 @@ static void psd_record_read(const PsdReadFile *file, PsdCursor *cursor, PsdReadL
     layer->shown = ((psd_byte_read(cursor) & PSD_LAYER_HIDDEN) == 0u) ? 1u : 0u;
     (void)psd_byte_read(cursor);
     PsdCursor extra = psd_part_taken(cursor, psd_word_read(cursor));
-    PsdCursor mask = psd_part_taken(&extra, psd_word_read(&extra));
-    psd_mask_read(layer, &mask);
+    PsdCursor mask_part = psd_part_taken(&extra, psd_word_read(&extra));
+    psd_mask_read(layer, &mask_part);
     (void)psd_part_taken(&extra, psd_word_read(&extra));
     // the short name has its count before it, and both have a count of bytes that is a multiple of 4
     const unsigned int named = psd_byte_read(&extra);
@@ -385,7 +385,7 @@ static void psd_record_read(const PsdReadFile *file, PsdCursor *cursor, PsdReadL
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = layer->name, .src = name, .bytes = named);
     }
     psd_blocks_read(file, layer, &extra);
-    cursor->whole = cursor->whole && extra.whole && mask.whole;
+    cursor->whole = cursor->whole && extra.whole && mask_part.whole;
 }
 
 // The places of the planes of `layer`, whose record is at `record`. The channels stand in the file from `at` on, in the
@@ -442,8 +442,8 @@ unsigned long long psd_read_room(const PsdReadCfg *args)
     const PsdReadLayer *const layer = args->layer_read;
     // each side is PSD_READ_SIDE_MAX at most, and both widen before the product
     const unsigned long long own = (unsigned long long)layer->place.width * layer->place.height;
-    const unsigned long long mask = (unsigned long long)layer->mask.width * layer->mask.height;
-    return ((layer->masked != 0u) && (mask > own)) ? mask : own;
+    const unsigned long long of_mask = (unsigned long long)layer->mask.width * layer->mask.height;
+    return ((layer->masked != 0u) && (of_mask > own)) ? of_mask : own;
 }
 
 // The `width` bytes of a row at `out` from the `length` bytes of PackBits at `from`. 1, or 0 where they do not give the
@@ -547,9 +547,9 @@ static void psd_mask_put(const PsdReadLayer *layer, PsdReadRect place, const uns
         {
             const long long column = across + at;
             const int inside = rowed && (column >= 0) && (column < (long long)layer->mask.width);
-            const unsigned int mask = inside ? line[column] : layer->outside;
+            const unsigned int share = inside ? line[column] : layer->outside;
             // the product over 255, with the rounding of the compositor
-            const unsigned int product = ((pixels[at] >> 24u) * mask) + 128u;
+            const unsigned int product = ((pixels[at] >> 24u) * share) + 128u;
             const unsigned int alpha = (product + (product >> 8u)) >> 8u;
             pixels[at] = (pixels[at] & 0x00ffffffu) | (alpha * 0x01000000u);
         }
@@ -589,9 +589,9 @@ unsigned int psd_read_pixels(const PsdReadCfg *args)
             raster->pixels[at] |= args->room[at] * factor;
         }
     }
-    PsdReadCfg mask = *args;
-    mask.place_read = &layer->place;
-    return whole ? psd_read_masked(&mask) : PSD_READ_DAMAGED;
+    PsdReadCfg masked = *args;
+    masked.place_read = &layer->place;
+    return whole ? psd_read_masked(&masked) : PSD_READ_DAMAGED;
 }
 
 unsigned int psd_read_masked(const PsdReadCfg *args)

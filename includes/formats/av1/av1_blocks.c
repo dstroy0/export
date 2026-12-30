@@ -151,7 +151,7 @@ static unsigned long long av1_rest_made(const Av1Place *place, unsigned int plan
 static void av1_plane_tried(const Av1Place *place, unsigned int plane, const unsigned char *guess, unsigned int kinds,
                             unsigned int mode, unsigned int price, Av1Coded *best)
 {
-    Av1Work *const work = place->work;
+    const Av1Work *const work = place->work;
     short rest[AV1_SIDE_MOST * AV1_SIDE_MOST];
     int in[AV1_CODED * AV1_CODED];
     const unsigned long long whole = av1_rest_made(place, plane, guess, rest);
@@ -213,7 +213,7 @@ static void av1_plane_tried(const Av1Place *place, unsigned int plane, const uns
 static void av1_plane_settled(const Av1Place *place, unsigned int plane, const unsigned char *guess,
                               const Av1Coded *coded, Av1Block *block)
 {
-    Av1Work *const work = place->work;
+    const Av1Work *const work = place->work;
     const unsigned int wide = place->wide - ((plane != 0u) ? 1u : 0u);
     const unsigned int high = place->high - ((plane != 0u) ? 1u : 0u);
     const unsigned int size = av1_greater(wide, high);
@@ -460,7 +460,7 @@ static unsigned long long av1_luma_made(const Av1Place *place, Av1Block *block, 
 {
     static const unsigned char s_modes[AV1_TRIED] = {
         AV1_DC, AV1_UP, AV1_ACROSS, AV1_SMOOTH, AV1_SMOOTH_UP, AV1_SMOOTH_ACROSS, AV1_PAETH};
-    Av1Work *const work = place->work;
+    const Av1Work *const work = place->work;
     unsigned char guess[AV1_SIDE_MOST * AV1_SIDE_MOST];
     Av1List list = {.count = 0u};
     const unsigned int most_tried = (work->effort > 4u) ? 4u : ((work->effort > 1u) ? 2u : 1u);
@@ -607,7 +607,7 @@ static void av1_chroma_guessed(const Av1Place *place, unsigned int plane, unsign
 // The two planes of chroma of `place` from this frame, whose luma is in the frame. The answer is their cost
 static unsigned long long av1_chroma_made(const Av1Place *place, Av1Block *block)
 {
-    Av1Work *const work = place->work;
+    const Av1Work *const work = place->work;
     const unsigned int size = av1_greater(place->wide, place->high);
     const unsigned char modes[AV1_TRIED_CHROMA] = {AV1_DC, block->turned, AV1_UP, AV1_ACROSS, AV1_SMOOTH, AV1_PAETH};
     unsigned char guess[AV1_SIDE_MOST * AV1_SIDE_MOST];
@@ -677,7 +677,7 @@ static unsigned long long av1_chroma_made(const Av1Place *place, Av1Block *block
 // stand side by side from its place in the superblock on
 static void av1_area_moved(const Av1Place *place, unsigned int which, int back)
 {
-    Av1Work *const work = place->work;
+    const Av1Work *const work = place->work;
     Av1Kept *const kept = &place->worker->kept[which];
     unsigned char *pixels = kept->pixels;
     short *levels = kept->levels;
@@ -718,7 +718,7 @@ static void av1_kept_moved(const Av1Place *place, Av1Block *block, unsigned int 
 // what `block` tells the blocks after it, put at each of its units, and the block put into the superblock
 static void av1_block_told(const Av1Place *place, const Av1Block *block)
 {
-    Av1Work *const work = place->work;
+    const Av1Work *const work = place->work;
     const unsigned int width = av1_lesser(work->across - (place->x / AV1_LITTLE), (1u << place->wide) / AV1_LITTLE);
     const unsigned int height = av1_lesser(work->down - (place->y / AV1_LITTLE), (1u << place->high) / AV1_LITTLE);
     Av1Unit *const units = av1_unit(work, place->x, place->y);
@@ -774,7 +774,7 @@ static unsigned long long av1_price_of(const Av1Work *work, unsigned long long c
 // The block `place` from the frame before, with the best of the vectors that a search finds. The answer is its cost
 static unsigned long long av1_moved_made(const Av1Place *place, Av1Block *block)
 {
-    Av1Work *const work = place->work;
+    const Av1Work *const work = place->work;
     unsigned char guess[AV1_SIDE_MOST * AV1_SIDE_MOST];
     Av1Near near;
     av1_near_found(place, &near);
@@ -814,7 +814,7 @@ static unsigned long long av1_moved_made(const Av1Place *place, Av1Block *block)
 // answer is its cost
 static unsigned long long av1_block_made(const Av1Place *place, Av1Vector *given)
 {
-    Av1Work *const work = place->work;
+    const Av1Work *const work = place->work;
     Av1Block block = {.unit = {.vector = *given}};
     // a width and a height are 3 to 6
     block.unit.wide = (unsigned char)place->wide;
@@ -926,7 +926,7 @@ static void av1_way_moved(const Av1Place *place, unsigned int way, int back)
 // start from that of the block. The answer is the cost
 static unsigned long long av1_square_chosen(const Av1Place *place, Av1Vector given)
 {
-    Av1Work *const work = place->work;
+    const Av1Work *const work = place->work;
     const unsigned int side = 1u << place->wide;
     const unsigned int right = work->across * AV1_LITTLE;
     const unsigned int bottom = work->down * AV1_LITTLE;

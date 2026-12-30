@@ -461,7 +461,7 @@ void vp8_moved_made(Vp8Place *place, Vp8Moved *moved)
     vp8_moved_predicted(place, 0u, zero, place->guess);
     const unsigned long long error =
         vp8_error(vp8_source(place, 0u), work->from[0].stride, place->guess, VP8_MACRO, VP8_MACRO);
-    const int clear = work->clear[(place->macro - work->macros)] != 0u;
+    const int clear = work->clear[place->macro - work->macros] != 0u;
     if (clear || (vp8_still(place) && ((error * 256ULL) <= (work->factor * VP8_STILL_BITS * 256ULL))))
     {
         *moved = (Vp8Moved){.cost = 0ULL, .settled = 1u, .how = VP8_MOVED_ZERO};
@@ -502,7 +502,7 @@ static void vp8_chroma_plain(Vp8Place *place, unsigned int plane)
 void vp8_moved_chroma(Vp8Place *place)
 {
     const Vp8Work *const work = place->work;
-    const int clear = work->clear[(place->macro - work->macros)] != 0u;
+    const int clear = work->clear[place->macro - work->macros] != 0u;
     place->macro->chroma = VP8_MODE_DC;
     for (unsigned int plane = 1u; plane < 3u; plane += 1u)
     {

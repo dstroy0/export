@@ -86,7 +86,7 @@ int whole_file_type_sealed(const char *path)
     return 0;
 }
 
-static int whole_file_seal_named(WholeFile *writing, const char *path, const char *beside)
+static int whole_file_seal_named(const WholeFile *writing, const char *path, const char *beside)
 {
     (void)writing;
     (void)path;
@@ -94,13 +94,13 @@ static int whole_file_seal_named(WholeFile *writing, const char *path, const cha
     return 0;
 }
 
-static int whole_file_seal_begun(WholeFile *writing)
+static int whole_file_seal_begun(const WholeFile *writing)
 {
     (void)writing;
     return 0;
 }
 
-static int whole_file_seal_put(WholeFile *writing, const char *bytes, unsigned long long size)
+static int whole_file_seal_put(const WholeFile *writing, const char *bytes, unsigned long long size)
 {
     (void)writing;
     (void)bytes;
@@ -108,7 +108,7 @@ static int whole_file_seal_put(WholeFile *writing, const char *bytes, unsigned l
     return 0;
 }
 
-static int whole_file_seal_ended(WholeFile *writing, int ok)
+static int whole_file_seal_ended(const WholeFile *writing, int ok)
 {
     (void)writing;
     (void)ok;

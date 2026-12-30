@@ -19,7 +19,7 @@ on:
     paths:
       - "includes/**"
       - "deps/**"
-      - "utils/test/includes/**"
+      - "utils/test/**"
       - "utils/maint/engine/clangd_database.py"
       - "sonar-project.properties"
       - ".github/workflows/sonarcloud.yml"
@@ -27,7 +27,7 @@ on:
     paths:
       - "includes/**"
       - "deps/**"
-      - "utils/test/includes/**"
+      - "utils/test/**"
       - "utils/maint/engine/clangd_database.py"
       - "sonar-project.properties"
       - ".github/workflows/sonarcloud.yml"
@@ -77,9 +77,10 @@ jobs:
           echo "CUDA_PATH=/usr/local/cuda-12.6" >> "$GITHUB_ENV"
 
       # Each .c, .cu and .cpp of the folders of sources gets an entry as clang compiles it, and the analyzer
-      # reads it. MMgr and embedded_types get no entry.
+      # reads it. It reads a header through the sources that include it. MMgr and embedded_types
+      # get no entry.
       - name: The compile database
-        run: python -I utils/maint/engine/clangd_database.py --under includes --out build/sonarqube/compile_commands.json
+        run: python -I utils/maint/engine/clangd_database.py --under includes --no-headers --out build/sonarqube/compile_commands.json
 
       # The suites with the counters of gcov, and their report. The scan goes on where a suite fails, which stops the
       # workflow of the build

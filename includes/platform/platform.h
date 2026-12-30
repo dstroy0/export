@@ -492,7 +492,7 @@ embed_word platform_file_read_items(void *out, embed_word size, embed_word count
 int platform_file_char_get(PlatformFile *file);
 
 // the bytes that the file took so far, for platform_file_written_since
-unsigned long long platform_file_mark(PlatformFile *file);
+unsigned long long platform_file_mark(const PlatformFile *file);
 
 // The bytes that the file took since `mark`, as fprintf answers for the writes between. The answer is -1 where a write
 // of the file failed

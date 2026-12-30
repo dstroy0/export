@@ -202,7 +202,7 @@ static void vp8_mode_prices(Vp8Work *work, unsigned int *luma, unsigned int *chr
 
 unsigned long long vp8_whole_coded(Vp8Place *place, short (*levels)[16], unsigned int price)
 {
-    Vp8Work *const work = place->work;
+    const Vp8Work *const work = place->work;
     const unsigned char *const from = vp8_source(place, 0u);
     const unsigned int stride = work->from[0].stride;
     short parts[16][16];
@@ -298,7 +298,7 @@ typedef struct
 } Vp8Block;
 
 // The block `at` with the mode `mode`: its levels, its pixels into `to` and its cost, with `price` bits for the mode
-static unsigned long long vp8_block_made(Vp8Place *place, const Vp8Block *at, unsigned int mode, unsigned int price,
+static unsigned long long vp8_block_made(const Vp8Place *place, const Vp8Block *at, unsigned int mode, unsigned int price,
                                          short *levels, unsigned char *to, unsigned int to_stride)
 {
     const Vp8Work *const work = place->work;
@@ -346,7 +346,7 @@ static unsigned int vp8_block_mode_picked(Vp8Place *place, const Vp8Block *at, c
 // them. The answer is its cost, or a cost past `most` where it stopped
 static unsigned long long vp8_blocks_made(Vp8Place *place, unsigned long long most)
 {
-    Vp8Work *const work = place->work;
+    const Vp8Work *const work = place->work;
     Vp8Macro *const macro = place->macro;
     const unsigned int stride = work->made[0].stride;
     unsigned char *const target = vp8_target(place, 0u);
@@ -389,7 +389,7 @@ static unsigned long long vp8_blocks_made(Vp8Place *place, unsigned long long mo
 
 void vp8_chroma_coded(Vp8Place *place, unsigned int plane)
 {
-    Vp8Work *const work = place->work;
+    const Vp8Work *const work = place->work;
     const unsigned char *const from = vp8_source(place, plane);
     unsigned char *const to = vp8_target(place, plane);
     const unsigned int from_stride = work->from[plane].stride;
@@ -540,7 +540,7 @@ static void vp8_clear_made(Vp8Place *place)
 // macroblock
 static int vp8_here_made(Vp8Place *place, unsigned long long most, const unsigned int *luma, const unsigned int *chroma)
 {
-    Vp8Work *const work = place->work;
+    const Vp8Work *const work = place->work;
     Vp8Macro *const macro = place->macro;
     const unsigned int mode = vp8_mode_near(place, 0u, 1u, VP8_MACRO, luma);
     short whole[VP8_BLOCKS][16];

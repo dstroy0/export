@@ -33,7 +33,7 @@ void command_line_words_append(const WordsWordsCtx *args);
 // grant of a ticket lands on a zero or released place, and fails on a place that a holder has. The caller pushes the
 // record of the place that the grant lands on, and pops it as its holder. Returns the index of the place with its
 // stamp in `stamp_out`, or the place count where a holder has each place
-EMBED_INLINE unsigned int ticket_place_taken(EmbedTicketRing *ring, EmbedTurnstiles *turnstiles, embed_atomic_u32 *next,
+EMBED_INLINE unsigned int ticket_place_taken(const EmbedTicketRing *ring, EmbedTurnstiles *turnstiles, embed_atomic_u32 *next,
                                              unsigned char *records, unsigned long long record_bytes,
                                              embed_word *stamp_out)
 {
@@ -66,7 +66,7 @@ EMBED_INLINE unsigned int ticket_place_taken(EmbedTicketRing *ring, EmbedTurnsti
 }
 
 // The place of the stamp `stamp` given back: released once every pass that began before the release ends
-EMBED_INLINE void ticket_place_given(EmbedTicketRing *ring, EmbedTurnstiles *turnstiles, embed_word stamp)
+EMBED_INLINE void ticket_place_given(const EmbedTicketRing *ring, EmbedTurnstiles *turnstiles, embed_word stamp)
 {
     embed_word found = 0u;
     (void)EMBED_CALL(embed_ticket_ring_drain_release, EmbedTicketRingDrainReleaseCfg, turnstiles, ring, stamp, &found);

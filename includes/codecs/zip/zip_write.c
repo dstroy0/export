@@ -57,12 +57,12 @@ static void zip_fields_put(const ZipWriteCfg *args, unsigned char *out)
     zip_half_put(out + 22u, args->length);
 }
 
-// a run of the bytes of a member, for the deflate, whose context is the first byte
+// a run of the bytes of a member, for the deflate, whose context is the pointer to the first byte
 static void zip_filled(void *context, void *room, unsigned long long from, unsigned long long bytes, unsigned char *to)
 {
     (void)room;
-    // Explicit cast reads the context as the bytes of the member, which no one changes
-    const unsigned char *const all = (const unsigned char *)context;
+    // Explicit cast reads the context as the pointer to the bytes of the member, which no one changes
+    const unsigned char *const all = *(const unsigned char *const *)context;
     // the bytes of a member are in memory, and thus their count fits a size
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = to, .src = all + from, .bytes = (embed_word)bytes);
 }
@@ -84,9 +84,9 @@ const unsigned char *zip_write_made(const ZipWriteCfg *args)
         return EMBED_NULL;
     }
     unsigned int adler = 0u;
-    // Explicit cast takes the const off the bytes, as a context has none, and the call alone reads them
+    const unsigned char *bytes = args->bytes;
     const DeflateRequest request = {.filled = zip_filled,
-                                    .context = (void *)args->bytes,
+                                    .context = &bytes,
                                     .in_bytes = args->length,
                                     .out = args->out,
                                     .out_capacity = args->room,

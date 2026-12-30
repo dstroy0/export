@@ -44,7 +44,8 @@ OUT = os.path.join(ROOT, "build", "compile_commands.json")
 # and src folders, and two headers there can share a name. Their headers stay outside the union, and clang reads them
 # as C. Every entry takes the folders and settings that a program gives the sources that link MMgr (library_flags)
 LIBRARIES = tuple(os.path.join(ROOT, "deps", name) for name in ("mmgr", "embedded_types"))
-MMGR_SETTINGS = ("-DMMGR_ENABLE_DMA=0", "-DMMGR_ENABLE_EXTRAM=0", "-DMMGR_ALIGN_BYTES=32")
+MMGR_SETTINGS = ("-DMMGR_ENABLE_DMA=0", "-DMMGR_ENABLE_EXTRAM=0", "-DMMGR_ALIGN_BYTES=32",
+                 "-DMMGR_ENABLE_HW_MEM_CAPACITY_CB=1", "-DMMGR_CARCER_OWNERS=1024u")
 # the owners of a program, which its build includes ahead of every source (platform_places.h). A library has none
 OWNERS = os.path.join(ROOT, "ui", "cli", "src", "cli_owners.h")
 
@@ -190,6 +191,8 @@ def arguments():
                         help="a folder from the top of the tree; only its sources get an entry")
     parser.add_argument("--merge", default="",
                         help="a database of a build; its entries stay, and a translation unit it does not have gets one")
+    parser.add_argument("--no-headers", action="store_true",
+                        help="give no header an entry; a scanner reads each header through the sources that include it")
     parser.add_argument("--no-toolchain", action="store_true",
                         help="ask imp for no CUDA and no MSVC; a CUDA entry gets no toolkit, for a reader of C alone")
     return parser.parse_args()
@@ -258,6 +261,9 @@ def main():
     counts = {"cuda": 0, "c": 0, "c++": 0}
     for path in files:
         if bounds and (in_library(path) or not any(path.startswith(bound) for bound in bounds)):
+            continue
+        # A scanner that reads a header alone calls each inline function and each table of the header unused
+        if options.no_headers and path.endswith(".h"):
             continue
         if path.endswith(".cpp"):
             type = "c++"

@@ -430,8 +430,8 @@ EMBED_INLINE FilePageAnswer ranges_walked(const FilePagingLinesCtx *args)
     unsigned long long next = 0ULL;
     unsigned int index =
         (args->ranges != 0ULL) ? file_paging_piece_found(paged, indexed, args->range[0].from, &start_line) : 0u;
-    for (; (answer == FILE_PAGE_DONE) && (index < paged->pieces) && (next < args->ranges) &&
-           ((lines == EMBED_NULL) || !lines->full);)
+    while ((answer == FILE_PAGE_DONE) && (index < paged->pieces) && (next < args->ranges) &&
+           ((lines == EMBED_NULL) || !lines->full))
     {
         FilePagePiece piece = {0};
         file_paging_piece_read(paged, index, &piece);

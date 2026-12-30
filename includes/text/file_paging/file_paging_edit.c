@@ -285,7 +285,7 @@ EMBED_INLINE int stage_written(const FilePagingEditCtx *args)
 // of small edits makes few writes. One edit goes as it lies. The shadow starts new where it holds none
 EMBED_INLINE FilePageAnswer edits_written(const FilePagingEditCtx *args)
 {
-    FilePaged *const paged = args->paged;
+    const FilePaged *const paged = args->paged;
     if (args->size == 0ULL)
     {
         return FILE_PAGE_DONE;
