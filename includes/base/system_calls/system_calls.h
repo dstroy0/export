@@ -121,6 +121,9 @@ unsigned int platform_processes_list(const CapacityProcessesCtx *args);
 void container_members_end(void);
 // the id of this process
 unsigned int process_own(void);
+// The path of a new temporary file into `path`, PATH_MAX_LEN bytes. `separator` goes before its name, and `end` ends it.
+// 0 where the system gives no random bytes or the path does not fit (file_writing.c)
+int temporary_path_named(char *path, char separator, const char *end);
 // the path of the program that this process runs
 int platform_program_own(const PathCapacityCtx *args);
 // the folder this process is in, into `path`

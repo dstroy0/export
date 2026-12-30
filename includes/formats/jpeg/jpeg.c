@@ -670,6 +670,60 @@ static int jpeg_marker_read(JpegImage *image, unsigned int type, const unsigned 
     }
 }
 
+// what the walk does after a marker: it goes on, it ends, or it refuses the file
+#define JPEG_STEP_ON 0u
+#define JPEG_STEP_END 1u
+#define JPEG_STEP_UNREAD 2u
+
+// The marker at `place` read, with the scan after it where `scans` is not 0. `place` then holds the place after it
+static unsigned int jpeg_marker_taken(JpegImage *image, int scans, unsigned long long *place)
+{
+    const unsigned int type = image->bytes[*place + 1ULL];
+    // the count of bytes is a place in the file
+    unsigned long long at = *place + 2ULL;
+    *place = at;
+    if (type == JPEG_EOI)
+    {
+        return JPEG_STEP_END;
+    }
+    if ((type == JPEG_TEM) || (type == JPEG_SOI) || ((type >= JPEG_RST0) && (type <= JPEG_RST7)))
+    {
+        return JPEG_STEP_ON;
+    }
+    const unsigned long long length = ((image->size - at) >= 2ULL) ? jpeg_half(image->bytes + at) : 0ULL;
+    if ((length < 2ULL) || (length > (image->size - at)))
+    {
+        return JPEG_STEP_END;
+    }
+    const unsigned char *const data = image->bytes + at + 2ULL;
+    at += length;
+    *place = at;
+    if (type != JPEG_SOS)
+    {
+        if (!jpeg_marker_read(image, type, data, length - 2ULL))
+        {
+            return JPEG_STEP_UNREAD;
+        }
+        return JPEG_STEP_ON;
+    }
+    if (!scans)
+    {
+        return JPEG_STEP_END;
+    }
+    if (!jpeg_scan_head_read(image, data, length - 2ULL))
+    {
+        return JPEG_STEP_UNREAD;
+    }
+    image->at = at;
+    if (!jpeg_scan_read(image))
+    {
+        return JPEG_STEP_UNREAD;
+    }
+    image->scans += 1u;
+    *place = image->at;
+    return JPEG_STEP_ON;
+}
+
 // The markers walked from the start of the file. The walk ends at the frame's end where `scans` is 0, so that the frame
 // gives its size. Else it reads each scan up to the end of the image. A file that ends inside a scan keeps the
 // blocks before the end. The answer is JPEG_READ or JPEG_UNREAD
@@ -679,54 +733,16 @@ static unsigned int jpeg_walked(JpegImage *image, int scans)
     {
         return JPEG_UNREAD;
     }
-    // the count of bytes is a place in the file
-    unsigned long long at = 2ULL;
-    int ended = 0;
-    while (!ended && (((at = jpeg_marker_next(image, at)) + 1ULL) < image->size))
+    unsigned long long at = jpeg_marker_next(image, 2ULL);
+    unsigned int step = JPEG_STEP_ON;
+    while ((step == JPEG_STEP_ON) && ((at + 1ULL) < image->size))
     {
-        const unsigned int type = image->bytes[at + 1ULL];
-        at += 2ULL;
-        if (type == JPEG_EOI)
-        {
-            ended = 1;
-            continue;
-        }
-        if ((type == JPEG_TEM) || (type == JPEG_SOI) || ((type >= JPEG_RST0) && (type <= JPEG_RST7)))
-        {
-            continue;
-        }
-        const unsigned long long length = ((image->size - at) >= 2ULL) ? jpeg_half(image->bytes + at) : 0ULL;
-        if ((length < 2ULL) || (length > (image->size - at)))
-        {
-            ended = 1;
-            continue;
-        }
-        const unsigned char *const data = image->bytes + at + 2ULL;
-        at += length;
-        if (type != JPEG_SOS)
-        {
-            if (!jpeg_marker_read(image, type, data, length - 2ULL))
-            {
-                return JPEG_UNREAD;
-            }
-            continue;
-        }
-        if (!scans)
-        {
-            ended = 1;
-            continue;
-        }
-        if (!jpeg_scan_head_read(image, data, length - 2ULL))
-        {
-            return JPEG_UNREAD;
-        }
-        image->at = at;
-        if (!jpeg_scan_read(image))
-        {
-            return JPEG_UNREAD;
-        }
-        image->scans += 1u;
-        at = image->at;
+        step = jpeg_marker_taken(image, scans, &at);
+        at = jpeg_marker_next(image, at);
+    }
+    if (step == JPEG_STEP_UNREAD)
+    {
+        return JPEG_UNREAD;
     }
     image->head.inverted = image->adobe && (image->head.components == 4u);
     return (image->framed && (!scans || (image->scans != 0u))) ? JPEG_READ : JPEG_UNREAD;

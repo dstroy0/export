@@ -14,6 +14,7 @@
 
 #include "../../platform/platform.h"
 #include "../../platform/platform_pool.h"
+#include "../chroma_row.h"
 #include "endian/endian.h"
 #include "memoria_operor/memoria_operor.h"
 #include "vp8_tables.h"
@@ -869,28 +870,16 @@ static void vp8_row_read(const Vp8Cfg *args, Vp8Work *work, unsigned int y)
     {
         return;
     }
-    unsigned char *const blue = &work->from[1].pixels[(unsigned long long)(y / 2u) * work->from[1].stride];
-    unsigned char *const red = &work->from[2].pixels[(unsigned long long)(y / 2u) * work->from[2].stride];
-    for (unsigned int x = 0u; x < width; x += 2u)
-    {
-        const unsigned int one = (x < args->width) ? x : (args->width - 1u);
-        const unsigned int two = ((x + 1u) < args->width) ? (x + 1u) : (args->width - 1u);
-        const Color pixels[4] = {row[one], row[two], below[one], below[two]};
-        int sums[3] = {0, 0, 0};
-        for (unsigned int at = 0u; at < 4u; at += 1u)
-        {
-            // each channel is a byte
-            sums[0] += (int)RED_OF(pixels[at]);
-            sums[1] += (int)GREEN_OF(pixels[at]);
-            sums[2] += (int)BLUE_OF(pixels[at]);
-        }
-        // the parts of chroma of BT.601 in 262144ths, from 16 to 240 round 128
-        const int middle = (128 << 18) + (1 << 17);
-        const int blues = (-9719 * sums[0]) - (19081 * sums[1]) + (28800 * sums[2]) + middle;
-        const int reds = (28800 * sums[0]) - (24116 * sums[1]) - (4684 * sums[2]) + middle;
-        blue[x / 2u] = (unsigned char)(blues >> 18);
-        red[x / 2u] = (unsigned char)(reds >> 18);
-    }
+    // the parts of chroma of BT.601 in 262144ths, from 16 to 240 round 128
+    static const int s_shares[6] = {-9719, -19081, 28800, 28800, -24116, -4684};
+    const unsigned long long down = y / 2u;
+    chroma_row_put(&(ChromaRowCfg){.row = row,
+                                   .below = below,
+                                   .own = args->width,
+                                   .width = width,
+                                   .shares = s_shares,
+                                   .blue = &work->from[1].pixels[down * work->from[1].stride],
+                                   .red = &work->from[2].pixels[down * work->from[2].stride]});
 }
 
 void vp8_raster_read(const Vp8Cfg *args, Vp8Work *work)

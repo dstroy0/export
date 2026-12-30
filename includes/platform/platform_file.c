@@ -15,6 +15,45 @@
 #define PLATFORM_FILE_TEXT_ENDS 0
 #endif
 
+int platform_uncached_walked(long long file, unsigned long long from, void *out, unsigned long long count,
+                             unsigned long long *got)
+{
+    // The steps start on the sector at or before `from`, and each step reads a whole count of sectors into the pages
+    const unsigned long long last = from + count;
+    const unsigned long long start = from & ~(PLATFORM_UNCACHED_ALIGN - 1ULL);
+    const unsigned long long span =
+        ((last - start) + PLATFORM_UNCACHED_ALIGN - 1ULL) & ~(PLATFORM_UNCACHED_ALIGN - 1ULL);
+    const unsigned long long block =
+        (span < PLATFORM_UNCACHED_BLOCK) ? ((span != 0ULL) ? span : PLATFORM_UNCACHED_ALIGN) : PLATFORM_UNCACHED_BLOCK;
+    // Explicit cast reads the pages and the destination as their bytes
+    unsigned char *const pages = (unsigned char *)platform_pages_mapped(block);
+    unsigned char *const into = (unsigned char *)out;
+    int read_state = (pages != EMBED_NULL);
+    int ended = 0;
+    for (unsigned long long at = start; read_state && (ended == 0) && (at < last); at += block)
+    {
+        const long long read_now = platform_uncached_piece(file, at, pages, block);
+        read_state = (read_now >= 0);
+        // a count read is not negative where reading goes on
+        const unsigned long long read = read_state ? (unsigned long long)read_now : 0ULL;
+        ended = (read < block);
+        const unsigned long long first = (at > from) ? at : from;
+        const unsigned long long end = ((at + read) < last) ? (at + read) : last;
+        if (read_state && (end > first))
+        {
+            // Explicit cast narrows the piece, PLATFORM_UNCACHED_BLOCK at max, to the size of a copy
+            EMBED_CALL(memor.cpy, MemoriaCfg, .dst = into + (first - from), .src = pages + (first - at),
+                       .bytes = (embed_word)(end - first));
+            *got += end - first;
+        }
+    }
+    if (pages != EMBED_NULL)
+    {
+        platform_pages_released(pages, block);
+    }
+    return read_state;
+}
+
 // the bytes of the line passed to the system, each line's end of a text file as two bytes: 1 where every byte went
 static int platform_file_passed(void *context, const char *bytes, embed_word size)
 {

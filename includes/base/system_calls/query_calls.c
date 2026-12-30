@@ -6,6 +6,53 @@
 #include "../../program/program_names.h"
 #include "query_internal.h"
 
+// The removal walks the tree with one path, and thus it holds the same stack at any depth. It goes into a folder's first
+// folder until it reaches one with no folder in it. It removes that one and goes back up to its parent, which it lists
+// again. It ends at the first entry that does not go, as the folder that holds it cannot go
+int query_tree_removed(const QueryTreeCfg *args)
+{
+    char at[QUERY_PATH_MAX_LEN];
+    char child[QUERY_PATH_MAX_LEN];
+    const unsigned long long top = cellul.len(&(CatenaFinitaCfg){.src = args->path, .cap = EMBED_SIZEOF(at)});
+    if (top == EMBED_SIZEOF(at))
+    {
+        return 0;
+    }
+    memor.cpy(&(MemoriaCfg){.dst = at, .src = args->path, .bytes = top + 1u});
+    unsigned long long length = top;
+    for (;;)
+    {
+        QueryRemoval removal = {at, 1, 0, child};
+        const int listed = EMBED_CALL(query_folder_each_internal.folder_each, QueryFolderEachCtx, .folder = at,
+                                      .each = args->entry_removed, .context_bytess = &removal);
+        if (!listed || !removal.whole)
+        {
+            return 0;
+        }
+        if (removal.has_folder)
+        {
+            length = cellul.len(&(CatenaFinitaCfg){.src = child, .cap = EMBED_SIZEOF(child)});
+            memor.cpy(&(MemoriaCfg){.dst = at, .src = child, .bytes = length + 1u});
+            continue;
+        }
+        if (!args->folder_removed(at))
+        {
+            return 0;
+        }
+        if (length == top)
+        {
+            return 1;
+        }
+        // the parent: the path before the separator that the walk put before the folder's name
+        while (at[length - 1u] != args->separator)
+        {
+            length -= 1u;
+        }
+        length -= 1u;
+        at[length] = '\0';
+    }
+}
+
 void query_pause(const QueryMillisecondsCtx *args)
 {
     platform_paused(args->milliseconds);

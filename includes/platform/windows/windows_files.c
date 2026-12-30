@@ -209,28 +209,10 @@ int platform_resource_add(const PathErrMsgCtx *args)
     return 1;
 }
 
-// the bytes of randomness a temporary file's name carries
-#define TEMPORARY_NAME_BYTES 8u
-
 int command_line_temporary_file_init(const FileTemporaryFileCtx *args)
 {
     char path[PATH_MAX_LEN];
-    EMBED_CALL(folder_internal.temp_folder, FolderCtx, .folder_out = path);
-    unsigned char random[TEMPORARY_NAME_BYTES];
-    if (!EMBED_CALL(size_bytes_internal.random_bytes, SizeBytesCtx, .bytes_out = random, .size = EMBED_SIZEOF(random)))
-    {
-        return 0;
-    }
-    VerbaLinea named = {path, EMBED_SIZEOF(path), cellul.len(&(CatenaFinitaCfg){.src = path, .cap = POOL_BYTES})};
-    mmgr_line_put(&named, "\\" PROGRAM_NAME "-");
-    mmgr_line_decimal(&named, platform_process_id(), 1u);
-    mmgr_line_ch(&named, '-');
-    for (unsigned int at = 0u; at < TEMPORARY_NAME_BYTES; at += 1u)
-    {
-        mmgr_line_hex(&named, random[at], 2u);
-    }
-    mmgr_line_put(&named, ".tmp");
-    if (mmgr_line_finish(&named) == 0ULL)
+    if (!temporary_path_named(path, '\\', ".tmp"))
     {
         return 0;
     }

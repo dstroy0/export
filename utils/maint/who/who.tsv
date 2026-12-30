@@ -480,3 +480,8 @@ number	source
 0x01df	includes/codecs/match_agree.h
 0x01e0	utils/test/includes/codecs/deflate/test_deflate/test_deflate.c
 0x01e1	utils/test/includes/codecs/deflate/test_deflate/unity_runner.c
+0x01e2	includes/formats/chroma_row.h
+0x01e3	utils/test/includes/codecs/zip/test_zip_write/test_zip_write.c
+0x01e4	utils/test/includes/codecs/zip/test_zip_write/unity_runner.c
+0x01e5	utils/test/includes/formats/psd/test_psd/test_psd.c
+0x01e6	utils/test/includes/formats/psd/test_psd/unity_runner.c

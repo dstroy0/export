@@ -17,6 +17,29 @@
 
 #define QUERY_OUTPUT_PIPED 1
 
+// One listing of a folder in a removal. It holds the folder and whether each entry that is no folder went. It also
+// holds the path of the first folder in it, which the removal goes into next
+typedef struct
+{
+    const char *folder;
+    int whole;
+    int has_folder;
+    char *child;
+} QueryRemoval;
+
+// A folder to remove with all that is in it: its path, and the separator of the system. `entry_removed` takes one entry
+// of a listing, whose context is a QueryRemoval, and `folder_removed` an empty folder
+typedef struct
+{
+    const char *path;
+    char separator;
+    void (*entry_removed)(const EachNameIsFolderCfg *args);
+    int (*folder_removed)(const char *path);
+} QueryTreeCfg;
+
+// the folder of `args` removed whole: 1, or 0 where an entry of it stays (query_calls.c)
+int query_tree_removed(const QueryTreeCfg *args);
+
 typedef struct
 {
     int (*environment_set)(const QueryNameCtx *args);

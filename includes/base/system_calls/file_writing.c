@@ -6,12 +6,37 @@
 // leaves the old file as it was.
 //
 // Also a file written as pieces in turn, the same way
+#include "../../program/program_names.h"
 #include "../pool/pool.h"
 #include "command_line_base.h"
 
 // the max bytes of the name that a file has beside its place as the call writes it. That is a dot, this process's id, a
 // dot, a count of its own, and `.writing`
 #define WRITING_MAX_LEN 64u
+
+// the bytes of randomness that the name of a temporary file carries
+#define TEMPORARY_NAME_BYTES 8u
+
+int temporary_path_named(char *path, char separator, const char *end)
+{
+    EMBED_CALL(folder_internal.temp_folder, FolderCtx, .folder_out = path);
+    unsigned char random[TEMPORARY_NAME_BYTES];
+    if (!EMBED_CALL(size_bytes_internal.random_bytes, SizeBytesCtx, .bytes_out = random, .size = EMBED_SIZEOF(random)))
+    {
+        return 0;
+    }
+    VerbaLinea named = {path, PATH_MAX_LEN, cellul.len(&(CatenaFinitaCfg){.src = path, .cap = POOL_BYTES})};
+    mmgr_line_ch(&named, separator);
+    mmgr_line_put(&named, PROGRAM_NAME "-");
+    mmgr_line_decimal(&named, process_own(), 1u);
+    mmgr_line_ch(&named, '-');
+    for (unsigned int at = 0u; at < TEMPORARY_NAME_BYTES; at += 1u)
+    {
+        mmgr_line_hex(&named, random[at], 2u);
+    }
+    mmgr_line_put(&named, end);
+    return mmgr_line_finish(&named) != 0ULL;
+}
 
 int system_calls_file_begin(const PathFileCtx *args)
 {

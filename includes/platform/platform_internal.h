@@ -30,6 +30,15 @@ unsigned long long platform_page_bytes(void);
 #define PLATFORM_UNCACHED_BLOCK (64ULL << 20u)
 #define PLATFORM_UNCACHED_ALIGN 4096ULL
 
+// One step of that read: `bytes` bytes of the open file `file` from `at` on into `pages`. The answer is their count,
+// fewer at the end of the file, or -1 where the system refuses
+long long platform_uncached_piece(long long file, unsigned long long at, void *pages, unsigned long long bytes);
+
+// The `count` bytes of the open file `file` from `from` on into `out`, through steps of whole sectors
+// (platform_file.c). Their count goes into `got`. 0 where a step fails or the system gives no pages
+int platform_uncached_walked(long long file, unsigned long long from, void *out, unsigned long long count,
+                             unsigned long long *got);
+
 // `bytes` of addresses reserved, with no page of them readable or writable until a commit, or EMBED_NULL where the
 // system gives none
 void *platform_pages_reserved(unsigned long long bytes);

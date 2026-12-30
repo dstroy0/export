@@ -3,23 +3,13 @@
 // posix_query.c: the query's calls on POSIX. They remove, copy, rename and write files and folders. They read a file's
 // time, make a path full, and use the terminal. They also give the engine's library of a link
 #include "../../base/callback_cfg/callback_cfg.h"
-#include "../../base/system_calls/query_calls.h"
+#include "../../base/system_calls/query_internal.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "memoria_operor/memoria_operor.h"
 
 #if !defined(_WIN32)
 #include "../../text/text.h"
 #include "posix_kernel.h"
-
-// One listing of a folder in a removal. It holds the folder and whether each entry that is no folder went. It also
-// holds the path of the first folder in it, which the removal goes into next
-typedef struct
-{
-    const char *folder;
-    int whole;
-    int has_folder;
-    char *child;
-} QueryRemoval;
 
 // An entry of the folder: a file or a link goes, and the walk keeps the first folder to go into. The call never follows
 // a link, and thus a removal never reaches outside the tree. Once it keeps a folder, the listing passes over the others
@@ -57,9 +47,12 @@ static void query_entry_remove(const EachNameIsFolderCfg *args)
     removal->whole = (kernel_unlink(path) == 0) && removal->whole;
 }
 
-// The removal walks the tree with one path, and so it holds the same stack at any depth. It goes into a folder's first
-// folder until it reaches one with no folder in it. It removes that one and goes back up to its parent, which it lists
-// again. It ends at the first entry that does not go, as the folder that holds it cannot go
+// an empty folder removed: 1 where it went
+static int query_folder_removed(const char *path)
+{
+    return kernel_rmdir(path) == 0;
+}
+
 int query_remove(const QueryPathSecondsCtx *args)
 {
     KernelFacts st;
@@ -71,46 +64,7 @@ int query_remove(const QueryPathSecondsCtx *args)
     {
         return kernel_unlink(args->path) == 0;
     }
-    char at[QUERY_PATH_MAX_LEN];
-    char child[QUERY_PATH_MAX_LEN];
-    const unsigned long long top = cellul.len(&(CatenaFinitaCfg){.src = args->path, .cap = EMBED_SIZEOF(at)});
-    if (top == EMBED_SIZEOF(at))
-    {
-        return 0;
-    }
-    memor.cpy(&(MemoriaCfg){.dst = at, .src = args->path, .bytes = top + 1u});
-    unsigned long long length = top;
-    for (;;)
-    {
-        QueryRemoval removal = {at, 1, 0, child};
-        const int listed = EMBED_CALL(query_folder_each_internal.folder_each, QueryFolderEachCtx, .folder = at,
-                                      .each = query_entry_remove, .context_bytess = &removal);
-        if (!listed || !removal.whole)
-        {
-            return 0;
-        }
-        if (removal.has_folder)
-        {
-            length = cellul.len(&(CatenaFinitaCfg){.src = child, .cap = EMBED_SIZEOF(child)});
-            memor.cpy(&(MemoriaCfg){.dst = at, .src = child, .bytes = length + 1u});
-            continue;
-        }
-        if (kernel_rmdir(at) != 0)
-        {
-            return 0;
-        }
-        if (length == top)
-        {
-            return 1;
-        }
-        // the parent: the path before the separator that the walk put before the folder's name
-        while (at[length - 1u] != '/')
-        {
-            length -= 1u;
-        }
-        length -= 1u;
-        at[length] = '\0';
-    }
+    return query_tree_removed(&(QueryTreeCfg){args->path, '/', query_entry_remove, query_folder_removed});
 }
 
 int query_file_copy(const QueryFromCtx *args)

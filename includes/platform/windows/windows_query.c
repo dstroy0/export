@@ -5,7 +5,7 @@
 // link
 #include "../../base/callback_cfg/callback_cfg.h"
 #include "../../base/pool/pool.h"
-#include "../../base/system_calls/query_calls.h"
+#include "../../base/system_calls/query_internal.h"
 #include "../../text/text.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "memoria_operor/memoria_operor.h"
@@ -27,16 +27,6 @@ typedef struct
     FILETIME time;
 #endif
 } WindowsCtx;
-
-// One listing of a folder in a removal. It holds the folder and whether each entry that is no folder went. It also
-// holds the path of the first folder in it, which the removal goes into next
-typedef struct
-{
-    const char *folder;
-    int whole;
-    int has_folder;
-    char *child;
-} QueryRemoval;
 
 // whether `attributes` name a folder that the removal goes into: a folder that is no link. To the system, a junction or
 // a link to a folder is a folder too. The removal never follows one out of the tree
@@ -95,11 +85,13 @@ static void query_entry_remove(const EachNameIsFolderCfg *args)
     removal->whole = query_unlinked(wide, attributes) && removal->whole;
 }
 
-// The removal walks the tree with one path, and thus it holds the same stack at any depth. A call for each level took
-// some 23 KiB, which overran the 1 MiB of a Windows thread at some 45 levels. The removal goes into a folder's first
-// folder until it reaches one with no folder in it. It removes that one and goes back up to its parent, which it lists
-// again. It ends at the first entry that does not go, as the folder that holds it cannot go. The calls take the path as
-// UTF-16 (platform_windows.h)
+// an empty folder removed, with its path as UTF-16 (platform_windows.h): 1 where it went
+static int query_folder_removed(const char *path)
+{
+    wchar_t wide[PLATFORM_WIDE_PATH];
+    return platform_wide_path(path, wide, PLATFORM_WIDE_PATH) && (RemoveDirectoryW(wide) != 0);
+}
+
 int query_remove(const QueryPathSecondsCtx *args)
 {
     wchar_t wide[PLATFORM_WIDE_PATH];
@@ -116,46 +108,7 @@ int query_remove(const QueryPathSecondsCtx *args)
     {
         return query_unlinked(wide, attributes);
     }
-    char at[QUERY_PATH_MAX_LEN];
-    char child[QUERY_PATH_MAX_LEN];
-    const unsigned long long top = cellul.len(&(CatenaFinitaCfg){.src = args->path, .cap = EMBED_SIZEOF(at)});
-    if (top == EMBED_SIZEOF(at))
-    {
-        return 0;
-    }
-    memor.cpy(&(MemoriaCfg){.dst = at, .src = args->path, .bytes = top + 1u});
-    unsigned long long length = top;
-    for (;;)
-    {
-        QueryRemoval removal = {at, 1, 0, child};
-        const int listed = EMBED_CALL(query_folder_each_internal.folder_each, QueryFolderEachCtx, .folder = at,
-                                      .each = query_entry_remove, .context_bytess = &removal);
-        if (!listed || !removal.whole)
-        {
-            return 0;
-        }
-        if (removal.has_folder)
-        {
-            length = cellul.len(&(CatenaFinitaCfg){.src = child, .cap = EMBED_SIZEOF(child)});
-            memor.cpy(&(MemoriaCfg){.dst = at, .src = child, .bytes = length + 1u});
-            continue;
-        }
-        if (!platform_wide_path(at, wide, PLATFORM_WIDE_PATH) || (RemoveDirectoryW(wide) == 0))
-        {
-            return 0;
-        }
-        if (length == top)
-        {
-            return 1;
-        }
-        // the parent: the path before the separator that the walk put before the folder's name
-        while (at[length - 1u] != '\\')
-        {
-            length -= 1u;
-        }
-        length -= 1u;
-        at[length] = '\0';
-    }
+    return query_tree_removed(&(QueryTreeCfg){args->path, '\\', query_entry_remove, query_folder_removed});
 }
 
 int query_file_copy(const QueryFromCtx *args)
