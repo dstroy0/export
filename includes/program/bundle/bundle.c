@@ -6,6 +6,7 @@
 
 #include "../../base/system_calls/command_line_base.h"
 #include "../../text/messages/messages.h"
+#include "../command_line/commands.h"
 
 // the messages of a bundler itself, which runs before the file with the messages exists: none
 static const MessagesBundled s_messages[1] = {{"", EMBED_NULL, 0ULL}};
@@ -18,6 +19,19 @@ const MessagesBundled *bundled_messages(void)
 unsigned int bundled_messages_count(void)
 {
     return 0u;
+}
+
+// the commands of a bundler itself, which runs before the file with the commands exists: none
+static const unsigned char s_commands_json[1] = {0u};
+
+const unsigned char *bundled_commands_json(void)
+{
+    return s_commands_json;
+}
+
+unsigned long long bundled_commands_json_size(void)
+{
+    return 0ULL;
 }
 
 // the bytes of each byte's text in an array, and of each line's lead over a plain byte's
