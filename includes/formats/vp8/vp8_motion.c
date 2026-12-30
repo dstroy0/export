@@ -216,6 +216,11 @@ static void vp8_pixels_moved(unsigned char *out, const unsigned char *from, unsi
 {
     // the rows across first, two above the block and three below it
     unsigned char rows[(VP8_MACRO + 5u) * VP8_MACRO];
+    // the rows have room for a block of the largest side
+    if (side > VP8_MACRO)
+    {
+        return;
+    }
     const short *const level = s_filters[across];
     const unsigned char *line = from - (2ULL * stride);
     for (unsigned int y = 0u; y < (side + 5u); y += 1u)

@@ -727,11 +727,11 @@ static void vp8_modes_put(Vp8Work *work, Vp8Bits *bits, unsigned int x, unsigned
     }
 }
 
-// the share `part` of `whole` as a chance out of 256
+// the share `part` of `whole` as a chance out of 256, and the least chance for a whole of 0
 static unsigned int vp8_share(unsigned int part, unsigned int whole)
 {
     // the part is at most the whole, and the share at most 256
-    const unsigned int share = (unsigned int)(((unsigned long long)part * 256ULL) / whole);
+    const unsigned int share = (whole != 0u) ? (unsigned int)(((unsigned long long)part * 256ULL) / whole) : 0u;
     return (share < 1u) ? 1u : ((share > 255u) ? 255u : share);
 }
 

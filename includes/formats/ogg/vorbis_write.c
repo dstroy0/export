@@ -301,7 +301,8 @@ static int vorbis_height_wanted(const VorbisStream *stream, unsigned int place, 
 {
     const VorbisHearing *const hearing = &stream->hearing[stream->own];
     const unsigned int line = stream->setup.floor[stream->own].place[place];
-    const unsigned int own = (line < count) ? line : (count - 1u);
+    const unsigned int last = (count != 0u) ? (count - 1u) : 0u;
+    const unsigned int own = (line < last) ? line : last;
     const unsigned int side = hearing->side[own];
     const unsigned int low = (own > side) ? (own - side) : 0u;
     const unsigned int high = ((own + side + 1u) < count) ? (own + side + 1u) : count;

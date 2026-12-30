@@ -368,7 +368,8 @@ static void gif_palette_made(GifWork *work, Color *colors, unsigned long long co
     for (unsigned int at = 0u; at < work->boxes_count; at += 1u)
     {
         GifBox *const box = &work->boxes[at];
-        if (box->below != 0u)
+        // a box with no color has no mean
+        if ((box->below != 0u) || (box->count == 0ULL))
         {
             continue;
         }

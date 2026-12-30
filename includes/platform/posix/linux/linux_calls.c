@@ -249,7 +249,7 @@ EMBED_STATIC_ASSERT(EMBED_SIZEOF(LinuxFacts) == 256u, "LinuxFacts must be the 25
 // the facts of the file at `path` in `folder`, with `flags` of statx, into `facts`: 0, or -1
 static int linux_facts_read(int folder, const char *path, int flags, KernelFacts *facts)
 {
-    LinuxFacts read;
+    LinuxFacts read = {0};
     // the mask of the basic facts of statx
     const long answer = linux_call5(LINUX_CALL_STATX, (long)folder, (long)path, (long)flags, 0x7FFL, (long)&read);
     linux_written(answer, &read, EMBED_SIZEOF(read));

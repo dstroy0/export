@@ -37,6 +37,12 @@
 
 #define EXACT_LIMBS ((embed_word)ORIOR_EXACT_LIMBS)
 
+// 1 where the build gave the block `block` its room. A block on the stack has it always
+EMBED_INLINE int exact_scratch_valid(const embed_u32 *block)
+{
+    return block != EMBED_NULL;
+}
+
 // The work copies of a call at the width are one block, which the build places. The block is on the local stack while
 // the width is at max ORIOR_EXACT_STACK_LIMBS, and on the temporary tier of the pool past it. No stack bounds a width.
 // Where the pool cannot meet a block, the call gives ORIOR_EXACT_WILL_NOT_FIT.
@@ -44,7 +50,7 @@
 #define EXACT_SCRATCH(name_, count_)                                                                                   \
     embed_u32 name_##_on_stack[count_];                                                                                \
     embed_u32 *const name_ = name_##_on_stack
-#define EXACT_SCRATCH_VALID(name_) (1)
+#define EXACT_SCRATCH_VALID(name_) exact_scratch_valid(name_)
 #define EXACT_SCRATCH_RELEASE(name_) ((void)(name_))
 #define EXACT_VALUE(name_)                                                                                             \
     OriorExactInteger name_##_on_stack;                                                                                \
@@ -52,7 +58,7 @@
 #define EXACT_VALUE_RELEASE(name_) ((void)(name_))
 #else
 #define EXACT_SCRATCH(name_, count_) embed_u32 *const name_ = exact_work_taken((embed_word)(count_), 0)
-#define EXACT_SCRATCH_VALID(name_) ((name_) != EMBED_NULL)
+#define EXACT_SCRATCH_VALID(name_) exact_scratch_valid(name_)
 #define EXACT_SCRATCH_RELEASE(name_) exact_work_released(name_)
 #define EXACT_VALUE(name_)                                                                                             \
     OriorExactInteger *const name_ =                                                                                   \

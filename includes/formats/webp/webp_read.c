@@ -159,7 +159,8 @@ static unsigned int webp_parts_found(const WebpCfg *args, WebpParts *parts)
 {
     const unsigned char *const file = args->file;
     *parts = (WebpParts){0};
-    if ((args->file_bytes < WEBP_RIFF_BYTES) || !webp_letters(file, "RIFF") || !webp_letters(file + 8u, "WEBP"))
+    if ((file == EMBED_NULL) || (args->file_bytes < WEBP_RIFF_BYTES) || !webp_letters(file, "RIFF") ||
+        !webp_letters(file + 8u, "WEBP"))
     {
         return WEBP_UNREAD;
     }

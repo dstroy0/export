@@ -616,7 +616,7 @@ static void webp_blocks_moved(WebpImage *image, unsigned int blocks)
         room->groups[block] = best;
         taken[best] = 1u;
     }
-    unsigned int numbers[WEBP_GROUPS];
+    unsigned int numbers[WEBP_GROUPS] = {0u};
     unsigned int kept = 0u;
     for (unsigned int group = 0u; group < image->groups; group += 1u)
     {

@@ -667,7 +667,8 @@ static void mp3_intensity_turned(Mp3State *state, const Mp3Head *head, const Mp3
     }
     // the last band has no position, and takes that of the band before it. A band with lines gives the middle
     const unsigned int windows = (side->short_bands != 0u) ? 3u : 1u;
-    for (unsigned int window = 0u; window < windows; window += 1u)
+    // each window has two places or more in each table of the bands
+    for (unsigned int window = 0u; (places >= (2u * windows)) && (window < windows); window += 1u)
     {
         const unsigned int last = places - windows + window;
         const unsigned int before = last - windows;

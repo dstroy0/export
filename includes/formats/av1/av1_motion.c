@@ -311,7 +311,8 @@ static unsigned int av1_number_said(Av1Coder *coder, Av1ModeChances *modes, unsi
     // the rank is the place of the top bit of the whole pixels
     const unsigned int rank = (whole < 2u) ? 0u : (63u - (unsigned int)EMBED_CALL(clz.lead, ClzCfg, .val = whole));
     price += av1_said(coder, modes->class_of[down], 11u, rank);
-    if (rank == 0u)
+    // the rank is 0 for these two alone
+    if (whole < 2u)
     {
         price += av1_said(coder, modes->low_bit[down], 2u, whole);
         return price + av1_said(coder, modes->low_part[down][whole], 4u, part);
@@ -415,6 +416,11 @@ static void av1_filtered_between(const unsigned char *from, long long stride, un
     const signed char *const level = (width <= 4u) ? s_filter_short[across] : s_filter[across];
     const signed char *const upright = (height <= 4u) ? s_filter_short[down] : s_filter[down];
     short middle[(AV1_SIDE_MOST + AV1_FILTER_ROUND) * AV1_SIDE_MOST];
+    // the rows between have room for a block of the largest side
+    if ((width > AV1_SIDE_MOST) || (height > AV1_SIDE_MOST))
+    {
+        return;
+    }
     if (down == 0u)
     {
         av1_filtered_across(from, stride, width, height, level, middle);

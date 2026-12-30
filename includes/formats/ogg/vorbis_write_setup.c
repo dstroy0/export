@@ -124,6 +124,8 @@ static void vorbis_lengths_made(const VorbisWriteBook *book, unsigned char *leng
     for (unsigned int node = book->entries; node < nodes; node += 1u)
     {
         double joined = 0.0;
+        // the walk names the node itself until it finds a node with no parent
+        weights[node] = 0.0;
         for (unsigned int turn = 0u; turn < 2u; turn += 1u)
         {
             unsigned int least = node;

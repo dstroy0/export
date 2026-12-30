@@ -13,8 +13,8 @@
 //
 // Under 1.19, the writer follows the compressor of libdeflate 1.26. Level 1 takes the fastest parse over a hash table
 // of two places a bucket, with no split of a block. Levels 2 to 4 take the greedy parse, 5 to 7 the lazy parse, and 8
-// and 9 the lazy2 parse. Each block of levels 2 to 9 takes a least match length from the literals that it holds, and a
-// block of 10 to 12 observes its matches from that length. A block is 5000 bytes at least, and holds 50000 matches at
+// and 9 the lazy2 parse. Levels 2 to 9 take a least match length from the literals of the block, and 10 to
+// 12 observe matches from it. A block is 5000 bytes at least, and holds 50000 matches at
 // most. A code of one symbol or none takes two codewords of 1 bit.
 //
 // Levels 10 to 12 of 1.19 take the near-optimal parse of 1.9 on. Its costs count sixteenths of a bit, and its first
@@ -189,8 +189,8 @@ static const DeflateLibdeflateLevel
     libdeflate_levels_1_9[DEFLATE_LIBDEFLATE_LEVEL_MOST - LIBDEFLATE_NEAR_OPTIMAL_LEVEL_1_9 + 1u] = {
         {35u, 75u, 2u}, {70u, 150u, 3u}, {150u, 258u, 4u}};
 
-// The tests of the passes of levels 10 to 12 from 1.16 on: the least gain of the true cost that a further pass needs,
-// which is also the loss past which the best path comes back. From 1.19 on, a block up to the second number of bytes
+// The tests of the passes of levels 10 to 12 from 1.16 on. The first is the least gain of the true cost that a further
+// pass needs. It is also the loss past which the best path comes back. From 1.19 on, a block up to the second number of bytes
 // also takes the path of the static codes
 typedef struct
 {
@@ -202,8 +202,8 @@ static const DeflateLibdeflatePasses
     libdeflate_passes_1_16[DEFLATE_LIBDEFLATE_LEVEL_MOST - LIBDEFLATE_NEAR_OPTIMAL_LEVEL_1_9 + 1u] = {
         {32u, 0u}, {16u, 1000u}, {1u, 10000u}};
 
-// libdeflate's default_litlen_costs (1.9 to 1.26): the cost of a literal for each count of literals in use, and the
-// cost of a length symbol, at the three chances of a match 0.25, 0.5 and 0.75
+// libdeflate's default_litlen_costs (1.9 to 1.26). It holds the cost of a literal for each count of literals,
+// and of a length symbol, at the three chances of a match 0.25, 0.5 and 0.75
 typedef struct
 {
     unsigned char literal_costs[LIBDEFLATE_LITERALS + 1u];
@@ -347,8 +347,8 @@ typedef struct
     // the costs of the near-optimal parse, and from 1.16 on the costs that gave the best path
     DeflateLibdeflateCosts costs;
     DeflateLibdeflateCosts costs_saved;
-    // from 1.9 on: the shift of a bit's cost, and the lengths of the best matches of the block, in counts merged at
-    // each check of the split and counts since the last check
+    // From 1.9 on: the shift of a bit's cost, and the lengths of the best matches of the block. Some counts merge at
+    // each check of the split, and the others are those since the last check
     unsigned int cost_shift;
     unsigned int match_len_freqs[LIBDEFLATE_MAX_MATCH + 1u];
     unsigned int new_match_len_freqs[LIBDEFLATE_MAX_MATCH + 1u];
@@ -597,7 +597,7 @@ static void libdeflate_lengths_counted(unsigned int *nodes, unsigned int root, u
             do
             {
                 len -= 1u;
-            } while (len_counts[len] == 0u);
+            } while ((len > 0u) && (len_counts[len] == 0u));
         }
         len_counts[len] -= 1u;
         len_counts[len + 1u] += 2u;
@@ -945,7 +945,7 @@ static void libdeflate_stored_written(DeflateLibdeflateState *writer, unsigned l
 }
 
 // libdeflate's deflate_flush_block: the cheapest of a dynamic, a static and a stored block, written. The frequencies
-// hold the end of the block, and the codes are made. `items` names what a block of codes writes
+// hold the end of the block, and the codes stand ready. `items` names what a block of codes writes
 static void libdeflate_block_chosen(DeflateLibdeflateState *writer, unsigned long long block_begin,
                                     unsigned int block_length, unsigned int final, unsigned int items)
 {
@@ -1369,7 +1369,7 @@ static void libdeflate_limits(const DeflateLibdeflateState *writer, unsigned lon
 }
 
 // A block's end: the place of a soft end, 300000 bytes on at most. From 1.19 on, the block takes the input's end
-// where less than 300000 bytes and a least block are left (choose_max_block_end)
+// where less than 300000 bytes and a least block remain (choose_max_block_end)
 static unsigned long long libdeflate_block_end(const DeflateLibdeflateState *writer, unsigned long long at)
 {
     const unsigned long long left = writer->in_bytes - at;
@@ -1531,8 +1531,8 @@ static unsigned int libdeflate_ht_longest(DeflateLibdeflateState *writer, unsign
         {
             best = libdeflate_extended(writer, first_at, at, 4u, max_len);
             best_at = first_at;
-            // a second place is longer only where it agrees on the 4 bytes that end the first match, and below the
-            // most length all those bytes lie in the input
+            // A second place is longer only where it agrees on the 4 bytes that end the first match. Below the most
+            // length all those bytes lie in the input
             if ((second > cutoff) && (best < nice_len))
             {
                 const unsigned long long second_at = libdeflate_place_at(writer, second);
@@ -1593,8 +1593,8 @@ static void libdeflate_ht_skipped(DeflateLibdeflateState *writer, unsigned long 
 }
 
 // libdeflate's deflate_compress_fastest (1.9 to 1.26), the parse of level 1: the longer match of a bucket at each
-// place, with no split of a block. A block ends 65535 bytes on, or at the input's end where less than 70535 bytes are
-// left, or at its 8192nd match. The last bytes too few for the hash go as literals
+// place, with no split of a block. A block ends 65535 bytes on, or at the input's end where less than 70535 bytes
+// remain, or at its 8192nd match. The last bytes too few for the hash go as literals
 static void libdeflate_fastest(DeflateLibdeflateState *writer)
 {
     unsigned long long at = 0ULL;
@@ -1723,8 +1723,8 @@ static unsigned int libdeflate_next_better(unsigned int cur_len, unsigned int cu
     return (gain > margin) ? 1u : 0u;
 }
 
-// libdeflate's deflate_compress_lazy_generic of 1.26: lazy at levels 5 to 7, and lazy2 at 8 and 9. lazy2 tries two
-// places on, not one. A block counts its least match length again each time that it doubles
+// libdeflate's deflate_compress_lazy_generic of 1.26: lazy at levels 5 to 7, and lazy2 at 8 and 9. lazy2 also
+// tries the place two on. A block counts its least match length again each time that it doubles
 static void libdeflate_lazy_later(DeflateLibdeflateState *writer, unsigned int lazy2)
 {
     unsigned long long at = 0ULL;
@@ -1986,7 +1986,7 @@ static unsigned int libdeflate_default_offset_cost(unsigned int slot)
     return 39u + ((unsigned int)libdeflate_extra_offset_bits[slot] << LIBDEFLATE_COST_SHIFT);
 }
 
-// libdeflate's deflate_adjust_cost: the cost half way to the default. The halving falls toward minus infinity, as
+// libdeflate's deflate_adjust_cost: the cost half way to the default. The half falls toward minus infinity, as
 // libdeflate's shift of a signed value does
 static unsigned int libdeflate_cost_adjusted(unsigned int cost, unsigned int default_cost)
 {
@@ -2357,8 +2357,8 @@ static void libdeflate_costs_started(DeflateLibdeflateState *writer, unsigned lo
     }
 }
 
-// libdeflate's deflate_find_min_cost_path from 1.16 on, and a pass of deflate_optimize_block in 1.9 to 1.15: the
-// least-cost path, the frequencies of its symbols and of the block's end, then their codes
+// libdeflate's deflate_find_min_cost_path from 1.16 on, and a pass of deflate_optimize_block in 1.9 to 1.15. It gives
+// the least-cost path, the frequencies of its symbols and of the block's end, then their codes
 static void libdeflate_path_coded(DeflateLibdeflateState *writer, unsigned int block_length,
                                   unsigned long long cache_end)
 {
@@ -2598,7 +2598,8 @@ static void libdeflate_near_optimal_later(DeflateLibdeflateState *writer)
             }
             if (at >= next_observation)
             {
-                if (best_len >= min_len)
+                // a length of the cache is LIBDEFLATE_MAX_MATCH at most, and the table has a place for each
+                if ((best_len >= min_len) && (best_len <= LIBDEFLATE_MAX_MATCH))
                 {
                     libdeflate_match_observed(writer, best_len);
                     next_observation = at + best_len;

@@ -164,7 +164,7 @@ kernel_ssize kernel_send_descriptors(int socket, const void *bytes, embed_word c
 kernel_ssize kernel_receive_descriptors(int socket, void *bytes, embed_word count, int *descriptors,
                                         unsigned int capacity, unsigned int *received)
 {
-    embed_u64 control[(LINUX_CONTROL_SPACE(EMBED_SIZEOF(int) * LINUX_DESCRIPTORS_CARRIED) + 7u) / 8u];
+    embed_u64 control[(LINUX_CONTROL_SPACE(EMBED_SIZEOF(int) * LINUX_DESCRIPTORS_CARRIED) + 7u) / 8u] = {0u};
     KernelPiece piece = {bytes, count};
     LinuxMessage message;
     EMBED_CALL(memor.set, MemoriaCfg, .dst = &message, .bytes = EMBED_SIZEOF(message), .val = 0);

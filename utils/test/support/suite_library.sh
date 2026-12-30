@@ -6,6 +6,8 @@
 # sources of base and of window where the repository has them. harness_unity.py links each suite with it.
 #
 #     utils/test/support/suite_library.sh <top of the repository>
+#
+# With ORIOR_COVERAGE=1 the library has the counters of gcov, and it goes into build/suites/<machine>-coverage.
 set -u
 TOP="$(cd "${1:-.}" && pwd)"
 SUPPORT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -69,12 +71,25 @@ atomic_words_of "$HOST"
 WORDS=("$CC" "--target=$HOST" -std=c11 -O2 -g -c "${MMGR_LIBRARY_WORDS[@]}" ${VECTOR_WORDS[@]+"${VECTOR_WORDS[@]}"}
        "${LTO_WORDS[@]}" ${ATOMIC_WORDS[@]+"${ATOMIC_WORDS[@]}"} ${LIBRARY_WORDS[@]+"${LIBRARY_WORDS[@]}"})
 ENTRY_WORDS=()
-
 OUT="$TOP/build/suites/$HOST"
+COVERAGE_OBJECTS=()
+if [[ -n "${ORIOR_COVERAGE:-}" ]]; then
+    OUT="$OUT-coverage"
+    # with no C library, the counts of a program of Linux go to their files through linux_gcov.c, which counts nothing
+    if [[ "$HOST" == *-linux-* ]]; then
+        WORDS+=(-O1 -fno-lto)
+        compile_objects "$OUT/counters_objects" "$SUPPORT/linux_gcov.c" || exit 1
+        COVERAGE_OBJECTS=("${OBJECTS[@]}")
+    fi
+    # Clang takes the later of two words that do not agree. At -O0 a call that no program makes stays, and its function
+    # is in no library. The counters go in before the optimizer runs
+    WORDS+=(-O1 -fno-lto --coverage -fprofile-update=atomic)
+fi
+
 mkdir -p "$OUT/bundle"
 compile_objects "$OUT/objects" "${SOURCES[@]}" "$EXPORT_TOP/includes/platform/platform_carcer.c" || exit 1
 mmgr_built "$HOST"
-LIBRARY_OBJECTS=("${OBJECTS[@]}" "${MMGR_OBJECTS[@]}")
+LIBRARY_OBJECTS=("${OBJECTS[@]}" "${MMGR_OBJECTS[@]}" ${COVERAGE_OBJECTS[@]+"${COVERAGE_OBJECTS[@]}"})
 archived "$OUT/bundle/library.a" "${LIBRARY_OBJECTS[@]}" || { echo "  build failed: the library was not archived"; exit 1; }
 bundler_linked "$OUT/bundle/library_bundle$SUFFIX" "$OUT/bundle/library.a" \
     "$EXPORT_TOP/includes/program/bundle/library_bundle.c" || { echo "  build failed: the bundler did not link"; exit 1; }
