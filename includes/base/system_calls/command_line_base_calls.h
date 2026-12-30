@@ -56,26 +56,6 @@ EMBED_TABLE_STORAGE ErrorNs error_internal EMBED_UNUSED = {
 
 typedef struct
 {
-    int (*keychain_store)(const ErrMsgServiceCtx *args);
-    int (*keychain_forget)(const ErrMsgServiceCtx *args);
-} ErrMsgServiceNs;
-EMBED_TABLE_LAYOUT(ErrMsgServiceNs, keychain_store, keychain_forget);
-EMBED_TABLE_STORAGE ErrMsgServiceNs err_msg_service_internal EMBED_UNUSED = {
-    .keychain_store = command_line_keychain_store,
-    .keychain_forget = command_line_keychain_forget,
-};
-
-typedef struct
-{
-    int (*keychain_read)(const ServiceCtx *args);
-} ServiceNs;
-EMBED_TABLE_LAYOUT(ServiceNs, keychain_read);
-EMBED_TABLE_STORAGE ServiceNs service_internal EMBED_UNUSED = {
-    .keychain_read = command_line_keychain_read,
-};
-
-typedef struct
-{
     int (*raised_platform)(const ErrMsgFromCtx *args);
     int (*move)(const ErrMsgFromCtx *args);
 } ErrMsgFromNs;
@@ -238,42 +218,6 @@ EMBED_TABLE_STORAGE SizeNs size_internal EMBED_UNUSED = {
 
 typedef struct
 {
-    int (*clipboard_text_read)(const Ctx *args);
-} pboardTextNs;
-EMBED_TABLE_LAYOUT(pboardTextNs, clipboard_text_read);
-EMBED_TABLE_STORAGE pboardTextNs internal_table EMBED_UNUSED = {
-    .clipboard_text_read = command_line_clipboard_text_read,
-};
-
-typedef struct
-{
-    int (*clipboard_text_write)(const SizeTextCtx *args);
-} SizeTextNs;
-EMBED_TABLE_LAYOUT(SizeTextNs, clipboard_text_write);
-EMBED_TABLE_STORAGE SizeTextNs size_text_internal EMBED_UNUSED = {
-    .clipboard_text_write = command_line_clipboard_text_write,
-};
-
-typedef struct
-{
-    int (*clipboard_files_append)(const CountCtx *args);
-} CountNs;
-EMBED_TABLE_LAYOUT(CountNs, clipboard_files_append);
-EMBED_TABLE_STORAGE CountNs count_internal EMBED_UNUSED = {
-    .clipboard_files_append = command_line_clipboard_files_append,
-};
-
-typedef struct
-{
-    unsigned int (*clipboard_files_read)(const EachCtx *args);
-} EachNs;
-EMBED_TABLE_LAYOUT(EachNs, clipboard_files_read);
-EMBED_TABLE_STORAGE EachNs each_internal EMBED_UNUSED = {
-    .clipboard_files_read = command_line_clipboard_files_read,
-};
-
-typedef struct
-{
     unsigned long long (*spawn_read)(const CapacityPipeHandleCtx *args);
     unsigned long long (*spawn_waiting)(const CapacityPipeHandleCtx *args);
 } CapacityPipeHandleNs;
@@ -285,41 +229,10 @@ EMBED_TABLE_STORAGE CapacityPipeHandleNs capacity_pipe_handle_internal EMBED_UNU
 
 typedef struct
 {
-    void (*read)(const SpawnLinesCtx *args);
-} SpawnLinesNs;
-EMBED_TABLE_LAYOUT(SpawnLinesNs, read);
-EMBED_TABLE_STORAGE SpawnLinesNs spawn_lines_internal EMBED_UNUSED = {
-    .read = spawn_lines_read,
-};
-
-typedef struct
-{
-    int (*registry_machine_path)(const OutCtx *args);
-    void (*registry_expand)(const OutCtx *args);
-} OutNs;
-EMBED_TABLE_LAYOUT(OutNs, registry_machine_path, registry_expand);
-EMBED_TABLE_STORAGE OutNs out_internal EMBED_UNUSED = {
-    .registry_machine_path = command_line_registry_machine_path,
-    .registry_expand = command_line_registry_expand,
-};
-
-typedef struct
-{
-    int (*registry_user_value)(const OutCapacityCtx *args);
-} OutCapacityNs;
-EMBED_TABLE_LAYOUT(OutCapacityNs, registry_user_value);
-EMBED_TABLE_STORAGE OutCapacityNs out_capacity_internal EMBED_UNUSED = {
-    .registry_user_value = command_line_registry_user_value,
-};
-
-typedef struct
-{
-    int (*registry_set_user_value)(const ErrMsgNameCtx *args);
     void (*unmount)(const ErrMsgNameCtx *args);
 } ErrMsgNameNs;
-EMBED_TABLE_LAYOUT(ErrMsgNameNs, registry_set_user_value, unmount);
+EMBED_TABLE_LAYOUT(ErrMsgNameNs, unmount);
 EMBED_TABLE_STORAGE ErrMsgNameNs err_msg_name_internal EMBED_UNUSED = {
-    .registry_set_user_value = command_line_registry_set_user_value,
     .unmount = command_line_unmount,
 };
 
@@ -352,15 +265,6 @@ EMBED_TABLE_STORAGE PathCountSizeNs path_count_size_internal EMBED_UNUSED = {
 
 typedef struct
 {
-    int (*watch_system_start)(const RootContextCtx *args);
-} RootContextNs;
-EMBED_TABLE_LAYOUT(RootContextNs, watch_system_start);
-EMBED_TABLE_STORAGE RootContextNs root_context_internal EMBED_UNUSED = {
-    .watch_system_start = command_line_watch_system_start,
-};
-
-typedef struct
-{
     void (*socket_wait)(const SockCtx *args);
     void (*socket_write_wait)(const SockCtx *args);
     void (*socket_end)(const SockCtx *args);
@@ -375,21 +279,10 @@ EMBED_TABLE_STORAGE SockNs sock_internal EMBED_UNUSED = {
 typedef struct
 {
     int (*port_free)(const ErrMsgPortCtx *args);
-    int (*socket_listening)(const ErrMsgPortCtx *args);
 } ErrMsgPortNs;
-EMBED_TABLE_LAYOUT(ErrMsgPortNs, port_free, socket_listening);
+EMBED_TABLE_LAYOUT(ErrMsgPortNs, port_free);
 EMBED_TABLE_STORAGE ErrMsgPortNs err_msg_port_internal EMBED_UNUSED = {
     .port_free = command_line_port_free,
-    .socket_listening = command_line_socket_listening,
-};
-
-typedef struct
-{
-    int (*socket_accept)(const ListenerCtx *args);
-} ListenerNs;
-EMBED_TABLE_LAYOUT(ListenerNs, socket_accept);
-EMBED_TABLE_STORAGE ListenerNs listener_internal EMBED_UNUSED = {
-    .socket_accept = command_line_socket_accept,
 };
 
 typedef struct

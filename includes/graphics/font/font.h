@@ -121,20 +121,6 @@ float font_advance(const FontGlyphCfg *args);
 int font_glyph_range(const FontGlyphCfg *args);
 unsigned int font_u16(const FontAtCfg *args);
 int font_i16(const FontAtCfg *args);
-// The kern from the glyph `left` to the glyph `right` after it, in font units. Each lookup of the kern feature adds
-// the kern of its first subtable that holds the pair. The kern is 0 where none holds it (font_features.c)
-int font_kern(const FontPairCfg *args);
-// The ligature of the liga feature that joins the `count` glyphs of `glyphs` whole, in their order. The first
-// subtable that holds it gives it. The result is 0 where none holds it (font_features.c)
-unsigned int font_ligature(const FontLigatureCfg *args);
-// The glyphs that the ligature glyph `glyph` of the liga feature joins, in their order, into `parts_out` of
-// `capacity`. The result is their count, 0 where no ligature of the feature is that glyph (font_features.c)
-unsigned int font_ligature_parts(const FontPartsCfg *args);
-// The old style figure of the onum feature for the glyph `glyph`. Each lookup of the feature changes the glyph that
-// its first subtable covers. A glyph that no subtable covers stays as it is (font_features.c)
-unsigned int font_oldstyle(const FontGlyphCfg *args);
-// The small capital of the smcp feature for the glyph `glyph`, as font_oldstyle gives a figure (font_features.c)
-unsigned int font_smallcap(const FontGlyphCfg *args);
 // The outline of a glyph, put after the contours of `out` in font units, with `matrix` after the matrices of `out`.
 // The matrix is [a, b, c, d, e, f]. It gives x' = a x + c y + e, y' = b x + d y + f, in pixels with y up. A glyph past
 // FONT_OUTLINE_MATRICES puts no contour (font_outline.c)
@@ -255,37 +241,6 @@ EMBED_TABLE_LAYOUT(FontAtNs, u16, i16);
 EMBED_TABLE_STORAGE FontAtNs font_at EMBED_UNUSED = {
     .u16 = font_u16,
     .i16 = font_i16,
-};
-
-typedef struct
-{
-    int (*kern)(const FontPairCfg *args);
-} FontPairNs;
-EMBED_TABLE_LAYOUT(FontPairNs, kern);
-EMBED_TABLE_STORAGE FontPairNs font_pair EMBED_UNUSED = {
-    .kern = font_kern,
-};
-
-typedef struct
-{
-    unsigned int (*ligature)(const FontLigatureCfg *args);
-    unsigned int (*parts)(const FontPartsCfg *args);
-} FontLigatureNs;
-EMBED_TABLE_LAYOUT(FontLigatureNs, ligature, parts);
-EMBED_TABLE_STORAGE FontLigatureNs font_join EMBED_UNUSED = {
-    .ligature = font_ligature,
-    .parts = font_ligature_parts,
-};
-
-typedef struct
-{
-    unsigned int (*oldstyle)(const FontGlyphCfg *args);
-    unsigned int (*smallcap)(const FontGlyphCfg *args);
-} FontFigureNs;
-EMBED_TABLE_LAYOUT(FontFigureNs, oldstyle, smallcap);
-EMBED_TABLE_STORAGE FontFigureNs font_figure EMBED_UNUSED = {
-    .oldstyle = font_oldstyle,
-    .smallcap = font_smallcap,
 };
 
 typedef struct

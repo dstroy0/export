@@ -269,15 +269,6 @@ void path_onto(const PathJoinCtx *args);
 unsigned int system_error(void);
 // the reason for that failure, written after `err_msg`, as `": Access is denied. (OS error 5)"`
 void command_line_system_reason(const ErrorCtx *args);
-// `secret` stored for `account` of `service`, such as "database" or "plugin sonarqube", in the keychain of the system,
-// on this machine alone. It goes under the service name "orior " and `service` (platform/windows_keychain.c,
-// platform/posix_keychain.c)
-int command_line_keychain_store(const ErrMsgServiceCtx *args);
-// the secret stored for `account` of `service`, into `out`, sized for `capacity`. The return is 1, or 0 where the
-// keychain holds none
-int command_line_keychain_read(const ServiceCtx *args);
-// the secret, taken out of the keychain
-int command_line_keychain_forget(const ErrMsgServiceCtx *args);
 // the milliseconds since 1970 that the wall clock reads (windows_files.c, posix_files.c)
 unsigned long long wall_milliseconds(void);
 // one character written in UTF-8 (words.c)
@@ -451,72 +442,16 @@ void command_line_temporary_file_let_go(const FileTemporaryFileCtx *args);
 // platform/posix_picker.c)
 int platform_file_pick(const PathCapacityCtx *args);
 
-// the text of the clipboard of the system, written into `text` as UTF-8, nothing where it holds none
-// (platform/windows_clipboard.c, platform/posix_clipboard.c). The return is 1, or 0 where the read failed
-int command_line_clipboard_text_read(const Ctx *args);
-// The text of the clipboard as UTF-8, given to `each` a piece at a time as it comes. No cell takes the whole text, and
-// thus the text has no bound. A piece starts and ends at a character. `each` gives 1 for the next piece, or 0 to end
-// the read. The return is 1 where the whole text came. It is 0 where the clipboard holds no text, the other program
-// stopped before the end, or `each` ended the read (platform/windows_clipboard.c, platform/posix_clipboard.c)
-int clipboard_text_each(const ClipboardEachCtx *args);
-// `size` bytes of UTF-8 `text`, put on the clipboard. The return is 1, or 0 where it did not take them
-int command_line_clipboard_text_write(const SizeTextCtx *args);
-// the files `paths`, `count` of them, put on the clipboard as the file manager puts them. A paste moves them where
-// `cut`, and copies them otherwise. The return is 1, or 0 where it did not take them
-int command_line_clipboard_files_append(const CountCtx *args);
-// each file that the clipboard holds, passed to `each`. `cut` is 1 for a cut, 0 for a copy, and -1 where the clipboard
-// does not say. The return is their count
-unsigned int command_line_clipboard_files_read(const EachCtx *args);
-// the clipboard emptied
-void clipboard_clear(void);
-// The clipboard text of the system as UTF-16 units, in the own memory of the system (platform/windows_clipboard.c,
-// platform/posix_clipboard.c):
-//
-// - units_take takes memory for `count` units and `breaks` line ends.
-// - units_append reads `bytes` of the units of a movable cell at `offset` into that memory, after what it holds.
-// - units_break adds the own line end of the system.
-// - units_put puts what the memory holds on the clipboard.
-// - units_open gives the units that the clipboard holds, and their count into `count_out`, or EMBED_NULL where it holds
-// none.
-//   They stay readable until units_close.
-//
-// Each of the first four gives 1, or 0 where the system or the cell refuses. Only Windows has these calls. The window
-// does not use the clipboard of the system as units on X11 or macOS, and there each call refuses
-int clipboard_units_take(const ClipboardUnitsCtx *args);
-int clipboard_units_append(const CarcerMovableCfg *args);
-// The `size` bytes of UTF-8 at `text` go after the units of the take, as UTF-16. A byte that starts no character is one
-// unit. The return is 1, or 0 where no take is out or the units do not fit (windows_clipboard.c, posix_clipboard.c)
-int clipboard_units_append_text(const SizeTextCtx *args);
-int clipboard_units_break(const ClipboardUnitsCtx *args);
-int clipboard_units_put(const ClipboardUnitsCtx *args);
-const unsigned short *clipboard_units_open(const ClipboardUnitsCtx *args);
-void clipboard_units_close(const ClipboardUnitsCtx *args);
 // a piece of the output or errors of a started process, read. The return is 0 at its end
 unsigned long long command_line_spawn_read(const CapacityPipeHandleCtx *args);
 // the bytes that wait for a read from `pipe_handle`, which a read of no more than that many takes with no wait. The
 // return is 0 where none wait or the pipe ended
 unsigned long long command_line_spawn_waiting(const CapacityPipeHandleCtx *args);
-// what `pipe_handle` writes, read until it ends, line by line into `line`, sized for `capacity` (spawn_lines.c). The
-// call passes each line to `each` with `context` and its bytes, with its end left off. It passes a line longer than the
-// capacity in pieces of the length of the capacity. It passes what is after the last end as it ends
-void spawn_lines_read(const SpawnLinesCtx *args);
 // the started process, waited on. The return is its exit code, or -1 where a signal ended it
 long long command_line_spawn_wait(const SpawnedCtx *args);
 // whether a started process ended, with no wait. The return is 1 with its exit code into `code`, -1 where a signal
 // ended it, or 0 where it goes on
 int command_line_spawn_poll(const SpawnedCtx *args);
-// the PATH of the system as the registry stores it now, into `out`, sized for `capacity` (platform/windows_registry.c,
-// platform/posix_registry.c). The return is 1, or 0 where there is none, or off Windows. The calls below give the same
-int command_line_registry_machine_path(const OutCtx *args);
-// an own variable of the reader, read as the registry stores it now, into `out`, sized for `capacity`. The PATH of the
-// reader is one of them
-int command_line_registry_user_value(const OutCapacityCtx *args);
-// an own variable of the reader, set as text whose %NAME% parts expand
-int command_line_registry_set_user_value(const ErrMsgNameCtx *args);
-// every open program, told that the environment changed
-void registry_announce(void);
-// the %NAME% parts of a text, expanded
-void command_line_registry_expand(const OutCtx *args);
 // the job of a started process, ended
 void command_line_spawn_group_end(const GroupCtx *args);
 // the job and pipes of a started process, let go
@@ -582,12 +517,6 @@ typedef void (*ChangeFn)(const EachPathTypeCfg *args);
 // gives this. A start asks first for the top, whose path is empty, and a 0 there refuses the watch
 typedef int (*WatchFolderFn)(const PathRootCtx *args);
 
-// the folder `root` and all under it, watched by the system (platform/windows_watch.c, platform/posix_watch.c). The
-// call passes each change to `emit` on an own thread of the watch, as it happens. Linux watches each folder by itself,
-// and it asks `folder_watched` for each one. The return is 1, or 0 where the system cannot watch it
-int command_line_watch_system_start(const RootContextCtx *args);
-// the watch stopped, with its thread waited for
-void watch_system_stop(void);
 // the folder `folder` and all under it, kept open as an own file of the program from its start to its end
 // (platform/folder_watch.c). The call calls `changed` on the own thread of the watch after a change rests. The return
 // is 1, or 0 where every watch is in use or the system refuses
@@ -643,19 +572,8 @@ void platform_socket_close(const ErrMsgCtx *args);
 // a port on the loopback that no one uses now, into `port`. The return is 1, or 0 with the reason (platform/windows.c,
 // platform/posix.c)
 int command_line_port_free(const ErrMsgPortCtx *args);
-// a connection made to the first address that `host`:`port` names that takes it, with its delay of small writes off
-// (platform/windows_connect.c, platform/posix_connect.c). The call gives up each address where the connection does not
-// come within `milliseconds`. The return is 1, or 0 with the reason
-int platform_socket_connected_within(const ErrMsgCtx *args);
-// the same, with the microseconds that the search for the addresses took into `resolved`
-int platform_socket_connected_time(const ErrMsgCtx *args);
 // the microseconds that a clock which only goes forward reads
 unsigned long long clock_microseconds(void);
-// a socket that listens on a port of the loopback that no one used, with the port into `port`. The return is 1, or 0
-// with the reason
-int command_line_socket_listening(const ErrMsgPortCtx *args);
-// the next connection that it takes, waited for, into `peer`. The return is 1, or 0 where it took none
-int command_line_socket_accept(const ListenerCtx *args);
 
 // `size` bytes of the own randomness of the system, into `bytes`. The return is 1, or 0 where it gave none
 // (platform/windows_system.c, platform/posix_system.c)
@@ -1446,15 +1364,11 @@ typedef struct
 {
     int (*socket_connect)(const ErrMsgCtx *args);
     void (*socket_close)(const ErrMsgCtx *args);
-    int (*socket_connected_within)(const ErrMsgCtx *args);
-    int (*socket_connected_time)(const ErrMsgCtx *args);
 } ErrMsgNs;
-EMBED_TABLE_LAYOUT(ErrMsgNs, socket_connect, socket_close, socket_connected_within, socket_connected_time);
+EMBED_TABLE_LAYOUT(ErrMsgNs, socket_connect, socket_close);
 EMBED_TABLE_STORAGE ErrMsgNs err_msg_internal EMBED_UNUSED = {
     .socket_connect = platform_socket_connect,
     .socket_close = platform_socket_close,
-    .socket_connected_within = platform_socket_connected_within,
-    .socket_connected_time = platform_socket_connected_time,
 };
 
 typedef struct

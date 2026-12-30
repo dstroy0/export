@@ -887,20 +887,6 @@ int platform_programs_open(void);
 
 // ---- the streams of the remote mode ----
 
-// A stream is a handle of the system that reads and writes bytes and never waits. It is a local socket, or the standard
-// input or output of this process, or a TCP connection. Linux and macOS give each call. Windows gives the calls of a
-// TCP stream. It refuses a local socket and the standard streams, which only the far end of the remote mode needs
-
-// A local socket that listens at `path`, in a folder that only the reader can open, its handle into `listener`. A file
-// left at `path` by an ended listener goes first. 1, or 0 where the system refuses
-int platform_local_listened(const char *path, unsigned long long *listener);
-
-// The next connection that waits on `listener`, its stream into `stream`: 1, or 0 where none waits
-int platform_local_accepted(unsigned long long listener, unsigned long long *stream);
-
-// The listener at `path` joined, the stream into `stream`: 1, or 0 where none listens there
-int platform_local_joined(const char *path, unsigned long long *stream);
-
 // the process at the other end of the local socket `fd`, as the system reports it. 1 with its number in `peer`, or 0
 // with 0 there where the system does not report it
 int platform_socket_peer(int fd, unsigned int *peer);
@@ -914,15 +900,6 @@ int platform_socket_peer_user(int fd, unsigned int *user);
 // such socket
 int platform_socket_handed(int *listening);
 
-// The standard input, where `output` is 0, or the standard output, as a stream that never waits
-unsigned long long platform_standard_stream(int output);
-
-// At most `capacity` bytes of `stream` read into `bytes`: their count, 0 where none waits, or -1 where it ended
-long long platform_stream_read(unsigned long long stream, void *bytes, unsigned long long capacity);
-
-// At most `size` bytes of `bytes` written to `stream`: their count, 0 where it takes none now, or -1 where it ended
-long long platform_stream_written(unsigned long long stream, const void *bytes, unsigned long long size);
-
 // One stream of a wait: its handle, and whether the wait is for room to write, else for bytes to read. `ready` is 1
 // after the wait where the stream is ready, or where it ended
 typedef struct
@@ -931,40 +908,6 @@ typedef struct
     int write;
     int ready;
 } PlatformWait;
-
-// The wait for the first of `count` streams of `waits` to be ready, `milliseconds` at most: 1, or 0 where none was
-int platform_streams_waited(PlatformWait *waits, unsigned int count, unsigned long long milliseconds);
-
-// the stream or the listener let go
-void platform_stream_closed(unsigned long long stream);
-
-// A connection begun to the TCP `port` of `host`, its stream into `stream`. The connection goes on with no wait, and
-// platform_tcp_joined tells when it is open. 1, or 0 where the name gives no address or the system refuses. Each system
-// gives it, and the near end of the remote mode reaches its far host by it
-int platform_tcp_begun(const char *host, unsigned int port, unsigned long long *stream);
-
-// Whether the connection of `stream` is open: 1 where it is, 0 where it still goes on, and -1 where it failed
-int platform_tcp_joined(unsigned long long stream);
-
-// A pipe made within this process, its read end into `read_end` and its write end into `write_end`. Neither end goes to
-// a program that this process starts. The write end writes with no wait where `write_unwaited` is 1, and it waits as a
-// program's input does where it is 0. The read end waits as a program's output does. 1, or 0 where the system refuses.
-//
-// The remote mode hands such a pipe to a caller in place of the ends of a program on this machine. An end has the form
-// of an end of a program's record, and so every call on a program's ends takes it
-int platform_pipe_pair(unsigned long long *read_end, unsigned long long *write_end, int write_unwaited);
-
-// The end `end` of a pipe, or of a program's record, set to write with no wait. A write that finds the pipe full
-// takes what fits, 0 bytes where none fits, and returns at once
-void platform_pipe_unwaited(unsigned long long end);
-
-// At most `size` bytes of `bytes` written to the write end `write_end`, of a pipe or of a program. The write waits for
-// nothing where the end writes with no wait. The answer is their count, 0 where the pipe is full, or -1 where its
-// reader closed it
-long long platform_pipe_offered(unsigned long long write_end, const void *bytes, unsigned long long size);
-
-// the end `end` of a pipe that platform_pipe_pair made, closed
-void platform_pipe_closed(unsigned long long end);
 
 // a suspended program let run, and `held` let go
 void platform_program_resumed(PlatformProgram *program);

@@ -143,29 +143,14 @@ typedef struct
     unsigned char pending[4];
     unsigned int count;
 } JsonQuoting;
-// the string opened in `out`, and `line` made a line over `piece`, sized for `piece_size`. Every byte of the line goes
-// into the string, escaped as json_tree_json_quoted_lossy escapes it (json_quoting.c)
-void json_tree_json_quoting_begin(const JsonTreeOutCfg *args);
-// what `line` contains passed on, and the string closed
-void json_tree_json_quoting_end(const JsonTreeOutCfg *args);
-// the same written with no quotes about it, and texts read apart join in one string
+// `length` bytes written as a JSON string as json_tree_json_quoted_lossy writes them, with no quotes about it. Texts
+// read apart join in one string
 void json_tree_json_escaped_lossy(const JsonTreeLengthOutCfg *args);
 // `length` bytes written as json_tree_json_quoted_lossy reads them, with no quotes and nothing escaped
 void json_tree_lossy(const JsonTreeLengthOutCfg *args);
 // the character at `at` of `length` bytes as json_tree_lossy reads it into `character`, U+FFFD for a byte that starts
 // no whole character: the bytes it takes
 unsigned long long json_tree_lossy_character(const JsonTreeLengthCfg *args);
-// `value` written as serde_json writes a 64-bit float: the fewest digits that read back as it, `100000.0`, `-0.62`,
-// `1e-7`, `1.5e300`, and `null` where it is not finite (json_number.c)
-void json_tree_json_double(const JsonTreeOutValueCfg *args);
-// `size` bytes of JSON written again into `out` as serde_json writes the Value that it reads them as, on one line, with
-// no tree made. 1, or 0 with nothing written where serde_json reads them as no Value (json_compact.c)
-int json_tree_json_compact(const JsonTreeTextCfg *args);
-// where the JSON value at `at` of `size` bytes of `text`, past the spaces before it, ends: past it, or `at` where no
-// whole value is there (json_compact.c)
-unsigned long long json_tree_json_value_end(const JsonTreeTextSizeCfg *args);
-// whether `size` bytes are UTF-8 whole, as Rust's str reads them (json_compact.c)
-int json_tree_utf8_valid(const JsonTreeSizeCfg *args);
 
 struct JsonTreeErrMsgCfg
 {

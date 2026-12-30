@@ -5,7 +5,6 @@
 #ifndef PLUGINS_H
 #define PLUGINS_H
 #include "../../base/pool/pool.h"
-#include "../../graphics/font/font_line.h"
 #include "../../graphics/font/font_program.h"
 #include "../../text/json_tree/json_tree.h"
 #include "embed_dispatch_layout.h"

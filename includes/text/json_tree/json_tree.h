@@ -104,12 +104,10 @@ EMBED_TABLE_STORAGE JsonTreeTextSizeTokensNs json_tree_text_size_tokens EMBED_UN
 typedef struct
 {
     unsigned int (*json_tokens_count)(const JsonTreeTextCfg *args);
-    int (*json_compact)(const JsonTreeTextCfg *args);
 } JsonTreeTextNs;
-EMBED_TABLE_LAYOUT(JsonTreeTextNs, json_tokens_count, json_compact);
+EMBED_TABLE_LAYOUT(JsonTreeTextNs, json_tokens_count);
 EMBED_TABLE_STORAGE JsonTreeTextNs json_tree_text EMBED_UNUSED = {
     .json_tokens_count = json_tree_json_tokens_count,
-    .json_compact = json_tree_json_compact,
 };
 
 typedef struct
@@ -299,49 +297,11 @@ EMBED_TABLE_STORAGE JsonTreeTextLengthNs json_tree_text_length EMBED_UNUSED = {
 
 typedef struct
 {
-    void (*json_quoting_begin)(const JsonTreeOutCfg *args);
-    void (*json_quoting_end)(const JsonTreeOutCfg *args);
-} JsonTreeOutNs;
-EMBED_TABLE_LAYOUT(JsonTreeOutNs, json_quoting_begin, json_quoting_end);
-EMBED_TABLE_STORAGE JsonTreeOutNs json_tree_out EMBED_UNUSED = {
-    .json_quoting_begin = json_tree_json_quoting_begin,
-    .json_quoting_end = json_tree_json_quoting_end,
-};
-
-typedef struct
-{
     unsigned long long (*lossy_character)(const JsonTreeLengthCfg *args);
 } JsonTreeLengthNs;
 EMBED_TABLE_LAYOUT(JsonTreeLengthNs, lossy_character);
 EMBED_TABLE_STORAGE JsonTreeLengthNs json_tree_length EMBED_UNUSED = {
     .lossy_character = json_tree_lossy_character,
-};
-
-typedef struct
-{
-    void (*json_double)(const JsonTreeOutValueCfg *args);
-} JsonTreeOutValueNs;
-EMBED_TABLE_LAYOUT(JsonTreeOutValueNs, json_double);
-EMBED_TABLE_STORAGE JsonTreeOutValueNs json_tree_out_value EMBED_UNUSED = {
-    .json_double = json_tree_json_double,
-};
-
-typedef struct
-{
-    unsigned long long (*json_value_end)(const JsonTreeTextSizeCfg *args);
-} JsonTreeTextSizeNs;
-EMBED_TABLE_LAYOUT(JsonTreeTextSizeNs, json_value_end);
-EMBED_TABLE_STORAGE JsonTreeTextSizeNs json_tree_text_size EMBED_UNUSED = {
-    .json_value_end = json_tree_json_value_end,
-};
-
-typedef struct
-{
-    int (*utf8_valid)(const JsonTreeSizeCfg *args);
-} JsonTreeSizeNs;
-EMBED_TABLE_LAYOUT(JsonTreeSizeNs, utf8_valid);
-EMBED_TABLE_STORAGE JsonTreeSizeNs json_tree_size EMBED_UNUSED = {
-    .utf8_valid = json_tree_utf8_valid,
 };
 
 #endif

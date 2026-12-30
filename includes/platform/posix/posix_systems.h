@@ -10,23 +10,6 @@
 
 #if !defined(_WIN32)
 
-// ---- the keychain (posix_keychain.c; linux/linux_keychain.c, macos/macos_keychain.c) ----
-
-// the max words of a command of the keychain, its EMBED_NULL among them
-#define KEYCHAIN_WORDS 10u
-
-// the program that keeps the secrets, as a report names it
-const char *keychain_program(void);
-
-// The secret of `args` stored under the keychain's name `named` and the account of `args`, the program run into
-// `run_result`: 1 where it started, or 0 with why in `err_buf`
-int keychain_store_started(const char *named, const ErrMsgServiceCtx *args, RunResult *run_result, VerbaLinea *err_buf);
-
-// the words of the command that reads the secret of `named` and `account` to its output, and of the command that
-// takes it out. Each goes into `words`, KEYCHAIN_WORDS of them at max
-void keychain_lookup_words(const char **words, const char *named, const char *account);
-void keychain_clear_words(const char **words, const char *named, const char *account);
-
 // ---- the system's facts (posix_system.c; linux/linux_system.c, macos/macos_system.c) ----
 
 // the names Go and Rust give the processor that the build targets, the same on each POSIX system
@@ -94,26 +77,6 @@ void keychain_clear_words(const char **words, const char *named, const char *acc
 unsigned int arguments_own_read(const char **words, unsigned int capacity);
 
 // ---- the clipboard (posix_clipboard.c; linux/linux_clipboard.c, macos/macos_clipboard.c) ----
-
-// The text as UTF-8 after the units in the pages of units_take, EMBED_NULL until clipboard_units_text_made makes it.
-// Its bytes go into `size_out`, or nowhere where that is EMBED_NULL
-const char *clipboard_units_text(unsigned long long *size_out);
-
-// the text of the pages dropped, as the clipboard takes another content
-void clipboard_units_text_clear(void);
-
-// the UTF-8 text of the units made after them in the pages: 1, or 0 where it does not fit
-int clipboard_units_text_made(void);
-
-// the pages that units_take took given back to the system, the system's clipboard told first
-void clipboard_units_pages_free(void);
-
-// the text that the system's clipboard serves from the pages let go, before the pages go
-void clipboard_units_released(void);
-
-// The text of the clipboard given to `each` as its bytes come. A piece can end inside a character, and the bytes can be
-// no UTF-8. The call clipboard_text_each has the same return, and makes whole characters of them (posix_clipboard.c)
-int clipboard_bytes_each(const ClipboardEachCtx *args);
 
 // The forms of a content on the clipboard, by place. They are the text as UTF-8, the list of file URIs, and the copied
 // files of GNOME

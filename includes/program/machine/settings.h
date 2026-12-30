@@ -145,9 +145,6 @@ void settings_reader(const SettingsPathCfg *args);
 // the settings in force from the reader's chain and the tree's, for the tree at `root`, into `layers`, which contain
 // nothing before. Their texts go in a cell at their max (settings_layers.c)
 void settings_layers(const SettingsRootCfg *args);
-// the text of `key` that the layers set over the reader's own, or under it, EMBED_NULL where they set none
-// (settings_written.c)
-const char *settings_layer(const SettingsKeyCfg *args);
 
 struct SettingsRootCfg
 {
@@ -187,12 +184,10 @@ struct SettingsOutCfg
 typedef struct
 {
     int (*is_file_key)(const SettingsKeyCfg *args);
-    const char *(*layer)(const SettingsKeyCfg *args);
 } SettingsKeyNs;
-EMBED_TABLE_LAYOUT(SettingsKeyNs, is_file_key, layer);
+EMBED_TABLE_LAYOUT(SettingsKeyNs, is_file_key);
 EMBED_TABLE_STORAGE SettingsKeyNs settings_key EMBED_UNUSED = {
     .is_file_key = settings_is_file_key,
-    .layer = settings_layer,
 };
 
 typedef struct
