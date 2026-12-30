@@ -469,3 +469,4 @@ number	source
 0x01d4	utils/test/includes/formats/ac3/test_ac3/test_ac3.c
 0x01d5	utils/test/includes/formats/ac3/test_ac3/unity_runner.c
 0x01d6	includes/formats/av1/av1_palette.c
+0x01d7	includes/codecs/deflate/deflate_libdeflate.c
