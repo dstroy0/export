@@ -261,31 +261,6 @@ int query_terminal_sunk(const QueryErrorsCtx *args);
 // 1 where this thread has a sink, else 0 (query_calls.c)
 int query_terminal_sinks(void);
 
-// the writer's words (writer.c, writer_records.c)
-int query_writer_start(const QueryWriterCtx *args);
-int query_writer_init(const QueryWriterCtx *args);
-int query_writer_runs(const QueryWriterCtx *args);
-int query_writer_join(const QueryErrMsgWriterCtx *args);
-int query_writer_is_member(const QueryCountNameCtx *args);
-void query_writer_part(const QueryErrMsgWriterCtx *args);
-int query_writer_stop(const QueryErrMsgWriterCtx *args);
-int query_writer_append(const QueryNameBytesCtx *args);
-int query_writer_latest(const QueryCountNameCtx *args);
-int query_writer_file(const QueryPathBytesSizeCtx *args);
-int query_writer_leave(const QueryPathBytesSizeCtx *args);
-// The file at `path` let go by the run (qry_member_let_go), so that it is the disk's file again. `bytes` and `size` go
-// unread. 1, or 0 with why in `err_msg` (writer.c)
-int query_writer_let_go(const QueryPathBytesSizeCtx *args);
-int query_writer_records_import(const QueryCountNameCtx *args);
-int query_writer_records_import_list(const QueryFromWriterCtx *args);
-int query_writer_read(const QueryCountNameCtx *args);
-// every record of `name` joined, as query_writer_read joins them, in a cell of their size with a 0 after, with their
-// size into `size`. Returns the cell, or EMBED_NULL where none was there or the code could not take the cell
-// (writer_records.c)
-char *query_writer_read_alloc(const QueryCountNameCtx *args);
-int query_writer_current(const QueryCountNameCtx *args);
-int query_writer_tee(const QueryWordsNameCtx *args);
-
 // The runs of a folder, newest first: each run's number and path, `count` of them, each in a cell of their count
 typedef struct
 {
@@ -293,25 +268,6 @@ typedef struct
     char (*path)[QUERY_PATH_MAX_LEN];
     unsigned int count;
 } QueryRuns;
-
-// the runs of a folder and a run's lifecycle (query_run.c, run_folder.c). The first calls count the runs of `folder`,
-// and take them into `runs`: 1, or 0 where the cells cannot meet them
-unsigned int query_runs_each(const QueryFolderNumberCtx *args);
-unsigned int query_runs_count(const QueryFolderMaxCtx *args);
-int query_runs_alloc(const QueryFolderRunsCtx *args);
-void query_next_name(const QueryFolderCapacityCtx *args);
-void query_by_name(const QueryCapacityPathNameCtx *args);
-int query_open(const QueryCapacityQryPathCtx *args);
-int query_crystal(const QueryCapacityRootCtx *args);
-unsigned int query_retain_max(void);
-void query_runs_prune(const QueryFolderMaxCtx *args);
-int query_run_start(const QueryFolderContextCtx *args);
-int query_run_joining(const QueryErrMsgRootCtx *args);
-int query_run_files_add(const QueryCountFolderCtx *args);
-int query_run_read(const QueryCountErrMsgCtx *args);
-void query_run_leave(const QueryCountErrMsgCtx *args);
-int query_run_end(const QueryContextErrMsgRunCtx *args);
-int query_run_stop(const QueryContextErrMsgRunCtx *args);
 
 struct QueryCountNameCtx
 {
@@ -623,12 +579,10 @@ EMBED_TABLE_STORAGE QueryFolderEachNs query_folder_each_internal EMBED_UNUSED = 
 typedef struct
 {
     int (*folder_init)(const QueryFolderContextCtx *args);
-    int (*run_start)(const QueryFolderContextCtx *args);
 } QueryFolderContextNs;
-EMBED_TABLE_LAYOUT(QueryFolderContextNs, folder_init, run_start);
+EMBED_TABLE_LAYOUT(QueryFolderContextNs, folder_init);
 EMBED_TABLE_STORAGE QueryFolderContextNs query_folder_context_internal EMBED_UNUSED = {
     .folder_init = query_folder_init,
-    .run_start = query_run_start,
 };
 
 typedef struct
@@ -660,16 +614,10 @@ EMBED_TABLE_STORAGE QueryFromNs query_from_internal EMBED_UNUSED = {
 typedef struct
 {
     int (*file_write)(const QueryPathBytesSizeCtx *args);
-    int (*writer_file)(const QueryPathBytesSizeCtx *args);
-    int (*writer_leave)(const QueryPathBytesSizeCtx *args);
-    int (*writer_let_go)(const QueryPathBytesSizeCtx *args);
 } QueryPathBytesSizeNs;
-EMBED_TABLE_LAYOUT(QueryPathBytesSizeNs, file_write, writer_file, writer_leave, writer_let_go);
+EMBED_TABLE_LAYOUT(QueryPathBytesSizeNs, file_write);
 EMBED_TABLE_STORAGE QueryPathBytesSizeNs query_path_bytes_size_internal EMBED_UNUSED = {
     .file_write = query_file_write,
-    .writer_file = query_writer_file,
-    .writer_leave = query_writer_leave,
-    .writer_let_go = query_writer_let_go,
 };
 
 typedef struct
@@ -704,6 +652,16 @@ typedef struct QueryLoopsContextCfg QueryLoopsContextCfg;
 typedef struct QueryLoopsWordsWordsCfg QueryLoopsWordsWordsCfg;
 typedef struct QueryLoopsWordsWordsTextCfg QueryLoopsWordsWordsTextCfg;
 typedef struct QueryLoopsCfg QueryLoopsCfg;
+
+// the folder the bridge, the rulesets and the part's files are in
+#define QUERY_TABLE "deps/base/includes/file_defs/table"
+
+// the texts composed for lists of words located at once, beyond the words they point at, a ring in one cell for the
+// run
+#define QUERY_WORD_TEXTS 256u
+
+// the room of one such text. The longest is a switch of two letters before a path at its bound
+#define QUERY_WORD_TEXT_MAX (QUERY_PATH_MAX_LEN + 2u)
 
 // A list of words for a program: the words, EMBED_NULL after the last
 typedef struct

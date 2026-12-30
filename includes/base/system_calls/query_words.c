@@ -5,7 +5,7 @@
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "memoria_operor/memoria_operor.h"
 #include "query_internal.h"
-#include "query_loops.h"
+#include "query_calls.h"
 
 void query_words_add(const QueryLoopsWordsWordsCfg *args)
 {
