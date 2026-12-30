@@ -485,3 +485,7 @@ number	source
 0x01e4	utils/test/includes/codecs/zip/test_zip_write/unity_runner.c
 0x01e5	utils/test/includes/formats/psd/test_psd/test_psd.c
 0x01e6	utils/test/includes/formats/psd/test_psd/unity_runner.c
+0x01e7	utils/test/includes/formats/mp3/test_mp3/test_mp3.c
+0x01e8	utils/test/includes/formats/mp3/test_mp3/unity_runner.c
+0x01e9	utils/test/includes/formats/png/test_png/test_png.c
+0x01ea	utils/test/includes/formats/png/test_png/unity_runner.c

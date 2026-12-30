@@ -51,7 +51,8 @@ compile_objects() {
     if [ -f "$stamp" ]; then
         # Each name without its folders; sed, since the find of macOS has no -printf. A folder of a build, of Lean or of
         # git holds no source of the tree
-        changed="$(find "$TOP/ui" "$TOP/includes" "$TOP/utils/test/src" "$TOP"/deps/*/includes \( -name build -o -name .lake -o -name .git \) -prune -o \
+        changed="$(find "$TOP/ui" "$TOP/includes" "$TOP/utils/test/src" "$TOP/src" "$TOP/include" "$TOP/test" \
+            "$TOP"/deps/*/includes "$TOP"/deps/*/include \( -name build -o -name .lake -o -name .git \) -prune -o \
             \( -name '*.h' -o -name '*.c' \) -newer "$stamp" -print 2>/dev/null | sed 's|.*/||')"
         if [ -n "$changed" ]; then
             printf '%s\n' "$changed" > "$objects/changed"
