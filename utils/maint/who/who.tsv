@@ -472,3 +472,5 @@ number	source
 0x01d7	includes/codecs/deflate/deflate_libdeflate.c
 0x01d8	utils/test/includes/platform/windows/test_platform_windows/test_platform_windows.c
 0x01d9	utils/test/includes/platform/windows/test_platform_windows/unity_runner.c
+0x01da	utils/test/includes/graphics/raster/test_raster_pane/test_raster_pane.c
+0x01db	utils/test/includes/graphics/raster/test_raster_pane/unity_runner.c

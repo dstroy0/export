@@ -519,6 +519,90 @@ EMBED_INLINE Color raster_pane_at(const RasterRasterCtx *args)
                                       .color = args->background_fill.grain_color, .share = grain);
 }
 
+// `color` over `ground` by `share` of 255, as raster_blend gives it. It has no branch, as the sum at a share of 255 is
+// the color and the sum at 0 is the ground. A loop over a row of pixels then blends some of them at a time
+EMBED_INLINE Color raster_mixed(Color ground, Color color, unsigned int share)
+{
+    const unsigned int rest = 255u - share;
+    const unsigned int red_blue = ((color & 0x00ff00ffu) * share) + ((ground & 0x00ff00ffu) * rest) + 0x00800080u;
+    const unsigned int green = (((color >> 8u) & 0xffu) * share) + (((ground >> 8u) & 0xffu) * rest) + 0x80u;
+    const unsigned int red_blue_out = ((red_blue + ((red_blue >> 8u) & 0x00ff00ffu)) >> 8u) & 0x00ff00ffu;
+    const unsigned int green_out = ((green + (green >> 8u)) >> 8u) & 0xffu;
+    return 0xff000000u | red_blue_out | (green_out << 8u);
+}
+
+// The grain of `ground` over the `count` pixels at `out`, which start at x, y. The run goes a row of the tile at a time
+static void raster_run_grained(const Under *ground, Color *out, unsigned int x, unsigned int y, unsigned int count)
+{
+    const unsigned int tile = ground->tile;
+    const unsigned char *const row = &ground->grain[(y % tile) * tile];
+    const Color color = ground->grain_color;
+    const unsigned int alpha = ALPHA_OF(color);
+    unsigned int column = x % tile;
+    for (unsigned int done = 0u; done < count;)
+    {
+        const unsigned int left = count - done;
+        const unsigned int run = (left < (tile - column)) ? left : (tile - column);
+        Color *const pixels = &out[done];
+        const unsigned char *const grains = &row[column];
+        for (unsigned int at = 0u; at < run; at += 1u)
+        {
+            pixels[at] = raster_mixed(pixels[at], color, ((grains[at] * alpha) + 127u) / 255u);
+        }
+        done += run;
+        column = 0u;
+    }
+}
+
+// The pixels `from` up to `to` of the row y of a pane, each at one alpha: those that raster_pane_at gives
+static void raster_pane_run(const RasterRectRadiusBackgroundCfg *args, int y, int from, int to, unsigned int alpha)
+{
+    if (to <= from)
+    {
+        return;
+    }
+    const Under *const ground = &args->background_fill;
+    const Raster *const under = ground->raster;
+    // the run lies on the raster: its coordinates are not negative
+    const unsigned int first = (unsigned int)from;
+    const unsigned int line = (unsigned int)y;
+    const unsigned int count = (unsigned int)(to - from);
+    Color *const out = &args->raster->pixels[(line * args->raster->width) + first];
+    const int bare = (under == EMBED_NULL) || (under->pixels == EMBED_NULL);
+    const Rect held = bare ? (Rect){0, 0, 0, 0} : EMBED_CALL(raster_rect, RasterRasterCtx, .raster_read = under);
+    if (!bare && ((from < held.x) || (to > (held.x + held.width)) || (y < held.y) || (y >= (held.y + held.height))))
+    {
+        // the ground raster holds a part of the run or none of it
+        for (int x = from; x < to; x += 1)
+        {
+            out[x - from] = EMBED_CALL(raster_pane_at, RasterRasterCtx, .background_fill = *ground, .x = x, .y = y,
+                                       .text_color = args->inner, .alpha = alpha);
+        }
+        return;
+    }
+    const Color ink = args->inner;
+    if (bare)
+    {
+        const Color tinted = raster_mixed(ground->color, ink, alpha);
+        for (unsigned int at = 0u; at < count; at += 1u)
+        {
+            out[at] = tinted;
+        }
+    }
+    else
+    {
+        const Color *const pixels = &under->pixels[(line * under->width) + first];
+        for (unsigned int at = 0u; at < count; at += 1u)
+        {
+            out[at] = raster_mixed(pixels[at], ink, alpha);
+        }
+    }
+    if ((ground->grain != EMBED_NULL) && (ground->tile != 0u))
+    {
+        raster_run_grained(ground, out, first, line, count);
+    }
+}
+
 void raster_pane(const RasterRectRadiusBackgroundCfg *args)
 {
     const Rect on = EMBED_CALL(raster_one.rect_intersect, RasterOneCfg, .one = args->rect,
@@ -538,18 +622,26 @@ void raster_pane(const RasterRectRadiusBackgroundCfg *args)
         {
             continue;
         }
-        for (int x = on.x; x < on.x + on.width; x += 1)
+        // the row between the squares of the corners has the alpha of the inside on each pixel
+        const int end = on.x + on.width;
+        const int left = through_corners ? (args->rect.x + side) : on.x;
+        const int right = through_corners ? (args->rect.x + args->rect.width - side) : end;
+        const int from = (left > on.x) ? left : on.x;
+        const int to = (right < end) ? right : end;
+        if (!args->corners_only)
         {
-            const int in_corner =
-                through_corners && ((x < args->rect.x + side) || (x >= args->rect.x + args->rect.width - side));
-            if (args->corners_only && !in_corner)
+            raster_pane_run(args, y, from, to, ALPHA_OF(args->inner));
+        }
+        for (int x = on.x; x < end; x += 1)
+        {
+            if ((x >= from) && (x < to))
             {
+                x = to - 1;
                 continue;
             }
             // the cover is a share of 255 and a byte's span by it, rounded, comes back between the two bytes
-            const int cover = in_corner ? (int)EMBED_CALL(raster_corner_cover, RasterRasterCtx, .rect = args->rect,
-                                                          .radius = args->radius, .x = x, .y = y)
-                                        : 255;
+            const int cover = (int)EMBED_CALL(raster_corner_cover, RasterRasterCtx, .rect = args->rect,
+                                              .radius = args->radius, .x = x, .y = y);
             const unsigned int alpha =
                 (unsigned int)(outer_alpha + (((alpha_span * cover) + ((alpha_span < 0) ? -127 : 127)) / 255));
             // the pixel lies on the raster: its coordinates are not negative
