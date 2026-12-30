@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // deflate_tokens.c: matching, tokens and Huffman code lengths
 #include "../../platform/platform.h"
+#include "../match_agree.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "clz/clz.h"
 #include "deflate_internal.h"
@@ -85,32 +86,6 @@ EMBED_INLINE unsigned long long deflate_chained(DeflateMatcher *matcher, unsigne
     return before;
 }
 
-// The count of deflate_agree near the end of the input, where a lane does not fit.
-// cellul.diff gives it, a word at a time. Its read passes its extent by a word less one byte. It reads in place up to
-// a word short of the input's end. The few bytes after that go through it from copies with room after them
-static unsigned long long deflate_agree_end(const DeflateMatcher *matcher, unsigned long long earlier,
-                                            unsigned long long at, unsigned long long limit)
-{
-    const unsigned long long over = MMGR_SWAR_BYTES - 1ULL;
-    const unsigned long long readable = matcher->in_bytes - at;
-    const unsigned long long in_place =
-        (readable > (limit + over)) ? limit : ((readable > over) ? (readable - over) : 0ULL);
-    const unsigned long long agreed =
-        EMBED_CALL(cellul.diff, CatenaFinitaCfg, .src = (const char *)&matcher->in[earlier],
-                   .other = (const char *)&matcher->in[at], .cap = in_place);
-    if ((agreed < in_place) || (in_place == limit))
-    {
-        return agreed;
-    }
-    // the bytes left are fewer than a word, copied with a word of room after them
-    char first[2u * MMGR_SWAR_BYTES] = {0};
-    char second[2u * MMGR_SWAR_BYTES] = {0};
-    const unsigned long long left = limit - in_place;
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = first, .src = &matcher->in[earlier + in_place], .bytes = left);
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = second, .src = &matcher->in[at + in_place], .bytes = left);
-    return in_place + EMBED_CALL(cellul.diff, CatenaFinitaCfg, .src = first, .other = second, .cap = left);
-}
-
 // The count of the bytes at `earlier` and at `at` that agree, `limit` at most, a lane at a time. The first byte that
 // differs is the first set bit of the mask of the two lanes
 static unsigned long long deflate_agree(const DeflateMatcher *matcher, unsigned long long earlier,
@@ -131,7 +106,7 @@ static unsigned long long deflate_agree(const DeflateMatcher *matcher, unsigned 
         }
         agreed += EMBED_LANE_BYTES;
     }
-    return (agreed < limit) ? (agreed + deflate_agree_end(matcher, earlier + agreed, at + agreed, limit - agreed))
+    return (agreed < limit) ? (agreed + match_agree(matcher->in, matcher->in_bytes, earlier + agreed, at + agreed, limit - agreed))
                             : limit;
 }
 

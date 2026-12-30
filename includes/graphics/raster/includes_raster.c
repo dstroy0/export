@@ -1293,6 +1293,14 @@ void raster_line(const RasterColorX0Cfg *args)
     }
 }
 
+// The share of the pixel at `across`, `down` of a mask. Neither is negative, because the drawn rectangle lies inside the
+// mask
+EMBED_INLINE unsigned int raster_cover(const RasterMask *mask_bits, int across, int down)
+{
+    // Explicit casts read two places that are not negative
+    return mask_bits->cover[((unsigned int)down * mask_bits->width) + (unsigned int)across];
+}
+
 void raster_mask(const RasterXYColorCfg *args)
 {
     // a mask's sides are far inside what an int represents
@@ -1307,12 +1315,9 @@ void raster_mask(const RasterXYColorCfg *args)
     const unsigned int alpha = ALPHA_OF(args->color);
     for (int row = on.y; row < on.y + on.height; row += 1)
     {
-        // the row and column inside the mask are not negative, because the drawn rectangle lies inside it
-        const unsigned char *const cover =
-            args->mask_bits->cover + ((unsigned int)(row - args->y) * args->mask_bits->width);
         for (int column = on.x; column < on.x + on.width; column += 1)
         {
-            const unsigned int share = cover[(unsigned int)(column - args->x)];
+            const unsigned int share = raster_cover(args->mask_bits, column - args->x, row - args->y);
             if (share != 0u)
             {
                 // two shares of 255 multiplied are a share of 255 once divided by 255
@@ -1456,12 +1461,10 @@ void raster_stenciled_over(const RasterXYCfg *args)
     const unsigned int alpha = ALPHA_OF(args->color);
     for (int row = on.y; row < on.y + on.height; row += 1)
     {
-        // the row and column inside the mask are not negative, because the drawn rectangle lies inside it
-        const unsigned char *const cover =
-            args->mask_bits->cover + ((unsigned int)(row - args->y) * args->mask_bits->width);
         for (int column = on.x; column < on.x + on.width; column += 1)
         {
-            const unsigned int positioned = ((cover[(unsigned int)(column - args->x)] * alpha) + 127u) / 255u;
+            const unsigned int cover = raster_cover(args->mask_bits, column - args->x, row - args->y);
+            const unsigned int positioned = ((cover * alpha) + 127u) / 255u;
             if (positioned != 0u)
             {
                 Color *const at =

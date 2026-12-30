@@ -39,21 +39,30 @@ EMBED_INLINE void executables_in(const StateSaveCtx *args)
     mmgr_line_finish(&line);
 }
 
+int state_folder_made(const char *path, VerbaLinea *err_msg)
+{
+    char folder[PATH_MAX_LEN];
+    if (EMBED_CALL(path_out_type_internal.path_parent, PathOutTypeCtx, .path = path, .out = folder) &&
+        !EMBED_CALL(query_folder_context_internal.folder_init, QueryFolderContextCtx, .folder = folder))
+    {
+        command_line_message_put(&(MessageCfg){.id = "history.cannot-make",
+                                               .out = err_msg,
+                                               .names = (const char *const[]){"folder"},
+                                               .values = (const char *const[]){folder},
+                                               .count = 1u});
+        return 0;
+    }
+    return 1;
+}
+
 // `size` bytes of `text` written beside the file at `path` and moved over it, its folder made: 1, or 0 with why given
 EMBED_INLINE int atomic_write(const StateSaveCtx *args)
 {
     const char *path = args->path;
     const char *text = args->text;
     unsigned long long size = args->size;
-    char folder[PATH_MAX_LEN];
-    if (EMBED_CALL(path_out_type_internal.path_parent, PathOutTypeCtx, .path = path, .out = folder) &&
-        !EMBED_CALL(query_folder_context_internal.folder_init, QueryFolderContextCtx, .folder = folder))
+    if (!state_folder_made(path, args->err_msg))
     {
-        command_line_message_put(&(MessageCfg){.id = "history.cannot-make",
-                                               .out = args->err_msg,
-                                               .names = (const char *const[]){"folder"},
-                                               .values = (const char *const[]){folder},
-                                               .count = 1u});
         return 0;
     }
     // the file's path with its extension put as `saving`

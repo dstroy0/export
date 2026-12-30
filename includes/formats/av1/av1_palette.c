@@ -148,6 +148,13 @@ static void palette_inside(const Av1Place *place, unsigned int *width, unsigned 
     *height = av1_lesser((place->work->down * AV1_LITTLE) - place->y, 1u << place->high);
 }
 
+// the luma of the row `y` of the block
+static const unsigned char *palette_row(const Av1Place *place, unsigned int y)
+{
+    const Av1Plane *const from = place->work->from;
+    return av1_at(from, place, 0u) + ((unsigned long long)y * from->stride);
+}
+
 // the place in the palette of `unit` of each pixel of the block that the frame has, into `map`
 static void palette_mapped(const Av1Place *place, const Av1Unit *unit, unsigned char *map)
 {
@@ -167,11 +174,9 @@ static void palette_mapped(const Av1Place *place, const Av1Unit *unit, unsigned 
     unsigned int width = 0u;
     unsigned int height = 0u;
     palette_inside(place, &width, &height);
-    const Av1Plane *const from = &place->work->from[0];
-    const unsigned char *const pixels = av1_at(place->work->from, place, 0u);
     for (unsigned int y = 0u; y < height; y += 1u)
     {
-        const unsigned char *const row = &pixels[(unsigned long long)y * from->stride];
+        const unsigned char *const row = palette_row(place, y);
         for (unsigned int x = 0u; x < width; x += 1u)
         {
             map[(y * AV1_SIDE_MOST) + x] = nearest[row[x]];
@@ -406,11 +411,9 @@ unsigned int av1_palettes_found(const Av1Place *place, Av1Unit *units)
     unsigned int width = 0u;
     unsigned int height = 0u;
     palette_inside(place, &width, &height);
-    const Av1Plane *const from = &place->work->from[0];
-    const unsigned char *const pixels = av1_at(place->work->from, place, 0u);
     for (unsigned int y = 0u; y < height; y += 1u)
     {
-        const unsigned char *const row = &pixels[(unsigned long long)y * from->stride];
+        const unsigned char *const row = palette_row(place, y);
         for (unsigned int x = 0u; x < width; x += 1u)
         {
             counts[row[x]] += 1u;

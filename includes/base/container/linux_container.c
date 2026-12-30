@@ -173,21 +173,6 @@ int raised_held(void)
 int command_line_raised_platform(const ErrMsgFromCtx *args)
 {
     const char *const words[5] = {"/bin/cp", "--", args->from_text, args->to, EMBED_NULL};
-    long long code = 1LL;
-    if (!raised_run(&(RaisedRunCtx){.words = words, .code = &code, .err_msg = args->err_msg}))
-    {
-        return 0;
-    }
-    if (code != 0LL)
-    {
-        const char *const named_path = args->to;
-        command_line_message_put(&(MessageCfg){.id = "elevate.pkexec-not-written",
-                                               .out = args->err_msg,
-                                               .names = (const char *const[]){"path"},
-                                               .values = &named_path,
-                                               .count = 1u});
-        return 0;
-    }
-    return 1;
+    return raised_copied(args, words, "elevate.pkexec-not-written");
 }
 #endif

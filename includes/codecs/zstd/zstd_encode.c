@@ -6,6 +6,7 @@
 // bytes, as the matcher of deflate_tokens.c searches. The encoder takes the tables of the states from the decoder's own
 // build (zstd_fse_build), and so the two agree on every state
 #include "../../platform/platform.h"
+#include "../match_agree.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "memoria_operor/memoria_operor.h"
 #include "verbum_scrutor/verbum_scrutor.h"
@@ -119,32 +120,6 @@ static void zstd_insert(ZstdMatcher *matcher, unsigned long long at)
     matcher->heads[key] = (unsigned int)(at + 1ULL);
 }
 
-// The count of the bytes at `earlier` and at `at` that agree, `limit` at most. cellul.diff gives it, a word at a time.
-// Its read passes its extent by a word less one byte. It reads in place up to a word short of the input's end.
-// The few bytes after that go through it from copies with room after them
-static unsigned long long zstd_agree(const ZstdMatcher *matcher, unsigned long long earlier, unsigned long long at,
-                                     unsigned long long limit)
-{
-    const unsigned long long over = MMGR_SWAR_BYTES - 1ULL;
-    const unsigned long long readable = matcher->in_bytes - at;
-    const unsigned long long in_place =
-        (readable > (limit + over)) ? limit : ((readable > over) ? (readable - over) : 0ULL);
-    const unsigned long long agreed =
-        EMBED_CALL(cellul.diff, CatenaFinitaCfg, .src = (const char *)&matcher->in[earlier],
-                   .other = (const char *)&matcher->in[at], .cap = in_place);
-    if ((agreed < in_place) || (in_place == limit))
-    {
-        return agreed;
-    }
-    // the bytes left are fewer than a word, copied with a word of room after them
-    char first[2u * MMGR_SWAR_BYTES] = {0};
-    char second[2u * MMGR_SWAR_BYTES] = {0};
-    const unsigned long long left = limit - in_place;
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = first, .src = &matcher->in[earlier + in_place], .bytes = left);
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = second, .src = &matcher->in[at + in_place], .bytes = left);
-    return in_place + EMBED_CALL(cellul.diff, CatenaFinitaCfg, .src = first, .other = second, .cap = left);
-}
-
 // The longest match at `at` that ends by `end`, ZSTD_ENCODE_MATCH_FLOOR at least, and how far back it is into
 // `offset`. 0 where none is. The places of a key fall as the search goes back, and a place that does not fall is one
 // that the ring wrote again
@@ -171,7 +146,7 @@ static unsigned long long zstd_find(const ZstdMatcher *matcher, unsigned long lo
             open = 0;
             continue;
         }
-        const unsigned long long length = zstd_agree(matcher, earlier, at, limit);
+        const unsigned long long length = match_agree(matcher->in, matcher->in_bytes, earlier, at, limit);
         if (length > best)
         {
             best = length;

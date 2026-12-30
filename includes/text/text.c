@@ -465,15 +465,22 @@ void text_append_marked_n(const TextSizeSetCfg *args)
     }
 }
 
+// the text from `at` to the next character of the set, or to the end of its `size` bytes. The answer is that place
+static unsigned long long text_put_to_any(const TextSetCfg *args, unsigned long long at, unsigned long long size)
+{
+    const unsigned long long stop = EMBED_CALL(text_at_size_classes.to_any, TextAtSizeClassesCfg, .text = args->text,
+                                               .at = at, .size = size, .set = args->set);
+    mmgr_line_put_n(args->out, args->text + at, (embed_word)(stop - at));
+    return stop;
+}
+
 void text_append_double(const TextSetCfg *args)
 {
     const unsigned long long size = cellul.len(&(CatenaFinitaCfg){.src = args->text, .cap = POOL_BYTES});
     unsigned long long at = 0ULL;
     while (at < size)
     {
-        const unsigned long long stop = EMBED_CALL(text_at_size_classes.to_any, TextAtSizeClassesCfg,
-                                                   .text = args->text, .at = at, .size = size, .set = args->set);
-        mmgr_line_put_n(args->out, args->text + at, (embed_word)(stop - at));
+        const unsigned long long stop = text_put_to_any(args, at, size);
         if (stop < size)
         {
             mmgr_line_ch(args->out, args->text[stop]);
@@ -537,9 +544,7 @@ void text_append_replace(const TextSetCfg *args)
     unsigned long long at = 0ULL;
     while (at < size)
     {
-        const unsigned long long stop = EMBED_CALL(text_at_size_classes.to_any, TextAtSizeClassesCfg,
-                                                   .text = args->text, .at = at, .size = size, .set = args->set);
-        mmgr_line_put_n(args->out, args->text + at, (embed_word)(stop - at));
+        const unsigned long long stop = text_put_to_any(args, at, size);
         if (stop < size)
         {
             mmgr_line_put(args->out, args->with);

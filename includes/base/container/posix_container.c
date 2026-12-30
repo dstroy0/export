@@ -24,6 +24,26 @@ int container_init(void)
     return 1;
 }
 
+int raised_copied(const ErrMsgFromCtx *args, const char *const *words, const char *refused_id)
+{
+    long long code = 1LL;
+    if (!raised_run(&(RaisedRunCtx){.words = words, .code = &code, .err_msg = args->err_msg}))
+    {
+        return 0;
+    }
+    if (code != 0LL)
+    {
+        const char *const named_path = args->to;
+        command_line_message_put(&(MessageCfg){.id = refused_id,
+                                               .out = args->err_msg,
+                                               .names = (const char *const[]){"path"},
+                                               .values = &named_path,
+                                               .count = 1u});
+        return 0;
+    }
+    return 1;
+}
+
 unsigned int platform_container_members(const IdsCtx *args)
 {
     unsigned int capacity = args->capacity_u32;

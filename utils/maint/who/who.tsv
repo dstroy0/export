@@ -477,3 +477,6 @@ number	source
 0x01dc	utils/test/support/linux_gcov.c
 0x01dd	utils/test/includes/codecs/deflate/test_deflate_libdeflate/test_deflate_libdeflate.c
 0x01de	utils/test/includes/codecs/deflate/test_deflate_libdeflate/unity_runner.c
+0x01df	includes/codecs/match_agree.h
+0x01e0	utils/test/includes/codecs/deflate/test_deflate/test_deflate.c
+0x01e1	utils/test/includes/codecs/deflate/test_deflate/unity_runner.c

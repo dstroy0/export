@@ -4,6 +4,7 @@
 // settings kept as they are. Also what identifies the reporter, struck from a report, an error's fingerprint, and the
 // run's recent errors
 #include "report.h"
+#include "state.h"
 #include "../../base/job_ring/job_ring.h"
 #include "../../base/system_calls/command_line_base_calls.h"
 #include "embed_types.h"
@@ -262,15 +263,8 @@ static int report_set_auto_run(const ReportOnCfg *args)
         mmgr_line_put(args->err_msg, command_line_message("report.cannot-find-settings"));
         return 0;
     }
-    char folder[PATH_MAX_LEN];
-    if (EMBED_CALL(path_out_type_internal.path_parent, PathOutTypeCtx, .path = path, .out = folder) &&
-        !EMBED_CALL(query_folder_context_internal.folder_init, QueryFolderContextCtx, .folder = folder))
+    if (!state_folder_made(path, args->err_msg))
     {
-        command_line_message_put(&(MessageCfg){.id = "history.cannot-make",
-                                               .out = args->err_msg,
-                                               .names = (const char *const[]){"folder"},
-                                               .values = (const char *const[]){folder},
-                                               .count = 1u});
         return 0;
     }
     Json json;

@@ -40,6 +40,25 @@ static int limbs_compare(const embed_u32 *left, embed_word left_used, const embe
     return 0;
 }
 
+// 1 where the top of `top_used` limbs is below the bottom. The quotient is then 0 and the rest is the top, both written
+// in full. 0 where the top is not below it, and the call writes nothing
+static int limbs_below(const embed_u32 *top, embed_word top_used, const embed_u32 *bottom, embed_word bottom_used,
+                       embed_u32 *quotient, embed_u32 *rest)
+{
+    if (limbs_compare(top, top_used, bottom, bottom_used) >= 0)
+    {
+        return 0;
+    }
+    if (top_used >= bottom_used)
+    {
+        memor.set(&(MemoriaCfg){
+            .dst = quotient, .bytes = ((top_used - bottom_used) + 1u) * EMBED_SIZEOF(embed_u32), .val = 0u});
+    }
+    memor.set(&(MemoriaCfg){.dst = rest, .bytes = bottom_used * EMBED_SIZEOF(embed_u32), .val = 0u});
+    memor.cpy(&(MemoriaCfg){.dst = rest, .src = top, .bytes = top_used * EMBED_SIZEOF(embed_u32)});
+    return 1;
+}
+
 // Knuth's algorithm D in base 2^32 on operands of any length. The top two limbs of the current remainder over the
 // normalized top limb of the divisor estimate each quotient limb. The estimate is at max two high. The borrow of the
 // multiply-subtract tells when to add the divisor back.
@@ -51,15 +70,8 @@ static void limbs_divide(const embed_u32 *top, embed_word top_used, const embed_
                          embed_u32 *quotient, embed_u32 *rest, embed_u32 *work)
 {
     top_used = limbs_used(top, top_used);
-    if (limbs_compare(top, top_used, bottom, bottom_used) < 0)
+    if (limbs_below(top, top_used, bottom, bottom_used, quotient, rest) != 0)
     {
-        if (top_used >= bottom_used)
-        {
-            memor.set(&(MemoriaCfg){
-                .dst = quotient, .bytes = ((top_used - bottom_used) + 1u) * EMBED_SIZEOF(embed_u32), .val = 0u});
-        }
-        memor.set(&(MemoriaCfg){.dst = rest, .bytes = bottom_used * EMBED_SIZEOF(embed_u32), .val = 0u});
-        memor.cpy(&(MemoriaCfg){.dst = rest, .src = top, .bytes = top_used * EMBED_SIZEOF(embed_u32)});
         return;
     }
     memor.set(
@@ -275,15 +287,8 @@ static int limbs_divide_newton(const embed_u32 *top, embed_word top_used, const 
                                embed_word bottom_used, embed_u32 *quotient, embed_u32 *rest)
 {
     top_used = limbs_used(top, top_used);
-    if (limbs_compare(top, top_used, bottom, bottom_used) < 0)
+    if (limbs_below(top, top_used, bottom, bottom_used, quotient, rest) != 0)
     {
-        if (top_used >= bottom_used)
-        {
-            memor.set(&(MemoriaCfg){
-                .dst = quotient, .bytes = ((top_used - bottom_used) + 1u) * EMBED_SIZEOF(embed_u32), .val = 0u});
-        }
-        memor.set(&(MemoriaCfg){.dst = rest, .bytes = bottom_used * EMBED_SIZEOF(embed_u32), .val = 0u});
-        memor.cpy(&(MemoriaCfg){.dst = rest, .src = top, .bytes = top_used * EMBED_SIZEOF(embed_u32)});
         return 1;
     }
     const embed_word precision = top_used - bottom_used;

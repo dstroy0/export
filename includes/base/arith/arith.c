@@ -334,6 +334,23 @@ double arith_exp(double power)
 // the square root of two, the bound that the mantissa folds about. The series of its logarithm then stays short
 #define ARITH_ROOT_TWO 1.4142135623730951
 
+// The series of the logarithm over twice its ratio: 1 + r^2 / 3 + r^4 / 5 and on, to the term of r^16, by Horner's
+// rule
+static double arith_log_series(double ratio)
+{
+    const double square = ratio * ratio;
+    double sum = 1.0 / 17.0;
+    sum = (sum * square) + (1.0 / 15.0);
+    sum = (sum * square) + (1.0 / 13.0);
+    sum = (sum * square) + (1.0 / 11.0);
+    sum = (sum * square) + (1.0 / 9.0);
+    sum = (sum * square) + (1.0 / 7.0);
+    sum = (sum * square) + (1.0 / 5.0);
+    sum = (sum * square) + (1.0 / 3.0);
+    sum = (sum * square) + 1.0;
+    return sum;
+}
+
 // the exponent times ln 2, plus the logarithm of the mantissa by the series in (m - 1) / (m + 1). The mantissa folds
 // into the range from the root of a half to the root of two
 double arith_log(double value)
@@ -365,16 +382,7 @@ double arith_log(double value)
         exponent += 1LL;
     }
     const double ratio = (mantissa - 1.0) / (mantissa + 1.0);
-    const double square = ratio * ratio;
-    double sum = 1.0 / 17.0;
-    sum = (sum * square) + (1.0 / 15.0);
-    sum = (sum * square) + (1.0 / 13.0);
-    sum = (sum * square) + (1.0 / 11.0);
-    sum = (sum * square) + (1.0 / 9.0);
-    sum = (sum * square) + (1.0 / 7.0);
-    sum = (sum * square) + (1.0 / 5.0);
-    sum = (sum * square) + (1.0 / 3.0);
-    sum = (sum * square) + 1.0;
+    const double sum = arith_log_series(ratio);
     // Explicit cast widens the exponent to the double it scales
     return ((double)exponent * (ARITH_LN2_HIGH + ARITH_LN2_LOW)) + (2.0 * ratio * sum);
 }
@@ -436,16 +444,7 @@ double arith_log1p(double value)
         return arith_log(1.0 + value);
     }
     const double ratio = value / (2.0 + value);
-    const double square = ratio * ratio;
-    double sum = 1.0 / 17.0;
-    sum = (sum * square) + (1.0 / 15.0);
-    sum = (sum * square) + (1.0 / 13.0);
-    sum = (sum * square) + (1.0 / 11.0);
-    sum = (sum * square) + (1.0 / 9.0);
-    sum = (sum * square) + (1.0 / 7.0);
-    sum = (sum * square) + (1.0 / 5.0);
-    sum = (sum * square) + (1.0 / 3.0);
-    sum = (sum * square) + 1.0;
+    const double sum = arith_log_series(ratio);
     return 2.0 * ratio * sum;
 }
 

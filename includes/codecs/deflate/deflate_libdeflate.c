@@ -1460,6 +1460,20 @@ static void libdeflate_literal_chosen(DeflateLibdeflateState *writer, unsigned l
     libdeflate_literal_observed(writer, writer->in[at]);
 }
 
+// the length of a match that ends the search of the first place
+static unsigned int libdeflate_nice_first(const DeflateLibdeflateState *writer)
+{
+    return (writer->nice_match_length < LIBDEFLATE_MAX_MATCH) ? writer->nice_match_length : LIBDEFLATE_MAX_MATCH;
+}
+
+// a block of sequences that starts at `at`, with no symbol and no observation yet. The answer is its last end
+static unsigned long long libdeflate_sequences_begun(DeflateLibdeflateState *writer, unsigned long long at)
+{
+    libdeflate_split_begun(writer);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = writer->freqs, .bytes = EMBED_SIZEOF(writer->freqs), .val = 0);
+    return libdeflate_block_end(writer, at);
+}
+
 // libdeflate's deflate_compress_greedy: the longest match at each place. From 1.19 on, a match is the block's least
 // length at least, and a match of 3 bytes lies within 4096 bytes. A block then holds 50000 matches at most
 static void libdeflate_greedy(DeflateLibdeflateState *writer)
@@ -1467,16 +1481,14 @@ static void libdeflate_greedy(DeflateLibdeflateState *writer)
     const unsigned int later = libdeflate_later(writer);
     unsigned long long at = 0ULL;
     unsigned int max_len = LIBDEFLATE_MAX_MATCH;
-    unsigned int nice_len = (writer->nice_match_length < max_len) ? writer->nice_match_length : max_len;
+    unsigned int nice_len = libdeflate_nice_first(writer);
     libdeflate_finder_begun(writer, LIBDEFLATE_HC_NEXT_AT);
     do
     {
         const unsigned long long block_begin = at;
-        const unsigned long long block_end = libdeflate_block_end(writer, at);
+        const unsigned long long block_end = libdeflate_sequences_begun(writer, at);
         unsigned int literals = 0u;
         unsigned int sequence = 0u;
-        libdeflate_split_begun(writer);
-        EMBED_CALL(memor.set, MemoriaCfg, .dst = writer->freqs, .bytes = EMBED_SIZEOF(writer->freqs), .val = 0);
         const unsigned int min_len =
             later ? libdeflate_min_len_counted(writer, at, block_end - at) : LIBDEFLATE_MIN_MATCH;
         do
@@ -1651,16 +1663,14 @@ static void libdeflate_lazy(DeflateLibdeflateState *writer)
 {
     unsigned long long at = 0ULL;
     unsigned int max_len = LIBDEFLATE_MAX_MATCH;
-    unsigned int nice_len = (writer->nice_match_length < max_len) ? writer->nice_match_length : max_len;
+    unsigned int nice_len = libdeflate_nice_first(writer);
     libdeflate_finder_begun(writer, LIBDEFLATE_HC_NEXT_AT);
     do
     {
         const unsigned long long block_begin = at;
-        const unsigned long long block_end = libdeflate_block_end(writer, at);
+        const unsigned long long block_end = libdeflate_sequences_begun(writer, at);
         unsigned int literals = 0u;
         unsigned int sequence = 0u;
-        libdeflate_split_begun(writer);
-        EMBED_CALL(memor.set, MemoriaCfg, .dst = writer->freqs, .bytes = EMBED_SIZEOF(writer->freqs), .val = 0);
         do
         {
             libdeflate_limits(writer, at, &max_len, &nice_len);
@@ -2141,6 +2151,17 @@ static void libdeflate_bt_match_skipped(DeflateLibdeflateState *writer, unsigned
     }
 }
 
+// The entry of the cache that ends the matches of the place `at`: their count and the byte there. The answer is the
+// entry after it
+static unsigned long long libdeflate_place_cached(DeflateLibdeflateState *writer, unsigned long long at,
+                                                  unsigned long long cache_at, unsigned int match_count)
+{
+    // Explicit casts keep a count of 256 matches at most, and a byte
+    writer->cache[cache_at].length = (unsigned short)match_count;
+    writer->cache[cache_at].offset = (unsigned short)writer->in[at];
+    return cache_at + 1ULL;
+}
+
 // libdeflate's deflate_compress_near_optimal: the matches of each place into the cache, then the least-cost path
 static void libdeflate_near_optimal(DeflateLibdeflateState *writer)
 {
@@ -2180,12 +2201,8 @@ static void libdeflate_near_optimal(DeflateLibdeflateState *writer)
                     next_observation = at + 1ULL;
                 }
             }
-            cache_at += match_count;
-            // Explicit casts keep a count of 256 matches at most, and a byte
-            writer->cache[cache_at].length = (unsigned short)match_count;
-            writer->cache[cache_at].offset = (unsigned short)writer->in[at];
+            cache_at = libdeflate_place_cached(writer, at, cache_at + match_count, match_count);
             at += 1ULL;
-            cache_at += 1ULL;
             if ((best_len >= LIBDEFLATE_MIN_MATCH) && (best_len >= nice_len))
             {
                 libdeflate_bt_match_skipped(writer, best_len, &at, &cache_at, &next_slide, &max_len, &nice_len);
@@ -2614,12 +2631,8 @@ static void libdeflate_near_optimal_later(DeflateLibdeflateState *writer)
                     next_observation = at + 1ULL;
                 }
             }
-            cache_at += match_count;
-            // Explicit casts keep a count of 256 matches at most, and a byte
-            writer->cache[cache_at].length = (unsigned short)match_count;
-            writer->cache[cache_at].offset = (unsigned short)writer->in[at];
+            cache_at = libdeflate_place_cached(writer, at, cache_at + match_count, match_count);
             at += 1ULL;
-            cache_at += 1ULL;
             if ((best_len >= LIBDEFLATE_MIN_MATCH) && (best_len >= nice_len))
             {
                 libdeflate_bt_match_skipped(writer, best_len, &at, &cache_at, &next_slide, &max_len, &nice_len);

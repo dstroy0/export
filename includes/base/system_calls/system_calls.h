@@ -292,6 +292,10 @@ typedef struct
 // `code`. It is 0 with the reason where they never ran: the reader declined, or the prompt failed (linux_container.c,
 // macos_container.c, windows_container.c)
 int raised_run(const RaisedRunCtx *args);
+
+// the copy that the words `words` name, run with raised rights. 0 with why where it did not run, or with the message
+// `refused_id` where the copy did not go to its place
+int raised_copied(const ErrMsgFromCtx *args, const char *const *words, const char *refused_id);
 // 1 where this process holds the system's rights already: root on Linux and macOS, a raised token on Windows
 int raised_held(void);
 

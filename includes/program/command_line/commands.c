@@ -456,6 +456,30 @@ typedef struct
 } CommandsOwnKeys;
 static CommandsOwnKeys s_keys_own;
 
+// the pair at `at` of the own keys into `pair_out`: 1 where it names the command `command`
+static int commands_own_pair_names(unsigned int at, const char *command, CommandsOwnKey *pair_out)
+{
+    CommandsOwnKey pair = {0ULL, 0ULL};
+    (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){.cell = s_keys_own.pair.cell,
+                                                                 .offset = (embed_word)at * EMBED_SIZEOF(pair),
+                                                                 .dst = &pair,
+                                                                 .bytes = EMBED_SIZEOF(pair)});
+    char named[LABEL_MAX_LEN];
+    const unsigned long long named_measured = g_platform_guard->movable_buf_measure(
+        &(CarcerMovableCfg){.cell = s_keys_own.text.cell,
+                            .offset = (embed_word)pair.command_at,
+                            .bytes = (embed_word)(s_keys_own.text.used - pair.command_at)});
+    const unsigned long long named_length =
+        (named_measured < EMBED_SIZEOF(named)) ? named_measured : (EMBED_SIZEOF(named) - 1ULL);
+    (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){.cell = s_keys_own.text.cell,
+                                                                 .offset = (embed_word)pair.command_at,
+                                                                 .dst = named,
+                                                                 .bytes = (embed_word)named_length});
+    named[named_length] = '\0';
+    *pair_out = pair;
+    return cellul.eq(&(CatenaFinitaCfg){.src = named, .other = command, .cap = LABEL_MAX_LEN});
+}
+
 // where the keys the reader gives the command `command` start in the own keys' text, or TEXT_NONE where the
 // reader gives it none
 static unsigned long long commands_own_keys_at(const CommandsCtx *args)
@@ -463,23 +487,7 @@ static unsigned long long commands_own_keys_at(const CommandsCtx *args)
     for (unsigned int at = 0u; at < s_keys_own.count; at += 1u)
     {
         CommandsOwnKey pair = {0ULL, 0ULL};
-        (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){.cell = s_keys_own.pair.cell,
-                                                                     .offset = (embed_word)at * EMBED_SIZEOF(pair),
-                                                                     .dst = &pair,
-                                                                     .bytes = EMBED_SIZEOF(pair)});
-        char named[LABEL_MAX_LEN];
-        const unsigned long long named_measured = g_platform_guard->movable_buf_measure(
-            &(CarcerMovableCfg){.cell = s_keys_own.text.cell,
-                                .offset = (embed_word)pair.command_at,
-                                .bytes = (embed_word)(s_keys_own.text.used - pair.command_at)});
-        const unsigned long long named_length =
-            (named_measured < EMBED_SIZEOF(named)) ? named_measured : (EMBED_SIZEOF(named) - 1ULL);
-        (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){.cell = s_keys_own.text.cell,
-                                                                     .offset = (embed_word)pair.command_at,
-                                                                     .dst = named,
-                                                                     .bytes = (embed_word)named_length});
-        named[named_length] = '\0';
-        if (cellul.eq(&(CatenaFinitaCfg){.src = named, .other = args->command, .cap = LABEL_MAX_LEN}))
+        if (commands_own_pair_names(at, args->command, &pair))
         {
             return pair.keys_at;
         }
@@ -502,23 +510,7 @@ static void commands_keys_own_run(const MenusCfg *args)
     int named_already = 0;
     while (!named_already && (at < s_keys_own.count))
     {
-        (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){.cell = s_keys_own.pair.cell,
-                                                                     .offset = (embed_word)at * EMBED_SIZEOF(pair),
-                                                                     .dst = &pair,
-                                                                     .bytes = EMBED_SIZEOF(pair)});
-        char named[LABEL_MAX_LEN];
-        const unsigned long long named_measured = g_platform_guard->movable_buf_measure(
-            &(CarcerMovableCfg){.cell = s_keys_own.text.cell,
-                                .offset = (embed_word)pair.command_at,
-                                .bytes = (embed_word)(s_keys_own.text.used - pair.command_at)});
-        const unsigned long long named_length =
-            (named_measured < EMBED_SIZEOF(named)) ? named_measured : (EMBED_SIZEOF(named) - 1ULL);
-        (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){.cell = s_keys_own.text.cell,
-                                                                     .offset = (embed_word)pair.command_at,
-                                                                     .dst = named,
-                                                                     .bytes = (embed_word)named_length});
-        named[named_length] = '\0';
-        named_already = cellul.eq(&(CatenaFinitaCfg){.src = named, .other = args->command, .cap = LABEL_MAX_LEN});
+        named_already = commands_own_pair_names(at, args->command, &pair);
         at += named_already ? 0u : 1u;
     }
     const unsigned long long pair_at = (at == s_keys_own.count)

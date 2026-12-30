@@ -1615,7 +1615,8 @@ unsigned int comms_pane_rows(const CommsPaneCfg *args)
     return job.out;
 }
 
-static int comms_pane_row_run(const CommsPaneCfg *args)
+// The item of the pane that has the row `at`, and the first row of that item. 0 where the pane has no such row
+static int comms_pane_item(unsigned int at, CommsItem *item, unsigned int *item_first_row)
 {
     unsigned int first_row = 0u;
     (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){
@@ -1623,23 +1624,32 @@ static int comms_pane_row_run(const CommsPaneCfg *args)
         .offset = s_pane.first_row_at + ((unsigned long long)(s_pane.items) * EMBED_SIZEOF(first_row)),
         .dst = &first_row,
         .bytes = EMBED_SIZEOF(first_row)});
-    if ((s_pane.cell == EMBED_NULL) || (args->at >= first_row))
+    if ((s_pane.cell == EMBED_NULL) || (at >= first_row))
     {
         return 0;
     }
-    const unsigned int place = EMBED_CALL(comms_item_under, CommsViewCtx, .at = args->at, .key = s_pane.items);
-    CommsItem item;
+    const unsigned int place = EMBED_CALL(comms_item_under, CommsViewCtx, .at = at, .key = s_pane.items);
     (void)g_platform_guard->movable_buf_read(
         &(CarcerMovableCfg){.cell = s_pane.cell,
                             .offset = s_pane.item_at + ((unsigned long long)(place)*EMBED_SIZEOF(CommsItem)),
-                            .dst = &item,
+                            .dst = item,
                             .bytes = EMBED_SIZEOF(CommsItem)});
-    unsigned int item_first_row = 0u;
     (void)g_platform_guard->movable_buf_read(
         &(CarcerMovableCfg){.cell = s_pane.cell,
-                            .offset = s_pane.first_row_at + ((unsigned long long)(place)*EMBED_SIZEOF(item_first_row)),
-                            .dst = &item_first_row,
-                            .bytes = EMBED_SIZEOF(item_first_row)});
+                            .offset = s_pane.first_row_at + ((unsigned long long)(place)*EMBED_SIZEOF(*item_first_row)),
+                            .dst = item_first_row,
+                            .bytes = EMBED_SIZEOF(*item_first_row)});
+    return 1;
+}
+
+static int comms_pane_row_run(const CommsPaneCfg *args)
+{
+    CommsItem item;
+    unsigned int item_first_row = 0u;
+    if (!comms_pane_item(args->at, &item, &item_first_row))
+    {
+        return 0;
+    }
     const unsigned int inner = args->at - item_first_row;
     CommsRow *const row = args->row;
     *row = (CommsRow){0};
@@ -1697,29 +1707,12 @@ int comms_pane_row(const CommsPaneCfg *args)
 
 static void comms_pane_toggle_run(const CommsPaneCfg *args)
 {
-    unsigned int first_row = 0u;
-    (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){
-        .cell = s_pane.cell,
-        .offset = s_pane.first_row_at + ((unsigned long long)(s_pane.items) * EMBED_SIZEOF(first_row)),
-        .dst = &first_row,
-        .bytes = EMBED_SIZEOF(first_row)});
-    if ((s_pane.cell == EMBED_NULL) || (args->at >= first_row))
+    CommsItem item;
+    unsigned int item_first_row = 0u;
+    if (!comms_pane_item(args->at, &item, &item_first_row))
     {
         return;
     }
-    const unsigned int place = EMBED_CALL(comms_item_under, CommsViewCtx, .at = args->at, .key = s_pane.items);
-    CommsItem item;
-    (void)g_platform_guard->movable_buf_read(
-        &(CarcerMovableCfg){.cell = s_pane.cell,
-                            .offset = s_pane.item_at + ((unsigned long long)(place)*EMBED_SIZEOF(CommsItem)),
-                            .dst = &item,
-                            .bytes = EMBED_SIZEOF(CommsItem)});
-    unsigned int item_first_row = 0u;
-    (void)g_platform_guard->movable_buf_read(
-        &(CarcerMovableCfg){.cell = s_pane.cell,
-                            .offset = s_pane.first_row_at + ((unsigned long long)(place)*EMBED_SIZEOF(item_first_row)),
-                            .dst = &item_first_row,
-                            .bytes = EMBED_SIZEOF(item_first_row)});
     if ((item.type != COMMS_ROW_CHANNEL) || (args->at != item_first_row))
     {
         return;

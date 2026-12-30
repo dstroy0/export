@@ -168,4 +168,7 @@ EMBED_TABLE_STORAGE StateFolderNs state_folder EMBED_UNUSED = {
     .save = state_save,
 };
 
+// the folder of the file at `path`, made where it is not there: 1, or 0 with why into `err_msg`
+int state_folder_made(const char *path, VerbaLinea *err_msg);
+
 #endif
