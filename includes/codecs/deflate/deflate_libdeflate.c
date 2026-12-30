@@ -1,6 +1,6 @@
 // export - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
-// deflate_libdeflate.c: a zlib stream written as libdeflate 1.0 to 1.8 writes it, byte for byte
+// deflate_libdeflate.c: a zlib stream written as libdeflate 1.0 to 1.8, or 1.19 to 1.26, writes it, byte for byte
 //
 // libtiff codes a whole strip or tile through libdeflate where it has libdeflate (tif_zip.c, ZIPEncode). Such a
 // stream comes back only from the choices of libdeflate. This writer thus follows the compressor of libdeflate 1.8
@@ -8,12 +8,18 @@
 // MIT license). It keeps the hash chains, the binary trees, the block split, the Huffman codes and their order of ties
 // as libdeflate keeps them. Releases 1.0 to 1.6 differ from 1.8 only in the size below which an input goes stored.
 //
-// Levels 1 to 4 take the greedy parse, 5 to 7 the lazy parse, and 8 to 12 the near-optimal parse. The input is whole
-// at the call, as libdeflate takes it.
+// Under 1.8, levels 1 to 4 take the greedy parse, 5 to 7 the lazy parse, and 8 to 12 the near-optimal parse. The
+// input is whole at the call, as libdeflate takes it.
+//
+// Under 1.19, the writer follows the compressor of libdeflate 1.26 at levels 2 to 9. Levels 2 to 4 take the greedy
+// parse, 5 to 7 the lazy parse, and 8 and 9 the lazy2 parse. Each block takes a least match length from the literals
+// that it holds. A block is 5000 bytes at least, and holds 50000 matches at most. A code of one symbol or none takes
+// two codewords of 1 bit.
+#include "deflate.h"
 #include "../../platform/platform.h"
 #include "../zip/zip.h"
 #include "cellularum_laboro/cellularum_laboro.h"
-#include "deflate.h"
+#include "clz/clz.h"
 #include "endian/endian.h"
 #include "memoria_operor/memoria_operor.h"
 #include "verbum_scrutor/verbum_scrutor.h"
@@ -81,6 +87,18 @@
 #define LIBDEFLATE_NEAR_OPTIMAL_LEVEL 8u
 #define LIBDEFLATE_LAZY_LEVEL 5u
 
+// The limits of the compressor of 1.19 to 1.26 (deflate_compress.c of 1.26). A block's split, the least match length
+// and the end of a block's run of matches
+#define LIBDEFLATE_MIN_BLOCK_1_19 5000u
+#define LIBDEFLATE_SEQUENCE_STORE 50000u
+#define LIBDEFLATE_LAZY2_LEVEL_1_19 8u
+#define LIBDEFLATE_LEVEL_MOST_1_19 9u
+#define LIBDEFLATE_MIN_LEN_SAMPLE 4096u
+#define LIBDEFLATE_MIN_LEN_LEAST_DATA 512u
+#define LIBDEFLATE_MIN_LEN_RECOUNT 10000u
+#define LIBDEFLATE_SHORT_BLOCK 10000u
+#define LIBDEFLATE_SHORT_BLOCK_ITEMS 8192u
+
 // The levels of the zlib header (zlib_compress.c)
 #define LIBDEFLATE_ZLIB_HEADER 0x7800u
 
@@ -119,6 +137,11 @@ typedef struct
 static const DeflateLibdeflateLevel libdeflate_levels[DEFLATE_LIBDEFLATE_LEVEL_MOST + 1u] = {
     {0u, 0u, 0u},    {2u, 8u, 0u},    {6u, 10u, 0u},  {12u, 14u, 0u}, {24u, 24u, 0u}, {20u, 30u, 0u}, {40u, 65u, 0u},
     {100u, 130u, 0u}, {12u, 20u, 1u}, {16u, 26u, 2u}, {30u, 50u, 2u}, {60u, 80u, 3u}, {100u, 133u, 4u}};
+
+// The rows of libdeflate_alloc_compressor in 1.19 to 1.26, levels 2 to 9. Levels 0, 1 and 10 to 12 have no row
+static const DeflateLibdeflateLevel libdeflate_levels_1_19[LIBDEFLATE_LEVEL_MOST_1_19 + 1u] = {
+    {0u, 0u, 0u},   {0u, 0u, 0u},   {6u, 10u, 0u},    {12u, 14u, 0u},   {16u, 30u, 0u},
+    {16u, 30u, 0u}, {35u, 65u, 0u}, {100u, 130u, 0u}, {300u, 258u, 0u}, {600u, 258u, 0u}};
 
 // A run of literals and the match after it: libdeflate's struct deflate_sequence
 typedef struct
@@ -165,8 +188,9 @@ typedef struct
     unsigned int overflow;
     unsigned long long bit_buffer;
     unsigned int bit_count;
-    // the compressor's settings
+    // the compressor's settings, and the release that the writer follows
     unsigned int level;
+    unsigned int release;
     unsigned int max_search_depth;
     unsigned int nice_match_length;
     unsigned int optimum_passes;
@@ -476,15 +500,16 @@ static unsigned int libdeflate_reversed(unsigned int codeword, unsigned int len)
     return value >> (16u - len);
 }
 
-// libdeflate's deflate_make_huffman_code: a canonical code of `max_codeword_len` bits at most, its codewords reversed
+// libdeflate's deflate_make_huffman_code: a canonical code of `max_codeword_len` bits at most, its codewords reversed.
+// Where `fill_empty` is 1, as from 1.19 on, a code of no symbol takes the codewords of symbols 0 and 1
 static void libdeflate_code_made(unsigned int symbol_count, unsigned int max_codeword_len, const unsigned int *freqs,
-                                 unsigned char *lens, unsigned int *codewords)
+                                 unsigned char *lens, unsigned int *codewords, unsigned int fill_empty)
 {
     const unsigned int used = libdeflate_symbols_sorted(symbol_count, freqs, lens, codewords);
-    if (used == 1u)
+    if ((used == 1u) || ((used == 0u) && (fill_empty != 0u)))
     {
         // one symbol needs a second codeword for a whole code, and the smaller symbol takes codeword 0
-        const unsigned int symbol = codewords[0] & LIBDEFLATE_SYMBOL_MASK;
+        const unsigned int symbol = (used != 0u) ? (codewords[0] & LIBDEFLATE_SYMBOL_MASK) : 0u;
         const unsigned int other = (symbol != 0u) ? symbol : 1u;
         codewords[0] = 0u;
         lens[0] = 1u;
@@ -505,11 +530,18 @@ static void libdeflate_code_made(unsigned int symbol_count, unsigned int max_cod
 }
 
 // libdeflate's deflate_make_huffman_codes: the code of the literals and lengths, then that of the offsets
-static void libdeflate_codes_made(const unsigned int *freqs, DeflateLibdeflateCodes *codes)
+static void libdeflate_codes_made(const unsigned int *freqs, DeflateLibdeflateCodes *codes, unsigned int fill_empty)
 {
-    libdeflate_code_made(LIBDEFLATE_LITLEN_SYMS, LIBDEFLATE_MAX_LITLEN_CODEWORD, freqs, codes->lens, codes->codewords);
+    libdeflate_code_made(LIBDEFLATE_LITLEN_SYMS, LIBDEFLATE_MAX_LITLEN_CODEWORD, freqs, codes->lens, codes->codewords,
+                         fill_empty);
     libdeflate_code_made(LIBDEFLATE_OFFSET_SYMS, LIBDEFLATE_MAX_OFFSET_CODEWORD, &freqs[LIBDEFLATE_LITLEN_SYMS],
-                         &codes->lens[LIBDEFLATE_LITLEN_SYMS], &codes->codewords[LIBDEFLATE_LITLEN_SYMS]);
+                         &codes->lens[LIBDEFLATE_LITLEN_SYMS], &codes->codewords[LIBDEFLATE_LITLEN_SYMS], fill_empty);
+}
+
+// 1 where the writer follows the compressor of 1.19 to 1.26
+static unsigned int libdeflate_later(const DeflateLibdeflateState *writer)
+{
+    return writer->release == DEFLATE_LIBDEFLATE_RELEASE_1_19;
 }
 
 // libdeflate's deflate_init_static_codes and deflate_init_offset_slot_fast
@@ -523,7 +555,7 @@ static void libdeflate_tables_made(DeflateLibdeflateState *writer)
     {
         writer->freqs[LIBDEFLATE_LITLEN_SYMS + symbol] = 1u;
     }
-    libdeflate_codes_made(writer->freqs, &writer->static_codes);
+    libdeflate_codes_made(writer->freqs, &writer->static_codes, libdeflate_later(writer));
     for (unsigned int slot = 0u; slot < 30u; slot += 1u)
     {
         const unsigned int first = libdeflate_offset_slot_base[slot];
@@ -632,7 +664,7 @@ static void libdeflate_header_made(DeflateLibdeflateState *writer)
     }
     writer->precode_item_count = libdeflate_precode_items(writer, lens, writer->litlen_syms + writer->offset_syms);
     libdeflate_code_made(LIBDEFLATE_PRECODE_SYMS, LIBDEFLATE_MAX_PRE_CODEWORD, writer->precode_freqs,
-                         writer->precode_lens, writer->precode_codewords);
+                         writer->precode_lens, writer->precode_codewords, libdeflate_later(writer));
     writer->explicit_lens = LIBDEFLATE_PRECODE_SYMS;
     while ((writer->explicit_lens > 4u) &&
            (writer->precode_lens[libdeflate_precode_order[writer->explicit_lens - 1u]] == 0u))
@@ -758,7 +790,7 @@ static void libdeflate_block_flushed(DeflateLibdeflateState *writer, unsigned lo
     unsigned int *const freqs = writer->freqs;
     const unsigned char *const lens = writer->codes.lens;
     freqs[LIBDEFLATE_END_OF_BLOCK] += 1u;
-    libdeflate_codes_made(freqs, &writer->codes);
+    libdeflate_codes_made(freqs, &writer->codes, libdeflate_later(writer));
     libdeflate_header_made(writer);
     unsigned int dynamic_cost = 5u + 5u + 4u + (3u * writer->explicit_lens);
     unsigned int static_cost = 0u;
@@ -844,12 +876,13 @@ static void libdeflate_match_observed(DeflateLibdeflateState *writer, unsigned i
 static unsigned int libdeflate_block_ends(DeflateLibdeflateState *writer, unsigned long long block_begin,
                                           unsigned long long at)
 {
-    if ((writer->new_observation_count < LIBDEFLATE_OBSERVATIONS_PER_CHECK) ||
-        ((at - block_begin) < LIBDEFLATE_MIN_BLOCK) || ((writer->in_bytes - at) < LIBDEFLATE_MIN_BLOCK))
+    const unsigned int least = libdeflate_later(writer) ? LIBDEFLATE_MIN_BLOCK_1_19 : LIBDEFLATE_MIN_BLOCK;
+    if ((writer->new_observation_count < LIBDEFLATE_OBSERVATIONS_PER_CHECK) || ((at - block_begin) < least) ||
+        ((writer->in_bytes - at) < least))
     {
         return 0u;
     }
-    // Explicit cast keeps a block of 300257 bytes at most
+    // Explicit cast keeps a block of 305000 bytes at most
     const unsigned int block_length = (unsigned int)(at - block_begin);
     if (writer->observation_count > 0u)
     {
@@ -860,9 +893,21 @@ static unsigned int libdeflate_block_ends(DeflateLibdeflateState *writer, unsign
             const unsigned int actual = writer->new_observations[type] * writer->observation_count;
             total_delta += (actual > expected) ? (actual - expected) : (expected - actual);
         }
-        // libdeflate's NUM_OBSERVATIONS_PER_BLOCK_CHECK * 200 / 512 is 200
-        if ((total_delta + ((block_length / 4096u) * writer->observation_count)) >=
-            ((LIBDEFLATE_OBSERVATIONS_PER_CHECK * 200u / 512u) * writer->observation_count))
+        // Up to 1.8 the cutoff takes 512 new observations, and its factor is 200. From 1.19 on it takes the new count.
+        // A short block of few items then raises it, so that a short block ends less often
+        unsigned int cutoff = (LIBDEFLATE_OBSERVATIONS_PER_CHECK * 200u / 512u) * writer->observation_count;
+        if (libdeflate_later(writer))
+        {
+            const unsigned int items = writer->observation_count + writer->new_observation_count;
+            cutoff = ((writer->new_observation_count * 200u) / 512u) * writer->observation_count;
+            if ((block_length < LIBDEFLATE_SHORT_BLOCK) && (items < LIBDEFLATE_SHORT_BLOCK_ITEMS))
+            {
+                // Explicit cast keeps the 32 bits of libdeflate's sum, as its u32 keeps them
+                cutoff += (unsigned int)(((unsigned long long)cutoff * (LIBDEFLATE_SHORT_BLOCK_ITEMS - items)) /
+                                         LIBDEFLATE_SHORT_BLOCK_ITEMS);
+            }
+        }
+        if ((total_delta + ((block_length / 4096u) * writer->observation_count)) >= cutoff)
         {
             return 1u;
         }
@@ -1130,16 +1175,102 @@ static void libdeflate_limits(const DeflateLibdeflateState *writer, unsigned lon
     }
 }
 
-// A block's end: the place of a soft end, 300000 bytes on at most
+// A block's end: the place of a soft end, 300000 bytes on at most. From 1.19 on, the block takes the input's end
+// where less than 300000 bytes and a least block are left (choose_max_block_end)
 static unsigned long long libdeflate_block_end(const DeflateLibdeflateState *writer, unsigned long long at)
 {
     const unsigned long long left = writer->in_bytes - at;
+    if (libdeflate_later(writer))
+    {
+        return (left < (LIBDEFLATE_SOFT_MAX_BLOCK + LIBDEFLATE_MIN_BLOCK_1_19)) ? writer->in_bytes
+                                                                                : (at + LIBDEFLATE_SOFT_MAX_BLOCK);
+    }
     return at + ((left < LIBDEFLATE_SOFT_MAX_BLOCK) ? left : LIBDEFLATE_SOFT_MAX_BLOCK);
 }
 
-// libdeflate's deflate_compress_greedy: the longest match at each place
+// libdeflate's choose_min_match_len (1.26): the least match length for `used` literals in use. Few literals make a
+// match of 3 bytes cost more than its literals. A shallow search finds few long matches, and so it caps the length
+static unsigned int libdeflate_min_len_chosen(unsigned int used, unsigned int max_search_depth)
+{
+    if (used >= 80u)
+    {
+        return LIBDEFLATE_MIN_MATCH;
+    }
+    unsigned int min_len = 4u;
+    min_len = (used < 45u) ? 5u : min_len;
+    min_len = (used < 16u) ? 6u : min_len;
+    min_len = (used < 10u) ? 7u : min_len;
+    min_len = (used < 8u) ? 8u : min_len;
+    min_len = (used < 6u) ? 9u : min_len;
+    if (max_search_depth < 16u)
+    {
+        const unsigned int most = (max_search_depth < 5u) ? 4u : ((max_search_depth < 10u) ? 5u : 7u);
+        min_len = (min_len < most) ? min_len : most;
+    }
+    return min_len;
+}
+
+// libdeflate's calculate_min_match_len (1.26): the literals in use among the first 4096 bytes of the `length` bytes
+// at `at`. Less than 512 bytes keep the least match of Deflate
+static unsigned int libdeflate_min_len_counted(const DeflateLibdeflateState *writer, unsigned long long at,
+                                               unsigned long long length)
+{
+    if (length < LIBDEFLATE_MIN_LEN_LEAST_DATA)
+    {
+        return LIBDEFLATE_MIN_MATCH;
+    }
+    const unsigned long long count = (length < LIBDEFLATE_MIN_LEN_SAMPLE) ? length : LIBDEFLATE_MIN_LEN_SAMPLE;
+    unsigned char seen[LIBDEFLATE_LITERALS] = {0u};
+    // each byte marks its literal: the step of the count is the byte itself
+    for (unsigned long long place = 0ULL; place < count; place += 1ULL)
+    {
+        seen[writer->in[at + place]] = 1u;
+    }
+    unsigned int used = 0u;
+    for (unsigned int literal = 0u; literal < LIBDEFLATE_LITERALS; literal += 1u)
+    {
+        used += seen[literal];
+    }
+    return libdeflate_min_len_chosen(used, writer->max_search_depth);
+}
+
+// libdeflate's recalculate_min_match_len (1.26): the literals of the block so far that occur more than once in 1024
+static unsigned int libdeflate_min_len_recounted(const DeflateLibdeflateState *writer)
+{
+    unsigned int literal_freq = 0u;
+    for (unsigned int literal = 0u; literal < LIBDEFLATE_LITERALS; literal += 1u)
+    {
+        literal_freq += writer->freqs[literal];
+    }
+    const unsigned int cutoff = literal_freq >> 10u;
+    unsigned int used = 0u;
+    for (unsigned int literal = 0u; literal < LIBDEFLATE_LITERALS; literal += 1u)
+    {
+        used += (writer->freqs[literal] > cutoff) ? 1u : 0u;
+    }
+    return libdeflate_min_len_chosen(used, writer->max_search_depth);
+}
+
+// libdeflate's bsr32: the place of the highest set bit of `value`, which is above 0
+static int libdeflate_top_bit(unsigned int value)
+{
+    // the count of the zeros is 32 to 63, and the place is 0 to 31
+    return 63 - (int)EMBED_CALL(clz.lead, ClzCfg, .val = value);
+}
+
+// libdeflate's deflate_choose_literal: the literal at `at` onto the run, and its observation
+static void libdeflate_literal_chosen(DeflateLibdeflateState *writer, unsigned long long at, unsigned int *literals)
+{
+    writer->freqs[writer->in[at]] += 1u;
+    *literals += 1u;
+    libdeflate_literal_observed(writer, writer->in[at]);
+}
+
+// libdeflate's deflate_compress_greedy: the longest match at each place. From 1.19 on, a match is the block's least
+// length at least, and a match of 3 bytes lies within 4096 bytes. A block then holds 50000 matches at most
 static void libdeflate_greedy(DeflateLibdeflateState *writer)
 {
+    const unsigned int later = libdeflate_later(writer);
     unsigned long long at = 0ULL;
     unsigned int max_len = LIBDEFLATE_MAX_MATCH;
     unsigned int nice_len = (writer->nice_match_length < max_len) ? writer->nice_match_length : max_len;
@@ -1152,13 +1283,15 @@ static void libdeflate_greedy(DeflateLibdeflateState *writer)
         unsigned int sequence = 0u;
         libdeflate_split_begun(writer);
         EMBED_CALL(memor.set, MemoriaCfg, .dst = writer->freqs, .bytes = EMBED_SIZEOF(writer->freqs), .val = 0);
+        const unsigned int min_len =
+            later ? libdeflate_min_len_counted(writer, at, block_end - at) : LIBDEFLATE_MIN_MATCH;
         do
         {
             libdeflate_limits(writer, at, &max_len, &nice_len);
             unsigned int offset = 0u;
-            const unsigned int length = libdeflate_hc_longest(writer, at, LIBDEFLATE_MIN_MATCH - 1u, max_len, nice_len,
-                                                              writer->max_search_depth, &offset);
-            if (length >= LIBDEFLATE_MIN_MATCH)
+            const unsigned int length =
+                libdeflate_hc_longest(writer, at, min_len - 1u, max_len, nice_len, writer->max_search_depth, &offset);
+            if ((length >= min_len) && (!later || (length > LIBDEFLATE_MIN_MATCH) || (offset <= 4096u)))
             {
                 libdeflate_match_chosen(writer, length, offset, &literals, &sequence);
                 libdeflate_match_observed(writer, length);
@@ -1166,12 +1299,11 @@ static void libdeflate_greedy(DeflateLibdeflateState *writer)
             }
             else
             {
-                writer->freqs[writer->in[at]] += 1u;
-                literals += 1u;
-                libdeflate_literal_observed(writer, writer->in[at]);
+                libdeflate_literal_chosen(writer, at, &literals);
                 at += 1ULL;
             }
-        } while ((at < block_end) && !libdeflate_block_ends(writer, block_begin, at));
+        } while ((at < block_end) && (!later || (sequence < LIBDEFLATE_SEQUENCE_STORE)) &&
+                 !libdeflate_block_ends(writer, block_begin, at));
         writer->sequences[sequence].literals_and_length = literals;
         // Explicit cast keeps a block of 300257 bytes at most
         libdeflate_block_flushed(writer, block_begin, (unsigned int)(at - block_begin), at == writer->in_bytes, 0u);
@@ -1236,6 +1368,117 @@ static void libdeflate_lazy(DeflateLibdeflateState *writer)
         } while ((at < block_end) && !libdeflate_block_ends(writer, block_begin, at));
         writer->sequences[sequence].literals_and_length = literals;
         // Explicit cast keeps a block of 300257 bytes at most
+        libdeflate_block_flushed(writer, block_begin, (unsigned int)(at - block_begin), at == writer->in_bytes, 0u);
+    } while (at != writer->in_bytes);
+}
+
+// 1 where the search of the next place gives a match that beats the current one by more than `margin`. A longer match
+// gains 4 for each byte, and a nearer one 1 for each bit of its offset (deflate_compress_lazy_generic)
+static unsigned int libdeflate_next_better(unsigned int cur_len, unsigned int cur_offset, unsigned int next_len,
+                                           unsigned int next_offset, int margin)
+{
+    if (next_len < cur_len)
+    {
+        return 0u;
+    }
+    // Explicit casts keep a length gain of 255 at most, and the bit places of 0 to 31
+    const int gain =
+        (4 * (int)(next_len - cur_len)) + (libdeflate_top_bit(cur_offset) - libdeflate_top_bit(next_offset));
+    return (gain > margin) ? 1u : 0u;
+}
+
+// libdeflate's deflate_compress_lazy_generic of 1.26: lazy at levels 5 to 7, and lazy2 at 8 and 9. lazy2 tries two
+// places on, not one. A block counts its least match length again each time that it doubles
+static void libdeflate_lazy_later(DeflateLibdeflateState *writer, unsigned int lazy2)
+{
+    unsigned long long at = 0ULL;
+    unsigned int max_len = LIBDEFLATE_MAX_MATCH;
+    unsigned int nice_len = (writer->nice_match_length < max_len) ? writer->nice_match_length : max_len;
+    libdeflate_finder_begun(writer, LIBDEFLATE_HC_NEXT_AT);
+    do
+    {
+        const unsigned long long block_begin = at;
+        const unsigned long long block_end = libdeflate_block_end(writer, at);
+        const unsigned long long left = writer->in_bytes - at;
+        unsigned long long next_recount =
+            at + ((left < LIBDEFLATE_MIN_LEN_RECOUNT) ? left : LIBDEFLATE_MIN_LEN_RECOUNT);
+        unsigned int literals = 0u;
+        unsigned int sequence = 0u;
+        libdeflate_split_begun(writer);
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = writer->freqs, .bytes = EMBED_SIZEOF(writer->freqs), .val = 0);
+        unsigned int min_len = libdeflate_min_len_counted(writer, at, block_end - at);
+        do
+        {
+            if (at >= next_recount)
+            {
+                min_len = libdeflate_min_len_recounted(writer);
+                const unsigned long long to_end = writer->in_bytes - next_recount;
+                const unsigned long long so_far = at - block_begin;
+                next_recount += (to_end < so_far) ? to_end : so_far;
+            }
+            libdeflate_limits(writer, at, &max_len, &nice_len);
+            unsigned int cur_offset = 0u;
+            unsigned int cur_len = libdeflate_hc_longest(writer, at, min_len - 1u, max_len, nice_len,
+                                                         writer->max_search_depth, &cur_offset);
+            if ((cur_len < min_len) || ((cur_len == LIBDEFLATE_MIN_MATCH) && (cur_offset > 8192u)))
+            {
+                libdeflate_literal_chosen(writer, at, &literals);
+                at += 1ULL;
+                continue;
+            }
+            at += 1ULL;
+            for (;;)
+            {
+                if (cur_len >= nice_len)
+                {
+                    libdeflate_match_chosen(writer, cur_len, cur_offset, &literals, &sequence);
+                    libdeflate_match_observed(writer, cur_len);
+                    at = libdeflate_hc_skipped(writer, at, cur_len - 1u);
+                    break;
+                }
+                libdeflate_limits(writer, at, &max_len, &nice_len);
+                unsigned int next_offset = 0u;
+                unsigned int next_len = libdeflate_hc_longest(writer, at, cur_len - 1u, max_len, nice_len,
+                                                              writer->max_search_depth >> 1u, &next_offset);
+                at += 1ULL;
+                if (libdeflate_next_better(cur_len, cur_offset, next_len, next_offset, 2))
+                {
+                    libdeflate_literal_chosen(writer, at - 2ULL, &literals);
+                    cur_len = next_len;
+                    cur_offset = next_offset;
+                    continue;
+                }
+                if (lazy2 == 0u)
+                {
+                    libdeflate_match_chosen(writer, cur_len, cur_offset, &literals, &sequence);
+                    libdeflate_match_observed(writer, cur_len);
+                    at = libdeflate_hc_skipped(writer, at, cur_len - 2u);
+                    break;
+                }
+                libdeflate_limits(writer, at, &max_len, &nice_len);
+                next_len = libdeflate_hc_longest(writer, at, cur_len - 1u, max_len, nice_len,
+                                                 writer->max_search_depth >> 2u, &next_offset);
+                at += 1ULL;
+                if (libdeflate_next_better(cur_len, cur_offset, next_len, next_offset, 6))
+                {
+                    libdeflate_literal_chosen(writer, at - 3ULL, &literals);
+                    libdeflate_literal_chosen(writer, at - 2ULL, &literals);
+                    cur_len = next_len;
+                    cur_offset = next_offset;
+                    continue;
+                }
+                libdeflate_match_chosen(writer, cur_len, cur_offset, &literals, &sequence);
+                libdeflate_match_observed(writer, cur_len);
+                if (cur_len > 3u)
+                {
+                    at = libdeflate_hc_skipped(writer, at, cur_len - 3u);
+                }
+                break;
+            }
+        } while ((at < block_end) && (sequence < LIBDEFLATE_SEQUENCE_STORE) &&
+                 !libdeflate_block_ends(writer, block_begin, at));
+        writer->sequences[sequence].literals_and_length = literals;
+        // Explicit cast keeps a block of 305000 bytes at most
         libdeflate_block_flushed(writer, block_begin, (unsigned int)(at - block_begin), at == writer->in_bytes, 0u);
     } while (at != writer->in_bytes);
 }
@@ -1522,7 +1765,7 @@ static void libdeflate_block_optimized(DeflateLibdeflateState *writer, unsigned 
         {
             break;
         }
-        libdeflate_codes_made(writer->freqs, &writer->codes);
+        libdeflate_codes_made(writer->freqs, &writer->codes, libdeflate_later(writer));
         libdeflate_costs_from_codes(writer, writer->codes.lens);
     }
 }
@@ -1623,12 +1866,17 @@ static DeflateLibdeflateState *libdeflate_begun(const DeflateLibdeflateRecipe *r
     {
         return EMBED_NULL;
     }
-    const DeflateLibdeflateLevel *const row = &libdeflate_levels[recipe->level];
+    const DeflateLibdeflateLevel *const row = (recipe->release == DEFLATE_LIBDEFLATE_RELEASE_1_19)
+                                                  ? &libdeflate_levels_1_19[recipe->level]
+                                                  : &libdeflate_levels[recipe->level];
     writer->level = recipe->level;
+    writer->release = recipe->release;
     writer->max_search_depth = row->max_search_depth;
     writer->nice_match_length = row->nice_match_length;
     writer->optimum_passes = row->optimum_passes;
-    const unsigned int near_optimal = recipe->level >= LIBDEFLATE_NEAR_OPTIMAL_LEVEL;
+    // levels 8 and 9 of 1.19 take the lazy2 parse and its hash chains, not the binary trees
+    const unsigned int near_optimal =
+        (recipe->level >= LIBDEFLATE_NEAR_OPTIMAL_LEVEL) && (recipe->release != DEFLATE_LIBDEFLATE_RELEASE_1_19);
     writer->place_count = near_optimal ? LIBDEFLATE_BT_PLACES : LIBDEFLATE_HC_PLACES;
     writer->places = (short *)platform_cell_cleared(writer->place_count, EMBED_SIZEOF(short),
                                                     platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
@@ -1676,7 +1924,9 @@ static long long libdeflate_written(const DeflateLibdeflateRequest *request, uns
     if ((recipe == EMBED_NULL) || ((request->in == EMBED_NULL) && (request->in_bytes != 0ULL)) ||
         ((request->out == EMBED_NULL) && (request->against == EMBED_NULL)) ||
         (recipe->level < DEFLATE_LIBDEFLATE_LEVEL_LEAST) || (recipe->level > DEFLATE_LIBDEFLATE_LEVEL_MOST) ||
-        (recipe->release >= DEFLATE_LIBDEFLATE_RELEASES) || (request->in_bytes > 0xFFFFFFFFULL))
+        (recipe->release >= DEFLATE_LIBDEFLATE_RELEASES) || (request->in_bytes > 0xFFFFFFFFULL) ||
+        ((recipe->release == DEFLATE_LIBDEFLATE_RELEASE_1_19) &&
+         ((recipe->level < 2u) || (recipe->level > LIBDEFLATE_LEVEL_MOST_1_19))))
     {
         return ENGINE_BYTES_ERROR;
     }
@@ -1707,6 +1957,10 @@ static long long libdeflate_written(const DeflateLibdeflateRequest *request, uns
     if (request->in_bytes < stored_below)
     {
         libdeflate_stored_written(writer, 0ULL, request->in_bytes, 1u);
+    }
+    else if ((recipe->release == DEFLATE_LIBDEFLATE_RELEASE_1_19) && (recipe->level >= LIBDEFLATE_LAZY_LEVEL))
+    {
+        libdeflate_lazy_later(writer, recipe->level >= LIBDEFLATE_LAZY2_LEVEL_1_19);
     }
     else if (recipe->level >= LIBDEFLATE_NEAR_OPTIMAL_LEVEL)
     {
@@ -1777,12 +2031,17 @@ int deflate_libdeflate_found(const unsigned char *in, unsigned long long in_byte
         {
             continue;
         }
-        // the releases differ only where the input lies between their sizes for a stored block
+        // 1.0 and 1.7 differ only where the input lies between their sizes for a stored block. 1.19 has levels 2 to 9
         const unsigned long long stored_below = 56ULL - (4ULL * level);
         const unsigned int differ = (in_bytes < stored_below) != (in_bytes < 16ULL);
-        const unsigned int releases = differ ? DEFLATE_LIBDEFLATE_RELEASES : 1u;
-        for (unsigned int release = 0u; release < releases; release += 1u)
+        const unsigned int later = (level >= 2u) && (level <= LIBDEFLATE_LEVEL_MOST_1_19);
+        for (unsigned int release = 0u; release < DEFLATE_LIBDEFLATE_RELEASES; release += 1u)
         {
+            if (((release == DEFLATE_LIBDEFLATE_RELEASE_1_0) && !differ) ||
+                ((release == DEFLATE_LIBDEFLATE_RELEASE_1_19) && !later))
+            {
+                continue;
+            }
             const DeflateLibdeflateRecipe tried = {level, release};
             const DeflateLibdeflateRequest request = {in, in_bytes, EMBED_NULL, 0ULL, stream, stream_bytes, tried};
             const long long written = libdeflate_written(&request, 0u);
