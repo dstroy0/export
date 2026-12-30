@@ -496,7 +496,7 @@ unsigned long long platform_file_mark(const PlatformFile *file);
 
 // The bytes that the file took since `mark`, as fprintf answers for the writes between. The answer is -1 where a write
 // of the file failed
-int platform_file_written_since(PlatformFile *file, unsigned long long mark);
+int platform_file_written_since(const PlatformFile *file, unsigned long long mark);
 
 // a terminated text written to the file: 0, or PLATFORM_FILE_END where it did not go, as fputs answers
 int platform_file_text_put(const char *text, PlatformFile *file);

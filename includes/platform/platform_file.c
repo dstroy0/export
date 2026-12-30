@@ -295,7 +295,7 @@ unsigned long long platform_file_mark(const PlatformFile *file)
     return (unsigned long long)line->flushed + (unsigned long long)line->at;
 }
 
-int platform_file_written_since(PlatformFile *file, unsigned long long mark)
+int platform_file_written_since(const PlatformFile *file, unsigned long long mark)
 {
     // Explicit cast narrows a count of the bytes of one call, which an int holds as fprintf answers it
     return (platform_file_failed(file) != 0) ? -1 : (int)(platform_file_mark(file) - mark);

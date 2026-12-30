@@ -314,7 +314,7 @@ static unsigned long long vp8_block_made(const Vp8Place *place, const Vp8Block *
 }
 
 // The mode of the block `at`. A full effort makes the block with each mode, and else the nearest prediction wins
-static unsigned int vp8_block_mode_picked(Vp8Place *place, const Vp8Block *at, const unsigned char *chances)
+static unsigned int vp8_block_mode_picked(const Vp8Place *place, const Vp8Block *at, const unsigned char *chances)
 {
     const Vp8Work *const work = place->work;
     unsigned int best = VP8_BLOCK_DC;

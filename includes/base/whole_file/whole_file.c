@@ -158,7 +158,8 @@ int whole_file_put(void *context, const char *bytes, unsigned long long size)
 int whole_file_ended(WholeFile *writing, int whole)
 {
     int ok = whole && writing->whole;
-    if (writing->seal >= 0)
+    const int sealed = writing->seal >= 0;
+    if (sealed)
     {
         ok = whole_file_seal_ended(writing, ok);
     }
@@ -166,10 +167,13 @@ int whole_file_ended(WholeFile *writing, int whole)
     {
         ok = platform_file_closed(writing->file) && ok;
     }
+    // the lines before closed both files, and a second end closes neither again
+    writing->file = -1;
+    writing->seal = -1;
     if (!ok)
     {
         (void)platform_file_removed(writing->part);
-        if (writing->seal >= 0)
+        if (sealed)
         {
             whole_file_seal_removed(writing);
         }
@@ -177,11 +181,11 @@ int whole_file_ended(WholeFile *writing, int whole)
     }
     // the file goes first: a write cut between the two leaves the new file beside a seal of the old, which fails
     ok = platform_file_placed(writing->part, writing->path);
-    if ((writing->seal >= 0) && !ok)
+    if (sealed && !ok)
     {
         whole_file_seal_removed(writing);
     }
-    return ok && ((writing->seal < 0) || whole_file_seal_placed(writing));
+    return ok && (!sealed || whole_file_seal_placed(writing));
 }
 
 // the most bytes of the name that a file has beside its place as whole_file_written writes it: a dot, this process's id

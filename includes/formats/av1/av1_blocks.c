@@ -86,14 +86,9 @@ static unsigned int av1_tail_cut(const Av1Work *work, const int *in, const Av1Ar
 {
     const unsigned short *const scan = av1_scan(around->wide, around->high);
     unsigned int now = end;
-    while (now > 0u)
+    while ((now > 0u) && (levels[scan[now - 1u]] <= 1) && (levels[scan[now - 1u]] >= -1))
     {
         const unsigned int place = scan[now - 1u];
-        const int level = levels[place];
-        if ((level > 1) || (level < -1))
-        {
-            break;
-        }
         // the zeros before the level go with it
         unsigned int before = now - 1u;
         while ((before > 0u) && (levels[scan[before - 1u]] == 0))

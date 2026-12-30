@@ -1675,7 +1675,8 @@ static void libdeflate_lazy(DeflateLibdeflateState *writer)
                 libdeflate_literal_observed(writer, writer->in[at - 1ULL]);
                 continue;
             }
-            for (;;)
+            unsigned int better = 0u;
+            do
             {
                 libdeflate_match_observed(writer, cur_len);
                 if (cur_len >= nice_len)
@@ -1689,18 +1690,20 @@ static void libdeflate_lazy(DeflateLibdeflateState *writer)
                 const unsigned int next_len = libdeflate_hc_longest(writer, at, cur_len, max_len, nice_len,
                                                                     writer->max_search_depth / 2u, &next_offset);
                 at += 1ULL;
-                if (next_len > cur_len)
+                better = next_len > cur_len;
+                if (better != 0u)
                 {
                     writer->freqs[writer->in[at - 2ULL]] += 1u;
                     literals += 1u;
                     cur_len = next_len;
                     cur_offset = next_offset;
-                    continue;
                 }
-                libdeflate_match_chosen(writer, cur_len, cur_offset, &literals, &sequence);
-                at = libdeflate_hc_skipped(writer, at, cur_len - 2u);
-                break;
-            }
+                else
+                {
+                    libdeflate_match_chosen(writer, cur_len, cur_offset, &literals, &sequence);
+                    at = libdeflate_hc_skipped(writer, at, cur_len - 2u);
+                }
+            } while (better != 0u);
         } while ((at < block_end) && !libdeflate_block_ends(writer, block_begin, at));
         writer->sequences[sequence].literals_and_length = literals;
         // Explicit cast keeps a block of 300257 bytes at most
@@ -1764,7 +1767,8 @@ static void libdeflate_lazy_later(DeflateLibdeflateState *writer, unsigned int l
                 continue;
             }
             at += 1ULL;
-            for (;;)
+            unsigned int better = 0u;
+            do
             {
                 if (cur_len >= nice_len)
                 {
@@ -1778,40 +1782,37 @@ static void libdeflate_lazy_later(DeflateLibdeflateState *writer, unsigned int l
                 unsigned int next_len = libdeflate_hc_longest(writer, at, cur_len - 1u, max_len, nice_len,
                                                               writer->max_search_depth >> 1u, &next_offset);
                 at += 1ULL;
-                if (libdeflate_next_better(cur_len, cur_offset, next_len, next_offset, 2))
+                better = libdeflate_next_better(cur_len, cur_offset, next_len, next_offset, 2);
+                unsigned int passed = 2u;
+                if ((better == 0u) && (lazy2 != 0u))
                 {
-                    libdeflate_literal_chosen(writer, at - 2ULL, &literals);
+                    libdeflate_limits(writer, at, &max_len, &nice_len);
+                    next_len = libdeflate_hc_longest(writer, at, cur_len - 1u, max_len, nice_len,
+                                                     writer->max_search_depth >> 2u, &next_offset);
+                    at += 1ULL;
+                    better = libdeflate_next_better(cur_len, cur_offset, next_len, next_offset, 6);
+                    passed = 3u;
+                }
+                if (better != 0u)
+                {
+                    // each place that the search passed goes as a literal
+                    for (unsigned int back = passed; back >= 2u; back -= 1u)
+                    {
+                        libdeflate_literal_chosen(writer, at - back, &literals);
+                    }
                     cur_len = next_len;
                     cur_offset = next_offset;
-                    continue;
                 }
-                if (lazy2 == 0u)
+                else
                 {
                     libdeflate_match_chosen(writer, cur_len, cur_offset, &literals, &sequence);
                     libdeflate_match_observed(writer, cur_len);
-                    at = libdeflate_hc_skipped(writer, at, cur_len - 2u);
-                    break;
+                    if (cur_len > passed)
+                    {
+                        at = libdeflate_hc_skipped(writer, at, cur_len - passed);
+                    }
                 }
-                libdeflate_limits(writer, at, &max_len, &nice_len);
-                next_len = libdeflate_hc_longest(writer, at, cur_len - 1u, max_len, nice_len,
-                                                 writer->max_search_depth >> 2u, &next_offset);
-                at += 1ULL;
-                if (libdeflate_next_better(cur_len, cur_offset, next_len, next_offset, 6))
-                {
-                    libdeflate_literal_chosen(writer, at - 3ULL, &literals);
-                    libdeflate_literal_chosen(writer, at - 2ULL, &literals);
-                    cur_len = next_len;
-                    cur_offset = next_offset;
-                    continue;
-                }
-                libdeflate_match_chosen(writer, cur_len, cur_offset, &literals, &sequence);
-                libdeflate_match_observed(writer, cur_len);
-                if (cur_len > 3u)
-                {
-                    at = libdeflate_hc_skipped(writer, at, cur_len - 3u);
-                }
-                break;
-            }
+            } while (better != 0u);
         } while ((at < block_end) && (sequence < LIBDEFLATE_SEQUENCE_STORE) &&
                  !libdeflate_block_ends(writer, block_begin, at));
         writer->sequences[sequence].literals_and_length = literals;
@@ -2585,7 +2586,8 @@ static void libdeflate_near_optimal_later(DeflateLibdeflateState *writer)
         const unsigned int min_len = (literals_alone != 0u)
                                          ? (LIBDEFLATE_MAX_MATCH + 1u)
                                          : libdeflate_min_len_counted(writer, block_begin, block_end - block_begin);
-        for (;;)
+        unsigned int open = 1u;
+        do
         {
             libdeflate_bt_slid(writer, at, &next_slide);
             libdeflate_limits(writer, at, &max_len, &nice_len);
@@ -2624,22 +2626,21 @@ static void libdeflate_near_optimal_later(DeflateLibdeflateState *writer)
             }
             if ((at >= block_end) || (cache_at >= LIBDEFLATE_CACHE_LENGTH))
             {
-                break;
+                open = 0u;
             }
-            if (!libdeflate_block_ready(writer, block_begin, at))
+            else if (libdeflate_block_ready(writer, block_begin, at))
             {
-                continue;
+                // Explicit cast keeps a block of 305000 bytes at most
+                changed = libdeflate_block_changed(writer, (unsigned int)(at - block_begin)) ? 1u : 0u;
+                open = (changed != 0u) ? 0u : 1u;
+                if (open != 0u)
+                {
+                    libdeflate_stats_merged(writer);
+                    checked = at;
+                    check_passed = 1u;
+                }
             }
-            // Explicit cast keeps a block of 305000 bytes at most
-            if (libdeflate_block_changed(writer, (unsigned int)(at - block_begin)))
-            {
-                changed = 1u;
-                break;
-            }
-            libdeflate_stats_merged(writer);
-            checked = at;
-            check_passed = 1u;
-        }
+        } while (open != 0u);
         if ((changed != 0u) && (check_passed != 0u))
         {
             // the cache of each place past the check: its count, and the matches before it

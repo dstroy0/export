@@ -197,18 +197,8 @@ void sort_records(const SortRecordsCfg *args)
         held -= 1u;
         SortRun run = stack[held];
         SortCtx bounds = {(unsigned char *)args->base, args->size, run.first, run.last, args->order};
-        while (bounds.last > bounds.first)
+        while ((bounds.last > bounds.first) && ((bounds.last - bounds.first) >= SORT_SHORT) && (run.level < levels_max))
         {
-            if ((bounds.last - bounds.first) < SORT_SHORT)
-            {
-                sort_inserted(&bounds);
-                break;
-            }
-            if (run.level >= levels_max)
-            {
-                sort_heaped(&bounds);
-                break;
-            }
             run.level += 1u;
             const unsigned long long pivot = sort_split(&bounds);
             // the call sorts the smaller side next and pushes the larger. It drops a side of no records
@@ -229,6 +219,15 @@ void sort_records(const SortRecordsCfg *args)
                 }
                 bounds.first = pivot + 1ULL;
             }
+        }
+        // a short run ends with an insertion, and a run past its levels with a heap
+        if ((bounds.last > bounds.first) && ((bounds.last - bounds.first) < SORT_SHORT))
+        {
+            sort_inserted(&bounds);
+        }
+        else if (bounds.last > bounds.first)
+        {
+            sort_heaped(&bounds);
         }
     }
 }

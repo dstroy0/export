@@ -681,13 +681,15 @@ static unsigned int jpeg_walked(JpegImage *image, int scans)
     }
     // the count of bytes is a place in the file
     unsigned long long at = 2ULL;
-    while (((at = jpeg_marker_next(image, at)) + 1ULL) < image->size)
+    int ended = 0;
+    while (!ended && (((at = jpeg_marker_next(image, at)) + 1ULL) < image->size))
     {
         const unsigned int type = image->bytes[at + 1ULL];
         at += 2ULL;
         if (type == JPEG_EOI)
         {
-            break;
+            ended = 1;
+            continue;
         }
         if ((type == JPEG_TEM) || (type == JPEG_SOI) || ((type >= JPEG_RST0) && (type <= JPEG_RST7)))
         {
@@ -696,7 +698,8 @@ static unsigned int jpeg_walked(JpegImage *image, int scans)
         const unsigned long long length = ((image->size - at) >= 2ULL) ? jpeg_half(image->bytes + at) : 0ULL;
         if ((length < 2ULL) || (length > (image->size - at)))
         {
-            break;
+            ended = 1;
+            continue;
         }
         const unsigned char *const data = image->bytes + at + 2ULL;
         at += length;
@@ -710,7 +713,8 @@ static unsigned int jpeg_walked(JpegImage *image, int scans)
         }
         if (!scans)
         {
-            break;
+            ended = 1;
+            continue;
         }
         if (!jpeg_scan_head_read(image, data, length - 2ULL))
         {
