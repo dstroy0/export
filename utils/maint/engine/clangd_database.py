@@ -5,7 +5,8 @@
 # command lines of nvcc. Thus this script gives each source as clang parses it.
 #
 # A .cu goes as CUDA for the GPU of this machine, and a .c goes as C11. A header goes as C where a .c file reaches it
-# through its includes. It goes as CUDA where only .cu files reach it.
+# through its includes, or where no source reaches it. It goes as CUDA where only .cu files reach it, and as C++ where
+# only .cpp files reach it.
 #
 # Each folder of the trees below that holds a header is on the include path. This path holds more than run.sh and
 # CMakeLists.txt name. For a source of an example, the folders of the example come first. For a source in a version
@@ -133,10 +134,11 @@ def header_of(by_name, scope, name):
     return None
 
 
-# the headers some .c file reaches through its includes, followed by name through the repository's own headers
-def c_headers(files, by_name):
+# the headers that a source with the suffix reaches through its includes. The walk goes by name through the headers of
+# the repository
+def headers_from(suffix, files, by_name):
     reached = set()
-    waiting = [path for path in files if path.endswith(".c")]
+    waiting = [path for path in files if path.endswith(suffix)]
     while waiting:
         including = waiting.pop()
         for text in included(including):
@@ -234,7 +236,7 @@ def main():
                 print("  %s includes \"%s\", which two headers have, and its own folder holds neither; the union "
                       "include path cannot tell them apart" % (path, text))
                 return 1
-    reached = c_headers(files, by_name)
+    reached = {suffix: headers_from(suffix, files, by_name) for suffix in (".c", ".cu", ".cpp")}
     # imp finds the toolkits, and the tree builds imp to ask it. A reader of the C alone, such as bounds_check.py,
     # needs neither the toolkits nor that build
     cuda, architecture, host = ("", "sm_86", []) if options.no_toolchain else toolchain()
@@ -259,10 +261,14 @@ def main():
             continue
         if path.endswith(".cpp"):
             type = "c++"
-        elif path.endswith(".c") or (path in reached) or in_library(path):
+        elif path.endswith(".c") or (path in reached[".c"]) or in_library(path):
             type = "c"
-        else:
+        elif path.endswith(".cu") or (path in reached[".cu"]):
             type = "cuda"
+        elif path in reached[".cpp"]:
+            type = "c++"
+        else:
+            type = "c"
         counts[type] += 1
         # The folders of the version come before the folders of the example. Then clang finds the header of the version.
         scoped = [flag for each in scopes_of(scope_of(path))[:-1] for flag in folders.get(each, [])]
