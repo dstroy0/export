@@ -100,10 +100,19 @@ extern "C"
     // From 1.7 on, an input below 56 less 4 times the level goes stored. Before 1.7, an input below 16 bytes does
 #define DEFLATE_LIBDEFLATE_RELEASE_1_7 0u
 #define DEFLATE_LIBDEFLATE_RELEASE_1_0 1u
-    // Releases 1.19 to 1.26 share another compressor. Its levels 2 to 4 are greedy, 5 to 7 lazy, and 8 and 9 lazy2.
-    // The writer follows those levels of it
+    // Releases 1.19 to 1.26 share another compressor. Its level 1 is the fastest parse, 2 to 4 are greedy, 5 to 7
+    // lazy, 8 and 9 lazy2, and 10 to 12 near-optimal. A block of 10 to 12 can take the path of the static codes
 #define DEFLATE_LIBDEFLATE_RELEASE_1_19 2u
-#define DEFLATE_LIBDEFLATE_RELEASES 3u
+    // At levels 1 to 9, releases 1.9 to 1.18 differ from 1.19 in two rules. A code of no symbol keeps lengths of 0.
+    // A block of less than 512 bytes takes its least match length from its literals, as a longer block does. At
+    // levels 10 to 12, this number names 1.9 to 1.15: a fixed count of passes, with no test of literals alone
+#define DEFLATE_LIBDEFLATE_RELEASE_1_9 3u
+    // Release 1.16 at levels 10 to 12: each pass must lower the true cost of the block, and literals alone can win.
+    // The literals then keep the frequencies of the last path
+#define DEFLATE_LIBDEFLATE_RELEASE_1_16 4u
+    // Releases 1.17 and 1.18 at levels 10 to 12: as 1.16, but literals alone take their own frequencies
+#define DEFLATE_LIBDEFLATE_RELEASE_1_17 5u
+#define DEFLATE_LIBDEFLATE_RELEASES 6u
 
     // The levels of libdeflate_alloc_compressor that the writer follows: 1 to 4 are greedy, 5 to 7 lazy, and 8 to 12
     // near-optimal
@@ -132,7 +141,7 @@ extern "C"
 
     // The bytes of the zlib stream, or DEFLATE_ZLIB_DIFFERS where it is not the start of `against`.
     // ENGINE_BYTES_ERROR marks a request out of range, no memory, or a stream past `out_capacity`. A request of
-    // release 1.19 at level 1 or at 10 to 12 is out of range
+    // release 1.16 or 1.17 at levels 1 to 9 is out of range, since 1.9 writes those levels
     long long deflate_libdeflate_encode(const DeflateLibdeflateRequest *request);
 
     // The raw Deflate stream of the same request, as libdeflate_deflate_compress writes it. The answers are those of
@@ -141,7 +150,8 @@ extern "C"
 
     // 1 where libdeflate writes the zlib stream `stream` from `in` at some level and release, which `recipe` then
     // takes. The flags of the stream's header limit the levels. The search tries level 7 first, the level that libtiff
-    // gives libdeflate at zlib's default. At each level, 1.0 to 1.8 go before 1.19. 0 where none writes the stream
+    // gives libdeflate at zlib's default. At each level, 1.0 to 1.8 go before 1.19, 1.19 before 1.9, and 1.9 before
+    // 1.16 and 1.17. 0 where none writes the stream
     int deflate_libdeflate_found(const unsigned char *in, unsigned long long in_bytes, const unsigned char *stream,
                                  unsigned long long stream_bytes, DeflateLibdeflateRecipe *recipe);
 
