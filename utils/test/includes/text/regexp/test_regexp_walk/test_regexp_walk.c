@@ -160,6 +160,41 @@ void test_a_digit_class_repeats(void)
     assert_match("123", "\\d+", "", "123abc", 0ULL);
 }
 
+void test_a_repeat_goes_past_a_character_outside_ascii(void)
+{
+    assert_match("ab\xc3\xa9"
+                 "cd",
+                 "[a-z\xc3\xa9]+", "",
+                 "ab\xc3\xa9"
+                 "cd1",
+                 0ULL);
+    assert_match("ab", "[a-z]+", "",
+                 "ab\xc3\xa9"
+                 "cd",
+                 0ULL);
+    assert_match("\xc3\xa9"
+                 "a\xc3\xa9"
+                 "b",
+                 "[^,]{2,4}", "",
+                 "\xc3\xa9"
+                 "a\xc3\xa9"
+                 "bcd",
+                 0ULL);
+    assert_match("aaaa", "a{2,4}", "", "aaaaaa", 0ULL);
+    assert_match("aaa", "a*", "", "aaa", 0ULL);
+    assert_match("", "a*", "", "baa", 0ULL);
+    assert_match("ab\xc3\xa9"
+                 "c",
+                 "[^,]+c", "",
+                 "ab\xc3\xa9"
+                 "cd",
+                 0ULL);
+    assert_no_match("a{3,}", "",
+                    "aa\xc3\xa9"
+                    "a",
+                    0ULL);
+}
+
 void test_a_set_of_ranges_and_a_word_class(void)
 {
     assert_match("abc_1$", "[a-z_][\\w$]*", "", "abc_1$ x", 0ULL);

@@ -304,12 +304,27 @@ int regexp_then(const RegexpMatchIndexCtx *args)
 int regexp_count(const RegexpMatchThenCtx *args)
 {
     const int back = args->run->back != 0u;
-    const unsigned long long room = back ? args->at : (args->run->length - args->at);
+    const unsigned long long rest = back ? args->at : (args->run->length - args->at);
+    const unsigned long long room =
+        ((args->repeat->max == REGEXP_UNBOUNDED) || (rest < args->repeat->max)) ? rest : args->repeat->max;
+    const RegexpNode *const child = &args->regexp->node[args->repeat->child];
+    const unsigned int *const text = args->run->text;
     unsigned long long reach = 0ULL;
-    while (((args->repeat->max == REGEXP_UNBOUNDED) || (reach < args->repeat->max)) && (reach < room) &&
+    // The ASCII characters forward, each by one read of the set of the character that repeats. The set tells of the
+    // ASCII character that ends the run too
+    if (!back && child->ascii_known)
+    {
+        while ((reach < room) && (text[args->at + reach] < 128u) &&
+               (((child->ascii_set[text[args->at + reach] / 64u] >> (text[args->at + reach] % 64u)) & 1ULL) != 0ULL))
+        {
+            reach += 1ULL;
+        }
+    }
+    const int ended = !back && child->ascii_known && (reach < room) && (text[args->at + reach] < 128u);
+    while (!ended && (reach < room) &&
            (EMBED_CALL(regexp_match_internal.regexp_one, RegexpMatchCtx, .regexp = args->regexp,
                        .index = args->repeat->child,
-                       .character = args->run->text[back ? (args->at - 1ULL - reach) : (args->at + reach)]) == 1))
+                       .character = text[back ? (args->at - 1ULL - reach) : (args->at + reach)]) == 1))
     {
         reach += 1ULL;
     }
