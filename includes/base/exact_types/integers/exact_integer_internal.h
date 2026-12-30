@@ -37,8 +37,8 @@
 
 #define EXACT_LIMBS ((embed_word)ORIOR_EXACT_LIMBS)
 
-// 1 where the build gave the block `block` its room. A block on the stack has it always
-EMBED_INLINE int exact_scratch_valid(const embed_u32 *block)
+// 1 where the build gave the block `block` its room, be it limbs or a value. A block on the stack has it always
+EMBED_INLINE int exact_scratch_valid(const void *block)
 {
     return block != EMBED_NULL;
 }

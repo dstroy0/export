@@ -13,12 +13,12 @@
 # any of them. It matches a file by its name alone, whichever slash the compiler wrote before it. A name that ends the
 # name of another file compiles the readers of that file too, and none less
 
-# The object of the source $2 in the folder $1, under a name from its path, into object. Windows gives a path with its
+# The object of the source $2 in the folder $1, under a name from its path, into OBJECT. Windows gives a path with its
 # drive as D:/ or as /d/, and no name of a file there holds a colon
 object_of() {
     local relative="${2#"$TOP/"}"
     relative="${relative//:/}"
-    object="$1/${relative//\//__}.o"
+    OBJECT="$1/${relative//\//__}.o"
 }
 
 # The object takes the time of the start of its run. A source or a header that changes while it compiles is then newer
@@ -64,16 +64,16 @@ compile_objects() {
     # stamp, and the next run compiles them again
     cp -p "$begun" "$stamp"
     OBJECTS=()
-    local running=() answer=0 object
+    local running=() answer=0
     for source in "$@"; do
         object_of "$objects" "$source"
-        OBJECTS+=("$object")
-        if [ ! -s "$object" ] || [ "$source" -nt "$object" ]; then
+        OBJECTS+=("$OBJECT")
+        if [ ! -s "$OBJECT" ] || [ "$source" -nt "$OBJECT" ]; then
             if [ "${#running[@]}" -ge "$JOBS" ]; then
                 wait "${running[0]}"
                 running=(${running[@]+"${running[@]:1}"})
             fi
-            object_compiled "$source" "$object" "$begun" &
+            object_compiled "$source" "$OBJECT" "$begun" &
             running+=("$!")
         fi
     done
@@ -81,9 +81,9 @@ compile_objects() {
     rm -f "$begun"
     for source in "$@"; do
         object_of "$objects" "$source"
-        if [ -f "$object.failed" ]; then
+        if [ -f "$OBJECT.failed" ]; then
             echo "  build failed: ${source#"$TOP/"} did not compile"
-            tail -20 "$object.log"
+            tail -20 "$OBJECT.log"
             answer=1
         fi
     done
