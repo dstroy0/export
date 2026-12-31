@@ -14,10 +14,17 @@
 
 // The requests of the terminals of Linux: the lock of a pseudo-terminal, the open of its other end, and its number.
 // Then the set of its size, and the terminal that controls the process
+#if defined(__powerpc64__)
+#define LINUX_TIOCSPTLCK 0x80045431UL
+#define LINUX_TIOCGPTPEER 0x20005441UL
+#define LINUX_TIOCGPTN 0x40045430UL
+#define LINUX_TIOCSWINSZ 0x80087467UL
+#else
 #define LINUX_TIOCSPTLCK 0x40045431UL
 #define LINUX_TIOCGPTPEER 0x5441UL
 #define LINUX_TIOCGPTN 0x80045430UL
 #define LINUX_TIOCSWINSZ 0x5414UL
+#endif
 #define LINUX_TIOCSCTTY 0x540EUL
 
 int kernel_openpty(int *control, int *terminal, const KernelWindow *size)
@@ -63,7 +70,11 @@ int kernel_openpty(int *control, int *terminal, const KernelWindow *size)
 }
 
 // the request of the bytes that wait for a read
+#if defined(__powerpc64__)
+#define LINUX_FIONREAD 0x4004667FUL
+#else
 #define LINUX_FIONREAD 0x541BUL
+#endif
 
 int kernel_bytes_ready(int descriptor, int *count)
 {

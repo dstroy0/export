@@ -116,14 +116,14 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
 #endif
   UnityBegin("utils/test/includes/formats/png/test_png/test_png.c");
   run_test(test_each_color_type_and_depth_reads, "test_each_color_type_and_depth_reads", 1196);
-  run_test(test_an_image_past_its_bound_takes_the_mean_of_each_box, "test_an_image_past_its_bound_takes_the_mean_of_each_box", 1210);
-  run_test(test_a_head_out_of_the_format_refuses, "test_a_head_out_of_the_format_refuses", 1248);
-  run_test(test_chunks_out_of_the_format_refuse, "test_chunks_out_of_the_format_refuse", 1278);
-  run_test(test_a_damaged_file_stays_inside_its_rooms, "test_a_damaged_file_stays_inside_its_rooms", 1318);
-  run_test(test_a_raster_or_a_pool_with_no_room_refuses, "test_a_raster_or_a_pool_with_no_room_refuses", 1334);
-  run_test(test_a_written_file_reads_back, "test_a_written_file_reads_back", 1370);
-  run_test(test_an_animated_file_has_its_chunks_in_order, "test_an_animated_file_has_its_chunks_in_order", 1394);
-  run_test(test_an_animated_file_refuses_what_does_not_fit, "test_an_animated_file_refuses_what_does_not_fit", 1458);
+  run_test(test_an_image_past_its_bound_takes_the_mean_of_each_box, "test_an_image_past_its_bound_takes_the_mean_of_each_box", 1209);
+  run_test(test_a_head_out_of_the_format_refuses, "test_a_head_out_of_the_format_refuses", 1247);
+  run_test(test_chunks_out_of_the_format_refuse, "test_chunks_out_of_the_format_refuse", 1277);
+  run_test(test_a_damaged_file_stays_inside_its_rooms, "test_a_damaged_file_stays_inside_its_rooms", 1317);
+  run_test(test_a_raster_or_a_pool_with_no_room_refuses, "test_a_raster_or_a_pool_with_no_room_refuses", 1333);
+  run_test(test_a_written_file_reads_back, "test_a_written_file_reads_back", 1369);
+  run_test(test_an_animated_file_has_its_chunks_in_order, "test_an_animated_file_has_its_chunks_in_order", 1393);
+  run_test(test_an_animated_file_refuses_what_does_not_fit, "test_an_animated_file_refuses_what_does_not_fit", 1457);
 
   return UNITY_END();
 }

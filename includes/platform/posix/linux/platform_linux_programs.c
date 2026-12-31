@@ -365,6 +365,10 @@ int platform_program_processor_time(const PlatformProgram *program, unsigned lon
 #elif defined(__aarch64__)
 #define PLATFORM_FILTER_ARCH AUDIT_ARCH_AARCH64
 #define PLATFORM_FILTER_FORKS 0
+#elif defined(__powerpc64__)
+// PowerPC has fork and vfork, and no call of it has a number of x32
+#define PLATFORM_FILTER_ARCH (EMBED_BIG_ENDIAN ? AUDIT_ARCH_PPC64 : AUDIT_ARCH_PPC64LE)
+#define PLATFORM_FILTER_FORKS 1
 #else
 #define PLATFORM_FILTER_FORKS 0
 #endif

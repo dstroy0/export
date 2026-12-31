@@ -1202,8 +1202,7 @@ void test_each_color_type_and_depth_reads(void)
         TEST_ASSERT_EQUAL_UINT(PNG_READ, file_read(s_files + row->at, row->bytes, WIDTH, &raster));
         TEST_ASSERT_EQUAL_UINT(WIDTH, raster.width);
         TEST_ASSERT_EQUAL_UINT(HEIGHT, raster.height);
-        // Explicit cast reads the pixels as their bytes
-        TEST_ASSERT_EQUAL_HEX(row->crc, zip_crc32((const unsigned char *)s_back, PIXELS * sizeof(Color)));
+        TEST_ASSERT_EQUAL_HEX(row->crc, cli_unity_words_crc(s_back, PIXELS));
     }
 }
 

@@ -97,6 +97,8 @@ static const SystemFolder s_font_folders[3] = {
 // Linux's facts, its .NET name by the processor that the build targets
 #if defined(__aarch64__)
 #define SYSTEM_DOTNET_RUNTIME "linux-arm64"
+#elif defined(__powerpc64__) && !EMBED_BIG_ENDIAN
+#define SYSTEM_DOTNET_RUNTIME "linux-ppc64le"
 #else
 #define SYSTEM_DOTNET_RUNTIME "linux-x64"
 #endif

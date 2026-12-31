@@ -172,7 +172,8 @@ typedef struct
 
 // The return from a handler of a signal on x86-64. It is the call of the kernel that puts back the state of the thread
 // from before the signal. The kernel finds it as the address of return of the handler. It is assembly at file scope,
-// with no frame, as a compiler can give a C function a prologue. AArch64 takes the return from the page of the kernel.
+// with no frame, as a compiler can give a C function a prologue. AArch64 and PowerPC take the return from the page of
+// the kernel.
 //
 // The symbol is global and hidden. LTO can put this assembly in one partition and kernel_signal in another, and the
 // link joins two partitions only through a global symbol
@@ -197,7 +198,7 @@ KernelHandler kernel_signal(int number, KernelHandler handler)
     asked.flags = LINUX_SA_RESTART | LINUX_SA_RESTORER;
     asked.restorer = linux_signal_returned;
 #else
-    // AArch64 takes the return of the handler from the page of the kernel, which needs no restorer
+    // the return of the handler comes from the page of the kernel, which needs no restorer
     asked.flags = LINUX_SA_RESTART;
 #endif
     LinuxAction before;
@@ -257,6 +258,19 @@ __attribute__((noreturn, used)) static void linux_thread_began(KernelThread *thr
                          :
                          : "r"(area), "r"(bytes)
                          : "rdi", "rsi", "rax", "rcx", "r11", "memory");
+#elif defined(__powerpc64__)
+        // the calls munmap and exit. The clobbers keep both words out of the registers that the first lines write
+        __asm__ volatile("mr 3, %0\n"
+                         "mr 4, %1\n"
+                         "li 0, 91\n"
+                         "sc\n"
+                         "li 3, 0\n"
+                         "li 0, 1\n"
+                         "sc\n"
+                         :
+                         : "r"(area), "r"(bytes)
+                         : "r0", "r3", "r4", "r5", "r6", "r7", "r8", "r9", "r10", "r11", "r12", "cr0", "ctr", "xer",
+                           "memory");
 #else
         __asm__ volatile("mov x0, %0\n"
                          "mov x1, %1\n"
@@ -301,6 +315,46 @@ static long linux_thread_cloned(KernelThread *thread, void *stack, void *pointer
                        "d"((long)&thread->number), "r"(word_child), "r"(word_storage), "r"(word_began)
                      : "rcx", "r11", "memory");
     return answer;
+}
+#elif defined(__powerpc64__)
+static long linux_thread_cloned(KernelThread *thread, void *stack, void *pointer)
+{
+    register long word_number __asm__("r0") = (long)LINUX_CALL_CLONE;
+    register long word_flags __asm__("r3") = LINUX_CLONE_THREAD_FLAGS;
+    register long word_stack __asm__("r4") = (long)stack;
+    register long word_parent __asm__("r5") = (long)&thread->number;
+    register long word_storage __asm__("r6") = (long)pointer;
+    register long word_child __asm__("r7") = (long)&thread->number;
+    // The first call goes through a register that a call keeps, which the child inherits. An operand, and not the
+    // function's name in the text, is a reference the compiler sees, and so link-time optimization keeps it
+    register void (*word_began)(KernelThread *) __asm__("r14") = &linux_thread_began;
+    // The child takes the record from its stack, then lays a frame under it, whose back chain is 0. A call stores its
+    // address of return in the frame of its caller. Under the first ABI of ELF the address of a function is that of its
+    // descriptor, which holds the code and then the table
+    __asm__ volatile("sc\n"
+                     "bns+ 1f\n"
+                     "neg 3, 3\n"
+                     "b 2f\n"
+                     "1:\n"
+                     "cmpdi 3, 0\n"
+                     "bne 2f\n"
+                     "ld 3, 0(1)\n"
+                     "li 0, 0\n"
+                     "stdu 0, -128(1)\n"
+#if defined(_CALL_ELF) && (_CALL_ELF == 2)
+                     "mr 12, %7\n"
+#else
+                     "ld 12, 0(%7)\n"
+                     "ld 2, 8(%7)\n"
+#endif
+                     "mtctr 12\n"
+                     "bctrl\n"
+                     "2:\n"
+                     : "+r"(word_number), "+r"(word_flags), "+r"(word_stack), "+r"(word_parent), "+r"(word_storage),
+                       "+r"(word_child)
+                     : "i"(0), "r"(word_began)
+                     : "r8", "r9", "r10", "r11", "r12", "cr0", "ctr", "xer", "memory");
+    return word_flags;
 }
 #else
 static long linux_thread_cloned(KernelThread *thread, void *stack, void *pointer)

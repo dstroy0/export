@@ -17,7 +17,6 @@
 //
 // The four files at the top come from the libraries of WebP and of VP8. Each has 40 by 30 pixels, and the sum beside it
 // is the CRC-32 of the pixels that the library of WebP reads from it, blue first
-#include "codecs/zip/zip.h"
 #include "formats/vp8/vp8_internal.h"
 #include "formats/webp/webp.h"
 #include "platform/owners.h"
@@ -163,8 +162,7 @@ static void library_checked(const unsigned char *file, unsigned long long size, 
     TEST_ASSERT_EQUAL_UINT(WEBP_READ, file_read(file, size, PIXELS));
     TEST_ASSERT_EQUAL_UINT(WIDTH, s_raster.width);
     TEST_ASSERT_EQUAL_UINT(HEIGHT, s_raster.height);
-    // the sum reads the pixels as their bytes
-    TEST_ASSERT_EQUAL_UINT64(sum, zip_crc32((const unsigned char *)s_read, WIDTH * HEIGHT * sizeof(Color)));
+    TEST_ASSERT_EQUAL_UINT64(sum, cli_unity_words_crc(s_read, WIDTH * HEIGHT));
 }
 
 void test_a_lossless_file_of_the_library_reads_to_its_pixels(void)

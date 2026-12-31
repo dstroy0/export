@@ -2,7 +2,6 @@
 
 /*=======Automagically Detected Files To Include=====*/
 #include "unity.h"
-#include "codecs/zip/zip.h"
 #include "formats/vp8/vp8_internal.h"
 #include "formats/webp/webp.h"
 #include "platform/owners.h"
@@ -119,17 +118,17 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
   }
 #endif
   UnityBegin("utils/test/includes/formats/webp/test_webp/test_webp.c");
-  run_test(test_a_lossless_file_of_the_library_reads_to_its_pixels, "test_a_lossless_file_of_the_library_reads_to_its_pixels", 170);
-  run_test(test_a_file_with_a_palette_reads_to_its_pixels, "test_a_file_with_a_palette_reads_to_its_pixels", 175);
-  run_test(test_a_lossy_file_with_an_alpha_reads_to_the_pixels_of_the_library, "test_a_lossy_file_with_an_alpha_reads_to_the_pixels_of_the_library", 180);
-  run_test(test_a_key_frame_with_the_simple_filter_and_four_partitions_reads, "test_a_key_frame_with_the_simple_filter_and_four_partitions_reads", 185);
-  run_test(test_a_lossless_file_comes_back_with_each_pixel, "test_a_lossless_file_comes_back_with_each_pixel", 190);
-  run_test(test_a_lossy_file_comes_back_near_its_colors_with_its_alpha, "test_a_lossy_file_comes_back_near_its_colors_with_its_alpha", 212);
-  run_test(test_a_clear_pixel_of_a_multiplied_image_stays_black, "test_a_clear_pixel_of_a_multiplied_image_stays_black", 231);
-  run_test(test_an_animation_gives_its_first_frame, "test_an_animation_gives_its_first_frame", 264);
-  run_test(test_a_room_too_small_and_a_file_that_is_not_whole_refuse, "test_a_room_too_small_and_a_file_that_is_not_whole_refuse", 289);
-  run_test(test_the_largest_coefficients_give_their_pixels, "test_the_largest_coefficients_give_their_pixels", 303);
-  run_test(test_a_damaged_file_stays_inside_its_room, "test_a_damaged_file_stays_inside_its_room", 319);
+  run_test(test_a_lossless_file_of_the_library_reads_to_its_pixels, "test_a_lossless_file_of_the_library_reads_to_its_pixels", 168);
+  run_test(test_a_file_with_a_palette_reads_to_its_pixels, "test_a_file_with_a_palette_reads_to_its_pixels", 173);
+  run_test(test_a_lossy_file_with_an_alpha_reads_to_the_pixels_of_the_library, "test_a_lossy_file_with_an_alpha_reads_to_the_pixels_of_the_library", 178);
+  run_test(test_a_key_frame_with_the_simple_filter_and_four_partitions_reads, "test_a_key_frame_with_the_simple_filter_and_four_partitions_reads", 183);
+  run_test(test_a_lossless_file_comes_back_with_each_pixel, "test_a_lossless_file_comes_back_with_each_pixel", 188);
+  run_test(test_a_lossy_file_comes_back_near_its_colors_with_its_alpha, "test_a_lossy_file_comes_back_near_its_colors_with_its_alpha", 210);
+  run_test(test_a_clear_pixel_of_a_multiplied_image_stays_black, "test_a_clear_pixel_of_a_multiplied_image_stays_black", 229);
+  run_test(test_an_animation_gives_its_first_frame, "test_an_animation_gives_its_first_frame", 262);
+  run_test(test_a_room_too_small_and_a_file_that_is_not_whole_refuse, "test_a_room_too_small_and_a_file_that_is_not_whole_refuse", 287);
+  run_test(test_the_largest_coefficients_give_their_pixels, "test_the_largest_coefficients_give_their_pixels", 301);
+  run_test(test_a_damaged_file_stays_inside_its_room, "test_a_damaged_file_stays_inside_its_room", 317);
 
   return UNITY_END();
 }

@@ -285,7 +285,11 @@ int kernel_lstat(const char *path, KernelFacts *facts)
 }
 
 // the request of the attributes of a terminal, which a descriptor of no terminal refuses
+#if defined(__powerpc64__)
+#define LINUX_TCGETS 0x402C7413UL
+#else
 #define LINUX_TCGETS 0x5401UL
+#endif
 
 int kernel_isatty(int descriptor)
 {

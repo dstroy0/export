@@ -150,6 +150,10 @@ void kernel_error_set(int number);
 #define KERNEL_O_DIRECTORY 040000
 #define KERNEL_O_DIRECT 0200000
 #define KERNEL_O_NOFOLLOW 0100000
+#elif defined(__powerpc64__)
+#define KERNEL_O_DIRECTORY 040000
+#define KERNEL_O_DIRECT 0400000
+#define KERNEL_O_NOFOLLOW 0100000
 #else
 #define KERNEL_O_DIRECTORY 0200000
 #define KERNEL_O_DIRECT 040000
@@ -494,9 +498,15 @@ KernelHandler kernel_signal(int number, KernelHandler handler);
 #define KERNEL_SO_ERROR 4
 #define KERNEL_SO_SNDBUF 7
 #define KERNEL_SO_KEEPALIVE 9
+#if defined(__powerpc64__)
+#define KERNEL_SO_PEERCRED 21
+#define KERNEL_SO_RCVTIMEO 18
+#define KERNEL_SO_SNDTIMEO 19
+#else
 #define KERNEL_SO_PEERCRED 17
 #define KERNEL_SO_RCVTIMEO 20
 #define KERNEL_SO_SNDTIMEO 21
+#endif
 #define KERNEL_SCM_RIGHTS 1
 #define KERNEL_MSG_NOSIGNAL 0x4000
 #define KERNEL_MSG_CMSG_CLOEXEC 0x40000000

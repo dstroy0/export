@@ -24,6 +24,9 @@ static LinuxStart s_linux_start;
 #define LINUX_AUX_RANDOM 25UL
 #define LINUX_AUX_SYSINFO_EHDR 33UL
 
+// The bytes from the start of the thread storage to the pointer of the thread on PowerPC, as its ABI of ELF gives them
+#define LINUX_POWERPC_THREAD_BIAS 0x7000u
+
 // the kind of the header of a program that holds the template of thread storage
 #define LINUX_SEGMENT_TLS 7U
 
@@ -74,13 +77,14 @@ embed_word linux_storage_bytes(void)
 {
     const embed_word align = s_linux_start.template_align;
     const embed_word storage = (s_linux_start.template_memory + align - 1u) & ~(align - 1u);
-    return storage + LINUX_THREAD_BLOCK_BYTES + align;
+    // the block of the thread takes a whole alignment where it lies before the storage
+    return storage + LINUX_THREAD_BLOCK_BYTES + (2u * align);
 }
 
 // The thread storage of a thread laid in `area` of linux_storage_bytes bytes. The call copies the template, zeroes the
 // rest, and writes the block of the thread. The pointer of the thread that the processor takes for it. x86-64 lays
 // the storage below the block of the thread, which points at itself. AArch64 lays the block of 16 bytes first, and the
-// storage after it
+// storage after it. PowerPC lays them as AArch64 does, and its pointer is 0x7000 bytes past the start of the storage
 void *linux_storage_laid(void *area)
 {
     const embed_word align = s_linux_start.template_align;
@@ -104,7 +108,11 @@ void *linux_storage_laid(void *area)
     }
     EMBED_CALL(memor.set, MemoriaCfg, .dst = data + s_linux_start.template_file, .val = 0u,
                .bytes = s_linux_start.template_memory - s_linux_start.template_file);
+#if defined(__powerpc64__)
+    return data + LINUX_POWERPC_THREAD_BIAS;
+#else
     return block;
+#endif
 }
 
 // the pointer of the thread that the processor takes for the thread that calls
@@ -113,6 +121,9 @@ void linux_thread_pointer_set(void *pointer)
 #if defined(__x86_64__)
     // the code of arch_prctl that sets the base of FS
     (void)linux_call2(LINUX_CALL_ARCH_PRCTL, 0x1002L, (long)(embed_address)pointer);
+#elif defined(__powerpc64__)
+    // the ABI gives r13 to the pointer of the thread, and no compiler uses it for more
+    __asm__ volatile("mr 13, %0" : : "r"(pointer) : "memory");
 #else
     __asm__ volatile("msr tpidr_el0, %0" : : "r"(pointer) : "memory");
 #endif
@@ -256,6 +267,46 @@ __asm__(".text\n"
         "    callq linux_started\n"
         "    hlt\n"
         ".size _start, . - _start\n");
+#elif defined(__powerpc64__)
+// The kernel gives the address of the entry in r12, from which the entry makes the pointer of its table in r2. Under the
+// first ABI of ELF the entry is a descriptor, and the kernel takes r2 from it. The frame of 128 bytes has the room that a
+// call can store in under both ABIs. Its back chain is 0, which ends a walk of the frames
+#if defined(_CALL_ELF) && (_CALL_ELF == 2)
+__asm__(".text\n"
+        ".global _start\n"
+        ".type _start, @function\n"
+        "_start:\n"
+        "0:  addis 2, 12, .TOC.-0b@ha\n"
+        "    addi 2, 2, .TOC.-0b@l\n"
+        "    .localentry _start, .-_start\n"
+        "    mr 3, 1\n"
+        "    clrrdi 1, 1, 4\n"
+        "    li 0, 0\n"
+        "    mtlr 0\n"
+        "    stdu 0, -128(1)\n"
+        "    bl linux_started\n"
+        "    nop\n"
+        "    trap\n"
+        ".size _start, . - _start\n");
+#else
+__asm__(".section .opd, \"aw\"\n"
+        ".balign 8\n"
+        ".global _start\n"
+        "_start:\n"
+        "    .quad .Llinux_entry, .TOC.@tocbase, 0\n"
+        ".type _start, @function\n"
+        ".text\n"
+        ".Llinux_entry:\n"
+        "    mr 3, 1\n"
+        "    clrrdi 1, 1, 4\n"
+        "    li 0, 0\n"
+        "    mtlr 0\n"
+        "    stdu 0, -128(1)\n"
+        "    bl linux_started\n"
+        "    nop\n"
+        "    trap\n"
+        ".size _start, . - .Llinux_entry\n");
+#endif
 #else
 __asm__(".text\n"
         ".global _start\n"

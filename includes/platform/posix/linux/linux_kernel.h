@@ -1,7 +1,7 @@
 // export - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // linux_kernel.h: the calls of the kernel of Linux, with no C library. Each call goes to the kernel through the
-// instruction of the system call of the processor, x86-64 or AArch64. A call answers its result, or the negated number
+// instruction of the system call of x86-64, AArch64 or PowerPC of 64 bits. A call answers its result, or the negated number
 // of its error, from -4095 to -1, as the kernel gives it. The numbers of the calls are those of each architecture
 #ifndef LINUX_KERNEL_H
 #define LINUX_KERNEL_H
@@ -196,11 +196,105 @@
 #define LINUX_CALL_UNSHARE 97
 #define LINUX_CALL_MOUNT 40
 #define LINUX_CALL_UMOUNT2 39
+#elif defined(__powerpc64__)
+// both byte orders have these numbers
+#define LINUX_CALL_EXIT 1
+#define LINUX_CALL_FORK 2
+#define LINUX_CALL_READ 3
+#define LINUX_CALL_WRITE 4
+#define LINUX_CALL_CLOSE 6
+#define LINUX_CALL_EXECVE 11
+#define LINUX_CALL_CHDIR 12
+#define LINUX_CALL_LSEEK 19
+#define LINUX_CALL_GETPID 20
+#define LINUX_CALL_MOUNT 21
+#define LINUX_CALL_GETUID 24
+#define LINUX_CALL_KILL 37
+#define LINUX_CALL_GETGID 47
+#define LINUX_CALL_UMOUNT2 52
+#define LINUX_CALL_IOCTL 54
+#define LINUX_CALL_FCNTL 55
+#define LINUX_CALL_SETPGID 57
+#define LINUX_CALL_SETSID 66
+#define LINUX_CALL_MMAP 90
+#define LINUX_CALL_MUNMAP 91
+#define LINUX_CALL_FTRUNCATE 93
+#define LINUX_CALL_GETPRIORITY 96
+#define LINUX_CALL_SETPRIORITY 97
+#define LINUX_CALL_WAIT4 114
+#define LINUX_CALL_FSYNC 118
+#define LINUX_CALL_CLONE 120
+#define LINUX_CALL_UNAME 122
+#define LINUX_CALL_MPROTECT 125
+#define LINUX_CALL_FLOCK 143
+#define LINUX_CALL_SCHED_SETSCHEDULER 156
+#define LINUX_CALL_SCHED_YIELD 158
+#define LINUX_CALL_PRCTL 171
+#define LINUX_CALL_RT_SIGACTION 173
+#define LINUX_CALL_RT_SIGPROCMASK 174
+#define LINUX_CALL_PREAD64 179
+#define LINUX_CALL_PWRITE64 180
+#define LINUX_CALL_GETCWD 182
+#define LINUX_CALL_VFORK 189
+#define LINUX_CALL_GETDENTS64 202
+#define LINUX_CALL_PIVOT_ROOT 203
+#define LINUX_CALL_MADVISE 205
+#define LINUX_CALL_GETTID 207
+#define LINUX_CALL_FUTEX 221
+#define LINUX_CALL_SCHED_SETAFFINITY 222
+#define LINUX_CALL_SCHED_GETAFFINITY 223
+#define LINUX_CALL_FADVISE64 233
+#define LINUX_CALL_EXIT_GROUP 234
+#define LINUX_CALL_CLOCK_GETTIME 246
+#define LINUX_CALL_CLOCK_NANOSLEEP 248
+#define LINUX_CALL_WAITID 272
+#define LINUX_CALL_INOTIFY_ADD_WATCH 276
+#define LINUX_CALL_INOTIFY_RM_WATCH 277
+#define LINUX_CALL_PPOLL 281
+#define LINUX_CALL_UNSHARE 282
+#define LINUX_CALL_OPENAT 286
+#define LINUX_CALL_MKDIRAT 287
+#define LINUX_CALL_UNLINKAT 292
+#define LINUX_CALL_LINKAT 294
+#define LINUX_CALL_SYMLINKAT 295
+#define LINUX_CALL_READLINKAT 296
+#define LINUX_CALL_FCHMODAT 297
+#define LINUX_CALL_UTIMENSAT 304
+#define LINUX_CALL_EVENTFD2 314
+#define LINUX_CALL_DUP3 316
+#define LINUX_CALL_PIPE2 317
+#define LINUX_CALL_INOTIFY_INIT1 318
+#define LINUX_CALL_SOCKET 326
+#define LINUX_CALL_BIND 327
+#define LINUX_CALL_CONNECT 328
+#define LINUX_CALL_LISTEN 329
+#define LINUX_CALL_GETSOCKNAME 331
+#define LINUX_CALL_SOCKETPAIR 333
+#define LINUX_CALL_SENDTO 335
+#define LINUX_CALL_RECVFROM 337
+#define LINUX_CALL_SHUTDOWN 338
+#define LINUX_CALL_SETSOCKOPT 339
+#define LINUX_CALL_GETSOCKOPT 340
+#define LINUX_CALL_SENDMSG 341
+#define LINUX_CALL_RECVMSG 342
+#define LINUX_CALL_ACCEPT4 344
+#define LINUX_CALL_RENAMEAT2 357
+#define LINUX_CALL_SECCOMP 358
+#define LINUX_CALL_GETRANDOM 359
+#define LINUX_CALL_MEMFD_CREATE 360
+#define LINUX_CALL_STATX 383
+#define LINUX_CALL_OPEN_TREE 428
+#define LINUX_CALL_MOVE_MOUNT 429
+#define LINUX_CALL_PIDFD_OPEN 434
+#define LINUX_CALL_MOUNT_SETATTR 442
+#define LINUX_CALL_LANDLOCK_CREATE_RULESET 444
+#define LINUX_CALL_LANDLOCK_ADD_RULE 445
+#define LINUX_CALL_LANDLOCK_RESTRICT_SELF 446
 #else
-#error "linux_kernel.h: the platform calls the kernel on x86-64 and AArch64 alone"
+#error "linux_kernel.h: the platform calls the kernel on x86-64, AArch64 and PowerPC of 64 bits alone"
 #endif
 
-// the numbers that both architectures share, past the calls that each numbers alone
+// the numbers that the architectures share, past the calls that each numbers alone
 #define LINUX_CALL_IO_URING_SETUP 425
 #define LINUX_CALL_CLONE3 435
 
@@ -222,6 +316,28 @@ static inline long linux_call6(long number, long one, long two, long three, long
                      : "a"(number), "D"(one), "S"(two), "d"(three), "r"(word_four), "r"(word_five), "r"(word_six)
                      : "rcx", "r11", "memory");
     return answer;
+}
+#elif defined(__powerpc64__)
+static inline long linux_call6(long number, long one, long two, long three, long four, long five, long six)
+{
+    register long word_number __asm__("r0") = number;
+    register long word_one __asm__("r3") = one;
+    register long word_two __asm__("r4") = two;
+    register long word_three __asm__("r5") = three;
+    register long word_four __asm__("r6") = four;
+    register long word_five __asm__("r7") = five;
+    register long word_six __asm__("r8") = six;
+    // The kernel marks an error in the summary overflow of cr0, and gives its number with no sign. The branch passes
+    // the negation where the mark is clear. The call loses each register that a function can lose
+    __asm__ volatile("sc\n"
+                     "bns+ 1f\n"
+                     "neg 3, 3\n"
+                     "1:\n"
+                     : "+r"(word_number), "+r"(word_one), "+r"(word_two), "+r"(word_three), "+r"(word_four),
+                       "+r"(word_five), "+r"(word_six)
+                     :
+                     : "r9", "r10", "r11", "r12", "cr0", "ctr", "xer", "memory");
+    return word_one;
 }
 #else
 static inline long linux_call6(long number, long one, long two, long three, long four, long five, long six)

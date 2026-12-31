@@ -9,7 +9,10 @@ LTO_CACHE="$TOP/build/lto_cache"
 # not Apple's. Apple's linker optimizes at its link itself
 case "$CC" in
     *gcc*) LTO_WORDS=(-flto); LINK_WORDS=(-flto) ;;
-    *) LTO_WORDS=(-flto=thin); LINK_WORDS=(-flto=thin)
+    # MMgr marks a call that leaves out a pointer with a name that nothing defines. Under thin LTO the compiler folds the
+    # mark at the link, after lld looked for the name, and thus each call would stop the link. A build with no LTO keeps
+    # the check
+    *) LTO_WORDS=(-flto=thin -DMMGR_CALL_CHECKS=0); LINK_WORDS=(-flto=thin)
        case "$(uname -s)" in
            # lld by its name, which clang's MSVC driver runs as lld-link
            MINGW*|MSYS*|CYGWIN*)

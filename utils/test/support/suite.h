@@ -46,6 +46,9 @@ void cli_unity_file(const char *root, const char *name, const char *text);
 void cli_unity_pool_filled(const CellOwner *owner);
 // each cell that cli_unity_pool_filled took given back
 void cli_unity_pool_emptied(void);
+// The CRC-32 of `count` words at `words`, each as its four bytes with the low one first. A processor of each byte order
+// gives the same sum
+unsigned int cli_unity_words_crc(const unsigned int *words, unsigned long long count);
 // `size` bytes of JSON parsed into a tree the suite shares, in place of the last one. Returns the tree, its root in
 // `*root`, JSON_NONE where the text is not JSON
 const Json *cli_unity_parsed(const char *text, unsigned long long size, unsigned int *root);

@@ -25,6 +25,13 @@
 #elif defined(__arm__) || defined(_M_ARM)
 #define POSIX_GO_PROCESSOR "arm"
 #define POSIX_RUST_PROCESSOR "arm"
+#elif defined(__powerpc64__)
+#if EMBED_BIG_ENDIAN
+#define POSIX_GO_PROCESSOR "ppc64"
+#else
+#define POSIX_GO_PROCESSOR "ppc64le"
+#endif
+#define POSIX_RUST_PROCESSOR "powerpc64"
 #else
 #define POSIX_GO_PROCESSOR "riscv64"
 #define POSIX_RUST_PROCESSOR "arm"

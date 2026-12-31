@@ -7,6 +7,8 @@
 
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
 #include "base/pool/pool.h"
+#include "codecs/zip/zip.h"
+#include "endian/endian.h"
 #include "text/text.h"
 
 // ORIOR_CELLS_OWNERS set: the pool's report and MMgr's owner table written as the process ends, each owner's bytes now
@@ -29,6 +31,19 @@ static void owners_written(void)
     mmgr_line_ch(&owners, '\n');
     EMBED_CALL(query_errors_internal.terminal_write, QueryErrorsCtx, .errors = 0, .text = owners.out,
                .length = mmgr_line_ok(&owners) ? owners.at : 0ULL);
+}
+
+unsigned int cli_unity_words_crc(const unsigned int *words, unsigned long long count)
+{
+    static unsigned char s_bytes[1u << 20u];
+    TEST_ASSERT_TRUE((4ULL * count) <= EMBED_SIZEOF(s_bytes));
+    for (unsigned long long at = 0ULL; at < count; at += 1ULL)
+    {
+        (void)EMBED_CALL(parva_extremitas.wr, EndianCfg, .dst = s_bytes + (4ULL * at), .val = words[at],
+                         .width = MMGR_ENDIAN_32);
+    }
+    // a CRC-32 has 32 bits
+    return (unsigned int)zip_crc32(s_bytes, 4ULL * count);
 }
 
 void cli_unity_begun(void)
@@ -169,7 +184,7 @@ void cli_unity_output_char(int character)
 // setjmp, and their objects are not ELF
 #if defined(__linux__)
 // the frame of the test that runs, which Unity's TEST_PROTECT saves and its TEST_ABORT restores (suite_jump.h)
-static unsigned long long s_jump_frame[CLI_UNITY_FRAME_WORDS];
+static _Alignas(16) unsigned long long s_jump_frame[CLI_UNITY_FRAME_WORDS];
 
 unsigned long long *cli_unity_jump_frame(void)
 {
@@ -252,5 +267,168 @@ __asm__(".text\n"
         "    mov 48(%rdi), %rsp\n"
         "    jmp *56(%rdi)\n"
         ".size cli_unity_longjmp, . - cli_unity_longjmp\n");
+#elif defined(__powerpc64__)
+// The ABI of ELF on PowerPC of 64 bits. The frame has the stack pointer, the pointer of the table, the address of return
+// and the condition register. Then come r14 to r31, f14 to f31 and v20 to v31. The jump answers its value, or 1 where the
+// value is 0. Under the first ABI of ELF the name of a function is that of its descriptor
+#if defined(_CALL_ELF) && (_CALL_ELF == 2)
+#define CLI_UNITY_ENTRY(name_)                                                                                         \
+    ".global " name_ "\n"                                                                                              \
+    ".type " name_ ", @function\n" name_ ":\n"                                                                         \
+    ".Lcode_" name_ ":\n"
+#else
+#define CLI_UNITY_ENTRY(name_)                                                                                         \
+    ".section .opd, \"aw\"\n"                                                                                         \
+    ".balign 8\n"                                                                                                      \
+    ".global " name_ "\n" name_ ":\n"                                                                                  \
+    "    .quad .Lcode_" name_ ", .TOC.@tocbase, 0\n"                                                                   \
+    ".type " name_ ", @function\n"                                                                                     \
+    ".text\n"                                                                                                          \
+    ".Lcode_" name_ ":\n"
+#endif
+__asm__(".text\n"
+        CLI_UNITY_ENTRY("cli_unity_setjmp")
+        "    std 1, 0(3)\n"
+        "    std 2, 8(3)\n"
+        "    mflr 5\n"
+        "    std 5, 16(3)\n"
+        "    mfcr 5\n"
+        "    std 5, 24(3)\n"
+        "    std 14, 32(3)\n"
+        "    std 15, 40(3)\n"
+        "    std 16, 48(3)\n"
+        "    std 17, 56(3)\n"
+        "    std 18, 64(3)\n"
+        "    std 19, 72(3)\n"
+        "    std 20, 80(3)\n"
+        "    std 21, 88(3)\n"
+        "    std 22, 96(3)\n"
+        "    std 23, 104(3)\n"
+        "    std 24, 112(3)\n"
+        "    std 25, 120(3)\n"
+        "    std 26, 128(3)\n"
+        "    std 27, 136(3)\n"
+        "    std 28, 144(3)\n"
+        "    std 29, 152(3)\n"
+        "    std 30, 160(3)\n"
+        "    std 31, 168(3)\n"
+        "    stfd 14, 176(3)\n"
+        "    stfd 15, 184(3)\n"
+        "    stfd 16, 192(3)\n"
+        "    stfd 17, 200(3)\n"
+        "    stfd 18, 208(3)\n"
+        "    stfd 19, 216(3)\n"
+        "    stfd 20, 224(3)\n"
+        "    stfd 21, 232(3)\n"
+        "    stfd 22, 240(3)\n"
+        "    stfd 23, 248(3)\n"
+        "    stfd 24, 256(3)\n"
+        "    stfd 25, 264(3)\n"
+        "    stfd 26, 272(3)\n"
+        "    stfd 27, 280(3)\n"
+        "    stfd 28, 288(3)\n"
+        "    stfd 29, 296(3)\n"
+        "    stfd 30, 304(3)\n"
+        "    stfd 31, 312(3)\n"
+        "    li 5, 320\n"
+        "    stvx 20, 5, 3\n"
+        "    li 5, 336\n"
+        "    stvx 21, 5, 3\n"
+        "    li 5, 352\n"
+        "    stvx 22, 5, 3\n"
+        "    li 5, 368\n"
+        "    stvx 23, 5, 3\n"
+        "    li 5, 384\n"
+        "    stvx 24, 5, 3\n"
+        "    li 5, 400\n"
+        "    stvx 25, 5, 3\n"
+        "    li 5, 416\n"
+        "    stvx 26, 5, 3\n"
+        "    li 5, 432\n"
+        "    stvx 27, 5, 3\n"
+        "    li 5, 448\n"
+        "    stvx 28, 5, 3\n"
+        "    li 5, 464\n"
+        "    stvx 29, 5, 3\n"
+        "    li 5, 480\n"
+        "    stvx 30, 5, 3\n"
+        "    li 5, 496\n"
+        "    stvx 31, 5, 3\n"
+        "    li 3, 0\n"
+        "    blr\n"
+        ".size cli_unity_setjmp, . - .Lcode_cli_unity_setjmp\n"
+        CLI_UNITY_ENTRY("cli_unity_longjmp")
+        "    ld 14, 32(3)\n"
+        "    ld 15, 40(3)\n"
+        "    ld 16, 48(3)\n"
+        "    ld 17, 56(3)\n"
+        "    ld 18, 64(3)\n"
+        "    ld 19, 72(3)\n"
+        "    ld 20, 80(3)\n"
+        "    ld 21, 88(3)\n"
+        "    ld 22, 96(3)\n"
+        "    ld 23, 104(3)\n"
+        "    ld 24, 112(3)\n"
+        "    ld 25, 120(3)\n"
+        "    ld 26, 128(3)\n"
+        "    ld 27, 136(3)\n"
+        "    ld 28, 144(3)\n"
+        "    ld 29, 152(3)\n"
+        "    ld 30, 160(3)\n"
+        "    ld 31, 168(3)\n"
+        "    lfd 14, 176(3)\n"
+        "    lfd 15, 184(3)\n"
+        "    lfd 16, 192(3)\n"
+        "    lfd 17, 200(3)\n"
+        "    lfd 18, 208(3)\n"
+        "    lfd 19, 216(3)\n"
+        "    lfd 20, 224(3)\n"
+        "    lfd 21, 232(3)\n"
+        "    lfd 22, 240(3)\n"
+        "    lfd 23, 248(3)\n"
+        "    lfd 24, 256(3)\n"
+        "    lfd 25, 264(3)\n"
+        "    lfd 26, 272(3)\n"
+        "    lfd 27, 280(3)\n"
+        "    lfd 28, 288(3)\n"
+        "    lfd 29, 296(3)\n"
+        "    lfd 30, 304(3)\n"
+        "    lfd 31, 312(3)\n"
+        "    li 5, 320\n"
+        "    lvx 20, 5, 3\n"
+        "    li 5, 336\n"
+        "    lvx 21, 5, 3\n"
+        "    li 5, 352\n"
+        "    lvx 22, 5, 3\n"
+        "    li 5, 368\n"
+        "    lvx 23, 5, 3\n"
+        "    li 5, 384\n"
+        "    lvx 24, 5, 3\n"
+        "    li 5, 400\n"
+        "    lvx 25, 5, 3\n"
+        "    li 5, 416\n"
+        "    lvx 26, 5, 3\n"
+        "    li 5, 432\n"
+        "    lvx 27, 5, 3\n"
+        "    li 5, 448\n"
+        "    lvx 28, 5, 3\n"
+        "    li 5, 464\n"
+        "    lvx 29, 5, 3\n"
+        "    li 5, 480\n"
+        "    lvx 30, 5, 3\n"
+        "    li 5, 496\n"
+        "    lvx 31, 5, 3\n"
+        "    ld 1, 0(3)\n"
+        "    ld 2, 8(3)\n"
+        "    ld 5, 16(3)\n"
+        "    mtlr 5\n"
+        "    ld 5, 24(3)\n"
+        "    mtcr 5\n"
+        "    mr 3, 4\n"
+        "    cmpwi 3, 0\n"
+        "    bnelr\n"
+        "    li 3, 1\n"
+        "    blr\n"
+        ".size cli_unity_longjmp, . - .Lcode_cli_unity_longjmp\n");
 #endif
 #endif

@@ -319,7 +319,12 @@ unsigned int kernel_frames_read(void **addresses, unsigned int capacity)
     while ((frame != EMBED_NULL) && (count < capacity))
     {
         void **const before = (void **)frame[0];
+#if defined(__powerpc64__)
+        // a function of PowerPC keeps its address of return in the frame of its caller, after the chain and one word
+        void *const returned = (before > frame) ? before[2] : EMBED_NULL;
+#else
         void *const returned = frame[1];
+#endif
         if ((returned == EMBED_NULL) || (before <= frame))
         {
             break;
