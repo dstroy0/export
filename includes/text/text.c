@@ -919,11 +919,10 @@ int text_utf8_valid(const TextSizeTypeCfg *args)
             at += MMGR_SWAR_BYTES;
             continue;
         }
-        unsigned int character = 0u;
+        // Explicit cast reads the bytes as the characters of the text that utf8_whole takes, each the same byte
         const unsigned long long step =
-            EMBED_CALL(json_tree_length.lossy_character, JsonTreeLengthCfg, .text_bytes = text, .length = args->size,
-                       .at = at, .character = &character);
-        if ((step == 1ULL) && (text[at] >= 0x80u))
+            EMBED_CALL(utf8_at.whole, Utf8AtCfg, .text = (const char *)text, .at = at, .size = args->size);
+        if (step == 0ULL)
         {
             return 0;
         }

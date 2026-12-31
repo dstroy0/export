@@ -107,6 +107,27 @@ EMBED_INLINE unsigned long long json_tree_sequence(const JsonTreeWriteCtx *args)
     return EMBED_CALL(utf8_at.whole, Utf8AtCfg, .text = (const char *)args->text, .at = args->at, .size = args->length);
 }
 
+// The bytes at `at` that go as one U+FFFD, where no whole character starts there. Those are the bytes that a whole
+// character can start with, 3 at most, or the one byte that starts none (the Unicode Standard, section 3.9)
+EMBED_INLINE unsigned long long json_tree_broken(const JsonTreeWriteCtx *args)
+{
+    const unsigned char lead = args->text[args->at];
+    const unsigned long long left = args->length - args->at;
+    // the bytes of a character that can come before the one that is not there, and the range of its second byte
+    const unsigned long long most = ((lead >= 0xf0u) && (lead <= 0xf4u))   ? 3ULL
+                                    : ((lead >= 0xe0u) && (lead <= 0xefu)) ? 2ULL
+                                                                           : 1ULL;
+    const unsigned char first_low = (lead == 0xf0u) ? 0x90u : 0x80u;
+    const unsigned char low = (lead == 0xe0u) ? 0xa0u : first_low;
+    const unsigned char first_high = (lead == 0xf4u) ? 0x8fu : 0xbfu;
+    const unsigned char high = (lead == 0xedu) ? 0x9fu : first_high;
+    if ((most == 1ULL) || (left < 2ULL) || (args->text[args->at + 1ULL] < low) || (args->text[args->at + 1ULL] > high))
+    {
+        return 1ULL;
+    }
+    return ((most == 3ULL) && (left > 2ULL) && ((args->text[args->at + 2ULL] & 0xc0u) == 0x80u)) ? 3ULL : 2ULL;
+}
+
 unsigned long long json_tree_lossy_character(const JsonTreeLengthCfg *args)
 {
     unsigned int *character = args->character;
@@ -115,7 +136,8 @@ unsigned long long json_tree_lossy_character(const JsonTreeLengthCfg *args)
     if (bytes == 0ULL)
     {
         *character = 0xfffdu;
-        return 1ULL;
+        return EMBED_CALL(json_tree_broken, JsonTreeWriteCtx, .text = args->text_bytes, .length = args->length,
+                          .at = args->at);
     }
     static const unsigned int s_prefix_bits[5] = {0u, 0x7fu, 0x1fu, 0x0fu, 0x07u};
     unsigned int value = args->text_bytes[args->at] & s_prefix_bits[bytes];
@@ -158,7 +180,7 @@ EMBED_INLINE void lossy_run_append(const JsonTreeWriteCtx *args)
 
 void json_tree_lossy(const JsonTreeLengthOutCfg *args)
 {
-    // the characters from `run` on put together once a byte that starts none, written as U+FFFD, or the end comes
+    // the characters from `run` on go out together once a broken one, written as U+FFFD, or the end comes
     unsigned long long run = 0ULL;
     unsigned long long at = 0ULL;
     while (at < args->length)
@@ -178,7 +200,8 @@ void json_tree_lossy(const JsonTreeLengthOutCfg *args)
                        .to = at);
             EMBED_CALL(lossy_run_append, JsonTreeWriteCtx, .out = args->out,
                        .text = (const unsigned char *)"\xef\xbf\xbd", .from = 0ULL, .to = 3ULL);
-            at += 1ULL;
+            at += EMBED_CALL(json_tree_broken, JsonTreeWriteCtx, .text = args->text_bytes, .length = args->length,
+                             .at = at);
             run = at;
             continue;
         }
@@ -204,9 +227,10 @@ void json_tree_json_escaped_lossy(const JsonTreeLengthOutCfg *args)
                                                     .length = args->length, .at = at);
         if (bytes == 0ULL)
         {
-            // a byte that starts no character read as U+FFFD, as from_utf8_lossy reads it
+            // a broken character goes as one U+FFFD, as from_utf8_lossy reads it
             mmgr_line_put(args->out, "\xef\xbf\xbd");
-            at += 1ULL;
+            at += EMBED_CALL(json_tree_broken, JsonTreeWriteCtx, .text = args->text_bytes, .length = args->length,
+                             .at = at);
             continue;
         }
         if (!EMBED_CALL(json_character_escape, JsonTreeWriteCtx, .out = args->out, .character = args->text_bytes[at]))
@@ -326,20 +350,33 @@ void json_tree_json_write(const JsonTreeNodeOutCfg *args)
     }
 }
 
-// the deepest level a pretty writing's capacity counts
-#define JSON_PRETTY_DEPTH 16ULL
+// The bytes of the texts and the keys that the nodes of `json` write. A copy of a node shares the text of that node, and
+// each of the two writes it
+static unsigned long long json_texts_bytes(const Json *json)
+{
+    unsigned long long bytes = 0ULL;
+    for (unsigned int at = 0u; at < json->nodes; at += 1u)
+    {
+        const JsonTreeJsonNode *const node = &json->node[at];
+        bytes += node->length;
+        bytes += (node->key != JSON_NO_KEY)
+                     ? cellul.len(&(CatenaFinitaCfg){.src = json->text + node->key, .cap = POOL_BYTES})
+                     : 0ULL;
+    }
+    return bytes;
+}
 
 unsigned long long json_tree_json_write_capacity(const JsonTreeNodeOutCfg *args)
 {
     // the call escapes a text's byte to at max 6. A node adds at max its quotes, its key's colon, its comma and a
     // literal
-    return (args->json_read->used * 6ULL) + ((unsigned long long)args->json_read->nodes * 16ULL) + 16ULL;
+    return (json_texts_bytes(args->json_read) * 6ULL) + ((unsigned long long)args->json_read->nodes * 16ULL) + 16ULL;
 }
 
 unsigned long long json_tree_json_pretty_capacity(const JsonTreeNodeOutCfg *args)
 {
-    // a node adds its line's end, its key's space and its level's spaces
+    // a node adds the space after its key, and two lines at most: its own, and the one of its close
     return json_tree_node_out.json_write_capacity(args) +
            ((unsigned long long)args->json_read->nodes *
-            (((unsigned long long)args->indent * JSON_PRETTY_DEPTH) + 2ULL));
+            ((2ULL * (((unsigned long long)args->indent * CFG_JSON_DEPTH) + 1ULL)) + 1ULL));
 }

@@ -5,9 +5,6 @@
 #include "../messages/messages.h"
 #include "../text.h"
 
-// no key: a node that is no object's member
-#define JSON_NO_KEY 0xffffffffffffffffULL
-
 void json_tree_json_begin(const JsonTreeNodeNodeCfg *args)
 {
     JsonTreeJsonNode *node = args->node_json_node_pointer;
@@ -441,9 +438,10 @@ static unsigned int convert(const JsonTreeCtx *args)
             return JSON_NONE;
         }
         const unsigned long long capacity = json->text_max - json->used;
+        // The room is enough, as checked, and thus a string that does not read has an escape that JSON does not have. The
+        // tree is not full then
         if (!cfg_json_string(text, at, json->text + json->used, (embed_word)capacity))
         {
-            json->full = 1;
             return JSON_NONE;
         }
         const unsigned long long length =
@@ -524,7 +522,8 @@ unsigned int json_tree_json_read(const JsonTreeTextSizeTokensCfg *args)
         EMBED_CALL(convert, JsonTreeCtx, .json = args->json, .text = args->text, .tokens = args->tokens, .token = 0u);
     if ((root == JSON_NONE) || args->json->full)
     {
-        mmgr_line_put(args->err_msg, command_line_message("json-tree.contains-more-than-tree"));
+        mmgr_line_put(args->err_msg, command_line_message(args->json->full ? "json-tree.contains-more-than-tree"
+                                                                           : "devcontainer-plan.not-json"));
         return JSON_NONE;
     }
     return root;

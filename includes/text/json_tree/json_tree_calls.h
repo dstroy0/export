@@ -128,12 +128,12 @@ void json_tree_json_write(const JsonTreeNodeOutCfg *args);
 // the max bytes that any node of the tree writes to on one line, with its 0 after them counted. A line of this capacity
 // holds what json_tree_json_write writes of it with no indent, and what goes from its strings as they are
 unsigned long long json_tree_json_write_capacity(const JsonTreeNodeOutCfg *args);
-// the same with `indent` spaces to a level, for a tree no deeper than JSON_PRETTY_DEPTH
+// the same with `indent` spaces to a level, for a tree with CFG_JSON_DEPTH levels at most
 unsigned long long json_tree_json_pretty_capacity(const JsonTreeNodeOutCfg *args);
 // `length` bytes of `text` written as a JSON string, quotes about them, as serde_json escapes it
 void json_tree_json_quote(const JsonTreeTextLengthCfg *args);
-// `length` bytes written as a JSON string as json_tree_json_quote writes them. Each byte that starts no whole UTF-8
-// character goes as U+FFFD, as Rust's from_utf8_lossy reads it
+// `length` bytes written as a JSON string as json_tree_json_quote writes them. Each broken UTF-8 character goes as one
+// U+FFFD, as Rust's from_utf8_lossy reads it
 void json_tree_json_quoted_lossy(const JsonTreeLengthOutCfg *args);
 // A JSON string in its write into `out` from a line that passes it its bytes as it fills. Also the bytes of a character
 // that the last piece ended inside of

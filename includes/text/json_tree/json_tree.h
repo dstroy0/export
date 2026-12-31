@@ -14,6 +14,8 @@
 
 // no node: a member or item not found, or a tree too full to make one
 #define JSON_NONE 0xffffffffu
+// no key: a node that is no object's member
+#define JSON_NO_KEY 0xffffffffffffffffULL
 
 // a tree made empty over `node`, sized for `nodes_max`, and `text`, sized for `text_max`
 void json_tree_json_begin(const JsonTreeNodeNodeCfg *args);
