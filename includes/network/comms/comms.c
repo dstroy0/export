@@ -116,7 +116,14 @@ static void comms_end_run(void)
         }
     }
     (void)g_platform_guard->movable_buf_release(s_comms.tables, g_comms_owner);
-    s_comms = (CommsWorkState){0};
+    s_comms.tables = EMBED_NULL;
+    s_comms.stored = EMBED_NULL;
+    s_comms.parts_capacity = 0u;
+    s_comms.listeners_capacity = 0u;
+    s_comms.channels = 0u;
+    s_comms.channels_capacity = 0u;
+    // The stamp goes on and never starts again. A view with an old stamp thus sees the change
+    (void)EMBED_ATOMIC_ADD_32(&s_comms.stamp, 1u);
 }
 
 // One call of comms_end as a job of the comms: its arguments, and its result as the job ends
@@ -177,6 +184,24 @@ static int comms_register_run(const CommsNameCfg *args)
     {
         mmgr_line_put(args->err_msg, command_line_message("comms.part-max-16-grants"));
         return 0;
+    }
+    // a name has the room of a channel's name, in the tables and in each copy that a call makes
+    if (!comms_channel_fits(args->name))
+    {
+        command_line_message_put(&(MessageCfg){.id = "files.path-too-long",
+                                               .out = args->err_msg,
+                                               .names = (const char *const[]){"path"},
+                                               .values = (const char *const[]){args->name},
+                                               .count = 1u});
+        return 0;
+    }
+    for (unsigned int at = 0u; at < (listens + send_grants); at += 1u)
+    {
+        if (!comms_channel_fits((at < listens) ? listen[at] : send_grant[at - listens]))
+        {
+            mmgr_line_put(args->err_msg, command_line_message("comms.channel-too-long"));
+            return 0;
+        }
     }
     VerbaLinea written = {args->key_out, COMMS_KEY, 0ULL};
     for (unsigned int at = 0u; at < EMBED_SIZEOF(secret); at += 1u)
