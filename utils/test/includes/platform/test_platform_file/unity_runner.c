@@ -24,6 +24,7 @@ extern void test_a_lock_has_one_holder(void);
 extern void test_a_cut_takes_the_end_of_a_file_alone(void);
 extern void test_a_read_past_the_cache_gives_the_bytes_of_any_place(void);
 extern void test_a_read_past_the_cache_leaves_no_page_of_an_earlier_read(void);
+extern void test_a_listing_gives_a_long_name_whole(void);
 extern void test_a_sync_takes_a_file_that_is_there(void);
 
 
@@ -122,6 +123,8 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
       UNITY_PRINT_EOL();
       UnityPrint("  test_a_read_past_the_cache_leaves_no_page_of_an_earlier_read");
       UNITY_PRINT_EOL();
+      UnityPrint("  test_a_listing_gives_a_long_name_whole");
+      UNITY_PRINT_EOL();
       UnityPrint("  test_a_sync_takes_a_file_that_is_there");
       UNITY_PRINT_EOL();
       return 0;
@@ -138,13 +141,14 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
   run_test(test_a_file_for_update_turns_between_reads_and_writes, "test_a_file_for_update_turns_between_reads_and_writes", 169);
   run_test(test_a_text_file_has_the_line_ends_of_the_system, "test_a_text_file_has_the_line_ends_of_the_system", 186);
   run_test(test_the_output_stream_is_one_file, "test_the_output_stream_is_one_file", 209);
-  run_test(test_the_fields_of_a_text_and_of_a_file_are_the_same, "test_the_fields_of_a_text_and_of_a_file_are_the_same", 278);
-  run_test(test_a_field_out_of_its_type_refuses, "test_a_field_out_of_its_type_refuses", 292);
-  run_test(test_a_lock_has_one_holder, "test_a_lock_has_one_holder", 340);
-  run_test(test_a_cut_takes_the_end_of_a_file_alone, "test_a_cut_takes_the_end_of_a_file_alone", 370);
-  run_test(test_a_read_past_the_cache_gives_the_bytes_of_any_place, "test_a_read_past_the_cache_gives_the_bytes_of_any_place", 386);
-  run_test(test_a_read_past_the_cache_leaves_no_page_of_an_earlier_read, "test_a_read_past_the_cache_leaves_no_page_of_an_earlier_read", 438);
-  run_test(test_a_sync_takes_a_file_that_is_there, "test_a_sync_takes_a_file_that_is_there", 455);
+  run_test(test_the_fields_of_a_text_and_of_a_file_are_the_same, "test_the_fields_of_a_text_and_of_a_file_are_the_same", 279);
+  run_test(test_a_field_out_of_its_type_refuses, "test_a_field_out_of_its_type_refuses", 293);
+  run_test(test_a_lock_has_one_holder, "test_a_lock_has_one_holder", 341);
+  run_test(test_a_cut_takes_the_end_of_a_file_alone, "test_a_cut_takes_the_end_of_a_file_alone", 371);
+  run_test(test_a_read_past_the_cache_gives_the_bytes_of_any_place, "test_a_read_past_the_cache_gives_the_bytes_of_any_place", 387);
+  run_test(test_a_read_past_the_cache_leaves_no_page_of_an_earlier_read, "test_a_read_past_the_cache_leaves_no_page_of_an_earlier_read", 439);
+  run_test(test_a_listing_gives_a_long_name_whole, "test_a_listing_gives_a_long_name_whole", 469);
+  run_test(test_a_sync_takes_a_file_that_is_there, "test_a_sync_takes_a_file_that_is_there", 495);
 
   return UNITY_END();
 }

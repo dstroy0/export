@@ -211,6 +211,26 @@ static void themes_named(const char *character, unsigned int named, const unsign
     }
 }
 
+void test_a_theme_in_a_file_of_a_long_name_loads(void)
+{
+#if !defined(__linux__)
+    // 90 characters of three bytes each and the end, a name that Linux does not take
+    char folder[PATH_MAX_LEN];
+    char name[PATH_MAX_LEN];
+    cli_unity_folder("state_long_file", s_folder);
+    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = s_folder, .relative = "themes", .joined = folder);
+    entries_saved();
+    long_name(name, "\xe5\xad\x97", 90u, ".json");
+    cli_unity_file(folder, name, "{\"name\":\"Long\",\"base\":\"dark\",\"colors\":{}}");
+    VerbaLinea read = {s_read, EMBED_SIZEOF(s_read), 0ULL};
+    TEST_ASSERT_TRUE(EMBED_CALL(machine_state_out.read, StateOutCfg, .folder = s_folder, .out = &read));
+    TEST_ASSERT_TRUE(mmgr_line_finish(&read) != 0ULL);
+    CLI_TEST_ASSERT_CONTAINS("Long", s_read);
+#else
+    TEST_IGNORE_MESSAGE("a name that Linux does not take");
+#endif
+}
+
 void test_themes_with_one_name_keep_their_files_from_save_to_save(void)
 {
     // a name with room for its count goes whole into the name of its file

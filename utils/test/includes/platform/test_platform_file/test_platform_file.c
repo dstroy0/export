@@ -1,7 +1,7 @@
 // export - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
-// test_platform_file.c: the cases of a file as a stream and of its fields (includes/platform/platform_file.c). Then come
-// the sync, the lock and the cut of a file by its path, which each system defines
+// test_platform_file.c: the cases of a file as a stream and of its fields (includes/platform/platform_file.c). Then
+// come the sync, the lock and the cut of a file by its path, which each system defines
 #include "platform/owners.h"
 #include "platform/platform.h"
 #include "utils/test/support/suite.h"
@@ -272,8 +272,9 @@ static void fields_checked(PlatformFields *fields)
     TEST_ASSERT_EQUAL_INT(0, platform_field_text(fields, "more"));
 }
 
-static const char s_fields[] = "  -2147483648 4294967295\t-9000000000 18446744073709551615\nbeef 12ab -2.5 word of many "
-                               "1 2 3 4 5 66 7.0 skipped \n";
+static const char s_fields[] =
+    "  -2147483648 4294967295\t-9000000000 18446744073709551615\nbeef 12ab -2.5 word of many "
+    "1 2 3 4 5 66 7.0 skipped \n";
 
 void test_the_fields_of_a_text_and_of_a_file_are_the_same(void)
 {
@@ -385,8 +386,8 @@ void test_a_cut_takes_the_end_of_a_file_alone(void)
 
 void test_a_read_past_the_cache_gives_the_bytes_of_any_place(void)
 {
-    static const unsigned long long s_spans[][2] = {{0ULL, 49152ULL}, {1ULL, 4095ULL}, {4096ULL, 4096ULL},
-                                                    {4095ULL, 2ULL},  {40000ULL, 9152ULL}};
+    static const unsigned long long s_spans[][2] = {
+        {0ULL, 49152ULL}, {1ULL, 4095ULL}, {4096ULL, 4096ULL}, {4095ULL, 2ULL}, {40000ULL, 9152ULL}};
     for (unsigned int at = 0u; at < sizeof(s_bytes); at += 1u)
     {
         // the remainder of a division by 253 is a byte
@@ -450,6 +451,45 @@ void test_a_read_past_the_cache_leaves_no_page_of_an_earlier_read(void)
 #else
     TEST_IGNORE_MESSAGE("the cache of macOS");
 #endif
+}
+
+// the name that the listing gives, and the count of its entries
+static char s_listed[2048];
+static unsigned int s_entries;
+
+static void entry_heard(void *context, const char *name, int folder)
+{
+    (void)context;
+    (void)folder;
+    s_entries += 1u;
+    (void)cellul.copy(
+        &(CatenaFinitaCfg){.dst = s_listed, .cap = sizeof(s_listed), .src = name, .other_cap = sizeof(s_listed)});
+}
+
+void test_a_listing_gives_a_long_name_whole(void)
+{
+    // 100 characters of three bytes each, which Windows and macOS take in a name. Linux takes 255 bytes
+    char folder[PATH_MAX_LEN];
+    char path[PATH_MAX_LEN];
+    char name[512];
+    cli_unity_folder("platform_long_name", folder);
+    VerbaLinea line = {name, sizeof(name), 0ULL};
+#if defined(__linux__)
+    const unsigned int characters = 85u;
+#else
+    const unsigned int characters = 100u;
+#endif
+    for (unsigned int at = 0u; at < characters; at += 1u)
+    {
+        mmgr_line_put(&line, "\xe5\xad\x97");
+    }
+    TEST_ASSERT_TRUE(mmgr_line_finish(&line) != 0u);
+    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = folder, .relative = name, .joined = path);
+    TEST_ASSERT_EQUAL_INT(1, platform_file_written(path, "x", 1ULL));
+    s_entries = 0u;
+    TEST_ASSERT_EQUAL_INT(1, platform_folder_listed(folder, entry_heard, EMBED_NULL));
+    TEST_ASSERT_EQUAL_UINT(1u, s_entries);
+    TEST_ASSERT_EQUAL_STRING(name, s_listed);
 }
 
 void test_a_sync_takes_a_file_that_is_there(void)

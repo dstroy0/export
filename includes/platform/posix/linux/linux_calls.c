@@ -443,35 +443,40 @@ typedef struct
     unsigned char kind;
 } LinuxEntryHead;
 
+// more bytes of the entries of `folder` read into it: 1, or 0 at the end of the folder and where the read failed
+static int linux_folder_filled(KernelFolder *folder)
+{
+    const long answer = linux_call3(LINUX_CALL_GETDENTS64, (long)folder->descriptor, (long)folder->bytes,
+                                    (long)EMBED_SIZEOF(folder->bytes));
+    // Explicit cast takes the count of the bytes read, which linux_written reads only where the answer is no error
+    linux_written(answer, folder->bytes, (embed_word)answer);
+    const long read = linux_answered(answer);
+    folder->at = 0u;
+    // Explicit cast takes the count of the bytes read, which the size of the bytes bounds
+    folder->held = (read > 0L) ? (embed_word)read : 0u;
+    return read > 0L;
+}
+
 const KernelEntry *kernel_folder_next(KernelFolder *folder)
 {
-    if (folder->at >= folder->held)
+    while ((folder->at < folder->held) || linux_folder_filled(folder))
     {
-        const long answer = linux_call3(LINUX_CALL_GETDENTS64, (long)folder->descriptor, (long)folder->bytes,
-                                        (long)EMBED_SIZEOF(folder->bytes));
-        // Explicit cast takes the count of the bytes read, which linux_written reads only where the answer is no error
-        linux_written(answer, folder->bytes, (embed_word)answer);
-        const long read = linux_answered(answer);
-        if (read <= 0L)
+        // The call copies the head out of the bytes, which hold no type and keep no alignment of their own. Every entry
+        // is at least as long as the head, with its name and the name's terminator
+        LinuxEntryHead head;
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &head, .src = folder->bytes + folder->at, .bytes = EMBED_SIZEOF(head));
+        const char *const name = (const char *)(folder->bytes + folder->at + 19u);
+        folder->entry.d_type = head.kind;
+        folder->at += head.length;
+        const embed_word length =
+            EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = name, .cap = EMBED_SIZEOF(folder->entry.d_name));
+        if (length < EMBED_SIZEOF(folder->entry.d_name))
         {
-            return EMBED_NULL;
+            EMBED_CALL(memor.cpy, MemoriaCfg, .dst = folder->entry.d_name, .src = name, .bytes = length + 1u);
+            return &folder->entry;
         }
-        folder->at = 0u;
-        // Explicit cast takes the count of the bytes read, which the size of the bytes bounds
-        folder->held = (embed_word)read;
     }
-    // The call copies the head out of the bytes, which hold no type and keep no alignment of their own. Every entry
-    // is at least as long as the head, with its name and the name's terminator
-    LinuxEntryHead head;
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &head, .src = folder->bytes + folder->at, .bytes = EMBED_SIZEOF(head));
-    const char *const name = (const char *)(folder->bytes + folder->at + 19u);
-    folder->entry.d_type = head.kind;
-    const embed_word length =
-        EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = name, .cap = EMBED_SIZEOF(folder->entry.d_name) - 1u);
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = folder->entry.d_name, .src = name, .bytes = length);
-    folder->entry.d_name[length] = '\0';
-    folder->at += head.length;
-    return &folder->entry;
+    return EMBED_NULL;
 }
 
 void kernel_folder_closed(KernelFolder *folder)

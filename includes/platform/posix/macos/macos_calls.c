@@ -368,17 +368,19 @@ int kernel_folder_opened(const char *path, KernelFolder *folder)
 
 const KernelEntry *kernel_folder_next(KernelFolder *folder)
 {
-    const struct dirent *const found = readdir(macos_folder_stream(folder));
-    if (found == EMBED_NULL)
+    DIR *const stream = macos_folder_stream(folder);
+    for (const struct dirent *found = readdir(stream); found != EMBED_NULL; found = readdir(stream))
     {
-        return EMBED_NULL;
+        const embed_word length =
+            EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = found->d_name, .cap = EMBED_SIZEOF(folder->entry.d_name));
+        if (length < EMBED_SIZEOF(folder->entry.d_name))
+        {
+            folder->entry.d_type = found->d_type;
+            EMBED_CALL(memor.cpy, MemoriaCfg, .dst = folder->entry.d_name, .src = found->d_name, .bytes = length + 1u);
+            return &folder->entry;
+        }
     }
-    folder->entry.d_type = found->d_type;
-    const embed_word length =
-        EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = found->d_name, .cap = EMBED_SIZEOF(folder->entry.d_name) - 1u);
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = folder->entry.d_name, .src = found->d_name, .bytes = length);
-    folder->entry.d_name[length] = '\0';
-    return &folder->entry;
+    return EMBED_NULL;
 }
 
 void kernel_folder_closed(KernelFolder *folder)

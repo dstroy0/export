@@ -29,7 +29,7 @@ enum
 // The JSON files of a folder, by name, in order, in a cell of their count
 typedef struct
 {
-    char (*name)[NAME_MAX_LEN];
+    char (*name)[ENTRY_NAME_MAX_LEN];
     unsigned int count;
 } JsonFiles;
 

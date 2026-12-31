@@ -287,7 +287,8 @@ char *kernel_realpath(const char *path, char *resolved, embed_word capacity);
 
 // ---- folders ----
 
-// One entry of a folder: its name, terminated, and its kind, one of KERNEL_DT_*
+// One entry of a folder: its name, terminated, and its kind, one of KERNEL_DT_*. A read of a folder passes over an entry
+// whose name has no room here
 #define KERNEL_DT_UNKNOWN 0
 #define KERNEL_DT_DIR 4
 #define KERNEL_DT_REG 8
@@ -295,7 +296,7 @@ char *kernel_realpath(const char *path, char *resolved, embed_word capacity);
 typedef struct
 {
     unsigned char d_type;
-    char d_name[256];
+    char d_name[1024];
 } KernelEntry;
 
 // a folder open for its entries: its descriptor, and the bytes of the entries that the last read gave

@@ -120,11 +120,13 @@ typedef struct
     unsigned long long text_at;
     unsigned long long capacity;
 } StateCtx;
+_Static_assert(ENTRY_NAME_MAX_LEN == PLATFORM_ENTRY_NAME_BYTES, "each name that a listing gives has room");
+
 // whether a folder's entry is a JSON file
 EMBED_INLINE int json_file_include(const StateCtx *args)
 {
     const unsigned long long length = cellul.len(&(CatenaFinitaCfg){.src = args->name, .cap = POOL_BYTES});
-    return !args->is_folder && (length >= 5ULL) && (length < NAME_MAX_LEN) &&
+    return !args->is_folder && (length >= 5ULL) && (length < ENTRY_NAME_MAX_LEN) &&
            (cellul.eq(&(CatenaFinitaCfg){.src = args->name + length - 5ULL, .other = ".json", .cap = POOL_BYTES}));
 }
 
@@ -175,7 +177,7 @@ void state_json_files(const StateFolderCtx *args)
                .each = json_file_count, .context_bytess = &walk);
     args->files->name =
         (walk.capacity != 0u)
-            ? g_platform_guard->temporary_buf_alloc((unsigned long long)walk.capacity * NAME_MAX_LEN, g_state_owner)
+            ? g_platform_guard->temporary_buf_alloc((unsigned long long)walk.capacity * ENTRY_NAME_MAX_LEN, g_state_owner)
             : EMBED_NULL;
     walk.capacity = (args->files->name != EMBED_NULL) ? walk.capacity : 0u;
     EMBED_CALL(query_folder_each_internal.folder_each, QueryFolderEachCtx, .folder = args->folder,

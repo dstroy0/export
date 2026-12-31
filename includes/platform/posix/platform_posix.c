@@ -795,6 +795,9 @@ int platform_folder_made_as(const char *path, unsigned int mode)
     return (kernel_mkdir(path, (kernel_mode)mode) == 0) || platform_folder_is(path);
 }
 
+_Static_assert(EMBED_SIZEOF(((const KernelEntry *)EMBED_NULL)->d_name) == PLATFORM_ENTRY_NAME_BYTES,
+               "the name of an entry has the room that platform.h gives");
+
 int platform_folder_listed(const char *path, PlatformFolderEntry each, void *context)
 {
     // the entries of the folder and their read, which this call holds, as a list that each entry hears can list another

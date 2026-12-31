@@ -1174,7 +1174,8 @@ int platform_folder_listed(const char *path, PlatformFolderEntry each, void *con
     do
     {
         // a name of a file is at max MAX_PATH units, and each unit is at max three bytes of UTF-8
-        char name[(3u * MAX_PATH) + 1u];
+        char name[PLATFORM_ENTRY_NAME_BYTES];
+        _Static_assert(EMBED_SIZEOF(name) > (3u * MAX_PATH), "the longest name of an entry has room");
         const int named = platform_narrow(entry.cFileName, name, EMBED_SIZEOF(name));
         const int dot = EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = name, .cap = PLATFORM_TEXT_TO_TERMINATOR,
                                    .other = ".", .ci = EMBED_FALSE) ||

@@ -628,11 +628,17 @@ int platform_folder_is(const char *path);
 // above it. 1 where the last folder is there after the call
 int platform_folders_made(const char *path, unsigned int mode);
 
-// A call that hears one entry of a folder: its name, terminated, and 1 where the entry is a folder itself
+// The most bytes of the name of an entry, with its end. A caller that keeps a name takes this room, or tests the length of
+// the name first. A name is not under 256 bytes on each system
+#define PLATFORM_ENTRY_NAME_BYTES 1024u
+
+// A call that hears one entry of a folder: its name, terminated, and 1 where the entry is a folder itself. The name has
+// PLATFORM_ENTRY_NAME_BYTES at max with its end, and it is there until the call returns
 typedef void (*PlatformFolderEntry)(void *context, const char *name, int folder);
 
 // Each entry of the folder at `path` heard by `each` with `context`, in the order that the system gives them, with
-// "." and ".." left out. The answer is 1, or 0 where `path` is no folder that the system opens
+// "." and ".." left out. An entry with a longer name does not come. The answer is 1, or 0 where `path` is no folder that
+// the system opens
 int platform_folder_listed(const char *path, PlatformFolderEntry each, void *context);
 
 // the number of the last error of the system in this thread: errno on POSIX, and the last error of Windows
