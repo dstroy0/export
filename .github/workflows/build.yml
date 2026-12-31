@@ -63,3 +63,10 @@ jobs:
       - name: The suites
         shell: bash
         run: python utils/test/harness.py cli test
+      - name: A program of Windows with no C runtime
+        if: runner.os == 'Windows'
+        shell: bash
+        run: bash utils/test/windows_runtime/windows_runtime.sh
+      - name: The platform as a shared library of Linux
+        if: runner.os == 'Linux'
+        run: bash utils/test/linux_library/linux_library.sh

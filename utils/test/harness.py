@@ -21,6 +21,9 @@ tessera_run, which admits it on the device's daemon, and the daemon decides what
     `harness.py run --host | --device`    each job on the host, with the suites that measure the device left out. Or
                                           each job on the device, which says to run with --host on a machine with none.
 
+    `harness.py verify`                   each module built by every toolchain on this host, its behavior, its IR and its
+                                          instructions compared (harness_verify.py).
+
     `harness.py build mmgr`               MMgr's suites built, and the accuracy suites run.
     `harness.py build tessera`            the system's tessera daemon and tessera_run, built and published to
                                           build/tessera_host
@@ -109,6 +112,7 @@ import harness_push  # noqa: E402
 import harness_seal  # noqa: E402
 import harness_unity  # noqa: E402
 import harness_sonarqube  # noqa: E402
+import harness_verify  # noqa: E402
 
 ROOT = findroot.root()
 TABLE = findroot.at("utils", "test", "test_matrix.json")
@@ -927,7 +931,7 @@ def build_parser():
     place.add_argument("--host", action="store_true", help="run each job on the host; a suite that measures the device is left out")
     place.add_argument("--device", action="store_true", help="run each job on the device, which the machine must have")
     p.set_defaults(fn=cmd_run)
-    for module in (harness_arith, harness_build, harness_cli, harness_docs, harness_exact_types, harness_mirror, harness_push, harness_seal, harness_sonarqube, harness_wsl):
+    for module in (harness_arith, harness_build, harness_cli, harness_docs, harness_exact_types, harness_mirror, harness_push, harness_seal, harness_sonarqube, harness_verify, harness_wsl):
         module.register(sub)
     return ap
 

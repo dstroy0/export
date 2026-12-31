@@ -4,6 +4,8 @@
 // once, and an address wait is a futex. A thread has an id and a nice value of its own, and an idle thread takes the
 // idle policy
 #include "../platform_posix.h"
+#include "cellularum_laboro/cellularum_laboro.h"
+#include "verba_scribo/verba_linea.h"
 
 #if defined(__linux__)
 #include "../posix_kernel.h"
@@ -64,6 +66,45 @@ int platform_socket_handed(int *listening)
                        (platform_decimal_read(count_text) == 1ULL);
     *listening = handed ? 3 : -1;
     return handed;
+}
+
+// the bytes of the stat file of a process that the read holds: about 50 numbers and a name of 64 bytes at most
+#define PLATFORM_STAT_BYTES 1536u
+
+// the fields from the state of a process to its start in its stat file, each after one space
+#define PLATFORM_STAT_FIELDS 19u
+
+unsigned long long platform_process_start_time(unsigned long long pid)
+{
+    char path[64];
+    VerbaLinea line = mmgr_line_over(path, EMBED_SIZEOF(path));
+    mmgr_line_put(&line, "/proc/");
+    mmgr_line_decimal(&line, pid, 1u);
+    mmgr_line_put(&line, "/stat");
+    (void)mmgr_line_finish(&line);
+    char text[PLATFORM_STAT_BYTES];
+    unsigned long long read = 0ULL;
+    if (!platform_file_read_at(path, 0ULL, text, EMBED_SIZEOF(text) - 1u, &read))
+    {
+        return 0ULL;
+    }
+    text[read] = '\0';
+    // The name of the program stands between brackets, and it can hold a bracket and a space. The state follows the last
+    // bracket: Z where the process ended and its parent has not read the end, and X where it goes away
+    const char *field = EMBED_CALL(cellul.chr_last, CatenaFinitaCfg, .src = text, .cap = EMBED_SIZEOF(text), .byte = ')');
+    if ((field == EMBED_NULL) || (field[1] != ' ') || (field[2] == 'Z') || (field[2] == 'X'))
+    {
+        return 0ULL;
+    }
+    field += 2;
+    for (unsigned int passed = 0u; (field != EMBED_NULL) && (passed < PLATFORM_STAT_FIELDS); passed += 1u)
+    {
+        field = EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = field, .cap = PLATFORM_STAT_BYTES, .byte = ' ');
+        field = (field != EMBED_NULL) ? (field + 1) : EMBED_NULL;
+    }
+    return (field != EMBED_NULL)
+               ? EMBED_CALL(cellul.to_ulong_in, TransfiguroCfg, .src = field, .end = EMBED_NULL, .base = 10)
+               : 0ULL;
 }
 
 // The low half of the word, which a futex compares and a wake names. A futex has 32 bits, and the bits that a sleeper

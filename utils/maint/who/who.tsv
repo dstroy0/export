@@ -495,3 +495,7 @@ number	source
 0x01ee	utils/test/includes/platform/test_platform_file/test_platform_file.c
 0x01ef	utils/test/includes/platform/test_platform_file/unity_runner.c
 0x01f0	utils/test/support/suite_jump.c
+0x01f1	includes/platform/posix/linux/linux_library.c
+0x01f2	includes/platform/windows/windows_runtime.c
+0x01f3	utils/test/linux_library/linux_library_host.c
+0x01f4	utils/test/windows_runtime/windows_runtime_program.c

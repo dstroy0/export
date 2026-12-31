@@ -222,6 +222,9 @@ KernelHandler kernel_signal(int number, KernelHandler handler)
 // futex wake, and a private wait on the same word is another futex that it never wakes
 #define LINUX_FUTEX_WAIT_SHARED 0L
 
+// the way of rt_sigprocmask that puts a set in place of the one there
+#define LINUX_MASK_SET 2L
+
 struct KernelThread
 {
     volatile embed_u32 number;   // The number of the thread while it runs, and 0 once it ended.
@@ -440,6 +443,11 @@ int kernel_thread_started(KernelThread **thread, void (*run)(void *context), voi
     const embed_word page = kernel_page_bytes();
     const embed_word stack = (stack_bytes + page - 1u) & ~(page - 1u);
     const embed_word storage = linux_storage_bytes();
+    // a shared library whose storage starts with other bytes than zeros has none to give (linux_library.c)
+    if (storage == 0u)
+    {
+        return -1;
+    }
     const embed_word bytes = stack + storage + EMBED_SIZEOF(KernelThread) + 64u;
     void *const area = kernel_mmap(EMBED_NULL, bytes, KERNEL_PROT_READ | KERNEL_PROT_WRITE,
                                    KERNEL_MAP_PRIVATE | KERNEL_MAP_ANONYMOUS, -1, 0);
@@ -462,7 +470,20 @@ int kernel_thread_started(KernelThread **thread, void (*run)(void *context), voi
     void **const top = (void **)(base + stack - 16u);
     top[0] = record;
     top[1] = EMBED_NULL;
+    // A thread starts with the signals that its parent holds back. A thread of a shared library holds back each signal, as
+    // a handler of the program can use storage that this thread does not have
+    const embed_u64 every = ~0ULL;
+    embed_u64 held = 0ULL;
+    const int masked = linux_threads_masked();
+    if (masked)
+    {
+        (void)linux_call4(LINUX_CALL_RT_SIGPROCMASK, LINUX_MASK_SET, (long)&every, (long)&held, EMBED_SIZEOF(held));
+    }
     const long answer = linux_thread_cloned(record, top, pointer);
+    if (masked)
+    {
+        (void)linux_call4(LINUX_CALL_RT_SIGPROCMASK, LINUX_MASK_SET, (long)&held, 0L, EMBED_SIZEOF(held));
+    }
     if (linux_answered(answer) < 0L)
     {
         (void)kernel_munmap(area, bytes);

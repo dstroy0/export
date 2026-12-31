@@ -73,6 +73,11 @@ void linux_start_set(const LinuxStart *start)
     s_linux_start = *start;
 }
 
+int linux_threads_masked(void)
+{
+    return 0;
+}
+
 embed_word linux_storage_bytes(void)
 {
     const embed_word align = s_linux_start.template_align;

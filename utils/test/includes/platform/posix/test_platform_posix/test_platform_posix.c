@@ -10,6 +10,9 @@
 // no bytes, and a path with no file does not map
 #include "embed_turnstile.h"
 #include "platform/platform.h"
+#if !defined(_WIN32)
+#include "platform/posix/posix_kernel.h"
+#endif
 #include "utils/test/support/suite.h"
 
 static char s_folder[PATH_MAX_LEN];
@@ -94,4 +97,50 @@ void test_a_sleep_on_a_word_that_changed_returns_at_once(void)
     TEST_ASSERT_GREATER_THAN_UINT64(200ULL, slept_for(&word, 1u));
     EMBED_ATOMIC_STORE(&word, 0u);
     TEST_ASSERT_GREATER_THAN_UINT64(200ULL, slept_for(&word, 0u));
+}
+
+void test_a_process_has_one_start_time_and_no_process_has_none(void)
+{
+    const unsigned long long own = platform_process_start_time(platform_process_id());
+    TEST_ASSERT_NOT_EQUAL_UINT64(0ULL, own);
+    TEST_ASSERT_EQUAL_UINT64(own, platform_process_start_time(platform_process_id()));
+    // no system here gives a number this large to a process
+    TEST_ASSERT_EQUAL_UINT64(0ULL, platform_process_start_time(0x7ffffffcULL));
+    TEST_ASSERT_EQUAL_UINT64(0ULL, platform_process_start_time(0x1000000000ULL + platform_process_id()));
+}
+
+void test_a_process_that_ended_has_no_start_time(void)
+{
+#if !defined(_WIN32)
+    int gate[2];
+    TEST_ASSERT_EQUAL_INT(0, kernel_pipe2(gate, 0));
+    const kernel_pid child = kernel_fork();
+    if (child == 0)
+    {
+        // the child waits for the close of the gate, and then ends
+        char none;
+        (void)kernel_close(gate[1]);
+        (void)kernel_read(gate[0], &none, 1u);
+        kernel_exit(0);
+    }
+    TEST_ASSERT_TRUE(child > 0);
+    // Explicit cast takes the number of the child, which is positive
+    const unsigned long long number = (unsigned long long)child;
+    const unsigned long long started = platform_process_start_time(number);
+    TEST_ASSERT_NOT_EQUAL_UINT64(0ULL, started);
+    TEST_ASSERT_TRUE(started >= platform_process_start_time(platform_process_id()));
+    (void)kernel_close(gate[0]);
+    (void)kernel_close(gate[1]);
+    // the child ended, and this process has not read its end yet
+    for (unsigned int turn = 0u; (platform_process_start_time(number) != 0ULL) && (turn < 500u); turn += 1u)
+    {
+        platform_paused(10ULL);
+    }
+    TEST_ASSERT_EQUAL_UINT64(0ULL, platform_process_start_time(number));
+    int status = 1;
+    TEST_ASSERT_EQUAL_INT((int)child, (int)kernel_waitpid(child, &status, 0));
+    TEST_ASSERT_EQUAL_UINT64(0ULL, platform_process_start_time(number));
+#else
+    TEST_IGNORE_MESSAGE("a fork of POSIX");
+#endif
 }

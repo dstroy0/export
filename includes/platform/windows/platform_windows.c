@@ -1194,6 +1194,27 @@ unsigned long long platform_process_id(void)
     return (unsigned long long)GetCurrentProcessId();
 }
 
+unsigned long long platform_process_start_time(unsigned long long pid)
+{
+    // Explicit cast narrows the number to the width of the system's numbers. A larger one names no process
+    const HANDLE process =
+        (pid <= 0xffffffffULL) ? OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, FALSE, (DWORD)pid) : EMBED_NULL;
+    if (process == EMBED_NULL)
+    {
+        return 0ULL;
+    }
+    // A process that ended keeps its number while a handle to it is open, and its exit code then says that it ended
+    FILETIME made;
+    FILETIME ended;
+    FILETIME kernel;
+    FILETIME user;
+    DWORD code = 0u;
+    const int runs = (GetExitCodeProcess(process, &code) != 0) && (code == STILL_ACTIVE) &&
+                     (GetProcessTimes(process, &made, &ended, &kernel, &user) != 0);
+    CloseHandle(process);
+    return runs ? (((unsigned long long)made.dwHighDateTime << 32u) | made.dwLowDateTime) : 0ULL;
+}
+
 // the 100 ns ticks of the system's time from the start of 1601 to the start of 1970
 #define PLATFORM_EPOCH_TICKS 116444736000000000ULL
 

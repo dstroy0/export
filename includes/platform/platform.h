@@ -629,6 +629,14 @@ int platform_error_last(void);
 // the number that the system gives the process
 unsigned long long platform_process_id(void);
 
+// The time that the process `pid` started. 0 where no process has the number, where the process ended, or where the
+// system does not give the time. The number of a process that ended can go to a new one, and the two times then differ.
+// Compare two answers of one system alone. The unit and the start of the count are those of each system:
+// - Linux: ticks of 10 ms from the start of the machine (the field starttime of /proc/<pid>/stat)
+// - macOS: microseconds from the start of 1970
+// - Windows: units of 100 ns from the start of 1601
+unsigned long long platform_process_start_time(unsigned long long pid);
+
 // the monotonic clock of the system in nanoseconds, from a start that the system chooses
 unsigned long long platform_clock_ns(void);
 

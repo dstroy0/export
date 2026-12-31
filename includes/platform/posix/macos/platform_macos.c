@@ -16,7 +16,9 @@
 #include <stdint.h>
 #include <stdlib.h>
 #include <sys/mman.h>
+#include <sys/proc.h>
 #include <sys/socket.h>
+#include <sys/sysctl.h>
 #include <unistd.h>
 
 // The address wait and wake of macOS. The operation is compare and wait, the wake goes to every sleeper, and the call
@@ -42,6 +44,23 @@ unsigned long long platform_stat_changed_milliseconds(const KernelFacts *found)
     // a file's change since 1970 is not negative here
     return ((unsigned long long)found->st_mtim.tv_sec * 1000ULL) +
            ((unsigned long long)found->st_mtim.tv_nsec / 1000000ULL);
+}
+
+unsigned long long platform_process_start_time(unsigned long long pid)
+{
+    struct kinfo_proc found;
+    embed_size size = EMBED_SIZEOF(found);
+    // Explicit cast takes the number as the int that the system gives each process
+    int name[4] = {CTL_KERN, KERN_PROC, KERN_PROC_PID, (int)pid};
+    // the call succeeds with no bytes where no process has the number
+    if ((pid > 0x7fffffffULL) || (sysctl(name, 4u, &found, &size, EMBED_NULL, 0u) != 0) ||
+        (size != EMBED_SIZEOF(found)) || (found.kp_proc.p_stat == SZOMB))
+    {
+        return 0ULL;
+    }
+    // Explicit casts take a time after 1970, which is not negative
+    return ((unsigned long long)found.kp_proc.p_starttime.tv_sec * 1000000ULL) +
+           (unsigned long long)found.kp_proc.p_starttime.tv_usec;
 }
 
 int platform_socket_peer(int fd, unsigned int *peer)

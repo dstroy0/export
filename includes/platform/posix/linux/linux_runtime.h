@@ -1,6 +1,7 @@
 // export - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
-// linux_runtime.h: the state of the start of a static program of Linux, and the thread storage of its threads
+// linux_runtime.h: the state of the start of a static program of Linux, and the thread storage of its threads. A program
+// has them from linux_runtime.c, and a shared library from linux_library.c
 #ifndef LINUX_RUNTIME_H
 #define LINUX_RUNTIME_H
 
@@ -36,12 +37,15 @@ const LinuxStart *linux_start(void);
 // The start `start` taken in place of the one that the entry reads. A program with an entry of its own calls it first
 void linux_start_set(const LinuxStart *start);
 
-// the bytes of a block of thread storage, the block of the thread in it
+// The bytes of a block of thread storage, the block of the thread in it. 0 where a shared library has none to give
 embed_word linux_storage_bytes(void);
 
 // The storage of a thread laid in `area` of linux_storage_bytes bytes. The pointer of the thread for it, which a new
 // thread takes through the setting of its storage at its start
 void *linux_storage_laid(void *area);
+
+// 1 where each thread of the platform holds back every signal, as in a shared library, and 0 in a program
+int linux_threads_masked(void);
 
 // 1 where the link of the program gives the loader and the threads of the system (linux_loader.c). The loader then laid
 // the storage of the first thread before the entry, and each thread must come from the system

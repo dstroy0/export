@@ -74,11 +74,11 @@ mmgr_built() {
     # compiler's path in the system's form, which cygpath -m writes the shell's path in
     local cached
     cached="$(sed -n 's/^CMAKE_C_COMPILER:[A-Z]*=//p' "$into/CMakeCache.txt" 2>/dev/null)"
-    # A program of Linux takes the four calls of memory that the compiler emits from MMgr's string shim, since it links
-    # no C library. Another system keeps its C library's
+    # A compiler emits calls of memory. A program of Linux or of Windows links no C library, and takes them from
+    # MMgr's string shim. macOS keeps those of its system library
     local targets=(mmgr_host_modules)
     case "$target" in
-        *linux*) targets+=(mmgr_string_shim_host) ;;
+        *linux* | *windows*) targets+=(mmgr_string_shim_host) ;;
         *) ;;
     esac
     local found
