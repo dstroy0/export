@@ -252,6 +252,13 @@ void test_a_text_is_sorted_searched_trimmed_lowered_and_measured(void)
     TEST_ASSERT_EQUAL_UINT64(3ULL, EMBED_CALL(text_out_capacity.lowered_into, TextOutCapacityCfg, .text = "AbC",
                                               .out_capacity = lowered, .capacity = EMBED_SIZEOF(lowered)));
     TEST_ASSERT_EQUAL_STRING("abc", lowered);
+    // a room of 1 holds the end alone, and a room of 0 takes nothing
+    TEST_ASSERT_EQUAL_UINT64(0ULL, EMBED_CALL(text_out_capacity.lowered_into, TextOutCapacityCfg, .text = "XyZ",
+                                              .out_capacity = lowered, .capacity = 0ULL));
+    TEST_ASSERT_EQUAL_STRING("abc", lowered);
+    TEST_ASSERT_EQUAL_UINT64(0ULL, EMBED_CALL(text_out_capacity.lowered_into, TextOutCapacityCfg, .text = "XyZ",
+                                              .out_capacity = lowered, .capacity = 1ULL));
+    TEST_ASSERT_EQUAL_STRING("", lowered);
     TEST_ASSERT_EQUAL_UINT(0xE9u, EMBED_CALL(text_text_length.character_before, TextLengthCfg, .text = "a\xc3\xa9",
                                              .end_value = 3ULL, .length = &length));
     TEST_ASSERT_EQUAL_UINT64(2ULL, length);

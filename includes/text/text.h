@@ -60,7 +60,7 @@ int text_alphanumeric(const TextCfg *args);
 void text_swap(const TextSizeFromCfg *args);
 void text_lower(const TextSizeFromCfg *args);
 // the small characters of `size` bytes made capitals; and `text` copied into `out`, sized for `capacity`, in lower
-// case: its length, the copy ended with a NUL
+// case: its length, the copy ended with a NUL. A `capacity` of 0 takes nothing, and the length is 0
 void text_raise(const TextSizeFromCfg *args);
 unsigned long long text_lowered_into(const TextOutCapacityCfg *args);
 // `size` bytes with each byte neither of `classes` nor of `set` made `other`

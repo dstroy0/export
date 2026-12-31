@@ -356,6 +356,10 @@ void text_raise(const TextSizeFromCfg *args)
 
 unsigned long long text_lowered_into(const TextOutCapacityCfg *args)
 {
+    if (args->capacity == 0ULL)
+    {
+        return 0ULL;
+    }
     const unsigned long long whole = cellul.len(&(CatenaFinitaCfg){.src = args->text, .cap = POOL_BYTES});
     const unsigned long long length = (whole < args->capacity) ? whole : (args->capacity - 1ULL);
     memor.cpy(&(MemoriaCfg){.dst = args->out_capacity, .src = args->text, .bytes = (embed_word)length});
