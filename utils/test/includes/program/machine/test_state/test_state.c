@@ -225,6 +225,10 @@ void test_a_theme_in_a_file_of_a_long_name_loads(void)
     VerbaLinea read = {s_read, EMBED_SIZEOF(s_read), 0ULL};
     TEST_ASSERT_TRUE(EMBED_CALL(machine_state_out.read, StateOutCfg, .folder = s_folder, .out = &read));
     TEST_ASSERT_TRUE(mmgr_line_finish(&read) != 0ULL);
+    // the file goes first, as some tools of a system cannot remove a path of this length
+    char path[PATH_MAX_LEN];
+    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = folder, .relative = name, .joined = path);
+    TEST_ASSERT_EQUAL_INT(1, platform_file_removed(path));
     CLI_TEST_ASSERT_CONTAINS("Long", s_read);
 #else
     TEST_IGNORE_MESSAGE("a name that Linux does not take");

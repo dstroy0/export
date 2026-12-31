@@ -148,7 +148,7 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
   run_test(test_a_read_past_the_cache_gives_the_bytes_of_any_place, "test_a_read_past_the_cache_gives_the_bytes_of_any_place", 387);
   run_test(test_a_read_past_the_cache_leaves_no_page_of_an_earlier_read, "test_a_read_past_the_cache_leaves_no_page_of_an_earlier_read", 439);
   run_test(test_a_listing_gives_a_long_name_whole, "test_a_listing_gives_a_long_name_whole", 469);
-  run_test(test_a_sync_takes_a_file_that_is_there, "test_a_sync_takes_a_file_that_is_there", 495);
+  run_test(test_a_sync_takes_a_file_that_is_there, "test_a_sync_takes_a_file_that_is_there", 497);
 
   return UNITY_END();
 }

@@ -108,9 +108,9 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
   run_test(test_a_value_saved_as_null_takes_its_entry_out, "test_a_value_saved_as_null_takes_its_entry_out", 96);
   run_test(test_an_entry_is_read_by_its_place_and_its_size_by_its_key, "test_an_entry_is_read_by_its_place_and_its_size_by_its_key", 107);
   run_test(test_a_theme_in_a_file_of_a_long_name_loads, "test_a_theme_in_a_file_of_a_long_name_loads", 214);
-  run_test(test_themes_with_one_name_keep_their_files_from_save_to_save, "test_themes_with_one_name_keep_their_files_from_save_to_save", 234);
-  run_test(test_themes_with_one_name_of_no_room_for_a_count_each_get_a_file, "test_themes_with_one_name_of_no_room_for_a_count_each_get_a_file", 242);
-  run_test(test_the_synced_entries_are_the_settings_and_the_themes_and_a_value_is_read_back_as_the_page_stores_it, "test_the_synced_entries_are_the_settings_and_the_themes_and_a_value_is_read_back_as_the_page_stores_it", 254);
+  run_test(test_themes_with_one_name_keep_their_files_from_save_to_save, "test_themes_with_one_name_keep_their_files_from_save_to_save", 238);
+  run_test(test_themes_with_one_name_of_no_room_for_a_count_each_get_a_file, "test_themes_with_one_name_of_no_room_for_a_count_each_get_a_file", 246);
+  run_test(test_the_synced_entries_are_the_settings_and_the_themes_and_a_value_is_read_back_as_the_page_stores_it, "test_the_synced_entries_are_the_settings_and_the_themes_and_a_value_is_read_back_as_the_page_stores_it", 258);
 
   return UNITY_END();
 }

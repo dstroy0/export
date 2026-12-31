@@ -488,6 +488,8 @@ void test_a_listing_gives_a_long_name_whole(void)
     TEST_ASSERT_EQUAL_INT(1, platform_file_written(path, "x", 1ULL));
     s_entries = 0u;
     TEST_ASSERT_EQUAL_INT(1, platform_folder_listed(folder, entry_heard, EMBED_NULL));
+    // the file goes first, as some tools of a system cannot remove a path of this length
+    TEST_ASSERT_EQUAL_INT(1, platform_file_removed(path));
     TEST_ASSERT_EQUAL_UINT(1u, s_entries);
     TEST_ASSERT_EQUAL_STRING(name, s_listed);
 }
