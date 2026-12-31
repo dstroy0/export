@@ -1,6 +1,6 @@
 // export - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
-// test_json_tree_write.c: the cases of the write of a JSON tree and of the cell of a tree
+// test_json_tree_text.c: the cases of the write of a JSON tree and of the cell of a tree
 // (includes/text/json_tree/json_tree_write.c, json_taken.c). The json module of Python is the judge of the written trees.
 // Rust and Python are the judges of a text with broken characters
 #include "base/pool/pool.h"

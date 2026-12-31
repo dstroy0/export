@@ -87,7 +87,7 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
   {
     if (parse_status < 0)
     {
-      UnityPrint("utils/test/includes/text/json_tree/test_json_tree_write/test_json_tree_write.");
+      UnityPrint("utils/test/includes/text/json_tree/test_json_tree_text/test_json_tree_text.");
       UNITY_PRINT_EOL();
       UnityPrint("  test_a_tree_is_written_as_the_judge_writes_it");
       UNITY_PRINT_EOL();
@@ -114,7 +114,7 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
     return parse_status;
   }
 #endif
-  UnityBegin("utils/test/includes/text/json_tree/test_json_tree_write/test_json_tree_write.c");
+  UnityBegin("utils/test/includes/text/json_tree/test_json_tree_text/test_json_tree_text.c");
   run_test(test_a_tree_is_written_as_the_judge_writes_it, "test_a_tree_is_written_as_the_judge_writes_it", 448);
   run_test(test_the_capacity_holds_a_tree_of_copies_and_the_deepest_tree, "test_the_capacity_holds_a_tree_of_copies_and_the_deepest_tree", 474);
   run_test(test_a_broken_character_goes_as_one_replacement, "test_a_broken_character_goes_as_one_replacement", 515);

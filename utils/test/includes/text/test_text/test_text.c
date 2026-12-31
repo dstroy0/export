@@ -378,3 +378,50 @@ void test_paths_sort_in_byte_order_and_keep_each_path(void)
     TEST_ASSERT_EQUAL_STRING("src/a.c", s_paths[3]);
     TEST_ASSERT_EQUAL_STRING("src/b.c", s_paths[4]);
 }
+
+// what a line passed on, one piece after another
+static char s_passed[256];
+static unsigned int s_passed_bytes;
+
+static int passed_on(void *context, const char *bytes, embed_word size)
+{
+    (void)context;
+    TEST_ASSERT_TRUE((s_passed_bytes + size) < sizeof(s_passed));
+    memor.cpy(&(MemoriaCfg){.dst = s_passed + s_passed_bytes, .src = bytes, .bytes = size});
+    // the pieces are far inside an unsigned int
+    s_passed_bytes += (unsigned int)size;
+    return 1;
+}
+
+void test_a_swap_goes_whole_through_a_line_that_passes_its_bytes_on(void)
+{
+    static const char s_text[] = "\\a\\folder\\with\\a\\long\\path\\that\\passes\\its\\line\\";
+    static const char s_want[] = "/a/folder/with/a/long/path/that/passes/its/line/";
+    // each room from the least on, with bytes in the line before the swap
+    for (unsigned int room = 2u; room < 60u; room += 1u)
+    {
+        char bytes[80];
+        memor.set(&(MemoriaCfg){.dst = bytes, .val = 0x5A, .bytes = sizeof(bytes)});
+        memor.set(&(MemoriaCfg){.dst = s_passed, .val = 0, .bytes = sizeof(s_passed)});
+        s_passed_bytes = 0u;
+        VerbaLinea line = {bytes, room, 0u, passed_on, EMBED_NULL, 0u};
+        mmgr_line_put(&line, "\\:");
+        TEST_ASSERT_EQUAL_UINT64(sizeof(s_text) - 1u, EMBED_CALL(command_line_text_from.append_swap, TextFromCfg, .out = &line,
+                                                                 .text = s_text, .from = '\\', .to = '/'));
+        TEST_ASSERT_TRUE(mmgr_line_flush(&line));
+        // the bytes before the swap stay as they were
+        TEST_ASSERT_EQUAL_STRING_LEN("\\:", s_passed, 2);
+        TEST_ASSERT_EQUAL_STRING(s_want, s_passed + 2);
+        for (unsigned int at = room; at < sizeof(bytes); at += 1u)
+        {
+            TEST_ASSERT_EQUAL_HEX8(0x5A, bytes[at]);
+        }
+    }
+    // a line with no flush that fills has the start of the text, with its swap
+    char few[8];
+    VerbaLinea line = mmgr_line_over(few, sizeof(few));
+    TEST_ASSERT_EQUAL_UINT64(sizeof(s_text) - 1u, EMBED_CALL(command_line_text_from.append_swap, TextFromCfg, .out = &line,
+                                                             .text = s_text, .from = '\\', .to = '/'));
+    TEST_ASSERT_FALSE(mmgr_line_ok(&line));
+    TEST_ASSERT_EQUAL_STRING("/a/fold", few);
+}

@@ -35,6 +35,7 @@ extern void test_a_control_byte_is_found_by_its_class(void);
 extern void test_the_folded_compare_agrees_across_words(void);
 extern void test_the_place_past_the_last_byte_outside_a_set_before_a_place_is_found_and_zero_where_none_is(void);
 extern void test_paths_sort_in_byte_order_and_keep_each_path(void);
+extern void test_a_swap_goes_whole_through_a_line_that_passes_its_bytes_on(void);
 
 
 /*=======Mock Management=====*/
@@ -156,6 +157,8 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
       UNITY_PRINT_EOL();
       UnityPrint("  test_paths_sort_in_byte_order_and_keep_each_path");
       UNITY_PRINT_EOL();
+      UnityPrint("  test_a_swap_goes_whole_through_a_line_that_passes_its_bytes_on");
+      UNITY_PRINT_EOL();
       return 0;
     }
     return parse_status;
@@ -188,6 +191,7 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
   run_test(test_the_folded_compare_agrees_across_words, "test_the_folded_compare_agrees_across_words", 339);
   run_test(test_the_place_past_the_last_byte_outside_a_set_before_a_place_is_found_and_zero_where_none_is, "test_the_place_past_the_last_byte_outside_a_set_before_a_place_is_found_and_zero_where_none_is", 357);
   run_test(test_paths_sort_in_byte_order_and_keep_each_path, "test_paths_sort_in_byte_order_and_keep_each_path", 370);
+  run_test(test_a_swap_goes_whole_through_a_line_that_passes_its_bytes_on, "test_a_swap_goes_whole_through_a_line_that_passes_its_bytes_on", 396);
 
   return UNITY_END();
 }

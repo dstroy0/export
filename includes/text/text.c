@@ -431,12 +431,21 @@ int text_ascii(const TextSizeByteCfg *args)
 unsigned long long text_append_swap(const TextFromCfg *args)
 {
     const unsigned long long size = cellul.len(&(CatenaFinitaCfg){.src = args->text, .cap = POOL_BYTES});
-    const embed_word start = args->out->at;
-    const embed_word reserved = mmgr_line_put_n(args->out, args->text, (embed_word)size);
-    if ((args->out->out != EMBED_NULL) && (reserved != 0u))
+    // Each byte goes into the line one time, as it must be there. A line with a flush can pass its bytes on at each write,
+    // and the code cannot change them after that
+    unsigned long long at = 0ULL;
+    while (at < size)
     {
-        EMBED_CALL(text_size_from.swap, TextSizeFromCfg, .text_out = args->out->out + start, .size = reserved,
-                   .from = args->from, .to = args->to);
+        const char *const found =
+            memor.chr(&(MemoriaCfg){.src = args->text + at, .val = args->from, .bytes = (embed_word)(size - at)});
+        // a byte found lies in the text, at or past `at`
+        const unsigned long long stop = (found != EMBED_NULL) ? (unsigned long long)(found - args->text) : size;
+        mmgr_line_put_n(args->out, args->text + at, (embed_word)(stop - at));
+        if (stop < size)
+        {
+            mmgr_line_ch(args->out, args->to);
+        }
+        at = stop + 1ULL;
     }
     return size;
 }

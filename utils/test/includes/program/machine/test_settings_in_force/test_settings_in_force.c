@@ -1,6 +1,6 @@
 // export - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
-// test_settings_layers.c: the cases of the settings in force and of the parts of a settings file
+// test_settings_in_force.c: the cases of the settings in force and of the parts of a settings file
 // (includes/program/machine/settings_layers.c, settings_parts.c). The files of the reader and of a tree set the same keys, and
 // the part that goes over the others gives the value. A name in a value reads another setting
 #include "text/text.h"

@@ -87,7 +87,7 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
   {
     if (parse_status < 0)
     {
-      UnityPrint("utils/test/includes/program/machine/test_settings_layers/test_settings_layers.");
+      UnityPrint("utils/test/includes/program/machine/test_settings_in_force/test_settings_in_force.");
       UNITY_PRINT_EOL();
       UnityPrint("  test_the_part_that_goes_over_the_others_gives_the_value");
       UNITY_PRINT_EOL();
@@ -112,7 +112,7 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
     return parse_status;
   }
 #endif
-  UnityBegin("utils/test/includes/program/machine/test_settings_layers/test_settings_layers.c");
+  UnityBegin("utils/test/includes/program/machine/test_settings_in_force/test_settings_in_force.c");
   run_test(test_the_part_that_goes_over_the_others_gives_the_value, "test_the_part_that_goes_over_the_others_gives_the_value", 138);
   run_test(test_each_part_that_sets_a_key_is_a_source_the_one_in_force_first, "test_each_part_that_sets_a_key_is_a_source_the_one_in_force_first", 171);
   run_test(test_a_name_in_a_value_reads_what_it_names, "test_a_name_in_a_value_reads_what_it_names", 191);
