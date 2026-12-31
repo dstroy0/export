@@ -236,102 +236,147 @@ static embed_i64 zone_rule_offset(const ZoneRule *rule, embed_i64 seconds)
 
 // ---- the file ----
 
+// the bytes of the header of a block of the file, its name "TZif" first
+#define ZONE_HEADER_BYTES 44u
+
+// One block of the file: where its times, its types and the records of the types lie, and where it ends. Then the count of
+// the times and of the types, and the bytes of one time
+typedef struct
+{
+    embed_word times;
+    embed_word types;
+    embed_word infos;
+    embed_word end;
+    embed_word time_count;
+    embed_word type_count;
+    unsigned int width;
+} ZoneBlock;
+
+// The block at `at` in the file, with times of `width` bytes: 1, or 0 where the file does not hold it whole. `at` is at
+// max `count`
+static int zone_block_read(const unsigned char *bytes, embed_word count, embed_word at, unsigned int width,
+                           ZoneBlock *block)
+{
+    if (((count - at) < ZONE_HEADER_BYTES) ||
+        (EMBED_CALL(memor.cmp, MemoriaCfg, .src = bytes + at, .other = "TZif", .bytes = 4u) != 0))
+    {
+        return 0;
+    }
+    // The counts of the marks of Greenwich, the marks of standard time, the leap seconds, the times, the types and the
+    // characters. Each takes a byte of the file at the fewest. One past the file could wrap the sum of the parts
+    embed_word counts[6];
+    for (unsigned int which = 0u; which < 6u; which += 1u)
+    {
+        // Explicit cast takes the count, which the test holds to the bytes of the file
+        counts[which] = (embed_word)zone_number(bytes + at + 20u + (which * 4u), 4u);
+        if (counts[which] > count)
+        {
+            return 0;
+        }
+    }
+    block->width = width;
+    block->time_count = counts[3];
+    block->type_count = counts[4];
+    block->times = at + ZONE_HEADER_BYTES;
+    block->types = block->times + (counts[3] * width);
+    block->infos = block->types + counts[3];
+    block->end = block->infos + (counts[4] * 6u) + counts[5] + (counts[2] * (width + 4u)) + counts[1] + counts[0];
+    return (block->end <= count) && (block->type_count != 0u);
+}
+
+// The offset that the footer after the block gives `seconds`. 1 with the offset, or 0 where the file has no footer that is a
+// rule of POSIX
+static int zone_footer_offset(const unsigned char *bytes, embed_word count, const ZoneBlock *block, embed_i64 seconds,
+                              embed_i64 *offset)
+{
+    if ((block->end >= count) || (bytes[block->end] != '\n'))
+    {
+        return 0;
+    }
+    char footer[256];
+    const embed_word at = block->end + 1u;
+    const embed_word length =
+        EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = (const char *)bytes + at, .cap = count - at, .other = "\n");
+    if (length >= EMBED_SIZEOF(footer))
+    {
+        return 0;
+    }
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = footer, .src = bytes + at, .bytes = length);
+    footer[length] = '\0';
+    ZoneRule rule;
+    if (!zone_rule_read(footer, &rule))
+    {
+        return 0;
+    }
+    *offset = zone_rule_offset(&rule, seconds);
+    return 1;
+}
+
 // The offset east of Greenwich of `seconds` from the zone file in `bytes` of `count`: 1 with the offset, or 0 where the
 // file is no zone file
 static int zone_file_offset(const unsigned char *bytes, embed_word count, embed_i64 seconds, embed_i64 *offset)
 {
-    if ((count < 44u) || (EMBED_CALL(memor.cmp, MemoriaCfg, .src = bytes, .other = "TZif", .bytes = 4u) != 0))
+    // The first block is the form of version 1, with times of 4 bytes. A file of version 2 and after has a second one with
+    // times of 8 bytes, and then a footer
+    ZoneBlock block;
+    if (!zone_block_read(bytes, count, 0u, 4u, &block))
     {
         return 0;
     }
-    // the second block of version 2 and after holds the times in 8 bytes, past the first block of 4
-    embed_word at = 0u;
-    unsigned int width = 4u;
-    for (unsigned int block = 0u; block < 2u; block += 1u)
+    const int later = bytes[4] >= '2';
+    if (later && !zone_block_read(bytes, count, block.end, 8u, &block))
     {
-        // Explicit casts narrow the counts of the header, which the bytes of the file bound
-        const embed_word utc_count = (embed_word)zone_number(bytes + at + 20u, 4u);
-        const embed_word standard_count = (embed_word)zone_number(bytes + at + 24u, 4u);
-        const embed_word leap_count = (embed_word)zone_number(bytes + at + 28u, 4u);
-        const embed_word time_count = (embed_word)zone_number(bytes + at + 32u, 4u);
-        const embed_word type_count = (embed_word)zone_number(bytes + at + 36u, 4u);
-        const embed_word char_count = (embed_word)zone_number(bytes + at + 40u, 4u);
-        const embed_word data = at + 44u;
-        const embed_word types = data + (time_count * width);
-        const embed_word infos = types + time_count;
-        const embed_word end =
-            infos + (type_count * 6u) + char_count + (leap_count * (width + 4u)) + standard_count + utc_count;
-        if ((end > count) || (type_count == 0u))
-        {
-            return 0;
-        }
-        if ((block == 0u) && (bytes[at + 4u] >= '2'))
-        {
-            // the first block is the form of version 1, and the second follows it
-            at = end;
-            width = 8u;
-            continue;
-        }
-        // the last change at or before the moment, or the first type before every change
-        embed_word type = 0u;
-        embed_word change = 0u;
-        while ((change < time_count) && (zone_number(bytes + data + (change * width), width) <= seconds))
-        {
-            type = bytes[types + change];
-            change += 1u;
-        }
-        // a moment past the last change takes the rule of the footer, where version 2 and after give one
-        if ((change == time_count) && (width == 8u) && (end < count) && (bytes[end] == '\n'))
-        {
-            char footer[256];
-            const embed_word footer_length =
-                EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = (const char *)bytes + end + 1u,
-                           .cap = count - end - 1u, .other = "\n");
-            if (footer_length < EMBED_SIZEOF(footer))
-            {
-                EMBED_CALL(memor.cpy, MemoriaCfg, .dst = footer, .src = bytes + end + 1u, .bytes = footer_length);
-                footer[footer_length] = '\0';
-                ZoneRule rule;
-                if ((footer_length > 0u) && zone_rule_read(footer, &rule))
-                {
-                    *offset = zone_rule_offset(&rule, seconds);
-                    return 1;
-                }
-            }
-        }
-        if (type >= type_count)
-        {
-            return 0;
-        }
-        *offset = zone_number(bytes + infos + (type * 6u), 4u);
+        return 0;
+    }
+    // the last change at or before the moment, or the first type before every change
+    embed_word type = 0u;
+    embed_word change = 0u;
+    while ((change < block.time_count) &&
+           (zone_number(bytes + block.times + (change * block.width), block.width) <= seconds))
+    {
+        type = bytes[block.types + change];
+        change += 1u;
+    }
+    // a moment past the last change takes the rule of the footer
+    if (later && (change == block.time_count) && zone_footer_offset(bytes, count, &block, seconds, offset))
+    {
         return 1;
     }
-    return 0;
+    if (type >= block.type_count)
+    {
+        return 0;
+    }
+    *offset = zone_number(bytes + block.infos + (type * 6u), 4u);
+    return 1;
+}
+
+// The offset of `seconds` from the zone file at `path`. It is 0, the time of Greenwich, where the system has no such file, or
+// where the file is none that the platform reads
+static embed_i64 zone_path_offset(const char *path, embed_i64 seconds)
+{
+    static unsigned char s_zone[ZONE_FILE_BYTES];
+    const int descriptor = kernel_open(path, KERNEL_O_RDONLY | KERNEL_O_CLOEXEC, 0u);
+    if (descriptor < 0)
+    {
+        return 0LL;
+    }
+    embed_word held = 0u;
+    kernel_ssize read = 1;
+    while ((read > 0) && (held < EMBED_SIZEOF(s_zone)))
+    {
+        read = kernel_read(descriptor, s_zone + held, EMBED_SIZEOF(s_zone) - held);
+        // Explicit cast takes the count of the bytes read, which the room bounds
+        held += (read > 0) ? (embed_word)read : 0u;
+    }
+    (void)kernel_close(descriptor);
+    // a file past the bound of the platform ends the loop with a read that gave bytes
+    embed_i64 offset = 0LL;
+    return ((read == 0) && zone_file_offset(s_zone, held, seconds, &offset)) ? offset : 0LL;
 }
 
 int kernel_local_time(embed_i64 seconds, unsigned int calendar[6])
 {
-    static unsigned char s_zone[ZONE_FILE_BYTES];
-    embed_i64 offset = 0LL;
-    const int descriptor = kernel_open("/etc/localtime", KERNEL_O_RDONLY | KERNEL_O_CLOEXEC, 0u);
-    if (descriptor >= 0)
-    {
-        embed_word held = 0u;
-        kernel_ssize read = 1;
-        while ((read > 0) && (held < EMBED_SIZEOF(s_zone)))
-        {
-            read = kernel_read(descriptor, s_zone + held, EMBED_SIZEOF(s_zone) - held);
-            // Explicit cast takes the count of the bytes read, which the room bounds
-            held += (read > 0) ? (embed_word)read : 0u;
-        }
-        (void)kernel_close(descriptor);
-        // a file past the bound of the platform is no zone that it reads, and the time stays that of Greenwich
-        if ((read == 0) && !zone_file_offset(s_zone, held, seconds, &offset))
-        {
-            offset = 0LL;
-        }
-    }
-    const embed_i64 local = seconds + offset;
+    const embed_i64 local = seconds + zone_path_offset("/etc/localtime", seconds);
     const embed_i64 days = (local >= 0LL) ? (local / ZONE_DAY_SECONDS) : (((local + 1LL) / ZONE_DAY_SECONDS) - 1LL);
     const embed_i64 of_day = local - (days * ZONE_DAY_SECONDS);
     embed_i64 year = 0LL;

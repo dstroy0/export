@@ -8,6 +8,10 @@
 #     utils/test/support/suite_library.sh <top of the repository>
 #
 # With ORIOR_COVERAGE=1 the library has the counters of gcov, and it goes into build/suites/<machine>-coverage.
+#
+# On Linux, three variables build the library for another processor, into build/suites/<target>. ORIOR_SUITES_TARGET is the
+# target, such as powerpc64le-unknown-linux-gnu. ORIOR_SUITES_HEADERS is the folder of the headers of the kernel for it.
+# ORIOR_SUITES_EMULATOR is the program that runs a program of the target, such as qemu-ppc64le-static.
 set -u
 TOP="$(cd "${1:-.}" && pwd)"
 SUPPORT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -66,6 +70,17 @@ case "$(uname -s)" in
         LIBRARIES=(-nostdlib -static)
         LIBRARY_WORDS=(-fno-math-errno) ;;
 esac
+# A library for another processor has no link-time optimization. A program of the target, the bundler among them, runs
+# under the emulator
+if [[ -n "${ORIOR_SUITES_TARGET:-}" ]]; then
+    HOST="$ORIOR_SUITES_TARGET"
+    target_words_of "$HOST"
+    LTO_WORDS=(${TARGET_WORDS[@]+"${TARGET_WORDS[@]}"})
+    LINK_WORDS=(${TARGET_WORDS[@]+"${TARGET_WORDS[@]}"} $(printf '%s\n' "${LINK_WORDS[@]}" | grep '^-fuse-ld=' || true))
+    [[ -z "${ORIOR_SUITES_HEADERS:-}" ]] || LIBRARY_WORDS+=(-isystem "$ORIOR_SUITES_HEADERS")
+    BUNDLER_EMULATOR="${ORIOR_SUITES_EMULATOR:-}"
+    BUILD_SUFFIX=-suites
+fi
 vector_words_of "$HOST"
 atomic_words_of "$HOST"
 WORDS=("$CC" "--target=$HOST" -std=c11 -O2 -g -c "${MMGR_LIBRARY_WORDS[@]}" ${VECTOR_WORDS[@]+"${VECTOR_WORDS[@]}"}

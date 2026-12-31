@@ -16,6 +16,11 @@ add_compile_definitions(MMGR_CARCER_OWNERS=1024u MMGR_CARCER_REGIONS=16u MMGR_CA
 set(FETCHCONTENT_SOURCE_DIR_EMBEDDED_TYPES "${EMBEDDED_TYPES_FOLDER}")
 add_subdirectory("${MMGR_FOLDER}" deps/mmgr)
 get_property(MMGR_HOST_MODULES GLOBAL PROPERTY MMGR_TARGETS_host)
+# The code generator writes calls to the names of the string shim after the link-time optimization chose what to keep. A
+# shim that takes part in it can go before those calls are there, and thus it never takes part, whatever library.sh passes
+if(TARGET mmgr_string_shim_host)
+    target_compile_options(mmgr_string_shim_host PRIVATE -fno-lto)
+endif()
 add_custom_target(mmgr_host_modules)
 foreach(module ${MMGR_HOST_MODULES})
     get_target_property(kind ${module} TYPE)

@@ -59,6 +59,17 @@ atomic_words_of() {
     esac
 }
 
+# The ABI of `target`, into TARGET_WORDS. lld links the second ABI of ELF alone on PowerPC, and clang takes the first one for
+# a big-endian target
+target_words_of() {
+    local target="$1"
+    TARGET_WORDS=()
+    case "$target" in
+        powerpc64-*) TARGET_WORDS=(-mabi=elfv2) ;;
+        *) ;;
+    esac
+}
+
 # MMgr, built for `target` by the CMake of build_parts/mmgr into build/mmgr/<target>. The build puts the objects of its
 # host environment's modules
 # into MMGR_OBJECTS. CMake links no program here. Thus its compiler check archives in place of a link, which a
@@ -105,7 +116,7 @@ mmgr_built() {
         exit 1
     }
     # The string shim goes into MMGR_SHIM_OBJECTS on Windows. A program with no C runtime links it beside
-    # EXPORT_WINDOWS_RUNTIME (export_sources.sh). A program with the C runtime does not, since both define strnlen
+    # the entry (windows_runtime_built). A program with the C runtime does not, since both define strnlen
     MMGR_OBJECTS=()
     MMGR_SHIM_OBJECTS=()
     while IFS= read -r object; do
@@ -114,6 +125,18 @@ mmgr_built() {
             *) MMGR_OBJECTS+=("$object") ;;
         esac
     done < <(find "$into/deps/mmgr/src" -path '*_host.dir/*' \( -name '*.obj' -o -name '*.o' \) | sort)
+}
+
+# The objects that a program of Windows with no C runtime links, into WINDOWS_RUNTIME_OBJECTS. They are the entry, which
+# goes into the folder `into`, and the string shim that mmgr_built built before this call. The entry compiles with the words of the caller and
+# with no link-time optimization, since the compiler names __chkstk and _tls_index after it
+WINDOWS_RUNTIME_OBJECTS=()
+windows_runtime_built() {
+    local into="$1" object
+    mkdir -p "$into"
+    object="$into/windows_runtime.o"
+    "${WORDS[@]}" -fno-lto -o "$object" "$EXPORT_WINDOWS_RUNTIME" || return 1
+    WINDOWS_RUNTIME_OBJECTS=("$object" "${MMGR_SHIM_OBJECTS[@]}")
 }
 
 # the objects after `listed`, each as a path from the tree's top, one to a line, into the file `listed`. A program run
@@ -166,11 +189,12 @@ bundler_linked() {
 }
 
 # The file `into` that the bundler `bundler` writes from the words after `into`. The file keeps its time where the
-# bundler writes the same bytes again
+# bundler writes the same bytes again. BUNDLER_EMULATOR runs a bundler of another processor
+BUNDLER_EMULATOR=""
 bundled_into() {
     local bundler="$1" into="$2"
     shift 2
-    "$bundler" "$@" "$into.now" || return 1
+    ${BUNDLER_EMULATOR:+"$BUNDLER_EMULATOR"} "$bundler" "$@" "$into.now" || return 1
     cmp -s "$into.now" "$into" || cp "$into.now" "$into"
 }
 

@@ -3,7 +3,8 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 # linux_library.sh: the platform linked as a shared library of Linux, and a program with the entry of the system that loads
 # it. It exits with 1 where the library needs another library, where it leaves a name with no definition, or where the
-# program fails.
+# program fails. The second library names a driver of the check in its link, and needs that library alone. The third names
+# libcuda.so.1, where the machine has it. The program makes no call of the driver.
 #
 #     utils/test/linux_library/linux_library.sh
 set -u
@@ -35,19 +36,39 @@ mmgr_built "$HOST"
 archived "$OUT/libmmgr.a" "${MMGR_OBJECTS[@]}" || exit 1
 # MMgr's string shim defines memcpy and its like for the library alone, and the link hides them from the program
 printf '{ local: mem*; str*; __ehdr_start; };\n' > "$OUT/names.map"
-"$CC" -shared -nostdlib -o "$OUT/libplatform.so" "${OBJECTS[@]}" "$OUT/libmmgr.a" -Wl,-z,defs \
-    -Wl,--version-script="$OUT/names.map" || { echo "  the library did not link"; exit 1; }
-if readelf -d "$OUT/libplatform.so" | grep NEEDED || nm -D --undefined-only "$OUT/libplatform.so" | grep .; then
-    echo "  the library needs what the lines above name"
-    exit 1
-fi
-if nm -D --defined-only "$OUT/libplatform.so" | grep -wE 'mem(cpy|set|move|cmp)|str[a-z]+|_start'; then
-    echo "  the library gives the program a name of the C library"
-    exit 1
-fi
-"$CC" -std=c11 -O2 "${MMGR_LIBRARY_WORDS[@]}" -o "$OUT/host" "$HERE/linux_library_host.c" -L "$OUT" -lplatform \
-    -Wl,-rpath,"$OUT" || { echo "  the program did not link"; exit 1; }
-LINUX_LIBRARY_WORD=given timeout 60 "$OUT/host"
-CODE=$?
-echo "linux library: the program exits with $CODE"
-[ "$CODE" -eq 0 ]
+FAILED=0
+# The library in the folder `name` linked with the libraries after `call`, then a program that loads it. The library has to
+# need the library `needed` alone, or none where that is empty. The program finds the call `call` there
+library_checked() {
+    local folder="$OUT/$1" needed="$2" call="$3" found code
+    shift 3
+    mkdir -p "$folder"
+    "$CC" -shared -nostdlib -o "$folder/libplatform.so" "${OBJECTS[@]}" "$OUT/libmmgr.a" "$@" -Wl,-z,defs \
+        -Wl,--allow-shlib-undefined -Wl,--version-script="$OUT/names.map" || { echo "  the library did not link"; exit 1; }
+    found="$(readelf -d "$folder/libplatform.so" | sed -n 's/.*NEEDED.*\[\(.*\)\].*/\1/p' | tr '\n' ' ')"
+    if [ "$found" != "${needed:+$needed }" ] || nm -D --undefined-only "$folder/libplatform.so" | grep .; then
+        echo "  the library needs ${found:-nothing }and the names above"
+        exit 1
+    fi
+    if nm -D --defined-only "$folder/libplatform.so" | grep -wE 'mem(cpy|set|move|cmp)|str[a-z]+|_start'; then
+        echo "  the library gives the program a name of the C library"
+        exit 1
+    fi
+    "$CC" -std=c11 -O2 "${MMGR_LIBRARY_WORDS[@]}" -o "$folder/host" "$HERE/linux_library_host.c" -L "$folder" -lplatform \
+        -Wl,--allow-shlib-undefined -Wl,-rpath,"$folder" || { echo "  the program did not link"; exit 1; }
+    LINUX_LIBRARY_WORD=given timeout 60 "$folder/host" ${needed:+"$needed" "$call"}
+    code=$?
+    echo "linux library: with ${needed:-no driver}, the program exits with $code"
+    [ "$code" -eq 0 ] || FAILED=1
+}
+library_checked alone "" ""
+"$CC" -shared -nostdlib -fPIC -O2 -fvisibility=hidden -Wl,-soname,libdriver_of_check.so.1 -o "$OUT/libdriver_of_check.so.1" \
+    "$TOP/utils/test/linux_loader/linux_loader_driver.c" || { echo "  the driver of the check did not link"; exit 1; }
+library_checked with_driver libdriver_of_check.so.1 driver_answer -Wl,--no-as-needed "$OUT/libdriver_of_check.so.1" -Wl,-rpath,"$OUT"
+for place in /usr/lib/wsl/lib /usr/lib/x86_64-linux-gnu /usr/lib64; do
+    if [ -e "$place/libcuda.so.1" ]; then
+        library_checked with_cuda libcuda.so.1 cuInit -Wl,--no-as-needed "$place/libcuda.so.1" -Wl,-rpath,"$place"
+        break
+    fi
+done
+exit "$FAILED"

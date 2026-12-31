@@ -502,3 +502,5 @@ number	source
 0x01f5	utils/test/linux_loader/linux_loader_driver.c
 0x01f6	utils/test/linux_loader/linux_loader_program.c
 0x01f7	utils/test/windows_runtime/windows_c_runtime_program.c
+0x01f8	utils/test/includes/platform/posix/test_posix_zone/test_posix_zone.c
+0x01f9	utils/test/includes/platform/posix/test_posix_zone/unity_runner.c

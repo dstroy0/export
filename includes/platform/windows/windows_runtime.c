@@ -6,7 +6,10 @@
 //
 // A program links this file and that one with -nostdlib and -NODEFAULTLIB. A library of the system can name a C runtime
 // as one that it needs, and the second word keeps that out. A program with the C runtime, as a sanitized one, links
-// neither file
+// neither file.
+//
+// Both files compile with no link-time optimization (-fno-lto). The code generator names __chkstk, memcpy and the rest after
+// the optimizer chose what to keep. An optimizer that saw no call of them drops them
 #if defined(_WIN32)
 
 #include "embed_types.h"

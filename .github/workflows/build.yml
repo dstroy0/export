@@ -73,3 +73,14 @@ jobs:
       - name: A program of Linux that names a driver and no C library
         if: runner.os == 'Linux'
         run: bash utils/test/linux_loader/linux_loader.sh
+
+  # the entry of a program of Windows on an arm64 processor, whose stack probe and thread storage are its own
+  windows-arm64:
+    runs-on: windows-11-arm
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: true
+      - name: A program of Windows with no C runtime
+        shell: bash
+        run: ORIOR_WINDOWS_TARGET=aarch64-pc-windows-msvc bash utils/test/windows_runtime/windows_runtime.sh

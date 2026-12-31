@@ -29,6 +29,7 @@ A source that a toolchain does not compile fails the run. The objects of gcc on 
 the one of the suites. Thus gcc has no behavior part there."""
 
 import concurrent.futures
+import hashlib
 import json
 import os
 import re
@@ -232,15 +233,24 @@ class Suites:
         self.library = harness_cli.suite_library_built(self.target, dict(os.environ))
         self.unity = harness_unity.unity_folder(ROOT)
         self.folders = {}
+        self.sources = {}
         for folder in harness_unity.suite_dirs(ROOT, [], (harness_unity.SUITES_FOUND,)):
             tested = os.path.relpath(os.path.dirname(folder), os.path.join(ROOT, "utils", "test")).replace("\\", "/")
             if tested in folders:
-                harness_unity.generate_runner(ROOT, folder, self.unity)
+                self.sources[folder] = harness_unity.generate_runner(ROOT, folder, self.unity)
                 self.folders.setdefault(tested, []).append(folder)
 
     def of(self, path):
         """the folders of the suites that test the folder of the module at `path`"""
         return self.folders.get(os.path.dirname(path), [])
+
+    def room(self, run_root, folder):
+        """The folder that a program runs in, two under the top of the tree, since a suite names the files of its
+        repository from there. Each program has one of its own, as two that run at once can write files of one name"""
+        name = "verify_unit_" + hashlib.sha1(os.path.relpath(folder, run_root).encode()).hexdigest()[:12]
+        room = os.path.join(ROOT, "build", name)
+        os.makedirs(room, exist_ok=True)
+        return room
 
     def linked(self, suite, obj, folder, name):
         """the suite linked with the module in `obj` ahead of the library: the program, or None and why"""
@@ -249,11 +259,17 @@ class Suites:
         # library's place holds. An archive gives no member whose names an object ahead of it has
         libraries = [self.library, *self.libraries]
         built, why = harness_unity.suite_built(ROOT, suite, self.unity, obj, self.target, self.suffix, libraries, folder,
-                                               harness_unity.plain_words(ROOT))
+                                               harness_unity.plain_words(ROOT), source=self.sources[suite])
         if built is None:
             return None, "\n".join("      " + line[:220] for line in why.splitlines() if re.search(r"error|undefined|duplicate", line))
         os.replace(built, program)
         return program, ""
+
+    def cleared(self):
+        """the rooms of a run deleted, which hold the files of the suites alone"""
+        for name in os.listdir(os.path.join(ROOT, "build")):
+            if name.startswith("verify_unit_"):
+                shutil.rmtree(os.path.join(ROOT, "build", name), ignore_errors=True)
 
     def judged(self, program, folder):
         """the program run: whether each case passed, and its last count"""
@@ -322,7 +338,7 @@ def behavior(run_root, suites, path, objects):
             folder = os.path.join(run_root, stem_of(path), name, part.replace(" ", "_"), os.path.basename(suite))
             os.makedirs(folder, exist_ok=True)
             program, why = suites.linked(suite, obj, folder, "suite") if obj else (None, "")
-            passed, said = suites.judged(program, os.path.join(ROOT, "build", "verify_unit")) if program else (False, "it does not build\n" + why)
+            passed, said = suites.judged(program, suites.room(run_root, folder)) if program else (False, "it does not build\n" + why)
             lines.append("  %-9s %-9s %s  %s: %s" % (name, part, "ok" if passed else "FAILED", os.path.basename(suite), said))
             if not passed:
                 failures.append("%s %s: %s of %s, %s" % (path, name, part, os.path.basename(suite), said.split("\n")[0]))
@@ -347,7 +363,8 @@ def verify(names, tags, use_ghidra, jobs):
                                                     ", no Ghidra on this host" if use_ghidra and ghidra is None else ""))
     failures = []
     with concurrent.futures.ThreadPoolExecutor(max_workers=jobs) as pool, \
-            concurrent.futures.ThreadPoolExecutor(max_workers=GHIDRA_JOBS) as readers:
+            concurrent.futures.ThreadPoolExecutor(max_workers=GHIDRA_JOBS) as readers, \
+            concurrent.futures.ThreadPoolExecutor(max_workers=jobs) as players:
         built = {(path, chain.name): pool.submit(module_compiled, run_root, chain, path, every[path], objdump)
                  for path in modules for chain in chains}
         clang = next((chain for chain in chains if chain.name == "clang"), None)
@@ -361,7 +378,17 @@ def verify(names, tags, use_ghidra, jobs):
             print("verify: the library of the suites did not build, and no behavior runs")
             failures.append("the library of the suites did not build")
             suites = None
-        os.makedirs(os.path.join(ROOT, "build", "verify_unit"), exist_ok=True)
+
+        def module_played(path):
+            """the behavior of the module at `path`, once each of its objects is there"""
+            objects = {(chain.name, "behavior"): object_of(run_root, chain, path) if built[(path, chain.name)].result()[0] is not None
+                       else None for chain in chains if chain.links}
+            if clang is not None:
+                objects[("clang", "ir run")] = from_ir[path].result()[0]
+            return behavior(run_root, suites, path, objects)
+
+        # The players wait for the compiles of the pool, and thus they are a pool of their own
+        played = {path: players.submit(module_played, path) for path in modules if suites is not None and suites.of(path)}
         for path in modules:
             print("== %s" % path)
             counts = {}
@@ -392,12 +419,8 @@ def verify(names, tags, use_ghidra, jobs):
                                                     else "APART in %d functions: %s" % (len(apart), ", ".join(apart[:6]))))
                 if apart:
                     failures.append("%s: the IR lowers apart from the direct compile in %s" % (path, ", ".join(apart[:6])))
-            if suites is not None and suites.of(path):
-                objects = {(chain.name, "behavior"): object_of(run_root, chain, path) if built[(path, chain.name)].result()[0] is not None
-                           else None for chain in chains if chain.links}
-                if clang is not None:
-                    objects[("clang", "ir run")] = from_ir[path].result()[0]
-                lines, failed = behavior(run_root, suites, path, objects)
+            if path in played:
+                lines, failed = played[path].result()
                 print("\n".join(lines))
                 failures += failed
             columns = sorted({column for row in counts.values() for column in row})
@@ -408,6 +431,8 @@ def verify(names, tags, use_ghidra, jobs):
             apart = [row for row in counts.values() if len({row.get(chain.name) for chain in chains}) > 1]
             print("  functions %d, with counts of instructions apart across the toolchains in %d" % (len(counts), len(apart)),
                   flush=True)
+    if suites is not None:
+        suites.cleared()
     print("verify: %d modules in %d s, the run in %s" % (len(modules), time.monotonic() - began, os.path.relpath(run_root, ROOT)))
     if failures:
         print("%d failures:" % len(failures))
