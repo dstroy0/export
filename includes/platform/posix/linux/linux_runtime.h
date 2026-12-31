@@ -44,18 +44,12 @@ embed_word linux_storage_bytes(void);
 // thread takes through the setting of its storage at its start
 void *linux_storage_laid(void *area);
 
-// 1 where each thread of the platform holds back every signal, as in a shared library, and 0 in a program
+// 1 where each thread of the platform holds back every signal: in a shared library, and in a program with a loader
 int linux_threads_masked(void);
 
-// 1 where the link of the program gives the loader and the threads of the system (linux_loader.c). The loader then laid
-// the storage of the first thread before the entry, and each thread must come from the system
+// 1 where the loader of the system started the program, as it does for a program whose link names a library (linux_loader.c).
+// The loader then laid the storage of the first thread before the entry
 int linux_loader_there(void);
-
-// A thread of the system started on `run` with `context`, with a stack of `stack_bytes`: its handle in `*thread`. 0, or
-// -1. The second call waits for its end. Both need linux_loader_there
-int linux_loader_thread_started(unsigned long *thread, void *(*run)(void *context), void *context,
-                                embed_word stack_bytes, int detached);
-void linux_loader_thread_joined(unsigned long thread);
 
 // the pointer of the thread that calls, set
 void linux_thread_pointer_set(void *pointer);

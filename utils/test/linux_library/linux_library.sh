@@ -25,7 +25,7 @@ mkdir -p "$OUT"
 POSIX="$TOP/includes/platform/posix"
 SOURCES=("$TOP"/includes/platform/platform_{carcer,pool,file,shared}.c "$POSIX/platform_posix.c"
     "$POSIX"/posix_{kernel_shared,zone,resolver}.c "$POSIX/linux/platform_linux.c"
-    "$POSIX"/linux/linux_{calls,process_calls,socket_calls,terminal_calls,library}.c
+    "$POSIX"/linux/linux_{calls,process_calls,socket_calls,terminal_calls,loader,library}.c
     "$TOP/includes/base/job_ring/job_ring.c" "$TOP/includes/base/system_calls/wake.c")
 atomic_words_of "$HOST"
 WORDS=("$CC" -std=c11 -O2 -g -c -fPIC -ftls-model=initial-exec -fno-math-errno -fno-stack-protector "${MMGR_LIBRARY_WORDS[@]}" ${ATOMIC_WORDS[@]+"${ATOMIC_WORDS[@]}"})

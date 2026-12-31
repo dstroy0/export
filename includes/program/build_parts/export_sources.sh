@@ -5,7 +5,8 @@
 EXPORT_TOP="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)"
 
 # The entry and the thread storage of a program of Windows with no C runtime. Such a program links this source and the
-# string shim of MMgr with -nostdlib and -NODEFAULTLIB. A program with the C runtime, as a sanitized one, leaves it out
+# string shim of MMgr (MMGR_SHIM_OBJECTS of library.sh), with -nostdlib and -NODEFAULTLIB. A program with the C runtime,
+# as a sanitized one, leaves both out
 EXPORT_WINDOWS_RUNTIME="$EXPORT_TOP/includes/platform/windows/windows_runtime.c"
 
 # Every source of export that a program links, into EXPORT_SOURCES. The bundler is a program of its own, and a build

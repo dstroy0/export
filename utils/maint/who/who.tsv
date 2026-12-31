@@ -499,3 +499,6 @@ number	source
 0x01f2	includes/platform/windows/windows_runtime.c
 0x01f3	utils/test/linux_library/linux_library_host.c
 0x01f4	utils/test/windows_runtime/windows_runtime_program.c
+0x01f5	utils/test/linux_loader/linux_loader_driver.c
+0x01f6	utils/test/linux_loader/linux_loader_program.c
+0x01f7	utils/test/windows_runtime/windows_c_runtime_program.c

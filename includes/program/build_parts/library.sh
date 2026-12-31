@@ -104,9 +104,15 @@ mmgr_built() {
         tail -20 "$into.log"
         exit 1
     }
+    # The string shim goes into MMGR_SHIM_OBJECTS on Windows. A program with no C runtime links it beside
+    # EXPORT_WINDOWS_RUNTIME (export_sources.sh). A program with the C runtime does not, since both define strnlen
     MMGR_OBJECTS=()
+    MMGR_SHIM_OBJECTS=()
     while IFS= read -r object; do
-        MMGR_OBJECTS+=("$object")
+        case "$target:$object" in
+            *windows*:*mmgr_string_shim*) MMGR_SHIM_OBJECTS+=("$object") ;;
+            *) MMGR_OBJECTS+=("$object") ;;
+        esac
     done < <(find "$into/deps/mmgr/src" -path '*_host.dir/*' \( -name '*.obj' -o -name '*.o' \) | sort)
 }
 

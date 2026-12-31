@@ -1,7 +1,7 @@
 // export - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // linux_library.c: the start of the platform inside a shared library of Linux. The program that loads the library has its
-// own entry, its own thread storage and its own end. This file takes the place of linux_runtime.c and linux_loader.c there.
+// own entry, its own thread storage and its own end. This file takes the place of linux_runtime.c there.
 // The kernel gives the vector and the environment of the process through /proc/self.
 //
 // The library needs no other library and no C library. MMgr's string shim gives it the calls of memory that a compiler
@@ -13,6 +13,8 @@
 #include "linux_runtime.h"
 
 // the kinds of the entries of the vector of the kernel that the platform reads
+#define LINUX_LIBRARY_HEADERS 3UL
+#define LINUX_LIBRARY_HEADER_COUNT 5UL
 #define LINUX_LIBRARY_PAGE_BYTES 6UL
 #define LINUX_LIBRARY_HARDWARE_CAPS 16UL
 
@@ -94,17 +96,23 @@ __attribute__((constructor)) static void linux_library_started(void)
     s_linux_start.vector = s_vector;
     for (const unsigned long *entry = s_vector; entry[0] != 0UL; entry += 2)
     {
-        if (entry[0] == LINUX_LIBRARY_PAGE_BYTES)
+        switch (entry[0])
         {
+        case LINUX_LIBRARY_HEADERS:
+            // Explicit cast reads the address of the headers of the program that loaded the library
+            s_linux_start.segments = (const void *)entry[1];
+            break;
+        case LINUX_LIBRARY_HEADER_COUNT:
+            s_linux_start.segment_count = entry[1];
+            break;
+        case LINUX_LIBRARY_PAGE_BYTES:
             s_linux_start.page_bytes = entry[1];
-        }
-        else if (entry[0] == LINUX_LIBRARY_HARDWARE_CAPS)
-        {
+            break;
+        case LINUX_LIBRARY_HARDWARE_CAPS:
             s_linux_start.hardware_caps = entry[1];
-        }
-        else
-        {
-            // the platform reads no other entry
+            break;
+        default:
+            break;
         }
     }
     linux_library_environment_read();
@@ -217,52 +225,11 @@ int linux_threads_masked(void)
     return 1;
 }
 
-// ---- what a library leaves to the program ----
+// ---- the end ----
 
-// The loader and the threads of the system belong to the program. The library opens no other library, as a static program
-// opens none
-int linux_loader_there(void)
-{
-    return 0;
-}
-
-void *kernel_library_opened(const char *name)
-{
-    (void)name;
-    return EMBED_NULL;
-}
-
-void *kernel_library_symbol(void *library, const char *name)
-{
-    (void)library;
-    (void)name;
-    return EMBED_NULL;
-}
-
-void kernel_library_closed(void *library)
-{
-    (void)library;
-}
-
-int linux_loader_thread_started(unsigned long *thread, void *(*run)(void *context), void *context,
-                                embed_word stack_bytes, int detached)
-{
-    (void)thread;
-    (void)run;
-    (void)context;
-    (void)stack_bytes;
-    (void)detached;
-    return -1;
-}
-
-void linux_loader_thread_joined(unsigned long thread)
-{
-    (void)thread;
-}
-
-// the destructors belong to the loader of the system, which runs them as the program ends
 void linux_destructors_ran(void)
 {
+    // the destructors belong to the loader of the system, which runs them as the program ends
 }
 
 #endif

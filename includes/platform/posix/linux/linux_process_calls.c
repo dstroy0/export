@@ -233,7 +233,6 @@ struct KernelThread
     void *area;                  // The pages of its stack, its storage and this record.
     embed_word area_bytes;       // Their bytes.
     volatile embed_u32 detached; // 1 where the thread gives back its pages as it ends.
-    unsigned long system;        // The handle of the system, where the thread comes from it.
 };
 
 // the pages of a thread given back, from the thread that waited for it
@@ -386,59 +385,9 @@ static long linux_thread_cloned(KernelThread *thread, void *stack, void *pointer
 }
 #endif
 
-// what a thread of the system runs: the work of its record, whose pages a detached thread gives back
-static void *linux_thread_entered(void *context)
-{
-    // Explicit cast reads the context as the record of the thread
-    KernelThread *const thread = (KernelThread *)context;
-    thread->run(thread->context);
-    if (thread->detached != 0u)
-    {
-        linux_thread_pages_released(thread);
-    }
-    return EMBED_NULL;
-}
-
-// a thread of the system started, with its record in pages of its own: 0, or -1
-static int linux_thread_from_system(KernelThread **thread, void (*run)(void *context), void *context,
-                                    embed_word stack_bytes, int detached)
-{
-    const embed_word bytes = kernel_page_bytes();
-    void *const area = kernel_mmap(EMBED_NULL, bytes, KERNEL_PROT_READ | KERNEL_PROT_WRITE,
-                                   KERNEL_MAP_PRIVATE | KERNEL_MAP_ANONYMOUS, -1, 0);
-    if (area == KERNEL_MAP_FAILED)
-    {
-        return -1;
-    }
-    // Explicit cast takes the pages as the record, which starts them
-    KernelThread *const record = (KernelThread *)area;
-    record->run = run;
-    record->context = context;
-    record->area = area;
-    record->area_bytes = bytes;
-    record->detached = (detached != 0) ? 1u : 0u;
-    // the handle goes into a word of this call, since a detached thread can end and give its record back before the store
-    unsigned long system = 0UL;
-    if (linux_loader_thread_started(&system, linux_thread_entered, record, stack_bytes, detached) != 0)
-    {
-        (void)kernel_munmap(area, bytes);
-        return -1;
-    }
-    if (detached == 0)
-    {
-        record->system = system;
-    }
-    *thread = record;
-    return 0;
-}
-
 int kernel_thread_started(KernelThread **thread, void (*run)(void *context), void *context, embed_word stack_bytes,
                           int detached)
 {
-    if (linux_loader_there())
-    {
-        return linux_thread_from_system(thread, run, context, stack_bytes, detached);
-    }
     // the pages of the thread: its stack, then its storage, then its record, each from a page boundary or an alignment
     const embed_word page = kernel_page_bytes();
     const embed_word stack = (stack_bytes + page - 1u) & ~(page - 1u);
@@ -470,8 +419,8 @@ int kernel_thread_started(KernelThread **thread, void (*run)(void *context), voi
     void **const top = (void **)(base + stack - 16u);
     top[0] = record;
     top[1] = EMBED_NULL;
-    // A thread starts with the signals that its parent holds back. A thread of a shared library holds back each signal, as
-    // a handler of the program can use storage that this thread does not have
+    // A thread starts with the signals that its parent holds back. Beside a C library a thread holds back each signal. A
+    // handler of the C library can use storage that this thread does not have
     const embed_u64 every = ~0ULL;
     embed_u64 held = 0ULL;
     const int masked = linux_threads_masked();
@@ -495,12 +444,6 @@ int kernel_thread_started(KernelThread **thread, void (*run)(void *context), voi
 
 void kernel_thread_joined(KernelThread *thread)
 {
-    if (linux_loader_there())
-    {
-        linux_loader_thread_joined(thread->system);
-        linux_thread_pages_released(thread);
-        return;
-    }
     // the number of the thread stays until it ends, and the kernel clears it and wakes the futex then
     for (;;)
     {

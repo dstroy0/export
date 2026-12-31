@@ -695,7 +695,11 @@ typedef struct
     EMBED_ALIGN(8) unsigned char handle[PLATFORM_WORKER_HANDLE_BYTES]; // The handle of the system.
 } PlatformWorker;
 
-// The worker started on run(context). The answer is 1, or 0 where the system refused the thread
+// The worker started on run(context). The answer is 1, or 0 where the system refused the thread.
+//
+// RULE: on Linux a worker calls no library that platform_library_opened gave, a driver among them. A driver loads the C
+// library, which reads storage of its own in each thread, and a worker has none. The first thread makes such a call, or a
+// thread that the driver made
 int platform_worker_started(PlatformWorker *worker, void (*run)(void *context), void *context);
 
 // The wait for the worker to end, and its handle given back. A worker that does not run is no wait
@@ -730,7 +734,11 @@ PLATFORM_NORETURN void platform_process_ended(int code);
 PLATFORM_NORETURN void platform_process_aborted(void);
 
 // The library at `name` loaded, by the search of the system where the name holds no folder. The handle, or EMBED_NULL
-// where the system cannot load it
+// where the system cannot load it.
+//
+// On Linux the link of the program names each library that it opens, by the name that the library gives itself, as
+// libcuda.so.1. The loader of the system maps it before the program starts, and this call finds it. A static program opens
+// none. RULE: only the first thread calls such a library, or a thread that the library made (platform_worker_started)
 void *platform_library_opened(const char *name);
 
 // the address of the symbol `name` in a loaded library, or EMBED_NULL where the library holds no such symbol

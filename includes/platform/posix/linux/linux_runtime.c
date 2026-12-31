@@ -75,7 +75,7 @@ void linux_start_set(const LinuxStart *start)
 
 int linux_threads_masked(void)
 {
-    return 0;
+    return linux_loader_there();
 }
 
 embed_word linux_storage_bytes(void)

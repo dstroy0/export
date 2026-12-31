@@ -70,3 +70,6 @@ jobs:
       - name: The platform as a shared library of Linux
         if: runner.os == 'Linux'
         run: bash utils/test/linux_library/linux_library.sh
+      - name: A program of Linux that names a driver and no C library
+        if: runner.os == 'Linux'
+        run: bash utils/test/linux_loader/linux_loader.sh
