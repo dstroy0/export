@@ -372,8 +372,11 @@ unsigned int kernel_frames_read(void **addresses, unsigned int capacity)
         }
         addresses[count] = returned;
         count += 1u;
-        // no frame is at 0
-        frame = follows ? before : EMBED_NULL;
+        if (!follows)
+        {
+            break;
+        }
+        frame = before;
     }
     return count;
 }
