@@ -14,6 +14,7 @@ extern void test_the_recent_list_holds_the_newest_twenty_errors_scrubbed(void);
 extern void test_a_fingerprint_ignores_numbers(void);
 extern void test_a_fingerprint_differs_by_category(void);
 extern void test_a_category_is_one_the_template_names_and_the_reporters_answer_is_stored(void);
+extern void test_a_root_past_the_room_of_a_path_lets_the_text_go(void);
 
 
 /*=======Mock Management=====*/
@@ -93,6 +94,8 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
       UNITY_PRINT_EOL();
       UnityPrint("  test_a_category_is_one_the_template_names_and_the_reporters_answer_is_stored");
       UNITY_PRINT_EOL();
+      UnityPrint("  test_a_root_past_the_room_of_a_path_lets_the_text_go");
+      UNITY_PRINT_EOL();
       return 0;
     }
     return parse_status;
@@ -104,6 +107,7 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
   run_test(test_a_fingerprint_ignores_numbers, "test_a_fingerprint_ignores_numbers", 53);
   run_test(test_a_fingerprint_differs_by_category, "test_a_fingerprint_differs_by_category", 64);
   run_test(test_a_category_is_one_the_template_names_and_the_reporters_answer_is_stored, "test_a_category_is_one_the_template_names_and_the_reporters_answer_is_stored", 75);
+  run_test(test_a_root_past_the_room_of_a_path_lets_the_text_go, "test_a_root_past_the_room_of_a_path_lets_the_text_go", 93);
 
   return UNITY_END();
 }

@@ -256,10 +256,11 @@ void query_terminal_write(const QueryErrorsCtx *args)
     }
 }
 
-void query_nvcc_host(const QueryNvccCtx *args)
+int query_nvcc_host(const QueryNvccCtx *args)
 {
     // nvcc takes the system's own host compiler
     (void)args;
+    return 1;
 }
 
 unsigned int query_engine_objects(const QueryNvccCtx *args)
@@ -270,23 +271,23 @@ unsigned int query_engine_objects(const QueryNvccCtx *args)
 }
 
 // the engine's library linked in, which the program finds at run time in the engine's folder
-void query_engine_link(const QueryNvccCtx *args)
+int query_engine_link(const QueryNvccCtx *args)
 {
     char library[QUERY_WORD_TEXT_MAX];
     VerbaLinea library_line = {library, EMBED_SIZEOF(library), 0ULL};
     mmgr_line_put(&library_line, "-L");
     mmgr_line_put(&library_line, args->engine);
-    mmgr_line_finish(&library_line);
+    int whole = mmgr_line_finish(&library_line) != 0u;
     static const char *const s_after[5] = {"-lorior_engine", "-Xlinker", "-rpath", "-Xlinker", EMBED_NULL};
-    EMBED_CALL(query_loops_words_words_text.words_text, QueryLoopsWordsWordsTextCfg, .words_words_pointer = args->words,
-               .text = library);
-    for (unsigned int at = 0u; s_after[at] != EMBED_NULL; at += 1u)
+    whole = whole && EMBED_CALL(query_loops_words_words_text.words_text, QueryLoopsWordsWordsTextCfg,
+                                .words_words_pointer = args->words, .text = library);
+    for (unsigned int at = 0u; whole && (s_after[at] != EMBED_NULL); at += 1u)
     {
-        EMBED_CALL(query_loops_words_words.words_add, QueryLoopsWordsWordsCfg, .words_words_pointer = args->words,
-                   .word_text = s_after[at]);
+        whole = EMBED_CALL(query_loops_words_words.words_add, QueryLoopsWordsWordsCfg,
+                           .words_words_pointer = args->words, .word_text = s_after[at]);
     }
-    EMBED_CALL(query_loops_words_words.words_add, QueryLoopsWordsWordsCfg, .words_words_pointer = args->words,
-               .word_text = args->engine);
+    return whole && EMBED_CALL(query_loops_words_words.words_add, QueryLoopsWordsWordsCfg,
+                               .words_words_pointer = args->words, .word_text = args->engine);
 }
 
 #endif

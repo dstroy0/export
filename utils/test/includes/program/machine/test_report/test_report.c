@@ -89,3 +89,21 @@ void test_a_category_is_one_the_template_names_and_the_reporters_answer_is_store
     TEST_ASSERT_TRUE(EMBED_CALL(report_on.set_auto, ReportOnCfg, .on = 0, .err_msg = &err_msg));
     TEST_ASSERT_FALSE(report_auto());
 }
+
+void test_a_root_past_the_room_of_a_path_lets_the_text_go(void)
+{
+    static char s_root[PATH_MAX_LEN + 40u];
+    memor.set(&(MemoriaCfg){.dst = s_root, .val = 'r', .bytes = sizeof(s_root) - 1u});
+    char scrubbed[256];
+    VerbaLinea line = mmgr_line_over(scrubbed, sizeof(scrubbed));
+    EMBED_CALL(machine_report_text.scrub, ReportTextCfg, .text = "a text with a name in it", .root = s_root, .out = &line);
+    (void)mmgr_line_finish(&line);
+    // the code cannot strike such a root, and thus nothing of the text goes out
+    TEST_ASSERT_EQUAL_STRING("", scrubbed);
+    // a root with the last length that fits is no fault
+    s_root[PATH_MAX_LEN - 1u] = '\0';
+    line = mmgr_line_over(scrubbed, sizeof(scrubbed));
+    EMBED_CALL(machine_report_text.scrub, ReportTextCfg, .text = "plain", .root = s_root, .out = &line);
+    (void)mmgr_line_finish(&line);
+    TEST_ASSERT_EQUAL_STRING("plain", scrubbed);
+}

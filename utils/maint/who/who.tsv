@@ -536,3 +536,5 @@ number	source
 0x0217	utils/test/includes/graphics/raster/test_raster_draw/unity_runner.c
 0x0218	utils/test/includes/network/comms/test_comms_pane/test_comms_pane.c
 0x0219	utils/test/includes/network/comms/test_comms_pane/unity_runner.c
+0x021a	utils/test/includes/base/system_calls/test_query_words/test_query_words.c
+0x021b	utils/test/includes/base/system_calls/test_query_words/unity_runner.c

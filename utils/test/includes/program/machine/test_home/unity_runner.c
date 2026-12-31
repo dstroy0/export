@@ -12,6 +12,7 @@ extern void test_the_menus_file_describes_hide(void);
 extern void test_the_menus_list_starts_empty(void);
 extern void test_the_hide_list_starts_empty(void);
 extern void test_the_toolbar_list_starts_empty(void);
+extern void test_a_path_past_its_room_makes_no_file(void);
 
 
 /*=======Mock Management=====*/
@@ -89,6 +90,8 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
       UNITY_PRINT_EOL();
       UnityPrint("  test_the_toolbar_list_starts_empty");
       UNITY_PRINT_EOL();
+      UnityPrint("  test_a_path_past_its_room_makes_no_file");
+      UNITY_PRINT_EOL();
       return 0;
     }
     return parse_status;
@@ -99,6 +102,7 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
   run_test(test_the_menus_list_starts_empty, "test_the_menus_list_starts_empty", 58);
   run_test(test_the_hide_list_starts_empty, "test_the_hide_list_starts_empty", 63);
   run_test(test_the_toolbar_list_starts_empty, "test_the_toolbar_list_starts_empty", 68);
+  run_test(test_a_path_past_its_room_makes_no_file, "test_a_path_past_its_room_makes_no_file", 73);
 
   return UNITY_END();
 }

@@ -363,12 +363,19 @@ EMBED_INLINE void on_replace(const ReportCtx *args)
 // `found`, three characters or more, struck from the text that `*struck` contains, as `put`. The code strikes it as it
 // is, with its slashes forward, and with them back. Each pass goes into a cell of its own sized to the text, with the
 // one before given back. Where the pool refuses a cell, the code lets the text go whole, and nothing that it contained
-// goes out unstruck
+// goes out unstruck. A `found` past the room of a path has the same end
 EMBED_INLINE void strike(const ReportCtx *args)
 {
     char **struck = args->struck;
-    if (cellul.len(&(CatenaFinitaCfg){.src = args->found, .cap = POOL_BYTES}) < 3u)
+    const embed_word found_length = cellul.len(&(CatenaFinitaCfg){.src = args->found, .cap = PATH_MAX_LEN});
+    if (found_length < 3u)
     {
+        return;
+    }
+    if (found_length >= PATH_MAX_LEN)
+    {
+        g_platform_guard->buf_release(*struck, g_machine_owner);
+        *struck = EMBED_NULL;
         return;
     }
     char forms[3][PATH_MAX_LEN];
@@ -376,7 +383,7 @@ EMBED_INLINE void strike(const ReportCtx *args)
     {
         memor.cpy(&(MemoriaCfg){.dst = forms[form],
                                 .src = args->found,
-                                .bytes = cellul.len(&(CatenaFinitaCfg){.src = args->found, .cap = POOL_BYTES}) + 1u});
+                                .bytes = found_length + 1u});
         if (form != 0u)
         {
             EMBED_CALL(text_size_from.swap, TextSizeFromCfg, .text_out = forms[form],

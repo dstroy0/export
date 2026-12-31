@@ -670,9 +670,11 @@ typedef struct
     unsigned int count;
 } QueryWords;
 
-// `word` added to `words`; a copy of `text` added to `words`, stored in the ring of composed texts
-void query_words_add(const QueryLoopsWordsWordsCfg *args);
-void query_words_text(const QueryLoopsWordsWordsTextCfg *args);
+// `word` added to `words`; a copy of `text` added to `words`, stored in the ring of composed texts. 1, or 0 with the
+// words as they were, where they are full or the text passes QUERY_WORD_TEXT_MAX. A caller must not run the words after
+// a 0, as one of them is not there
+int query_words_add(const QueryLoopsWordsWordsCfg *args);
+int query_words_text(const QueryLoopsWordsWordsTextCfg *args);
 
 // What each system adds to a build of nvcc's (platform/windows.c, platform/posix.c). First the host compiler that
 // nvcc takes, as `-ccbin` and the folder cl is in, where `programs` finds cl on Windows. `msvc` adds the flags that
@@ -691,9 +693,12 @@ typedef struct
     char **text;
     unsigned int count;
 } QueryNvccCtx;
-void query_nvcc_host(const QueryNvccCtx *args);
+//
+// The first and the last call answer 1, or 0 where a word did not go in. A caller must not run the words after a 0. A
+// host compiler that the system does not have is no fault, and puts no word
+int query_nvcc_host(const QueryNvccCtx *args);
 unsigned int query_engine_objects(const QueryNvccCtx *args);
-void query_engine_link(const QueryNvccCtx *args);
+int query_engine_link(const QueryNvccCtx *args);
 
 struct QueryLoopsWordsWordsCfg
 {
@@ -709,7 +714,7 @@ struct QueryLoopsWordsWordsTextCfg
 
 typedef struct
 {
-    void (*words_add)(const QueryLoopsWordsWordsCfg *args);
+    int (*words_add)(const QueryLoopsWordsWordsCfg *args);
 } QueryLoopsWordsWordsNs;
 EMBED_TABLE_LAYOUT(QueryLoopsWordsWordsNs, words_add);
 EMBED_TABLE_STORAGE QueryLoopsWordsWordsNs query_loops_words_words EMBED_UNUSED = {
@@ -718,7 +723,7 @@ EMBED_TABLE_STORAGE QueryLoopsWordsWordsNs query_loops_words_words EMBED_UNUSED 
 
 typedef struct
 {
-    void (*words_text)(const QueryLoopsWordsWordsTextCfg *args);
+    int (*words_text)(const QueryLoopsWordsWordsTextCfg *args);
 } QueryLoopsWordsWordsTextNs;
 EMBED_TABLE_LAYOUT(QueryLoopsWordsWordsTextNs, words_text);
 EMBED_TABLE_STORAGE QueryLoopsWordsWordsTextNs query_loops_words_words_text EMBED_UNUSED = {

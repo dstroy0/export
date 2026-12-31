@@ -69,3 +69,20 @@ void test_the_toolbar_list_starts_empty(void)
 {
     assert_empty_list("toolbar");
 }
+
+void test_a_path_past_its_room_makes_no_file(void)
+{
+    static char s_path[PATH_MAX_LEN + 40u];
+    memor.set(&(MemoriaCfg){.dst = s_path, .val = 'p', .bytes = sizeof(s_path) - 1u});
+    static char s_why[(2u * PATH_MAX_LEN) + 256u];
+    static const unsigned int s_lengths[] = {PATH_MAX_LEN + 39u, PATH_MAX_LEN};
+    for (unsigned int each = 0u; each < 2u; each += 1u)
+    {
+        s_path[s_lengths[each]] = '\0';
+        VerbaLinea why = mmgr_line_over(s_why, sizeof(s_why));
+        TEST_ASSERT_EQUAL_INT(0, EMBED_CALL(path_text_err_msg_internal.home_file_ensure, PathTextErrMsgCtx, .path = s_path,
+                                            .text = "x", .err_msg = &why));
+        (void)mmgr_line_finish(&why);
+        CLI_TEST_ASSERT_CONTAINS("too long", s_why);
+    }
+}

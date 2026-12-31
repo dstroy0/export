@@ -297,7 +297,7 @@ void query_terminal_write(const QueryErrorsCtx *args)
     }
 }
 
-void query_nvcc_host(const QueryNvccCtx *args)
+int query_nvcc_host(const QueryNvccCtx *args)
 {
     char cl[QUERY_PATH_MAX_LEN];
     char ignored_text[QUERY_LINE_MAX_LEN];
@@ -305,7 +305,7 @@ void query_nvcc_host(const QueryNvccCtx *args)
     if (!EMBED_CALL(args->programs->program, QueryEachRolePathCapacityErrMsgCfg, .context = args->programs->context,
                     .role = QUERY_ROLE_CL, .path = cl, .capacity = EMBED_SIZEOF(cl), .err_msg = &ignored))
     {
-        return;
+        return 1;
     }
     // the folder cl is in, nvcc's host compiler. The byte found is in `cl`, which this call owns and writes
     char *const slash =
@@ -313,20 +313,22 @@ void query_nvcc_host(const QueryNvccCtx *args)
                            .length_value = cellul.len(&(CatenaFinitaCfg){.src = cl, .cap = POOL_BYTES}), .byte = '\\');
     if (slash == EMBED_NULL)
     {
-        return;
+        return 1;
     }
     *slash = '\0';
-    EMBED_CALL(query_loops_words_words.words_add, QueryLoopsWordsWordsCfg, .words_words_pointer = args->words,
-               .word_text = "-ccbin");
-    EMBED_CALL(query_loops_words_words_text.words_text, QueryLoopsWordsWordsTextCfg, .words_words_pointer = args->words,
-               .text = cl);
-    if (args->msvc)
+    int whole = EMBED_CALL(query_loops_words_words.words_add, QueryLoopsWordsWordsCfg,
+                           .words_words_pointer = args->words, .word_text = "-ccbin") &&
+                EMBED_CALL(query_loops_words_words_text.words_text, QueryLoopsWordsWordsTextCfg,
+                           .words_words_pointer = args->words, .text = cl);
+    if (whole && args->msvc)
     {
-        EMBED_CALL(query_loops_words_words.words_add, QueryLoopsWordsWordsCfg, .words_words_pointer = args->words,
-                   .word_text = "-Xcompiler");
-        EMBED_CALL(query_loops_words_words.words_add, QueryLoopsWordsWordsCfg, .words_words_pointer = args->words,
-                   .word_text = "/std:c11 /O2 /Zc:preprocessor /D_CRT_SECURE_NO_WARNINGS");
+        whole = EMBED_CALL(query_loops_words_words.words_add, QueryLoopsWordsWordsCfg,
+                           .words_words_pointer = args->words, .word_text = "-Xcompiler") &&
+                EMBED_CALL(query_loops_words_words.words_add, QueryLoopsWordsWordsCfg,
+                           .words_words_pointer = args->words,
+                           .word_text = "/std:c11 /O2 /Zc:preprocessor /D_CRT_SECURE_NO_WARNINGS");
     }
+    return whole;
 }
 
 // the engine's objects, listed one a line in orior_engine.objects
@@ -372,13 +374,15 @@ unsigned int query_engine_objects(const QueryNvccCtx *args)
 }
 
 // the engine's objects linked in
-void query_engine_link(const QueryNvccCtx *args)
+int query_engine_link(const QueryNvccCtx *args)
 {
-    for (unsigned int at = 0u; at < args->count; at += 1u)
+    int whole = 1;
+    for (unsigned int at = 0u; whole && (at < args->count); at += 1u)
     {
-        EMBED_CALL(query_loops_words_words.words_add, QueryLoopsWordsWordsCfg, .words_words_pointer = args->words,
-                   .word_text = args->objects[at]);
+        whole = EMBED_CALL(query_loops_words_words.words_add, QueryLoopsWordsWordsCfg,
+                           .words_words_pointer = args->words, .word_text = args->objects[at]);
     }
+    return whole;
 }
 
 #endif

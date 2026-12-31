@@ -122,8 +122,17 @@ int command_line_home_file_ensure(const PathTextErrMsgCtx *args)
         return 1;
     }
     char folder[PATH_MAX_LEN];
-    memor.cpy(&(MemoriaCfg){
-        .dst = folder, .src = path, .bytes = cellul.len(&(CatenaFinitaCfg){.src = path, .cap = POOL_BYTES}) + 1u});
+    const embed_word path_length = cellul.len(&(CatenaFinitaCfg){.src = path, .cap = EMBED_SIZEOF(folder)});
+    if (path_length >= EMBED_SIZEOF(folder))
+    {
+        command_line_message_put(&(MessageCfg){.id = "files.path-too-long",
+                                               .out = args->err_msg,
+                                               .names = (const char *const[]){"path"},
+                                               .values = (const char *const[]){path},
+                                               .count = 1u});
+        return 0;
+    }
+    memor.cpy(&(MemoriaCfg){.dst = folder, .src = path, .bytes = path_length + 1u});
     const char *const slash =
         EMBED_CALL(text_byte.last, TextByteCfg, .text = folder,
                    .length_value = cellul.len(&(CatenaFinitaCfg){.src = folder, .cap = POOL_BYTES}), .byte = '/');

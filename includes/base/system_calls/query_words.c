@@ -7,17 +7,19 @@
 #include "query_internal.h"
 #include "query_calls.h"
 
-void query_words_add(const QueryLoopsWordsWordsCfg *args)
+int query_words_add(const QueryLoopsWordsWordsCfg *args)
 {
-    if (args->words_words_pointer->count < QUERY_WORDS_MAX)
+    const int fits = args->words_words_pointer->count < QUERY_WORDS_MAX;
+    if (fits)
     {
         args->words_words_pointer->word_text[args->words_words_pointer->count] = args->word_text;
         args->words_words_pointer->count += 1u;
     }
     args->words_words_pointer->word_text[args->words_words_pointer->count] = EMBED_NULL;
+    return fits;
 }
 
-void query_words_text(const QueryLoopsWordsWordsTextCfg *args)
+int query_words_text(const QueryLoopsWordsWordsTextCfg *args)
 {
     static char (*s_texts)[QUERY_WORD_TEXT_MAX];
     static unsigned int s_next;
@@ -27,15 +29,16 @@ void query_words_text(const QueryLoopsWordsWordsTextCfg *args)
         s_texts = g_platform_guard->persistent_buf_alloc((unsigned long long)QUERY_WORD_TEXTS * QUERY_WORD_TEXT_MAX,
                                                          g_query_owner);
     }
-    if (s_texts == EMBED_NULL)
+    const embed_word length = cellul.len(&(CatenaFinitaCfg){.src = args->text, .cap = QUERY_WORD_TEXT_MAX});
+    if ((s_texts == EMBED_NULL) || (length >= QUERY_WORD_TEXT_MAX))
     {
-        return;
+        return 0;
     }
     char *const text = s_texts[s_next % QUERY_WORD_TEXTS];
     s_next += 1u;
     memor.cpy(&(MemoriaCfg){.dst = text,
                             .src = args->text,
-                            .bytes = cellul.len(&(CatenaFinitaCfg){.src = args->text, .cap = POOL_BYTES}) + 1u});
-    EMBED_CALL(query_loops_words_words.words_add, QueryLoopsWordsWordsCfg,
-               .words_words_pointer = args->words_words_pointer, .word_text = text);
+                            .bytes = length + 1u});
+    return EMBED_CALL(query_loops_words_words.words_add, QueryLoopsWordsWordsCfg,
+                      .words_words_pointer = args->words_words_pointer, .word_text = text);
 }
