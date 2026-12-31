@@ -735,22 +735,35 @@ int platform_file_closed(long long file)
     return (CloseHandle((HANDLE)(intptr_t)file) != 0) && flushed;
 }
 
-// The file at `path`, which is there, open to write and shared with each other program: its handle, or
+// The file at `path`, which is there, open with the rights `access` and shared with each other program: its handle, or
 // INVALID_HANDLE_VALUE
-static HANDLE platform_file_shared(const char *path)
+static HANDLE platform_file_shared(const char *path, DWORD access)
 {
     wchar_t wide[PLATFORM_WIDE_PATH];
     return platform_wide_path(path, wide, PLATFORM_WIDE_PATH)
-               ? CreateFileW(wide, GENERIC_READ | GENERIC_WRITE, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE,
-                             EMBED_NULL, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, EMBED_NULL)
+               ? CreateFileW(wide, access, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, EMBED_NULL,
+                             OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, EMBED_NULL)
                : INVALID_HANDLE_VALUE;
 }
 
 int platform_file_synced(const char *path)
 {
-    const HANDLE file = platform_file_shared(path);
+    const HANDLE file = platform_file_shared(path, GENERIC_READ | GENERIC_WRITE);
     // Explicit casts carry the handle as the number of a file
     return (file != INVALID_HANDLE_VALUE) && platform_file_closed((long long)(intptr_t)file);
+}
+
+int platform_folder_synced(const char *path)
+{
+    wchar_t wide[PLATFORM_WIDE_PATH];
+    // Windows opens a folder with this flag alone, and a flush needs the right to write
+    const HANDLE folder =
+        (platform_folder_is(path) && platform_wide_path(path, wide, PLATFORM_WIDE_PATH))
+            ? CreateFileW(wide, GENERIC_WRITE, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, EMBED_NULL,
+                          OPEN_EXISTING, FILE_FLAG_BACKUP_SEMANTICS, EMBED_NULL)
+            : INVALID_HANDLE_VALUE;
+    // Explicit casts carry the handle as the number of a file
+    return (folder != INVALID_HANDLE_VALUE) && platform_file_closed((long long)(intptr_t)folder);
 }
 
 // The one byte that a lock takes. Windows stops each read and write of a byte that another handle locked. No file reaches
@@ -766,7 +779,9 @@ static OVERLAPPED platform_lock_place(void)
 
 int platform_file_locked(const char *path, long long *lock)
 {
-    const HANDLE file = platform_file_shared(path);
+    // The handle of a lock reads alone. A program that writes often shares its file with readers only. Windows refuses
+    // that program where a handle with the right to write is open
+    const HANDLE file = platform_file_shared(path, GENERIC_READ);
     if (file == INVALID_HANDLE_VALUE)
     {
         return 0;
@@ -792,7 +807,7 @@ void platform_file_unlocked(long long lock)
 
 int platform_file_cut(const char *path, unsigned long long bytes)
 {
-    const HANDLE file = platform_file_shared(path);
+    const HANDLE file = platform_file_shared(path, GENERIC_READ | GENERIC_WRITE);
     if (file == INVALID_HANDLE_VALUE)
     {
         return 0;
@@ -855,14 +870,14 @@ int platform_file_placed(const char *beside, const char *placed)
 
 // `count` bytes of `data` written to the file at the UTF-8 `path`. Where `fresh` is 1, the call makes the file new in
 // place of any file there. Where `fresh` is 0, it writes after the end of the file there. The return is 1 where every
-// byte went. While a write goes after the end, another handle can read the bytes before it
+// byte went. Another handle can read the file in both cases, as the handle of a lock does
 static int platform_path_put(const char *path, const void *data, unsigned long long count, int fresh)
 {
     wchar_t wide[PLATFORM_WIDE_PATH];
     const HANDLE file =
         platform_wide_path(path, wide, PLATFORM_WIDE_PATH)
-            ? CreateFileW(wide, (fresh != 0) ? GENERIC_WRITE : FILE_APPEND_DATA, (fresh != 0) ? 0u : FILE_SHARE_READ,
-                          EMBED_NULL, (fresh != 0) ? CREATE_ALWAYS : OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, EMBED_NULL)
+            ? CreateFileW(wide, (fresh != 0) ? GENERIC_WRITE : FILE_APPEND_DATA, FILE_SHARE_READ, EMBED_NULL,
+                          (fresh != 0) ? CREATE_ALWAYS : OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, EMBED_NULL)
             : INVALID_HANDLE_VALUE;
     if (file == INVALID_HANDLE_VALUE)
     {

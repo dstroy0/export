@@ -510,6 +510,12 @@ int platform_file_synced(const char *path)
     return (file >= 0) && platform_file_closed((long long)file);
 }
 
+int platform_folder_synced(const char *path)
+{
+    const int folder = kernel_open(path, KERNEL_O_RDONLY | KERNEL_O_DIRECTORY | KERNEL_O_CLOEXEC, 0u);
+    return (folder >= 0) && platform_file_closed((long long)folder);
+}
+
 int platform_file_locked(const char *path, long long *lock)
 {
     const int file = kernel_open(path, KERNEL_O_RDONLY | KERNEL_O_CLOEXEC, 0u);
@@ -548,8 +554,8 @@ int platform_file_cut(const char *path, unsigned long long bytes)
     return (kernel_close(file) == 0) && cut;
 }
 
-// the folder `path` is in made sure of on the disk; a rename into it therefore is once the call returns
-static void platform_folder_synced(const char *path)
+// The folder that holds `path` sent to the storage device. A move into that folder then lasts once the call returns
+static void platform_folder_above_synced(const char *path)
 {
     char folder[PLATFORM_PATH_BYTES];
     const embed_word length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = path, .cap = PLATFORM_TEXT_TO_TERMINATOR);
@@ -563,19 +569,14 @@ static void platform_folder_synced(const char *path)
     const embed_word folder_len = (cut == path) ? 1u : (embed_word)(cut - path);
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = folder, .src = path, .bytes = folder_len);
     folder[folder_len] = '\0';
-    const int opened = kernel_open(folder, KERNEL_O_RDONLY | KERNEL_O_CLOEXEC, 0u);
-    if (opened >= 0)
-    {
-        (void)kernel_fsync(opened);
-        (void)kernel_close(opened);
-    }
+    (void)platform_folder_synced(folder);
 }
 
 int platform_file_placed(const char *beside, const char *placed)
 {
     if (platform_file_relocated(beside, placed) == PLATFORM_MOVE_DONE)
     {
-        platform_folder_synced(placed);
+        platform_folder_above_synced(placed);
         return 1;
     }
     kernel_unlink(beside);

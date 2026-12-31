@@ -346,6 +346,15 @@ void test_a_lock_has_one_holder(void)
     TEST_ASSERT_EQUAL_INT(0, platform_file_text_put(" and written", file));
     TEST_ASSERT_EQUAL_INT(0, platform_file_close(file));
     file_holds(path, "locked and written");
+    // each other way to change the file works too, as a program takes the lock and then writes
+    TEST_ASSERT_EQUAL_INT(1, platform_file_appended(path, "!", 1ULL));
+    file_holds(path, "locked and written!");
+    TEST_ASSERT_EQUAL_INT(1, platform_file_synced(path));
+    TEST_ASSERT_EQUAL_INT(1, platform_file_cut(path, 6ULL));
+    file_holds(path, "locked");
+    TEST_ASSERT_EQUAL_INT(1, platform_file_written(path, "new", 3ULL));
+    file_holds(path, "new");
+    TEST_ASSERT_EQUAL_INT(0, platform_file_locked(path, &second));
     platform_file_unlocked(first);
     TEST_ASSERT_EQUAL_INT(1, platform_file_locked(path, &second));
     platform_file_unlocked(second);
@@ -403,4 +412,7 @@ void test_a_sync_takes_a_file_that_is_there(void)
     TEST_ASSERT_EQUAL_INT(1, platform_file_synced(file_with("sync.txt", "bytes")));
     file_holds(s_path, "bytes");
     TEST_ASSERT_EQUAL_INT(0, platform_file_synced(path_of("absent.txt")));
+    TEST_ASSERT_EQUAL_INT(1, platform_folder_synced(s_folder));
+    TEST_ASSERT_EQUAL_INT(0, platform_folder_synced(path_of("absent")));
+    TEST_ASSERT_EQUAL_INT(0, platform_folder_synced(path_of("sync.txt")));
 }

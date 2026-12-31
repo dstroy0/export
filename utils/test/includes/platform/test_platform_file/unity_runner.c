@@ -137,9 +137,9 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
   run_test(test_the_fields_of_a_text_and_of_a_file_are_the_same, "test_the_fields_of_a_text_and_of_a_file_are_the_same", 272);
   run_test(test_a_field_out_of_its_type_refuses, "test_a_field_out_of_its_type_refuses", 286);
   run_test(test_a_lock_has_one_holder, "test_a_lock_has_one_holder", 334);
-  run_test(test_a_cut_takes_the_end_of_a_file_alone, "test_a_cut_takes_the_end_of_a_file_alone", 355);
-  run_test(test_a_read_past_the_cache_gives_the_bytes_of_any_place, "test_a_read_past_the_cache_gives_the_bytes_of_any_place", 371);
-  run_test(test_a_sync_takes_a_file_that_is_there, "test_a_sync_takes_a_file_that_is_there", 401);
+  run_test(test_a_cut_takes_the_end_of_a_file_alone, "test_a_cut_takes_the_end_of_a_file_alone", 364);
+  run_test(test_a_read_past_the_cache_gives_the_bytes_of_any_place, "test_a_read_past_the_cache_gives_the_bytes_of_any_place", 380);
+  run_test(test_a_sync_takes_a_file_that_is_there, "test_a_sync_takes_a_file_that_is_there", 410);
 
   return UNITY_END();
 }

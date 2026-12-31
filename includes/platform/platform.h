@@ -428,6 +428,11 @@ int platform_file_closed(long long file);
 // there or the device did not take them. What a stream still holds in its buffer is no part of them
 int platform_file_synced(const char *path);
 
+// The names in the folder at `path` sent to the storage device: 1, or 0 where no folder is there or the device did not
+// take them. A new file, and a file moved to its place, keeps its name through a loss of power after this call. The sync
+// of the file gives its bytes alone
+int platform_folder_synced(const char *path);
+
 // The file at `path` locked for one writer, with no wait: 1 with the lock in `*lock`, or 0 where another holds it or the
 // file is not there. The lock ends with platform_file_unlocked, or as the process ends by any cause. It stops no read and
 // no write. It stops only another lock of the file, in this process and in each other one
