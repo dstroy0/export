@@ -106,6 +106,11 @@ const char *commands_key_read(const CommandsCtx *args)
             *args->modded = 1;
             name += 4;
         }
+        else if (cellul.starts(&(CatenaFinitaCfg){.src = name, .other = "Ctrl+", .cap = 64ULL}))
+        {
+            *args->modded = 1;
+            name += 5;
+        }
         else if (cellul.starts(&(CatenaFinitaCfg){.src = name, .other = "Shift+", .cap = 64ULL}))
         {
             *args->modded = 1;

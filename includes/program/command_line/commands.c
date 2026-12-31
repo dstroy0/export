@@ -2602,9 +2602,12 @@ static int menus_key_run(const MenusCfg *args)
     if (EMBED_CALL(commands_is, CommandsCtx, .name = key, .required = "Down") ||
         EMBED_CALL(commands_is, CommandsCtx, .name = key, .required = "Up"))
     {
+        const int down = EMBED_CALL(commands_is, CommandsCtx, .name = key, .required = "Down");
+        // with no row marked, Up starts past the last row, as Down starts before the first. The rows are fewer than an
+        // int counts
+        const int from = (!down && (menu->pointed < 0)) ? (int)menu->rows : menu->pointed;
         menu->pointed =
-            EMBED_CALL(commands_row_step, CommandsCtx, .level = level, .from = menu->pointed,
-                       .by = EMBED_CALL(commands_is, CommandsCtx, .name = key, .required = "Down") ? 1 : -1);
+            EMBED_CALL(commands_row_step, CommandsCtx, .level = level, .from = from, .by = down ? 1 : -1);
         return 1;
     }
     if (EMBED_CALL(commands_is, CommandsCtx, .name = key, .required = "Home") ||
@@ -2686,7 +2689,7 @@ static int commands_flat_keyed(const CommandsCtx *args)
                 const int matched =
                     args->by_first ? first
                     : args->by_command
-                        ? cellul.eq(&(CatenaFinitaCfg){.src = args->item->command, .other = args->name, .cap = 64ULL})
+                        ? cellul.eq(&(CatenaFinitaCfg){.src = args->item->command, .other = args->name, .cap = LABEL_MAX_LEN})
                         : (((args->item->keys[0] != '\0') &&
                             menus_keys_name(&(MenusCfg){.keys = args->item->keys, .name = args->name})) ||
                            ((args->item->also[0] != '\0') &&
@@ -2998,7 +3001,10 @@ static void reader_set(const char *json, const CfgJsonToken *tokens)
                 EMBED_CALL(commands_reader_string, ReaderCtx, .json = json, .tokens = tokens, .token = token);
             s_reader.hides += 1u;
         }
-        s_reader.cut = s_reader.cut || (s_reader.hides >= READER_HIDE);
+        else
+        {
+            s_reader.cut = 1;
+        }
         token = tokens[token].next;
     }
     const unsigned int toolbar = cfg_json_member(json, tokens, 0u, "toolbar");
@@ -3042,7 +3048,8 @@ static void reader_read_job(void *context)
         EMBED_CALL(json_tree_text.json_tokens_count, JsonTreeTextCfg, .text = job->text, .size = job->size) + 1u;
     CfgJsonToken *const tokens = g_platform_guard->temporary_buf_alloc(
         (unsigned long long)count * EMBED_SIZEOF(CfgJsonToken), g_command_line_owner);
-    CfgJsonParse parse;
+    // the reason stays where the pool has no cell for the tokens, and the text then has no parse
+    CfgJsonParse parse = {.reason = command_line_message("json-taken.not-enough-memory-read"), .line = 1u};
     // the text is within READER_FILE, far below what an embed_word counts
     const int parsed =
         (tokens != EMBED_NULL) && cfg_json_parse_metadata(job->text, (embed_word)job->size, tokens, count, &parse);

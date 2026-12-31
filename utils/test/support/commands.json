@@ -1,4 +1,51 @@
 {
-  "line": [],
-  "menus": []
+  "line": [
+    {"label": "menu.help", "command": "help", "args": "[word]", "console": true},
+    {"label": "menu.help.about", "command": "version", "terminal": true}
+  ],
+  "menus": [
+    {"title": "menu.file", "items": [
+      {"label": "menu.file.save", "command": "save", "keys": "Mod+S", "needs": "file", "args": "<path> [name] <line>:<col>"},
+      "-",
+      {"label": "menu.view.do-not-disturb", "command": "quiet", "checks": "quiet", "keys": "Ctrl+K V", "also": "Shift+F5", "also_needs": "editor"},
+      {"label": "menu.preferences.language", "items": [
+        {"label": "menu.edit", "command": "one", "keys": "F2"},
+        {"label": "menu.file", "items": [
+          {"label": "menu.help", "items": [
+            {"label": "menu.edit", "items": [
+              {"label": "menu.edit.undo", "command": "deepest", "keys": "Alt+Shift+F4"}
+            ]},
+            {"label": "menu.edit.redo", "command": "deep"}
+          ]}
+        ]},
+        {"fill": "recent"}
+      ]},
+      {"label": "menu.help.about", "command": "secret", "hidden": true, "keys": "F9"},
+      {"label": "menu.preferences.zoom", "command": "zoom", "keys": "Mod+Z"}
+    ]},
+    {"title": "menu.edit", "groups": ["build", 3, "test"], "split": "lane", "items": [
+      {"label": "menu.edit.undo", "command": "undo"},
+      {"label": "menu.edit.redo", "command": "redo"}
+    ]},
+    {"title": "menu.preferences", "items": [
+      {"label": "menu.preferences.opacity", "command": "editor", "setting": true, "items": [
+        {"label": "menu.preferences.opacity.editor", "command": "runner", "setting": true, "reader": true},
+        {"label": "menu.preferences.opacity.bar", "command": "size", "setting": true, "machine": true}
+      ]},
+      {"label": "menu.preferences.keys", "command": "keys", "setting": true, "each": true, "reader": true, "input": "menu.preferences.keys", "hint": "menu.help.keys", "action": "source"}
+    ]},
+    {"title": "menu.preferences.opacity"},
+    {"title": "menu.preferences.zoom", "strip": true, "items": [
+      {"label": "menu.preferences.zoom", "command": "strip"}
+    ]},
+    {"title": "menu.view.do-not-disturb", "popup": true, "items": [
+      {"label": "menu.edit.undo", "command": "undo-here", "args": "<file>"},
+      "-",
+      {"label": "menu.edit.redo", "command": "redo-here"}
+    ]},
+    {"title": "menu.help", "items": [
+      {"label": "menu.help.about", "command": "about"},
+      {"label": "menu.help.keys", "command": "keys-help"}
+    ]}
+  ]
 }

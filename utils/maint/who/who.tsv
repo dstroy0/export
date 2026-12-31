@@ -530,3 +530,5 @@ number	source
 0x0211	utils/test/includes/formats/psd/test_psd_read/unity_runner.c
 0x0212	utils/test/includes/program/machine/test_settings_layers/test_settings_layers.c
 0x0213	utils/test/includes/program/machine/test_settings_layers/unity_runner.c
+0x0214	utils/test/includes/program/command_line/test_commands/test_commands.c
+0x0215	utils/test/includes/program/command_line/test_commands/unity_runner.c
