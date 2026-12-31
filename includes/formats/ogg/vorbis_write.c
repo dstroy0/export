@@ -42,7 +42,7 @@
 #define VORBIS_WRITE_TONE 10.0
 #define VORBIS_WRITE_FLAT 4.0
 // the natural logarithm of all the steps of a floor together (vorbis_block.c)
-#define VORBIS_WRITE_SPAN 16.05505230
+#define VORBIS_WRITE_SPAN 16.05513372
 #define VORBIS_WRITE_DECIBEL 0.11512925464970229
 
 // What a size of a block has for each line. `share` is the part of the energy round it that the error can have, and

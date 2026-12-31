@@ -27,7 +27,8 @@ _Static_assert(EMBED_SIZEOF(OggState) <= OGG_COUNT_BYTES, "ogg.c: the cell of a 
 
 // The walk over the packets of a stream. First come the number of the stream, with 1 where it has one, and the byte of
 // the next page. Then come the page at hand: its table, its segments, the next one, and the byte of that segment. Last
-// are the place of the page in samples, 1 where the page starts inside a packet, and 1 for the last page of the stream
+// are the place of the page in samples, 1 where the page starts inside a packet, and 1 for the last page of the stream.
+// `number` is the number of the page in its stream, and `follows` is 1 where the file has the page before it
 typedef struct
 {
     unsigned int stream;
@@ -40,6 +41,8 @@ typedef struct
     unsigned long long place;
     unsigned int inside;
     unsigned int last;
+    unsigned int number;
+    unsigned int follows;
 } OggWalk;
 
 // A packet of the walk: its bytes, which can be more than the state holds, and the place in samples where it ends. The
@@ -71,7 +74,7 @@ static unsigned int ogg_u32(const unsigned char *text)
 static int ogg_page_next(const OggCfg *args, OggWalk *walk)
 {
     unsigned int at = walk->at;
-    while ((at + OGG_HEAD_BYTES) <= args->length)
+    while ((args->length - at) >= OGG_HEAD_BYTES)
     {
         const unsigned char *const page = args->text + at;
         if (EMBED_CALL(memor.cmp, MemoriaCfg, .src = page, .other = "OggS", .bytes = 5u) == 0)
@@ -79,7 +82,7 @@ static int ogg_page_next(const OggCfg *args, OggWalk *walk)
             const unsigned int segments = page[26];
             const unsigned int head = OGG_HEAD_BYTES + segments;
             unsigned int bytes = head;
-            for (unsigned int own = 0u; ((at + head) <= args->length) && (own < segments); own += 1u)
+            for (unsigned int own = 0u; ((args->length - at) >= head) && (own < segments); own += 1u)
             {
                 bytes += page[OGG_HEAD_BYTES + own];
             }
@@ -98,6 +101,9 @@ static int ogg_page_next(const OggCfg *args, OggWalk *walk)
                 walk->place = ogg_u32(page + 6u) | ((unsigned long long)ogg_u32(page + 10u) << 32u);
                 walk->inside = page[5] & 1u;
                 walk->last = (page[5] >> 2u) & 1u;
+                const unsigned int number = ogg_u32(page + 18u);
+                walk->follows = (number == (walk->number + 1u)) ? 1u : 0u;
+                walk->number = number;
                 walk->at = at + bytes;
                 return 1;
             }
@@ -146,8 +152,9 @@ static int ogg_packet_next(const OggCfg *args, OggWalk *walk, OggState *state, O
         {
             return 0;
         }
-        // a page that does not go on with the packet at hand ends it, and one that does with no packet at hand skips it
-        if (begun && (walk->inside == 0u))
+        // A page that does not go on with the packet at hand ends it, as a page after a lost one does. A page that goes on
+        // with a packet that is not at hand skips it
+        if (begun && ((walk->inside == 0u) || (walk->follows == 0u)))
         {
             begun = 0;
             bytes = 0u;

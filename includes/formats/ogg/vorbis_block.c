@@ -12,7 +12,7 @@
 
 #define VORBIS_PI 3.14159265358979323846
 // the natural logarithm of the first step of a floor, 1.0649863e-07. The steps go up to 1 by one factor
-#define VORBIS_STEP_FIRST (-16.05505230)
+#define VORBIS_STEP_FIRST (-16.05513372)
 
 void vorbis_work_begun(const VorbisSetup *setup, VorbisWork *work)
 {

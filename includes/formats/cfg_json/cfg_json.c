@@ -34,11 +34,9 @@ typedef struct
 
 static void cfg_json_space(CfgJsonWalk *walk)
 {
-    while ((walk->at < walk->length) && ((walk->text[walk->at] == ' ') || (walk->text[walk->at] == '\t') ||
-                                         (walk->text[walk->at] == '\n') || (walk->text[walk->at] == '\r')))
-    {
-        walk->at += 1u;
-    }
+    walk->at += (walk->at < walk->length) ? EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = &walk->text[walk->at],
+                                                       .cap = walk->length - walk->at, .other = " \t\n\r")
+                                          : 0u;
 }
 
 static unsigned int cfg_json_token(CfgJsonWalk *walk, CfgJsonType type, embed_word start, embed_word end)
@@ -74,15 +72,25 @@ static int cfg_json_quoted(CfgJsonWalk *walk)
 {
     walk->at += 1u;
     const embed_word start = walk->at;
-    while ((walk->at < walk->length) && (walk->text[walk->at] != '"'))
+    // the bytes that stop the walk: the quote, the backslash and each control character. The zero byte stops it too
+    static const char s_stops[] = "\"\\\x01\x02\x03\x04\x05\x06\x07\x08\t\n\x0b\x0c\r\x0e\x0f\x10\x11\x12\x13\x14\x15"
+                                  "\x16\x17\x18\x19\x1a\x1b\x1c\x1d\x1e\x1f";
+    while (walk->at < walk->length)
     {
-        const unsigned char byte = (unsigned char)walk->text[walk->at];
-        if (byte < 0x20u)
+        walk->at += EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = &walk->text[walk->at],
+                               .cap = walk->length - walk->at, .other = s_stops);
+        const char byte = (walk->at < walk->length) ? walk->text[walk->at] : '"';
+        if (byte == '"')
+        {
+            break;
+        }
+        if (byte != '\\')
         {
             walk->reason = "a control character inside a string";
             return 0;
         }
-        walk->at += (byte == '\\') ? 2u : 1u;
+        // the byte after a backslash goes with it
+        walk->at += 2u;
     }
     if (walk->at >= walk->length)
     {
@@ -326,10 +334,11 @@ static int cfg_json_walk(const char *text, embed_word length, CfgJsonToken *toke
             cfg_json_step(&walk);
         }
     }
-    cfg_json_space(&walk);
-    if ((walk.reason == EMBED_NULL) && (walk.at != walk.length))
+    if (walk.reason == EMBED_NULL)
     {
-        walk.reason = "text after the value";
+        // the place of a fault stays where the walk found it
+        cfg_json_space(&walk);
+        walk.reason = (walk.at != walk.length) ? "text after the value" : EMBED_NULL;
     }
     embed_word line = 1u;
     embed_word column = 1u;
@@ -532,10 +541,16 @@ int cfg_json_string(const char *text, const CfgJsonToken *token, char *out, embe
     {
         if (text[at] != '\\')
         {
-            ok = (written + 1u < capacity);
-            out[written] = ok ? text[at] : out[written];
-            written += (embed_word)ok;
-            at += 1u;
+            // the bytes up to the next escape, as many as fit
+            const char *const escape = (const char *)EMBED_CALL(memor.chr, MemoriaCfg, .src = &text[at], .val = '\\',
+                                                                .bytes = token->end - at);
+            const embed_word run = (escape != EMBED_NULL) ? (embed_word)(escape - &text[at]) : (token->end - at);
+            const embed_word room = capacity - 1u - written;
+            const embed_word taken = (run < room) ? run : room;
+            EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &out[written], .src = &text[at], .bytes = taken);
+            ok = (taken == run);
+            written += taken;
+            at += run;
             continue;
         }
         embed_word step = 0u;
@@ -555,7 +570,11 @@ int cfg_json_string(const char *text, const CfgJsonToken *token, char *out, embe
         }
         at += step;
     }
-    out[(written < capacity) ? written : 0u] = '\0';
+    if (capacity > 0u)
+    {
+        // each write leaves room for the terminator
+        out[written] = '\0';
+    }
     return ok;
 }
 
