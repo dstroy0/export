@@ -510,3 +510,9 @@ number	source
 0x01fd	utils/test/includes/base/whole_file/test_whole_file/unity_runner.c
 0x01fe	utils/test/includes/platform/posix/test_posix_resolver/test_posix_resolver.c
 0x01ff	utils/test/includes/platform/posix/test_posix_resolver/unity_runner.c
+0x0200	utils/test/includes/base/exact_types/integers/test_exact_integer/test_exact_integer.c
+0x0201	utils/test/includes/base/exact_types/integers/test_exact_integer/unity_runner.c
+0x0202	utils/test/includes/codecs/zstd/test_zstd_decode/test_zstd_decode.c
+0x0203	utils/test/includes/codecs/zstd/test_zstd_decode/unity_runner.c
+0x0204	utils/test/includes/graphics/raster/test_raster_scaled/test_raster_scaled.c
+0x0205	utils/test/includes/graphics/raster/test_raster_scaled/unity_runner.c

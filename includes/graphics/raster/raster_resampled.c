@@ -143,7 +143,7 @@ unsigned int raster_resampled(const RasterResampledCfg *args)
             return 0u;
         }
     }
-    if (args->way > RASTER_RESAMPLED_BICUBIC)
+    if ((target->pixels == EMBED_NULL) || (source->pixels == EMBED_NULL) || (args->way > RASTER_RESAMPLED_BICUBIC))
     {
         return 0u;
     }

@@ -59,6 +59,9 @@ NOT_TAKEN = {
     "msvc": {"includes/platform/windows/windows_runtime.c": "it has no assembly in a C source"},
     "clang-cl": {"includes/platform/windows/windows_runtime.c": "it reads assembly in the form of Intel"},
 }
+# The modules that a toolchain compiles and whose suites it does not link, by its name. A weak name of cl has another form
+# than one of clang, and the library then gives its own module beside this one
+NOT_LINKED = {"msvc": ("includes/platform/platform_process.c",)}
 # the modules that take the place of the C runtime, which the suites of Windows keep (windows_runtime.sh runs them)
 NO_BEHAVIOR = ("includes/platform/windows/windows_runtime.c",)
 GHIDRA_SCRIPT = os.path.join("deps", "mmgr", "test", "verify", "DecompileAll.java")
@@ -400,7 +403,8 @@ def verify(names, tags, use_ghidra, jobs):
         def module_played(path):
             """the behavior of the module at `path`, once each of its objects is there"""
             objects = {(chain.name, "behavior"): object_of(run_root, chain, path) if built[(path, chain.name)].result()[0] is not None
-                       else None for chain in chains if chain.links and (path, chain.name) in built}
+                       else None for chain in chains if chain.links and (path, chain.name) in built and
+                       path not in NOT_LINKED.get(chain.name, ())}
             if clang is not None:
                 objects[("clang", "ir run")] = from_ir[path].result()[0]
             return behavior(run_root, suites, path, objects)
