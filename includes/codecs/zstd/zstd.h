@@ -38,7 +38,8 @@ extern "C"
     } ZstdStream;
 
     // The stream begun on the frame that `fetch` gives from its first byte. A frame with a checksum, a dictionary or
-    // a skippable frame has no stream. 0, or -1 where the frame has none or the pool has no room
+    // a skippable frame has no stream. A frame whose window passes 2^62 bytes has none too. 0, or -1 where the frame
+    // has none or the pool has no room
     long zstd_stream_begun(ZstdStream *stream, ZstdStreamFetch fetch, void *context);
 
     // The next `count` bytes of the content into `out`, or past them where `out` is EMBED_NULL. The answer is the
@@ -55,7 +56,8 @@ extern "C"
     // the pool cannot meet the cells of the search (zstd_encode.c)
     long long zstd_encode(const EngineBytesRequest *request);
 
-    // The bytes of the cells that a decode stream takes for a frame of the window `window_bytes`
+    // The bytes of the cells that a decode stream takes for a frame of the window `window_bytes`. A window that
+    // has no stream gives the largest number
     unsigned long long zstd_stream_held(unsigned long long window_bytes);
 
 #ifdef __cplusplus

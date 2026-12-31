@@ -1707,6 +1707,34 @@ void test_a_stream_of_blocks_past_its_window_ends_with_an_error(void)
     zstd_stream_released(&stream);
 }
 
+void test_a_window_past_the_reach_of_the_pool_has_no_stream(void)
+{
+    // The window of a head of one segment is its content. The windows go down from the largest number, and then up through
+    // the powers of two from 2^40
+    unsigned char frame[] = {0x28u, 0xB5u, 0x2Fu, 0xFDu, 0xE0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0x0Bu, 0x20u, 0u, 7u};
+    for (unsigned int trial = 0u; trial < (140000u + 24u); trial += 1u)
+    {
+        const unsigned long long content = (trial < 140000u) ? (~0ULL - trial) : (1ULL << (40u + (trial - 140000u)));
+        for (unsigned int byte = 0u; byte < 8u; byte += 1u)
+        {
+            frame[5u + byte] = (unsigned char)(content >> (8u * byte));
+        }
+        StreamFile file = {frame, sizeof(frame), ~0ULL};
+        ZstdStream stream;
+        const long begun = zstd_stream_begun(&stream, file_given, &file);
+        zstd_stream_released(&stream);
+        TEST_ASSERT_EQUAL_HEX64_MESSAGE(~0ULL, (unsigned long long)begun, "a stream for a window that no pool meets");
+        TEST_ASSERT_EQUAL_INT64(ENGINE_BYTES_ERROR, decoded(frame, sizeof(frame), sizeof(s_out)));
+        // the count of the cells of such a stream does not wrap
+        TEST_ASSERT_TRUE(zstd_stream_held(content) >= content);
+    }
+    // the window of a head with no content is at max 2^41 and seven eighths of it
+    static const unsigned char s_widest[] = {0x28u, 0xB5u, 0x2Fu, 0xFDu, 0u, 0xFFu, 0x0Bu, 0x20u, 0u, 7u};
+    StreamFile file = {s_widest, sizeof(s_widest), ~0ULL};
+    ZstdStream stream;
+    TEST_ASSERT_EQUAL_INT(-1, (int)zstd_stream_begun(&stream, file_given, &file));
+}
+
 void test_a_stream_gives_the_same_bytes_in_pieces(void)
 {
     for (unsigned int at = 0u; at < COUNT_OF(s_cases); at += 1u)

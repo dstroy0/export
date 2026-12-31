@@ -286,6 +286,9 @@ static int zstd_frame(ZstdDecoder *decoder, ZstdSpan *input)
     return stored == (hash & 0xFFFFFFFFULL);
 }
 
+// The largest window of a stream. A window up to it and the cells beside it have a sum inside 64 bits
+#define ZSTD_STREAM_WINDOW_MAXIMUM (1ULL << 62u)
+
 // The room of a stream's coded bytes: the frame's head at its longest, then one block's header and bytes
 #define ZSTD_STREAM_CODED_ROOM (ZSTD_BLOCK_MAXIMUM + 32ULL)
 
@@ -359,6 +362,12 @@ long zstd_stream_begun(ZstdStream *stream, ZstdStreamFetch fetch, void *context)
                                            .width = (mmgr_endian_width)content_width);
     const unsigned long long content = content_field + ((content_width == 2u) ? 256ULL : 0ULL);
     stream->window_bytes = (single != 0u) ? content : (window_base + ((window_base >> 3u) * (window_byte & 7u)));
+    // the bound of the window comes before each sum with it
+    if (stream->window_bytes > ZSTD_STREAM_WINDOW_MAXIMUM)
+    {
+        zstd_stream_released(stream);
+        return -1L;
+    }
     const unsigned long long block_max =
         (stream->window_bytes < ZSTD_BLOCK_MAXIMUM) ? stream->window_bytes : ZSTD_BLOCK_MAXIMUM;
     // the window keeps the bytes a match may reach, and one block more decodes after them
@@ -461,6 +470,11 @@ long long zstd_stream_read(ZstdStream *stream, unsigned char *out, unsigned long
 
 unsigned long long zstd_stream_held(unsigned long long window_bytes)
 {
+    // a window past the largest has no stream
+    if (window_bytes > ZSTD_STREAM_WINDOW_MAXIMUM)
+    {
+        return ~0ULL;
+    }
     // the cells of zstd_stream_begun: its coded bytes, its decoder, and the window with one block more
     const unsigned long long block = (window_bytes < ZSTD_BLOCK_MAXIMUM) ? window_bytes : ZSTD_BLOCK_MAXIMUM;
     return ZSTD_STREAM_CODED_ROOM + EMBED_SIZEOF(ZstdDecoder) + window_bytes + block + 1ULL;

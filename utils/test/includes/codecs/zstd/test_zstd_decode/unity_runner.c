@@ -18,6 +18,7 @@ extern void test_a_head_that_the_format_does_not_allow_is_refused(void);
 extern void test_a_checksum_holds_the_content(void);
 extern void test_a_changed_byte_is_refused_or_changes_no_content(void);
 extern void test_a_stream_of_blocks_past_its_window_ends_with_an_error(void);
+extern void test_a_window_past_the_reach_of_the_pool_has_no_stream(void);
 extern void test_a_stream_gives_the_same_bytes_in_pieces(void);
 extern void test_a_stream_with_no_whole_file_ends_with_an_error(void);
 extern void test_a_pool_with_no_cell_decodes_nothing(void);
@@ -104,6 +105,8 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
       UNITY_PRINT_EOL();
       UnityPrint("  test_a_stream_of_blocks_past_its_window_ends_with_an_error");
       UNITY_PRINT_EOL();
+      UnityPrint("  test_a_window_past_the_reach_of_the_pool_has_no_stream");
+      UNITY_PRINT_EOL();
       UnityPrint("  test_a_stream_gives_the_same_bytes_in_pieces");
       UNITY_PRINT_EOL();
       UnityPrint("  test_a_stream_with_no_whole_file_ends_with_an_error");
@@ -123,9 +126,10 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
   run_test(test_a_checksum_holds_the_content, "test_a_checksum_holds_the_content", 1629);
   run_test(test_a_changed_byte_is_refused_or_changes_no_content, "test_a_changed_byte_is_refused_or_changes_no_content", 1664);
   run_test(test_a_stream_of_blocks_past_its_window_ends_with_an_error, "test_a_stream_of_blocks_past_its_window_ends_with_an_error", 1697);
-  run_test(test_a_stream_gives_the_same_bytes_in_pieces, "test_a_stream_gives_the_same_bytes_in_pieces", 1710);
-  run_test(test_a_stream_with_no_whole_file_ends_with_an_error, "test_a_stream_with_no_whole_file_ends_with_an_error", 1749);
-  run_test(test_a_pool_with_no_cell_decodes_nothing, "test_a_pool_with_no_cell_decodes_nothing", 1771);
+  run_test(test_a_window_past_the_reach_of_the_pool_has_no_stream, "test_a_window_past_the_reach_of_the_pool_has_no_stream", 1710);
+  run_test(test_a_stream_gives_the_same_bytes_in_pieces, "test_a_stream_gives_the_same_bytes_in_pieces", 1738);
+  run_test(test_a_stream_with_no_whole_file_ends_with_an_error, "test_a_stream_with_no_whole_file_ends_with_an_error", 1777);
+  run_test(test_a_pool_with_no_cell_decodes_nothing, "test_a_pool_with_no_cell_decodes_nothing", 1799);
 
   return UNITY_END();
 }
