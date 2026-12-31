@@ -32,12 +32,19 @@ part_of() {
 
 export_sources_found
 SOURCES=("${EXPORT_SOURCES[@]}")
+# A repository with sources of its own in the library lists them in utils/test/support/suite_sources.sh. That file adds to
+# SOURCES and to MMGR_LIBRARY_WORDS. It puts each folder of messages in SUITE_MESSAGES
+SUITE_MESSAGES=()
 BASE="$(part_of base includes/program/build_parts/base_sources.sh)"
 if [[ -n "$BASE" ]]; then
     source "$BASE/includes/program/build_parts/base_sources.sh"
     base_sources_found
     SOURCES+=("${BASE_SOURCES[@]}")
     MMGR_LIBRARY_WORDS+=(-I "$BASE/includes")
+    # the suites of base run in a repository that has base as a dep, and they need the sources that base lists for them
+    if [[ "$BASE" != "$TOP" && -f "$BASE/utils/test/support/suite_sources.sh" ]]; then
+        source "$BASE/utils/test/support/suite_sources.sh"
+    fi
 fi
 WINDOW="$(part_of window includes/window/window_sources.sh)"
 if [[ -n "$WINDOW" ]]; then
@@ -46,9 +53,6 @@ if [[ -n "$WINDOW" ]]; then
     SOURCES+=("${WINDOW_SOURCES[@]}")
     MMGR_LIBRARY_WORDS+=(-I "$WINDOW/includes")
 fi
-# A repository with sources of its own in the library lists them in utils/test/support/suite_sources.sh. That file adds to
-# SOURCES and to MMGR_LIBRARY_WORDS. It puts each folder of messages in SUITE_MESSAGES
-SUITE_MESSAGES=()
 if [[ -f "$TOP/utils/test/support/suite_sources.sh" ]]; then
     source "$TOP/utils/test/support/suite_sources.sh"
 fi
