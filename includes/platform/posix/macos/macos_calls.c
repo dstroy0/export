@@ -846,4 +846,24 @@ unsigned long kernel_hardware_caps(void)
     return 0UL;
 }
 
+// ---- libraries ----
+
+void *kernel_library_opened(const char *name)
+{
+    (void)name;
+    return EMBED_NULL;
+}
+
+void *kernel_library_symbol(void *library, const char *name)
+{
+    (void)library;
+    (void)name;
+    return EMBED_NULL;
+}
+
+void kernel_library_closed(void *library)
+{
+    (void)library;
+}
+
 #endif

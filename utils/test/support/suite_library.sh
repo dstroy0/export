@@ -75,6 +75,9 @@ OUT="$TOP/build/suites/$HOST"
 COVERAGE_OBJECTS=()
 if [[ -n "${ORIOR_COVERAGE:-}" ]]; then
     OUT="$OUT-coverage"
+    # the objects of MMgr are no bitcode either, since the linker of a suite with counters can lack LTO
+    LTO_WORDS=()
+    BUILD_SUFFIX=-coverage
     # with no C library, the counts of a program of Linux go to their files through linux_gcov.c, which counts nothing
     if [[ "$HOST" == *-linux-* ]]; then
         WORDS+=(-O1 -fno-lto)

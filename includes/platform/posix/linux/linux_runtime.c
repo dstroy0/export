@@ -234,14 +234,18 @@ __attribute__((noreturn, used)) void linux_started(long *stack)
         }
     }
     linux_template_read();
-    // the pages of the thread storage of the first thread, which last as long as the process
-    const long area = linux_call6(LINUX_CALL_MMAP, 0L, (long)linux_storage_bytes(), 3L, 0x22L, -1L, 0L);
-    if (linux_failed(area))
+    // the loader of the system laid the storage of the first thread where the program has it
+    if (!linux_loader_there())
     {
-        (void)linux_call1(LINUX_CALL_EXIT_GROUP, 127L);
+        // the pages of the thread storage of the first thread, which last as long as the process
+        const long area = linux_call6(LINUX_CALL_MMAP, 0L, (long)linux_storage_bytes(), 3L, 0x22L, -1L, 0L);
+        if (linux_failed(area))
+        {
+            (void)linux_call1(LINUX_CALL_EXIT_GROUP, 127L);
+        }
+        // Explicit cast takes the answer of the map as the address of the pages
+        linux_thread_pointer_set(linux_storage_laid((void *)area));
     }
-    // Explicit cast takes the answer of the map as the address of the pages
-    linux_thread_pointer_set(linux_storage_laid((void *)area));
     // the constructors run on the first thread with its storage laid, before the process stage
     linux_constructors_ran();
     const int code = linux_program_run(s_linux_start.count, s_linux_start.words);

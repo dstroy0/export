@@ -6,6 +6,7 @@
 #include "unity.h"
 
 #if defined(__linux__)
+#include "platform/platform.h"
 #include "platform/posix/posix_kernel.h"
 #endif
 
@@ -45,6 +46,18 @@ void test_linux_calls_fadvise_refuses_a_closed_descriptor_and_a_pipe(void)
     TEST_ASSERT_NOT_EQUAL(0, kernel_fadvise(ends[0], 0, 0, KERNEL_FADV_DONTNEED));
     TEST_ASSERT_EQUAL_INT(0, kernel_close(ends[0]));
     TEST_ASSERT_EQUAL_INT(0, kernel_close(ends[1]));
+#else
+    TEST_IGNORE_MESSAGE("a Linux call");
+#endif
+}
+
+void test_a_static_program_opens_no_library(void)
+{
+#if defined(__linux__)
+    // the link of a suite gives no loader of the system, and each call answers as for a library that is not there
+    TEST_ASSERT_NULL(platform_library_opened("libc.so.6"));
+    TEST_ASSERT_NULL(platform_library_symbol(EMBED_NULL, "strlen"));
+    platform_library_closed(EMBED_NULL);
 #else
     TEST_IGNORE_MESSAGE("a Linux call");
 #endif

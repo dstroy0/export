@@ -824,24 +824,19 @@ void platform_process_exited(int code)
     kernel_exit(code);
 }
 
-// A POSIX system loads no library into a process of the platform. The loader of a library is the C library's, and no
-// program of the platform links it
 void *platform_library_opened(const char *name)
 {
-    (void)name;
-    return EMBED_NULL;
+    return kernel_library_opened(name);
 }
 
 void *platform_library_symbol(void *library, const char *name)
 {
-    (void)library;
-    (void)name;
-    return EMBED_NULL;
+    return kernel_library_symbol(library, name);
 }
 
 void platform_library_closed(void *library)
 {
-    (void)library;
+    kernel_library_closed(library);
 }
 
 void platform_process_aborted(void)

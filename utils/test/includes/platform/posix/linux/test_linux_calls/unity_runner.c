@@ -2,6 +2,7 @@
 
 /*=======Automagically Detected Files To Include=====*/
 #include "unity.h"
+#include "platform/platform.h"
 #include "platform/posix/posix_kernel.h"
 
 /*=======External Functions This Runner Calls=====*/
@@ -9,6 +10,7 @@ extern void setUp(void);
 extern void tearDown(void);
 extern void test_linux_calls_fadvise_takes_the_advice_on_a_regular_file(void);
 extern void test_linux_calls_fadvise_refuses_a_closed_descriptor_and_a_pipe(void);
+extern void test_a_static_program_opens_no_library(void);
 
 
 /*=======Mock Management=====*/
@@ -82,14 +84,17 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
       UNITY_PRINT_EOL();
       UnityPrint("  test_linux_calls_fadvise_refuses_a_closed_descriptor_and_a_pipe");
       UNITY_PRINT_EOL();
+      UnityPrint("  test_a_static_program_opens_no_library");
+      UNITY_PRINT_EOL();
       return 0;
     }
     return parse_status;
   }
 #endif
   UnityBegin("utils/test/includes/platform/posix/linux/test_linux_calls/test_linux_calls.c");
-  run_test(test_linux_calls_fadvise_takes_the_advice_on_a_regular_file, "test_linux_calls_fadvise_takes_the_advice_on_a_regular_file", 22);
-  run_test(test_linux_calls_fadvise_refuses_a_closed_descriptor_and_a_pipe, "test_linux_calls_fadvise_refuses_a_closed_descriptor_and_a_pipe", 39);
+  run_test(test_linux_calls_fadvise_takes_the_advice_on_a_regular_file, "test_linux_calls_fadvise_takes_the_advice_on_a_regular_file", 23);
+  run_test(test_linux_calls_fadvise_refuses_a_closed_descriptor_and_a_pipe, "test_linux_calls_fadvise_refuses_a_closed_descriptor_and_a_pipe", 40);
+  run_test(test_a_static_program_opens_no_library, "test_a_static_program_opens_no_library", 54);
 
   return UNITY_END();
 }

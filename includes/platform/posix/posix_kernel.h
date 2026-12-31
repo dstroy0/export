@@ -748,6 +748,14 @@ void kernel_thread_joined(KernelThread *thread);
 // the number that the kernel gives the thread that calls
 long kernel_thread_id(void);
 
+// ---- libraries ----
+
+// The library `name` opened by the loader of the system, by its own search. EMBED_NULL where it is not there, or where
+// the program has no loader. A static program of Linux has none (linux_loader.c), and the platform opens none on macOS
+void *kernel_library_opened(const char *name);
+void *kernel_library_symbol(void *library, const char *name);
+void kernel_library_closed(void *library);
+
 #if defined(__linux__)
 // the policy of the scheduler of Linux for a thread that runs only where no other asks to
 #define KERNEL_SCHED_IDLE 5
