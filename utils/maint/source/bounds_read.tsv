@@ -9,9 +9,9 @@ includes/program/bundle/library_bundle.c	bundle_file_each	files->name[files->cou
 includes/base/system_calls/words.c	command_line_words_append	args->words_words_pointer->text + args->words_words_pointer->used	args->word_text	1	bounded	00c67aa063dd6fa9	the check above refuses a word past WORDS_TEXT, the room of the words' text
 includes/program/command_line/notices.c	notices_away_copy	copy	s_notices.away_read	1	bounded	91a609de3b25ba9d	copy is a cell of size plus 1 bytes, measured from the same text the copy takes
 includes/program/command_line/notices.c	notices_built	positioned	args->text	1	bounded	01cce104994c295b	positioned is a cell of size plus the first line plus 2 bytes, measured from the same text the copy takes
-includes/network/comms/comms.c	comms_register_run	part.key	args->key_out	1	bounded	4064599dea3ba2d7	the call writes key_out just above as a line of COMMS_KEY, the key's room
-includes/network/comms/comms.c	comms_register_run	part.name	args->name	1	bounded	be141472e5e7e49d	both callers, in reach.c, name the part with a literal
-includes/network/comms/comms.c	comms_register_run	name	grant	1	bounded	2776755562bea786	both callers, in reach.c, grant the literals command and answer/*
+includes/network/comms/comms.c	comms_register_run	part.key	args->key_out	1	bounded	1d62444ea427b525	the call writes key_out just above as a line of COMMS_KEY, the key's room
+includes/network/comms/comms.c	comms_register_run	part.name	args->name	1	bounded	3793fb71a90ccdf6	comms_channel_fits refuses a name past NAME_MAX_LEN, the room of part.name, at the call's start, for each caller
+includes/network/comms/comms.c	comms_register_run	name	grant	1	bounded	fd77baa903b27c53	comms_channel_fits refuses each grant past NAME_MAX_LEN, the room of name, at the call's start, for each caller
 includes/network/comms/comms.c	comms_name_get_run	args->name_out	part.name	1	bounded	b3d6e17f54c191ce	the contract sizes name_out for NAME_MAX_LEN, part.name's own room
 includes/network/comms/comms.c	comms_listen_run	place.pattern	args->channel	1	bounded	cc8e9fbc4e1f96ad	comms_channel_fits refuses a channel past a name's room at the call's start
 includes/network/comms/comms.c	comms_traffic_get	made.name	args->channel	1	bounded	850d9dbd8537946f	the send and the transfer, its two callers, check the channel with comms_channel_fits first
@@ -21,11 +21,8 @@ includes/network/comms/comms_serve.c	serve_recv	entry->channel	args->channel	1	b
 includes/network/comms/comms_serve.c	serve_recv	entry->from	args->from	1	bounded	159ca5cd4820f41c	from is the sender's name, a part's name of NAME_MAX_LEN
 includes/network/comms/comms.c	ipc_open_run	args->address	s_ipc_served.address	1	bounded	6c4df229472cb0bb	the source is a PATH_MAX_LEN field; the contract sizes address for PATH_MAX_LEN, and the one caller, reach.c, passes a PATH_MAX_LEN local
 includes/network/comms/comms.c	ipc_open_run	args->address	s_ipc_served.address	2	bounded	e1da11649dfeee55	the source is a PATH_MAX_LEN field; the contract sizes address for PATH_MAX_LEN, and the one caller, reach.c, passes a PATH_MAX_LEN local
-includes/program/machine/home.c	command_line_home_file_ensure	folder	path	1	bounded	e6976806043cfe79	folder is PATH_MAX_LEN, and every path the callers pass is written by a line of PATH_MAX_LEN: home_by_name, the settings path of window.c and Maven's settings
-includes/program/machine/report.c	strike	forms[form]	args->found	1	bounded	f56cbbc92a086ddd	each form is PATH_MAX_LEN; found is a home read with the room of a path, a user name of NAME_MAX_LEN, or the root, root_text of command_line_console.c, PATH_MAX_LEN
 includes/program/machine/report.c	report_scrub	struck	args->text	1	bounded	347e45df3243659f	struck is a cell of length plus 1 bytes, measured from the same text the copy takes
 includes/program/machine/report_file.c	file_by_gh	url_buf	last + 1	1	bounded	4cf325f6dac69984	last points inside the url, a room of REPORT_URL as url_buf
 includes/program/machine/settings.c	chain_step	full	next	1	bounded	30c1701f962f16c8	full is PATH_MAX_LEN, and next is a PATH_MAX_LEN local that only machine_tidy writes, as a line of PATH_MAX_LEN
 includes/program/machine/state.c	json_file_each	files->name[place]	name	1	bounded	5907223a7579e3c0	json_file_include refuses a name of NAME_MAX_LEN or more, the room of each name
 includes/graphics/font/font_families.c	font_walk_each	walk->found	path	1	bounded	1161ba7b41b85a10	path is a line-checked PATH_MAX_LEN local, and the caller writes found as a line of PATH_MAX_LEN
-includes/base/system_calls/query_words.c	query_words_text	text	args->text	1	bounded	75ba3514662a26c6	each text row is QUERY_WORD_TEXT_MAX; the callers pass locals that lines fill, of QUERY_WORD_TEXT_MAX at most
