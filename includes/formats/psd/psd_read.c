@@ -251,6 +251,11 @@ static void psd_name_read(PsdReadLayer *layer, PsdCursor *part)
         }
         high = opens ? unit : 0u;
     }
+    if (high != 0u)
+    {
+        // the name ends inside a pair
+        EMBED_CALL(line_character_internal.utf8_append, LineLetterCtx, .line = &line, .character = PSD_UNPAIRED);
+    }
     const int fits = mmgr_line_ok(&line);
     (void)mmgr_line_finish(&line);
     part->whole = part->whole && fits;

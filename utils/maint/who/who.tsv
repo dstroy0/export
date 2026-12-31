@@ -526,3 +526,5 @@ number	source
 0x020d	utils/test/includes/formats/ogg/test_ogg/unity_runner.c
 0x020e	utils/test/includes/text/json_tree/test_json_tree_write/test_json_tree_write.c
 0x020f	utils/test/includes/text/json_tree/test_json_tree_write/unity_runner.c
+0x0210	utils/test/includes/formats/psd/test_psd_read/test_psd_read.c
+0x0211	utils/test/includes/formats/psd/test_psd_read/unity_runner.c
