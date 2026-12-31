@@ -532,3 +532,5 @@ number	source
 0x0213	utils/test/includes/program/machine/test_settings_layers/unity_runner.c
 0x0214	utils/test/includes/program/command_line/test_commands/test_commands.c
 0x0215	utils/test/includes/program/command_line/test_commands/unity_runner.c
+0x0216	utils/test/includes/graphics/raster/test_raster_draw/test_raster_draw.c
+0x0217	utils/test/includes/graphics/raster/test_raster_draw/unity_runner.c

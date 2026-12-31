@@ -10,6 +10,7 @@
 #include "raster.h"
 
 #include "../../base/arith/arith.h"
+#include "embed_atomic.h"
 #include "memoria_operor/memoria_operor.h"
 
 int raster_rect_empty(const RasterRectCfg *args)
@@ -227,12 +228,16 @@ void raster_fill(const RasterRectColorCfg *args)
     }
 }
 
-// the reaches that the arc tables keep, past each corner that a frame rounds at any scale, and the tables. The raster
-// makes each table once. The rows and columns of a table are the whole pixels from the center of the arc. Each entry
-// is the share of 255 of the pixel inside the arc
+// the reaches that the arc tables keep, past each corner that a frame rounds at any scale, and the tables. The rows and
+// columns of a table are the whole pixels from the center of the arc. Each entry is the share of 255 of the pixel inside
+// the arc.
+//
+// The first thread that asks for a table claims it, makes it, and then marks it as made. A thread that finds the claim
+// and no mark works out its share alone. Thus no thread waits, and none reads a table in part
 #define RASTER_ARC_MAX 47u
 static unsigned char s_arc[RASTER_ARC_MAX + 1u][RASTER_ARC_MAX + 1u][RASTER_ARC_MAX + 1u];
-static unsigned char s_arc_created[RASTER_ARC_MAX + 1u];
+static embed_atomic_u32 s_arc_claimed[RASTER_ARC_MAX + 1u];
+static embed_atomic_u32 s_arc_created[RASTER_ARC_MAX + 1u];
 
 // the share of 255 inside an arc of `reach` of the pixel `across` and `down` whole pixels from its center. It is the
 // distance from the middle of the pixel to the arc, clamped, times 255, rounded
@@ -268,8 +273,14 @@ unsigned int raster_arc_cover(const RasterReachCfg *args)
     {
         return 0u;
     }
-    if (!s_arc_created[args->reach])
+    if (EMBED_ATOMIC_LOAD(&s_arc_created[args->reach]) == 0u)
     {
+        if (EMBED_CALL(embed_atomic_u32_table.exchange, EmbedAtomicU32ExchangeCfg, .word = &s_arc_claimed[args->reach],
+                       .value = 1u) != 0u)
+        {
+            return EMBED_CALL(raster_arc_work, RasterRasterCtx, .reach = args->reach, .across = args->across,
+                              .down = args->down);
+        }
         for (unsigned int row = 0u; row <= args->reach; row += 1u)
         {
             for (unsigned int column = 0u; column <= args->reach; column += 1u)
@@ -279,7 +290,7 @@ unsigned int raster_arc_cover(const RasterReachCfg *args)
                     raster_arc_work, RasterRasterCtx, .reach = args->reach, .across = column, .down = row);
             }
         }
-        s_arc_created[args->reach] = 1u;
+        EMBED_ATOMIC_STORE(&s_arc_created[args->reach], 1u);
     }
     return s_arc[args->reach][args->down][args->across];
 }
@@ -326,15 +337,16 @@ EMBED_INLINE unsigned int raster_corner_cover(const RasterRasterCtx *args)
 
 // The line that a rounded fill with a stroke draws. Each edge that meets a rounded corner gets a fill as wide as the
 // stroke. The square of each rounded corner gets the share of a pixel inside the outer arc, less the share inside the
-// inner arc. The inner arc is one stroke in from the outer arc. It sits on the rectangle one stroke in from each edge
+// inner arc. The square has the side of the radius or of the stroke, the larger one, and thus two edges never meet. The inner arc is one stroke in from the outer arc. It sits on the rectangle one stroke in from each edge
 // that the line runs along
 static void raster_ring(const RasterRectColorCfg *args)
 {
     const unsigned int corners = (args->corners != 0u) ? args->corners : 15u;
     const Rect rect = args->rect;
-    // the corners' squares are radius by radius, which an int holds
-    const int side = (int)args->radius;
+    // the radius is far inside what an int represents
+    const int reach = (int)args->radius;
     const int stroke = args->stroke;
+    const int side = (reach > stroke) ? reach : stroke;
     const int top = (corners & (RASTER_CORNER_TOP_LEFT | RASTER_CORNER_TOP_RIGHT)) != 0u;
     const int bottom = (corners & (RASTER_CORNER_BOTTOM_LEFT | RASTER_CORNER_BOTTOM_RIGHT)) != 0u;
     const int left = (corners & (RASTER_CORNER_TOP_LEFT | RASTER_CORNER_BOTTOM_LEFT)) != 0u;
@@ -361,7 +373,7 @@ static void raster_ring(const RasterRectColorCfg *args)
     const Rect inner = {rect.x + (left ? stroke : 0), rect.y + (top ? stroke : 0),
                         rect.width - (left ? stroke : 0) - (right ? stroke : 0),
                         rect.height - (top ? stroke : 0) - (bottom ? stroke : 0)};
-    const unsigned int inner_radius = (side > stroke) ? (unsigned int)(side - stroke) : 0u;
+    const unsigned int inner_radius = (reach > stroke) ? (unsigned int)(reach - stroke) : 0u;
     const unsigned int alpha = ALPHA_OF(args->color);
     const unsigned int bits[4] = {RASTER_CORNER_TOP_LEFT, RASTER_CORNER_TOP_RIGHT, RASTER_CORNER_BOTTOM_LEFT,
                                   RASTER_CORNER_BOTTOM_RIGHT};
@@ -1000,24 +1012,8 @@ static void raster_edge_line(const RasterRasterCtx *args)
 {
     Raster *raster = args->raster;
     Color color = args->color;
-    // the holes' spans along the edge, each grown by the radius, which an int holds
+    // the span of a hole along the edge grows by the radius, which an int holds
     const int side = (int)args->radius;
-    int low[4];
-    int high[4];
-    unsigned int spans = 0u;
-    for (unsigned int hole = 0u; (hole < args->count) && (spans < 4u); hole += 1u)
-    {
-        if (!EMBED_CALL(raster_hole_reaches, RasterRasterCtx, .rect = args->holes[hole], .work = args->work,
-                        .at = args->at, .across_i32 = args->across_i32))
-        {
-            continue;
-        }
-        low[spans] = (args->across_i32 ? args->holes[hole].x : args->holes[hole].y) - side;
-        high[spans] = (args->across_i32 ? args->holes[hole].x + args->holes[hole].width
-                                        : args->holes[hole].y + args->holes[hole].height) +
-                      side;
-        spans += 1u;
-    }
     // the line positioned piece by piece: from each point along the edge to the next hole's span, then from that span's
     // end
     int begin = args->from;
@@ -1025,12 +1021,17 @@ static void raster_edge_line(const RasterRasterCtx *args)
     {
         int end = args->to;
         int next = args->to;
-        for (unsigned int span = 0u; span < spans; span += 1u)
+        for (unsigned int hole = 0u; hole < args->count; hole += 1u)
         {
-            if ((high[span] > begin) && (low[span] < end))
+            const Rect span = args->holes[hole];
+            const int low = (args->across_i32 ? span.x : span.y) - side;
+            const int high = (args->across_i32 ? (span.x + span.width) : (span.y + span.height)) + side;
+            if ((high > begin) && (low < end) &&
+                EMBED_CALL(raster_hole_reaches, RasterRasterCtx, .rect = span, .work = args->work, .at = args->at,
+                           .across_i32 = args->across_i32))
             {
-                end = (low[span] > begin) ? low[span] : begin;
-                next = (high[span] < next) ? high[span] : next;
+                end = (low > begin) ? low : begin;
+                next = high;
             }
         }
         if (end > begin)
