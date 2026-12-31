@@ -3,15 +3,18 @@
 /*=======Automagically Detected Files To Include=====*/
 #include "unity.h"
 #include "base/system_calls/query_calls.h"
+#include "platform/platform_internal.h"
 #include "utils/test/support/suite.h"
 
 /*=======External Functions This Runner Calls=====*/
 extern void setUp(void);
 extern void tearDown(void);
 extern void test_a_copy_stays_as_its_text_changes(void);
-extern void test_a_text_past_its_room_does_not_go_in(void);
-extern void test_a_word_past_the_most_does_not_go_in(void);
-extern void test_the_link_of_an_engine_says_where_a_word_is_not_there(void);
+extern void test_a_text_past_its_room_breaks_the_list(void);
+extern void test_a_word_past_the_most_breaks_the_list(void);
+extern void test_the_link_of_an_engine_breaks_a_list_with_no_room_for_it(void);
+extern void test_a_list_with_one_word_too_many_starts_no_program_and_says_why(void);
+extern void test_a_list_with_no_word_starts_no_program(void);
 
 
 /*=======Mock Management=====*/
@@ -83,11 +86,15 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
       UNITY_PRINT_EOL();
       UnityPrint("  test_a_copy_stays_as_its_text_changes");
       UNITY_PRINT_EOL();
-      UnityPrint("  test_a_text_past_its_room_does_not_go_in");
+      UnityPrint("  test_a_text_past_its_room_breaks_the_list");
       UNITY_PRINT_EOL();
-      UnityPrint("  test_a_word_past_the_most_does_not_go_in");
+      UnityPrint("  test_a_word_past_the_most_breaks_the_list");
       UNITY_PRINT_EOL();
-      UnityPrint("  test_the_link_of_an_engine_says_where_a_word_is_not_there");
+      UnityPrint("  test_the_link_of_an_engine_breaks_a_list_with_no_room_for_it");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_list_with_one_word_too_many_starts_no_program_and_says_why");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_list_with_no_word_starts_no_program");
       UNITY_PRINT_EOL();
       return 0;
     }
@@ -95,10 +102,12 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
   }
 #endif
   UnityBegin("utils/test/includes/base/system_calls/test_query_words/test_query_words.c");
-  run_test(test_a_copy_stays_as_its_text_changes, "test_a_copy_stays_as_its_text_changes", 32);
-  run_test(test_a_text_past_its_room_does_not_go_in, "test_a_text_past_its_room_does_not_go_in", 46);
-  run_test(test_a_word_past_the_most_does_not_go_in, "test_a_word_past_the_most_does_not_go_in", 57);
-  run_test(test_the_link_of_an_engine_says_where_a_word_is_not_there, "test_the_link_of_an_engine_says_where_a_word_is_not_there", 69);
+  run_test(test_a_copy_stays_as_its_text_changes, "test_a_copy_stays_as_its_text_changes", 33);
+  run_test(test_a_text_past_its_room_breaks_the_list, "test_a_text_past_its_room_breaks_the_list", 58);
+  run_test(test_a_word_past_the_most_breaks_the_list, "test_a_word_past_the_most_breaks_the_list", 77);
+  run_test(test_the_link_of_an_engine_breaks_a_list_with_no_room_for_it, "test_the_link_of_an_engine_breaks_a_list_with_no_room_for_it", 88);
+  run_test(test_a_list_with_one_word_too_many_starts_no_program_and_says_why, "test_a_list_with_one_word_too_many_starts_no_program_and_says_why", 146);
+  run_test(test_a_list_with_no_word_starts_no_program, "test_a_list_with_no_word_starts_no_program", 162);
 
   return UNITY_END();
 }

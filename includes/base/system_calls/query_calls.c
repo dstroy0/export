@@ -73,7 +73,13 @@ int query_process_start(const QueryStartedCtx *args)
                                  .output = s_query_outputs[mode],
                                  .windowless = 1,
                                  .err_msg = &err_msg};
-    return platform_program_started(&start, args->started);
+    const int started = platform_program_started(&start, args->started);
+    (void)mmgr_line_finish(&err_msg);
+    if (!started && (args->err_msg != EMBED_NULL))
+    {
+        mmgr_line_put(args->err_msg, why);
+    }
+    return started;
 }
 
 unsigned long long query_process_read(const QueryProcessPieceCtx *args)

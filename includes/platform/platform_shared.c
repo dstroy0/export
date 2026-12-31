@@ -107,6 +107,11 @@ unsigned long long platform_epoch_seconds(void)
     return platform_epoch_microseconds() / 1000000ULL;
 }
 
+int platform_words_named(const char *const *words)
+{
+    return (words[0] != EMBED_NULL) && (words[0][0] != '\0');
+}
+
 int platform_folder_made(const char *path)
 {
     // a folder that platform_folder_made makes is the reader's to change, and every reader's to read and to search

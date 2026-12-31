@@ -129,6 +129,11 @@ char platform_drive_mark(void);
 // the folder at `path` made with the permission bits `mode` of POSIX, which Windows does not read. The return is 1
 // where the folder is there after the call, made now or before
 int platform_folder_made_as(const char *path, unsigned int mode);
+// 1 where the words `words` of a start name a program. It is 0 for no word at all, and for an empty first word. A list
+// of words has an empty first word after a word that did not go in (query_calls.h). Each start asks this first, and
+// gives the reason PLATFORM_WORDS_BROKEN
+#define PLATFORM_WORDS_BROKEN "the command names no program, or a word of it did not fit"
+int platform_words_named(const char *const *words);
 
 // the bytes of the longest command line that Windows starts a program with, its terminator among them
 #define PLATFORM_COMMAND_LINE_BYTES 32768u

@@ -198,7 +198,8 @@ typedef struct
 #define QUERY_OUTPUT_PIPED_ALONE 3
 
 // a process started with `words`, the program first and EMBED_NULL after the last, in `folder`. Its standard input is
-// nothing, and its output and errors go where `output` says (query_calls.c)
+// nothing, and its output and errors go where `output` says. 1, or 0 with why in `err_msg`, where the caller gives that
+// (query_calls.c)
 int query_process_start(const QueryStartedCtx *args);
 // a piece of its output, read, 0 at its end (query_calls.c)
 unsigned long long query_process_read(const QueryProcessPieceCtx *args);
@@ -372,6 +373,7 @@ struct QueryStartedCtx
     const char *const *words;
     const char *folder;
     int output;
+    VerbaLinea *err_msg;
 };
 
 struct QueryCountErrMsgCtx
@@ -663,16 +665,21 @@ typedef struct QueryLoopsCfg QueryLoopsCfg;
 // the room of one such text. The longest is a switch of two letters before a path at its bound
 #define QUERY_WORD_TEXT_MAX (QUERY_PATH_MAX_LEN + 2u)
 
-// A list of words for a program: the words, EMBED_NULL after the last
+// A list of words for a program: the words, EMBED_NULL after the last. The list starts with each byte at zero.
+//
+// `broken` is 1 from the first word that did not go in, until the list starts again. A broken list takes no more words,
+// and its first word is empty. The words then name no program, in the list and in each copy of them, and no start of a
+// program takes them
 typedef struct
 {
     const char *word_text[QUERY_WORDS_MAX + 1u];
     unsigned int count;
+    int broken;
 } QueryWords;
 
-// `word` added to `words`; a copy of `text` added to `words`, stored in the ring of composed texts. 1, or 0 with the
-// words as they were, where they are full or the text passes QUERY_WORD_TEXT_MAX. A caller must not run the words after
-// a 0, as one of them is not there
+// `word` added to `words`; a copy of `text` added to `words`, stored in the ring of composed texts. 1, or 0 where the
+// words are full or broken, or where the text passes QUERY_WORD_TEXT_MAX. The list is broken after a 0. A caller can
+// thus put each word in turn, and learn at the start of the program whether one of them is not there
 int query_words_add(const QueryLoopsWordsWordsCfg *args);
 int query_words_text(const QueryLoopsWordsWordsTextCfg *args);
 
@@ -694,8 +701,8 @@ typedef struct
     unsigned int count;
 } QueryNvccCtx;
 //
-// The first and the last call answer 1, or 0 where a word did not go in. A caller must not run the words after a 0. A
-// host compiler that the system does not have is no fault, and puts no word
+// The first and the last call answer 1, or 0 where a word did not go in, and the list is then broken. A host compiler
+// that the system does not have is no fault, and puts no word
 int query_nvcc_host(const QueryNvccCtx *args);
 unsigned int query_engine_objects(const QueryNvccCtx *args);
 int query_engine_link(const QueryNvccCtx *args);

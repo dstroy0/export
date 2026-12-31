@@ -1458,7 +1458,7 @@ static int platform_run_listed(PlatformRunCell *cell, HANDLE input, HANDLE out, 
 long platform_program_run_in(const char *const *arguments, const char *folder, const char *output, const char *errors,
                              int append)
 {
-    if (!platform_programs_open())
+    if (!platform_programs_open() || !platform_words_named(arguments))
     {
         return -1L;
     }

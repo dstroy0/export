@@ -7,16 +7,27 @@
 #include "query_internal.h"
 #include "query_calls.h"
 
+// The list marked as broken, with its first word empty and a list of one word at least: 0
+static int query_words_broken(QueryWords *words)
+{
+    words->broken = 1;
+    words->count = (words->count != 0u) ? words->count : 1u;
+    words->word_text[0] = "";
+    words->word_text[words->count] = EMBED_NULL;
+    return 0;
+}
+
 int query_words_add(const QueryLoopsWordsWordsCfg *args)
 {
-    const int fits = args->words_words_pointer->count < QUERY_WORDS_MAX;
-    if (fits)
+    QueryWords *const words = args->words_words_pointer;
+    if ((words->broken != 0) || (words->count >= QUERY_WORDS_MAX))
     {
-        args->words_words_pointer->word_text[args->words_words_pointer->count] = args->word_text;
-        args->words_words_pointer->count += 1u;
+        return query_words_broken(words);
     }
-    args->words_words_pointer->word_text[args->words_words_pointer->count] = EMBED_NULL;
-    return fits;
+    words->word_text[words->count] = args->word_text;
+    words->count += 1u;
+    words->word_text[words->count] = EMBED_NULL;
+    return 1;
 }
 
 int query_words_text(const QueryLoopsWordsWordsTextCfg *args)
@@ -32,7 +43,7 @@ int query_words_text(const QueryLoopsWordsWordsTextCfg *args)
     const embed_word length = cellul.len(&(CatenaFinitaCfg){.src = args->text, .cap = QUERY_WORD_TEXT_MAX});
     if ((s_texts == EMBED_NULL) || (length >= QUERY_WORD_TEXT_MAX))
     {
-        return 0;
+        return query_words_broken(args->words_words_pointer);
     }
     char *const text = s_texts[s_next % QUERY_WORD_TEXTS];
     s_next += 1u;

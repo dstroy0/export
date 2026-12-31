@@ -263,6 +263,11 @@ int platform_program_shared(const PlatformStart *start, long long *code)
         mmgr_line_put(start->err_msg, PLATFORM_PROGRAMS_CLOSED);
         return 0;
     }
+    if (!platform_words_named(start->words))
+    {
+        mmgr_line_put(start->err_msg, PLATFORM_WORDS_BROKEN);
+        return 0;
+    }
     PlatformStartCell *const cell = platform_start_prepared(start);
     if (cell == EMBED_NULL)
     {
@@ -610,6 +615,12 @@ int platform_program_started(const PlatformStart *start, PlatformProgram *progra
     if (!platform_programs_open() && !start->link)
     {
         mmgr_line_put(start->err_msg, PLATFORM_PROGRAMS_CLOSED);
+        return 0;
+    }
+    if (!platform_words_named(start->words))
+    {
+        platform_refusal_given(start, PLATFORM_REFUSED_START, ERROR_INVALID_PARAMETER);
+        mmgr_line_put(start->err_msg, PLATFORM_WORDS_BROKEN);
         return 0;
     }
     if (start->confined && start->outlives)
