@@ -241,6 +241,13 @@ static void linux_thread_pages_released(KernelThread *thread)
     (void)linux_call2(LINUX_CALL_MUNMAP, (long)thread->area, (long)thread->area_bytes);
 }
 
+int kernel_frame_readable(const void *at)
+{
+    // The kernel copies the mask at `at` before it looks at the request, and it has no request with the number -1. Thus
+    // the call changes no mask. It gives EINVAL for an address that the process can read, and EFAULT for any other
+    return linux_call4(LINUX_CALL_RT_SIGPROCMASK, -1L, (long)at, 0L, 8L) == -(long)KERNEL_EINVAL;
+}
+
 // The first call of a new thread, on its own stack: its work, then its end. A detached thread gives back its pages on
 // a stack of the kernel's call, as the instruction of the end touches no stack after it
 __attribute__((noreturn, used)) static void linux_thread_began(KernelThread *thread)
@@ -419,8 +426,8 @@ int kernel_thread_started(KernelThread **thread, void (*run)(void *context), voi
     void **const top = (void **)(base + stack - 16u);
     top[0] = record;
     top[1] = EMBED_NULL;
-    // A thread starts with the signals that its parent holds back. Beside a C library a thread holds back each signal. A
-    // handler of the C library can use storage that this thread does not have
+    // A thread starts with the signals that its parent holds back. Beside a C library a thread holds back each signal.
+    // A handler of the C library can use storage that this thread does not have
     const embed_u64 every = ~0ULL;
     embed_u64 held = 0ULL;
     const int masked = linux_threads_masked();

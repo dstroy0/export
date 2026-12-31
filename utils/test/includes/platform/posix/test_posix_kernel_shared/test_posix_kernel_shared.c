@@ -35,7 +35,8 @@ static void reader_ran(void *context)
     while (EMBED_ATOMIC_LOAD(&s_setting) != 0u)
     {
         const char *const value = kernel_getenv("SUITE_FIXED");
-        const int holds = (value != EMBED_NULL) && cellul.eq(&(CatenaFinitaCfg){.src = value, .other = "fixed", .cap = 6u});
+        const int holds =
+            (value != EMBED_NULL) && cellul.eq(&(CatenaFinitaCfg){.src = value, .other = "fixed", .cap = 6u});
         (void)EMBED_ATOMIC_ADD_32(&s_wrong, holds ? 0u : 1u);
         for (unsigned int at = 0u; kernel_environment_entry(at) != EMBED_NULL; at += 1u)
         {
@@ -150,5 +151,149 @@ void test_threads_read_whole_entries_while_others_set(void)
     }
 #else
     TEST_IGNORE_MESSAGE("a POSIX call");
+#endif
+}
+
+#if !defined(_WIN32) && (defined(__x86_64__) || defined(__aarch64__))
+#define FRAMES_WALKED 1
+// kernel_frames_read called from a caller that has `pointer` in the register of its frame pointer. The answer is the
+// count of the addresses
+static unsigned int frames_read_from(void *pointer, void **addresses, unsigned int capacity)
+{
+#if defined(__x86_64__)
+    // each value has a register of its own, as none of them can be in the one that the call changes
+    unsigned long count = (unsigned long)&kernel_frames_read;
+    // The call goes on a stack at a multiple of 16 bytes, under the bytes that a function can keep below its stack
+    __asm__ volatile("movq %%rsp, %%r12\n\t"
+                     "movq %%rbp, %%r13\n\t"
+                     "leaq -256(%%rsp), %%rsp\n\t"
+                     "andq $-16, %%rsp\n\t"
+                     "movq %%rcx, %%rbp\n\t"
+                     "callq *%%rax\n\t"
+                     "movq %%r13, %%rbp\n\t"
+                     "movq %%r12, %%rsp"
+                     : "+a"(count), "+D"(addresses), "+S"(capacity), "+c"(pointer)
+                     :
+                     : "rdx", "r8", "r9", "r10", "r11", "r12", "r13", "cc", "memory", "xmm0", "xmm1", "xmm2", "xmm3",
+                       "xmm4", "xmm5", "xmm6", "xmm7", "xmm8", "xmm9", "xmm10", "xmm11", "xmm12", "xmm13", "xmm14",
+                       "xmm15");
+#else
+    register void **one __asm__("x0") = addresses;
+    register unsigned long two __asm__("x1") = capacity;
+    register void *from __asm__("x9") = pointer;
+    register unsigned long read __asm__("x10") = (unsigned long)&kernel_frames_read;
+    __asm__ volatile("mov x20, x29\n\t"
+                     "mov x29, x9\n\t"
+                     "blr x10\n\t"
+                     "mov x29, x20"
+                     : "+r"(one), "+r"(two), "+r"(from), "+r"(read)
+                     :
+                     : "x2", "x3", "x4", "x5", "x6", "x7", "x8", "x11", "x12", "x13", "x14", "x15", "x16", "x17", "x20",
+                       "x30", "cc", "memory", "v0", "v1", "v2", "v3", "v4", "v5", "v6", "v7", "v16", "v17", "v18",
+                       "v19", "v20", "v21", "v22", "v23", "v24", "v25", "v26", "v27", "v28", "v29", "v30", "v31");
+    const unsigned long count = (unsigned long)one;
+#endif
+    // the count is at most the capacity
+    return (unsigned int)count;
+}
+#else
+#define FRAMES_WALKED 0
+#endif
+
+void test_a_walk_of_the_frames_reads_no_pointer_that_is_no_frame(void)
+{
+#if FRAMES_WALKED
+    void *addresses[8];
+    void *here[4] = {EMBED_NULL, EMBED_NULL, EMBED_NULL, EMBED_NULL};
+    const embed_address top = (embed_address)&here[0];
+    // The first numbers are above the stack. Some of them have no page, and some are no multiple of the size of a
+    // pointer. The last ones of the memory are there too. Then come numbers below the stack
+    const embed_address pointers[] = {top + (1ULL << 30u),
+                                      top + (1ULL << 40u),
+                                      0x7ffffffff000ULL,
+                                      0x8000000000000000ULL,
+                                      top + 1ULL,
+                                      top + 4097ULL,
+                                      ~(embed_address)0u,
+                                      ~(embed_address)0u - 7u,
+                                      ~(embed_address)0u - 15u,
+                                      0u,
+                                      1u,
+                                      8u,
+                                      4096u};
+    for (unsigned int at = 0u; at < (EMBED_SIZEOF(pointers) / EMBED_SIZEOF(pointers[0])); at += 1u)
+    {
+        // Explicit cast makes the pointer that the register then holds
+        const unsigned int count = frames_read_from((void *)pointers[at], addresses, 8u);
+        // the address of the caller is there, and none after it
+        TEST_ASSERT_EQUAL_UINT(1u, count);
+    }
+    // a frame that is there goes into the list, and the walk ends at the one after it, whose pointer is no frame
+    here[0] = (void *)&here[2];
+    here[1] = (void *)&frames_read_from;
+    here[2] = (void *)(top + (1ULL << 40u));
+    here[3] = (void *)&frames_read_from;
+    TEST_ASSERT_EQUAL_UINT(2u, frames_read_from(here, addresses, 8u));
+    TEST_ASSERT_TRUE(addresses[1] == here[1]);
+    TEST_ASSERT_EQUAL_UINT(1u, frames_read_from(here, addresses, 1u));
+#else
+    TEST_IGNORE_MESSAGE("a POSIX call on two processors");
+#endif
+}
+
+void test_each_word_of_a_frame_has_a_question_of_its_own(void)
+{
+#if defined(__linux__)
+    // the last word of a page is there, and the word after it is on a page that no call can read
+    const embed_word page = kernel_page_bytes();
+    unsigned char *const pages = kernel_mmap(EMBED_NULL, 2u * page, KERNEL_PROT_READ | KERNEL_PROT_WRITE,
+                                             KERNEL_MAP_PRIVATE | KERNEL_MAP_ANONYMOUS, -1, 0);
+    TEST_ASSERT_TRUE(pages != KERNEL_MAP_FAILED);
+    TEST_ASSERT_EQUAL_INT(0, kernel_mprotect(pages + page, page, KERNEL_PROT_NONE));
+    TEST_ASSERT_EQUAL_INT(1, kernel_frame_readable(pages));
+    TEST_ASSERT_EQUAL_INT(1, kernel_frame_readable(pages + page - 8u));
+    TEST_ASSERT_EQUAL_INT(0, kernel_frame_readable(pages + page));
+    TEST_ASSERT_EQUAL_INT(0, kernel_munmap(pages, 2u * page));
+    TEST_ASSERT_EQUAL_INT(0, kernel_frame_readable(pages));
+    TEST_ASSERT_EQUAL_INT(1, kernel_frame_readable(&page));
+#else
+    TEST_IGNORE_MESSAGE("a call of Linux");
+#endif
+}
+
+static embed_atomic_u32 s_refused;
+
+// a take past the pool from a function with much in its registers, which counts in s_refused where it is right
+static void take_refused(void *context)
+{
+    (void)context;
+    // the values stay in use after the take, and each compiler puts one of them where the pointer of a frame can be
+    volatile embed_u64 seed = 0x5a5a5a5a5a5a5a5aULL;
+    embed_u64 held[12];
+    for (unsigned int at = 0u; at < 12u; at += 1u)
+    {
+        held[at] = seed * (at + 1u);
+    }
+    void *const cell = platform_cell_taken(1ULL << 63u, platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
+    embed_u64 sum = 0ULL;
+    for (unsigned int at = 0u; at < 12u; at += 1u)
+    {
+        sum += held[at];
+    }
+    if ((cell == EMBED_NULL) && (sum == (seed * 78ULL)))
+    {
+        (void)EMBED_ATOMIC_ADD_32(&s_refused, 1u);
+    }
+}
+
+void test_a_take_past_the_pool_is_refused_on_each_thread(void)
+{
+    take_refused(EMBED_NULL);
+    TEST_ASSERT_EQUAL_UINT(1u, EMBED_ATOMIC_LOAD(&s_refused));
+#if !defined(_WIN32)
+    KernelThread *thread = EMBED_NULL;
+    TEST_ASSERT_EQUAL_INT(0, kernel_thread_started(&thread, take_refused, EMBED_NULL, 1u << 20u, 0));
+    kernel_thread_joined(thread);
+    TEST_ASSERT_EQUAL_UINT(2u, EMBED_ATOMIC_LOAD(&s_refused));
 #endif
 }

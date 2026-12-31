@@ -13,6 +13,9 @@ extern void tearDown(void);
 extern void test_a_set_name_gives_its_value(void);
 extern void test_a_name_or_a_value_out_of_range_refuses(void);
 extern void test_threads_read_whole_entries_while_others_set(void);
+extern void test_a_walk_of_the_frames_reads_no_pointer_that_is_no_frame(void);
+extern void test_each_word_of_a_frame_has_a_question_of_its_own(void);
+extern void test_a_take_past_the_pool_is_refused_on_each_thread(void);
 
 
 /*=======Mock Management=====*/
@@ -88,15 +91,24 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
       UNITY_PRINT_EOL();
       UnityPrint("  test_threads_read_whole_entries_while_others_set");
       UNITY_PRINT_EOL();
+      UnityPrint("  test_a_walk_of_the_frames_reads_no_pointer_that_is_no_frame");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_each_word_of_a_frame_has_a_question_of_its_own");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_take_past_the_pool_is_refused_on_each_thread");
+      UNITY_PRINT_EOL();
       return 0;
     }
     return parse_status;
   }
 #endif
   UnityBegin("utils/test/includes/platform/posix/test_posix_kernel_shared/test_posix_kernel_shared.c");
-  run_test(test_a_set_name_gives_its_value, "test_a_set_name_gives_its_value", 80);
-  run_test(test_a_name_or_a_value_out_of_range_refuses, "test_a_name_or_a_value_out_of_range_refuses", 106);
-  run_test(test_threads_read_whole_entries_while_others_set, "test_threads_read_whole_entries_while_others_set", 120);
+  run_test(test_a_set_name_gives_its_value, "test_a_set_name_gives_its_value", 81);
+  run_test(test_a_name_or_a_value_out_of_range_refuses, "test_a_name_or_a_value_out_of_range_refuses", 107);
+  run_test(test_threads_read_whole_entries_while_others_set, "test_threads_read_whole_entries_while_others_set", 121);
+  run_test(test_a_walk_of_the_frames_reads_no_pointer_that_is_no_frame, "test_a_walk_of_the_frames_reads_no_pointer_that_is_no_frame", 203);
+  run_test(test_each_word_of_a_frame_has_a_question_of_its_own, "test_each_word_of_a_frame_has_a_question_of_its_own", 244);
+  run_test(test_a_take_past_the_pool_is_refused_on_each_thread, "test_a_take_past_the_pool_is_refused_on_each_thread", 289);
 
   return UNITY_END();
 }

@@ -800,8 +800,11 @@ unsigned long kernel_hardware_caps(void);
 // ---- the stack ----
 
 // At max `capacity` addresses of return of the frames of the thread that calls, through the pointers of the frames.
-// The frame of the caller comes first. The answer is their count
+// The frame of the caller comes first. The answer is their count. The walk ends at a pointer that is no frame, as code
+// that keeps no pointers of its frames has them. It reads no address that the process cannot read
 unsigned int kernel_frames_read(void **addresses, unsigned int capacity);
+// 1 where the thread that calls can read the pointer at `at`, a multiple of its size. The call itself reads nothing there
+int kernel_frame_readable(const void *at);
 
 EMBED_END_DECLS
 

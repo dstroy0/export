@@ -60,8 +60,8 @@ void kernel_error_set(int number)
 
 // ---- descriptors and their files ----
 
-// The descriptor `made` marked to close at an exec, where the call that made it takes no such flag. A thread that starts a
-// program between the two calls still passes it on
+// The descriptor `made` marked to close at an exec, where the call that made it takes no such flag. A thread that
+// starts a program between the two calls still passes it on
 static int macos_marked(int made)
 {
     if (made >= 0)
@@ -530,8 +530,8 @@ KernelHandler kernel_signal(int number, KernelHandler handler)
 
 // ---- sockets ----
 
-// The socket `made` marked, as macos_marked marks it. A write through it to an end that the peer closed then fails with no
-// signal. The socket has a setting for that on macOS, and a send has no flag for it
+// The socket `made` marked, as macos_marked marks it. A write through it to an end that the peer closed then fails with
+// no signal. The socket has a setting for that on macOS, and a send has no flag for it
 static int macos_socket_marked(int made)
 {
     const int on = 1;
@@ -796,6 +796,15 @@ static void *macos_thread_began(void *argument)
         (void)munmap(thread, EMBED_SIZEOF(KernelThread));
     }
     return EMBED_NULL;
+}
+
+int kernel_frame_readable(const void *at)
+{
+    // the system gives the end of the stack of a thread and its bytes, and the stack goes down from there
+    const embed_address end = (embed_address)pthread_get_stackaddr_np(pthread_self());
+    const embed_address bytes = (embed_address)pthread_get_stacksize_np(pthread_self());
+    const embed_address place = (embed_address)at;
+    return (place < end) && ((end - place) >= EMBED_SIZEOF(void *)) && ((end - place) <= bytes);
 }
 
 int kernel_thread_started(KernelThread **thread, void (*run)(void *context), void *context, embed_word stack_bytes,

@@ -275,9 +275,9 @@ int kernel_setenv(const char *name, const char *value)
 #define POSIX_BUSY_TRIES 21u
 #define POSIX_BUSY_PAUSE 64ULL
 
-// The exec of the file at `path`. A file that a program wrote a moment ago can still be open to write. Another thread of
-// this process forked before the close, and its child holds the descriptor until its own exec. The kernel then refuses with
-// ETXTBSY. That child goes on at once, and thus a short wait serves
+// The exec of the file at `path`. A file that a program wrote a moment ago can still be open to write. Another thread
+// of this process forked before the close, and its child holds the descriptor until its own exec. The kernel then
+// refuses with ETXTBSY. That child goes on at once, and thus a short wait serves
 static int posix_file_execed(const char *path, char *const words[], char *const environment[])
 {
     unsigned long long pause = 1ULL;
@@ -336,28 +336,44 @@ int kernel_execvpe(const char *file, char *const words[], char *const environmen
 
 // ---- the walk of the frames ----
 
+// the most bytes between two frames of one stack, the bytes of the stack that Linux gives a process
+#define POSIX_FRAME_BYTES (8ULL << 20u)
+
+// 1 where the two pointers at `frame` are there to read
+static int posix_frame_there(void **frame)
+{
+    return (((embed_address)frame % EMBED_SIZEOF(void *)) == 0u) && kernel_frame_readable(&frame[0]) &&
+           kernel_frame_readable(&frame[1]);
+}
+
 unsigned int kernel_frames_read(void **addresses, unsigned int capacity)
 {
-    // Each frame holds the pointer of the frame before it, and the address of return after that pointer. The code of
-    // the tree keeps its pointers of the frames
+    // Each frame holds the pointer of the frame before it, and the address of return after that pointer. Code that
+    // keeps no pointers of its frames leaves any value there. Thus each frame has a check before the walk reads it
     void **frame = (void **)__builtin_frame_address(0);
     unsigned int count = 0u;
-    while ((frame != EMBED_NULL) && (count < capacity))
+    while ((count < capacity) && posix_frame_there(frame))
     {
         void **const before = (void **)frame[0];
 #if defined(__powerpc64__)
         // a function of PowerPC keeps its address of return in the frame of its caller, after the chain and one word
-        void *const returned = (before > frame) ? before[2] : EMBED_NULL;
+        void *const returned = ((before > frame) && posix_frame_there(before) && kernel_frame_readable(&before[2]))
+                                   ? before[2]
+                                   : EMBED_NULL;
 #else
         void *const returned = frame[1];
 #endif
-        if ((returned == EMBED_NULL) || (before <= frame))
+        // The frame before is above this one, and on the same stack. The first frame is that of this function. Its
+        // address of return is there whatever its caller keeps in the register
+        const int follows = (before > frame) && (((embed_address)before - (embed_address)frame) <= POSIX_FRAME_BYTES);
+        if ((returned == EMBED_NULL) || (!follows && (count != 0u)))
         {
             break;
         }
         addresses[count] = returned;
         count += 1u;
-        frame = before;
+        // no frame is at 0
+        frame = follows ? before : EMBED_NULL;
     }
     return count;
 }
