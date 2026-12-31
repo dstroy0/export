@@ -1412,7 +1412,48 @@ typedef struct
 {
     wchar_t line[PLATFORM_COMMAND_LINE_BYTES];
     wchar_t folder[PLATFORM_WIDE_PATH];
+    // the handles that the program gets, and the list that names them to the system, as words of 8 bytes
+    HANDLE inherited[3];
+    unsigned long long attributes[32];
 } PlatformRunCell;
+
+// The list of `cell` made with `input` where the system can pass it on, and with `out` and `error`. The program gets these
+// handles and no other that a call of this process made to pass on. 1, or 0 where the system makes no list
+static int platform_run_listed(PlatformRunCell *cell, HANDLE input, HANDLE out, HANDLE error)
+{
+    unsigned int count = 0u;
+    if ((input != EMBED_NULL) && (input != INVALID_HANDLE_VALUE) &&
+        SetHandleInformation(input, HANDLE_FLAG_INHERIT, HANDLE_FLAG_INHERIT))
+    {
+        cell->inherited[count] = input;
+        count += 1u;
+    }
+    const HANDLE outputs[2] = {out, error};
+    for (unsigned int at = 0u; at < 2u; at += 1u)
+    {
+        // the system refuses a list with one handle twice
+        const int known = ((count > 0u) && (cell->inherited[0] == outputs[at])) || ((at == 1u) && (error == out));
+        if (!known)
+        {
+            cell->inherited[count] = outputs[at];
+            count += 1u;
+        }
+    }
+    // Explicit cast takes the words of the cell as the list that they hold
+    const LPPROC_THREAD_ATTRIBUTE_LIST list = (LPPROC_THREAD_ATTRIBUTE_LIST)(void *)cell->attributes;
+    SIZE_T bytes = EMBED_SIZEOF(cell->attributes);
+    if (!InitializeProcThreadAttributeList(list, 1u, 0u, &bytes))
+    {
+        return 0;
+    }
+    if (!UpdateProcThreadAttribute(list, 0u, PROC_THREAD_ATTRIBUTE_HANDLE_LIST, cell->inherited,
+                                   count * EMBED_SIZEOF(HANDLE), EMBED_NULL, EMBED_NULL))
+    {
+        DeleteProcThreadAttributeList(list);
+        return 0;
+    }
+    return 1;
+}
 
 long platform_program_run_in(const char *const *arguments, const char *folder, const char *output, const char *errors,
                              int append)
@@ -1463,16 +1504,24 @@ long platform_program_run_in(const char *const *arguments, const char *folder, c
         platform_cell_released(cell, (unsigned int)platform_place_g_program_owner);
         return -1L;
     }
-    STARTUPINFOW startup = {.cb = EMBED_SIZEOF(STARTUPINFOW)};
-    startup.dwFlags = STARTF_USESTDHANDLES;
-    startup.hStdInput = GetStdHandle(STD_INPUT_HANDLE);
-    startup.hStdOutput = out_file;
-    startup.hStdError = error_file;
+    STARTUPINFOEXW startup = {.StartupInfo = {.cb = EMBED_SIZEOF(STARTUPINFOEXW)}};
+    startup.StartupInfo.dwFlags = STARTF_USESTDHANDLES;
+    startup.StartupInfo.hStdInput = GetStdHandle(STD_INPUT_HANDLE);
+    startup.StartupInfo.hStdOutput = out_file;
+    startup.StartupInfo.hStdError = error_file;
+    // Explicit cast takes the words of the cell as the list that platform_run_listed makes in them
+    startup.lpAttributeList = (LPPROC_THREAD_ATTRIBUTE_LIST)(void *)cell->attributes;
     PROCESS_INFORMATION process = {EMBED_NULL, EMBED_NULL, 0u, 0u};
     DWORD status = 1u;
-    const BOOL started =
-        CreateProcessW(EMBED_NULL, cell->line, EMBED_NULL, EMBED_NULL, TRUE, CREATE_NO_WINDOW, EMBED_NULL,
-                       (folder != EMBED_NULL) ? cell->folder : EMBED_NULL, &startup, &process);
+    const int listed = platform_run_listed(cell, startup.StartupInfo.hStdInput, out_file, error_file);
+    const BOOL started = listed && CreateProcessW(EMBED_NULL, cell->line, EMBED_NULL, EMBED_NULL, TRUE,
+                                                  CREATE_NO_WINDOW | EXTENDED_STARTUPINFO_PRESENT, EMBED_NULL,
+                                                  (folder != EMBED_NULL) ? cell->folder : EMBED_NULL,
+                                                  &startup.StartupInfo, &process);
+    if (listed)
+    {
+        DeleteProcThreadAttributeList(startup.lpAttributeList);
+    }
     if (started)
     {
         (void)WaitForSingleObject(process.hProcess, INFINITE);

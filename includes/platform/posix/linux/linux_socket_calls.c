@@ -13,7 +13,8 @@
 
 int kernel_socket(int family, int kind, int protocol)
 {
-    return linux_answered_int(linux_call3(LINUX_CALL_SOCKET, (long)family, (long)kind, (long)protocol));
+    return linux_answered_int(
+        linux_call3(LINUX_CALL_SOCKET, (long)family, (long)(kind | KERNEL_SOCK_CLOEXEC), (long)protocol));
 }
 
 int kernel_socketpair(int family, int kind, int protocol, int ends[2])
@@ -38,7 +39,8 @@ int kernel_listen(int socket, int backlog)
 int kernel_accept(int socket, void *address, kernel_socklen *length)
 {
     // Explicit casts carry the words of the call as the words of the instruction
-    const long answer = linux_call4(LINUX_CALL_ACCEPT4, (long)socket, (long)address, (long)length, 0L);
+    const long answer =
+        linux_call4(LINUX_CALL_ACCEPT4, (long)socket, (long)address, (long)length, (long)KERNEL_SOCK_CLOEXEC);
     linux_written(answer, length, EMBED_SIZEOF(*length));
     linux_written(answer, address, (length != EMBED_NULL) ? (embed_word)*length : 0u);
     return linux_answered_int(answer);

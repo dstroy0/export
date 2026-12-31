@@ -232,6 +232,9 @@ typedef struct
 #define KERNEL_UTIME_NOW (-1L)
 #endif
 
+// RULE: no program that this process starts gets a descriptor of kernel_open, kernel_openat, kernel_dup, kernel_socket or
+// kernel_accept. Each of them has the mark that closes it at an exec, whatever the caller asks for. A descriptor goes to a
+// program through kernel_dup2 alone, which gives it without the mark, also where both numbers are the same
 int kernel_open(const char *path, int flags, kernel_mode mode);
 int kernel_openat(int folder, const char *path, int flags, kernel_mode mode);
 int kernel_close(int descriptor);
@@ -613,7 +616,8 @@ static inline embed_u32 kernel_htonl(embed_u32 value)
 
 int kernel_socket(int family, int kind, int protocol);
 // two sockets joined to each other into `ends`: 0, or -1. A child process takes one end and passes a descriptor back
-// over it (kernel_send_descriptors), as fusermount3 hands back the descriptor of a mount of FUSE
+// over it (kernel_send_descriptors), as fusermount3 hands back the descriptor of a mount of FUSE. The ends thus stay open at
+// an exec, unless `kind` or the caller marks them
 int kernel_socketpair(int family, int kind, int protocol, int ends[2]);
 int kernel_bind(int socket, const void *address, kernel_socklen length);
 int kernel_listen(int socket, int backlog);

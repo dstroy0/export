@@ -3,6 +3,7 @@
 /*=======Automagically Detected Files To Include=====*/
 #include "unity.h"
 #include "utils/test/support/suite.h"
+#include "platform/platform_internal.h"
 
 /*=======External Functions This Runner Calls=====*/
 extern void setUp(void);
@@ -11,6 +12,8 @@ extern void test_a_mode_with_no_read_refuses_the_data_and_a_read_mode_gives_it_b
 extern void test_a_mode_with_no_write_makes_the_file_read_only_and_keeps_its_data(void);
 extern void test_a_file_of_mode_0_is_removed_as_on_posix(void);
 extern void test_a_path_with_no_file_has_no_mode(void);
+extern void test_a_program_gives_its_exit_code_its_output_and_its_errors(void);
+extern void test_a_program_gets_no_handle_that_the_start_does_not_name(void);
 
 
 /*=======Mock Management=====*/
@@ -88,16 +91,22 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
       UNITY_PRINT_EOL();
       UnityPrint("  test_a_path_with_no_file_has_no_mode");
       UNITY_PRINT_EOL();
+      UnityPrint("  test_a_program_gives_its_exit_code_its_output_and_its_errors");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_program_gets_no_handle_that_the_start_does_not_name");
+      UNITY_PRINT_EOL();
       return 0;
     }
     return parse_status;
   }
 #endif
   UnityBegin("utils/test/includes/platform/windows/test_platform_windows/test_platform_windows.c");
-  run_test(test_a_mode_with_no_read_refuses_the_data_and_a_read_mode_gives_it_back, "test_a_mode_with_no_read_refuses_the_data_and_a_read_mode_gives_it_back", 39);
-  run_test(test_a_mode_with_no_write_makes_the_file_read_only_and_keeps_its_data, "test_a_mode_with_no_write_makes_the_file_read_only_and_keeps_its_data", 60);
-  run_test(test_a_file_of_mode_0_is_removed_as_on_posix, "test_a_file_of_mode_0_is_removed_as_on_posix", 74);
-  run_test(test_a_path_with_no_file_has_no_mode, "test_a_path_with_no_file_has_no_mode", 82);
+  run_test(test_a_mode_with_no_read_refuses_the_data_and_a_read_mode_gives_it_back, "test_a_mode_with_no_read_refuses_the_data_and_a_read_mode_gives_it_back", 45);
+  run_test(test_a_mode_with_no_write_makes_the_file_read_only_and_keeps_its_data, "test_a_mode_with_no_write_makes_the_file_read_only_and_keeps_its_data", 66);
+  run_test(test_a_file_of_mode_0_is_removed_as_on_posix, "test_a_file_of_mode_0_is_removed_as_on_posix", 80);
+  run_test(test_a_path_with_no_file_has_no_mode, "test_a_path_with_no_file_has_no_mode", 88);
+  run_test(test_a_program_gives_its_exit_code_its_output_and_its_errors, "test_a_program_gives_its_exit_code_its_output_and_its_errors", 119);
+  run_test(test_a_program_gets_no_handle_that_the_start_does_not_name, "test_a_program_gets_no_handle_that_the_start_does_not_name", 150);
 
   return UNITY_END();
 }

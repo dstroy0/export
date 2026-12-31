@@ -108,7 +108,8 @@ void linux_taken(long answer)
 int kernel_openat(int folder, const char *path, int flags, kernel_mode mode)
 {
     // Explicit casts carry the words of the call as the words of the instruction
-    return linux_answered_int(linux_call4(LINUX_CALL_OPENAT, (long)folder, (long)path, (long)flags, (long)mode));
+    return linux_answered_int(
+        linux_call4(LINUX_CALL_OPENAT, (long)folder, (long)path, (long)(flags | KERNEL_O_CLOEXEC), (long)mode));
 }
 
 int kernel_open(const char *path, int flags, kernel_mode mode)
@@ -173,15 +174,15 @@ int kernel_ioctl(int descriptor, unsigned long request, void *argument)
 
 int kernel_dup(int descriptor)
 {
-    return kernel_fcntl(descriptor, KERNEL_F_DUPFD, 0L);
+    return kernel_fcntl(descriptor, KERNEL_F_DUPFD_CLOEXEC, 0L);
 }
 
 int kernel_dup2(int descriptor, int target)
 {
-    // a descriptor given to itself is there where it is open, as dup2 answers for it
+    // a descriptor given to itself is there where it is open, as dup2 answers for it, and it loses the mark of an exec
     if (descriptor == target)
     {
-        return (kernel_fcntl(descriptor, KERNEL_F_GETFD, 0L) < 0) ? -1 : target;
+        return (kernel_fcntl(descriptor, KERNEL_F_SETFD, 0L) < 0) ? -1 : target;
     }
     return linux_answered_int(linux_call3(LINUX_CALL_DUP3, (long)descriptor, (long)target, 0L));
 }

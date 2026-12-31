@@ -506,3 +506,7 @@ number	source
 0x01f9	utils/test/includes/platform/posix/test_posix_zone/unity_runner.c
 0x01fa	utils/test/includes/platform/posix/test_platform_posix_programs/test_platform_posix_programs.c
 0x01fb	utils/test/includes/platform/posix/test_platform_posix_programs/unity_runner.c
+0x01fc	utils/test/includes/base/whole_file/test_whole_file/test_whole_file.c
+0x01fd	utils/test/includes/base/whole_file/test_whole_file/unity_runner.c
+0x01fe	utils/test/includes/platform/posix/test_posix_resolver/test_posix_resolver.c
+0x01ff	utils/test/includes/platform/posix/test_posix_resolver/unity_runner.c

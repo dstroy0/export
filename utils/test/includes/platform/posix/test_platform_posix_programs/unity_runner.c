@@ -14,6 +14,8 @@ extern void test_a_program_gives_its_exit_code(void);
 extern void test_a_program_that_cannot_run_gives_the_error_and_no_code(void);
 extern void test_a_script_that_is_open_to_write_runs_once_it_closes(void);
 extern void test_a_script_runs_beside_a_thread_that_starts_programs(void);
+extern void test_a_program_gets_its_input_its_output_and_its_errors_alone(void);
+extern void test_a_descriptor_given_to_itself_goes_to_a_program(void);
 
 
 /*=======Mock Management=====*/
@@ -91,6 +93,10 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
       UNITY_PRINT_EOL();
       UnityPrint("  test_a_script_runs_beside_a_thread_that_starts_programs");
       UNITY_PRINT_EOL();
+      UnityPrint("  test_a_program_gets_its_input_its_output_and_its_errors_alone");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_descriptor_given_to_itself_goes_to_a_program");
+      UNITY_PRINT_EOL();
       return 0;
     }
     return parse_status;
@@ -101,6 +107,8 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
   run_test(test_a_program_that_cannot_run_gives_the_error_and_no_code, "test_a_program_that_cannot_run_gives_the_error_and_no_code", 116);
   run_test(test_a_script_that_is_open_to_write_runs_once_it_closes, "test_a_script_that_is_open_to_write_runs_once_it_closes", 159);
   run_test(test_a_script_runs_beside_a_thread_that_starts_programs, "test_a_script_runs_beside_a_thread_that_starts_programs", 183);
+  run_test(test_a_program_gets_its_input_its_output_and_its_errors_alone, "test_a_program_gets_its_input_its_output_and_its_errors_alone", 205);
+  run_test(test_a_descriptor_given_to_itself_goes_to_a_program, "test_a_descriptor_given_to_itself_goes_to_a_program", 266);
 
   return UNITY_END();
 }

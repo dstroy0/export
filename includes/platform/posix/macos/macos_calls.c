@@ -60,16 +60,27 @@ void kernel_error_set(int number)
 
 // ---- descriptors and their files ----
 
+// The descriptor `made` marked to close at an exec, where the call that made it takes no such flag. A thread that starts a
+// program between the two calls still passes it on
+static int macos_marked(int made)
+{
+    if (made >= 0)
+    {
+        (void)fcntl(made, F_SETFD, FD_CLOEXEC);
+    }
+    return made;
+}
+
 int kernel_open(const char *path, int flags, kernel_mode mode)
 {
     // Explicit cast carries the permissions as the mode of the wrapper
-    return open(path, flags, (mode_t)mode);
+    return open(path, flags | O_CLOEXEC, (mode_t)mode);
 }
 
 int kernel_openat(int folder, const char *path, int flags, kernel_mode mode)
 {
     // Explicit cast carries the permissions as the mode of the wrapper
-    return openat(folder, path, flags, (mode_t)mode);
+    return openat(folder, path, flags | O_CLOEXEC, (mode_t)mode);
 }
 
 int kernel_close(int descriptor)
@@ -115,11 +126,16 @@ int kernel_ioctl(int descriptor, unsigned long request, void *argument)
 
 int kernel_dup(int descriptor)
 {
-    return dup(descriptor);
+    return fcntl(descriptor, F_DUPFD_CLOEXEC, 0);
 }
 
 int kernel_dup2(int descriptor, int target)
 {
+    // dup2 leaves a descriptor that it gives to itself as it is, with the mark of an exec
+    if (descriptor == target)
+    {
+        return (fcntl(descriptor, F_SETFD, 0) < 0) ? -1 : target;
+    }
     return dup2(descriptor, target);
 }
 
@@ -516,7 +532,7 @@ KernelHandler kernel_signal(int number, KernelHandler handler)
 
 int kernel_socket(int family, int kind, int protocol)
 {
-    return socket(family, kind, protocol);
+    return macos_marked(socket(family, kind, protocol));
 }
 
 int kernel_bind(int socket, const void *address, kernel_socklen length)
@@ -538,7 +554,7 @@ int kernel_socketpair(int family, int kind, int protocol, int ends[2])
 int kernel_accept(int socket, void *address, kernel_socklen *length)
 {
     // Explicit cast reads the address as the head of an address of a socket
-    return accept(socket, (struct sockaddr *)address, length);
+    return macos_marked(accept(socket, (struct sockaddr *)address, length));
 }
 
 int kernel_connect(int socket, const void *address, kernel_socklen length)

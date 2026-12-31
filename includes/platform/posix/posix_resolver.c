@@ -108,11 +108,12 @@ static embed_word resolver_line_ended(const char *text, embed_word at)
     return (text[at] == '\n') ? (at + 1u) : at;
 }
 
-// the address of `host` of `length` from /etc/hosts: 1, or 0 where the file names no address of the internet for it
-static int resolver_hosts(const char *host, embed_word length, embed_u32 *address)
+// the address of `host` of `length` from the file of hosts at `path`: 1, or 0 where the file names no address of the
+// internet for it
+static int resolver_hosts(const char *path, const char *host, embed_word length, embed_u32 *address)
 {
     static char s_hosts[RESOLVER_FILE_BYTES];
-    const embed_word held = resolver_file_read("/etc/hosts", s_hosts);
+    const embed_word held = resolver_file_read(path, s_hosts);
     embed_word at = 0u;
     while (at < held)
     {
@@ -237,23 +238,37 @@ static int resolver_answer_read(const unsigned char *answer, embed_word count, e
     return 0;
 }
 
+// The question `id` for `host` sent through `socket`, and its answer read. The socket has a server of names at its far end.
+// 1 with the address, or 0 where the server gave no answer in time
+static int resolver_talked(int socket, const char *host, embed_word length, embed_u16 id, embed_u32 *address)
+{
+    unsigned char message[RESOLVER_MESSAGE_BYTES];
+    const embed_word asked = resolver_question(host, length, id, message);
+    if ((asked == 0u) || (kernel_send(socket, message, asked, 0) != (kernel_ssize)asked))
+    {
+        return 0;
+    }
+    KernelWait wait = {socket, KERNEL_POLLIN, 0};
+    if (kernel_poll(&wait, 1u, RESOLVER_WAIT_MILLISECONDS) != 1)
+    {
+        return 0;
+    }
+    const kernel_ssize got = kernel_recv(socket, message, EMBED_SIZEOF(message), 0);
+    // Explicit cast takes the count of the bytes of the answer, which its room bounds
+    return (got > 0) && resolver_answer_read(message, (embed_word)got, id, address);
+}
+
 // The address of `host` from the server of names at `server`: 1, or 0 where it gave no answer in time
 static int resolver_asked(embed_u32 server, const char *host, embed_word length, embed_u32 *address)
 {
-    unsigned char message[RESOLVER_MESSAGE_BYTES];
     // a number of the question from the clock, which the answer repeats
     KernelTime now = {0, 0L};
     (void)kernel_clock_gettime(KERNEL_CLOCK_MONOTONIC, &now);
     // Explicit cast takes the low 16 bits of the nanoseconds of the clock
     const embed_u16 id = (embed_u16)(now.tv_nsec ^ (now.tv_nsec >> 16u));
-    const embed_word asked = resolver_question(host, length, id, message);
     const int socket = kernel_socket(KERNEL_AF_INET, KERNEL_SOCK_DGRAM, KERNEL_IPPROTO_UDP);
-    if ((asked == 0u) || (socket < 0))
+    if (socket < 0)
     {
-        if (socket >= 0)
-        {
-            (void)kernel_close(socket);
-        }
         return 0;
     }
     KernelAddressIp to;
@@ -265,35 +280,18 @@ static int resolver_asked(embed_u32 server, const char *host, embed_word length,
     // the port of DNS, in the order of the network
     to.sin_port = kernel_htons(53u);
     to.sin_addr.s_addr = server;
-    int found = 0;
-    if ((kernel_connect(socket, &to, EMBED_SIZEOF(to)) == 0) &&
-        (kernel_send(socket, message, asked, 0) == (kernel_ssize)asked))
-    {
-        KernelWait wait = {socket, KERNEL_POLLIN, 0};
-        if (kernel_poll(&wait, 1u, RESOLVER_WAIT_MILLISECONDS) == 1)
-        {
-            const kernel_ssize got = kernel_recv(socket, message, EMBED_SIZEOF(message), 0);
-            // Explicit cast takes the count of the bytes of the answer, which its room bounds
-            found = (got > 0) && resolver_answer_read(message, (embed_word)got, id, address);
-        }
-    }
+    const int found = (kernel_connect(socket, &to, EMBED_SIZEOF(to)) == 0) &&
+                      resolver_talked(socket, host, length, id, address);
     (void)kernel_close(socket);
     return found;
 }
 
-int kernel_address_found(const char *host, embed_u32 *address)
+// The address of `host` from the first server of the file of servers at `path` that answers: 1, or 0 where none does. The
+// call asks at most RESOLVER_SERVERS_MOST of them
+static int resolver_servers(const char *path, const char *host, embed_word length, embed_u32 *address)
 {
-    const embed_word length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = host, .cap = 254u);
-    if ((length == 0u) || (length > 253u))
-    {
-        return -1;
-    }
-    if (resolver_dotted(host, length, address) || resolver_hosts(host, length, address))
-    {
-        return 0;
-    }
     static char s_servers[RESOLVER_FILE_BYTES];
-    const embed_word held = resolver_file_read("/etc/resolv.conf", s_servers);
+    const embed_word held = resolver_file_read(path, s_servers);
     unsigned int asked = 0u;
     embed_word at = 0u;
     while ((at < held) && (asked < RESOLVER_SERVERS_MOST))
@@ -313,13 +311,25 @@ int kernel_address_found(const char *host, embed_u32 *address)
                 asked += 1u;
                 if (resolver_asked(server, host, length, address))
                 {
-                    return 0;
+                    return 1;
                 }
             }
         }
         at = resolver_line_ended(s_servers, line);
     }
-    return -1;
+    return 0;
+}
+
+int kernel_address_found(const char *host, embed_u32 *address)
+{
+    const embed_word length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = host, .cap = 254u);
+    if ((length == 0u) || (length > 253u))
+    {
+        return -1;
+    }
+    const int found = resolver_dotted(host, length, address) || resolver_hosts("/etc/hosts", host, length, address) ||
+                      resolver_servers("/etc/resolv.conf", host, length, address);
+    return found ? 0 : -1;
 }
 
 int kernel_host_address(const char *host, unsigned int port, KernelAddressIp *address)

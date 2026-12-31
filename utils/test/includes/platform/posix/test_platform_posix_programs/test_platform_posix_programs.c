@@ -201,3 +201,79 @@ void test_a_script_runs_beside_a_thread_that_starts_programs(void)
     TEST_IGNORE_MESSAGE("a POSIX call");
 #endif
 }
+
+void test_a_program_gets_its_input_its_output_and_its_errors_alone(void)
+{
+#if !defined(_WIN32)
+    // a file, a file of a stream, a second number of it, a folder, a socket that listens and one that it accepted
+    script_written("open", "text");
+    KernelAddressIp address;
+    TEST_ASSERT_EQUAL_INT(0, kernel_host_address("127.0.0.1", 0u, &address));
+    const int listening = kernel_socket(KERNEL_AF_INET, KERNEL_SOCK_STREAM, 0);
+    TEST_ASSERT_EQUAL_INT(0, kernel_bind(listening, &address, sizeof(address)));
+    TEST_ASSERT_EQUAL_INT(0, kernel_listen(listening, 1));
+    kernel_socklen length = sizeof(address);
+    TEST_ASSERT_EQUAL_INT(0, kernel_getsockname(listening, &address, &length));
+    const int calling = kernel_socket(KERNEL_AF_INET, KERNEL_SOCK_STREAM, 0);
+    TEST_ASSERT_EQUAL_INT(0, kernel_connect(calling, &address, sizeof(address)));
+    PlatformFile *const stream = platform_file_open(s_script, "r+");
+    TEST_ASSERT_NOT_NULL(stream);
+    const int plain = kernel_open(s_script, KERNEL_O_RDWR, 0u);
+    const int held[] = {plain, kernel_dup(plain), kernel_open(s_folder, KERNEL_O_RDONLY, 0u), listening, calling,
+                        kernel_accept(listening, EMBED_NULL, EMBED_NULL)};
+    for (unsigned int each = 0u; each < (sizeof(held) / sizeof(held[0])); each += 1u)
+    {
+        TEST_ASSERT_TRUE(held[each] > KERNEL_STDERR);
+        TEST_ASSERT_EQUAL_INT(KERNEL_FD_CLOEXEC, kernel_fcntl(held[each], KERNEL_F_GETFD, 0L));
+    }
+    // The shell exits with the first number past 2 that it can read from, and with 0 where it has none. A shell keeps
+    // numbers of its own from 10 on
+    static const char *const s_words[] = {
+        "/bin/sh", "-c", "for n in 3 4 5 6 7 8 9; do if ( : <&$n ) 2>/dev/null; then exit $n; fi; done; exit 0", EMBED_NULL};
+    static const unsigned int s_outputs[] = {PLATFORM_OUTPUT_APART, PLATFORM_OUTPUT_JOINED, PLATFORM_OUTPUT_ALONE,
+                                             PLATFORM_OUTPUT_NONE, PLATFORM_OUTPUT_OWN};
+    for (unsigned int each = 0u; each < ((sizeof(s_outputs) / sizeof(s_outputs[0])) * 2u); each += 1u)
+    {
+        VerbaLinea why = mmgr_line_over(s_why, sizeof(s_why));
+        const PlatformStart start = {.words = s_words,
+                                     .output = s_outputs[each / 2u],
+                                     .input_piped = (int)(each % 2u),
+                                     .suspended = (each == 3u) ? 1 : 0,
+                                     .err_msg = &why};
+        PlatformProgram program;
+        TEST_ASSERT_EQUAL_INT(1, platform_program_started(&start, &program));
+        platform_program_resumed(&program);
+        const long long code = platform_program_waited(&program);
+        platform_program_closed(&program);
+        TEST_ASSERT_EQUAL_INT64(0LL, code);
+    }
+    TEST_ASSERT_EQUAL_INT(0, (int)platform_program_run(s_words, "/dev/null"));
+    long long code = -5LL;
+    VerbaLinea why = mmgr_line_over(s_why, sizeof(s_why));
+    const PlatformStart shared = {.words = s_words, .err_msg = &why};
+    TEST_ASSERT_EQUAL_INT(1, platform_program_shared(&shared, &code));
+    TEST_ASSERT_EQUAL_INT64(0LL, code);
+    TEST_ASSERT_EQUAL_INT(0, platform_file_close(stream));
+    for (unsigned int each = 0u; each < (sizeof(held) / sizeof(held[0])); each += 1u)
+    {
+        TEST_ASSERT_EQUAL_INT(0, kernel_close(held[each]));
+    }
+#else
+    TEST_IGNORE_MESSAGE("a POSIX call");
+#endif
+}
+
+void test_a_descriptor_given_to_itself_goes_to_a_program(void)
+{
+#if !defined(_WIN32)
+    script_written("same", "text");
+    const int file = kernel_open(s_script, KERNEL_O_RDONLY, 0u);
+    TEST_ASSERT_EQUAL_INT(KERNEL_FD_CLOEXEC, kernel_fcntl(file, KERNEL_F_GETFD, 0L));
+    TEST_ASSERT_EQUAL_INT(file, kernel_dup2(file, file));
+    TEST_ASSERT_EQUAL_INT(0, kernel_fcntl(file, KERNEL_F_GETFD, 0L));
+    TEST_ASSERT_EQUAL_INT(0, kernel_close(file));
+    TEST_ASSERT_EQUAL_INT(-1, kernel_dup2(file, file));
+#else
+    TEST_IGNORE_MESSAGE("a POSIX call");
+#endif
+}
