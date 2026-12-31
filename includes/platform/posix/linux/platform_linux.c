@@ -63,7 +63,9 @@ int platform_socket_handed(int *listening)
     const int handed = (platform_environment("LISTEN_PID", pid_text, EMBED_SIZEOF(pid_text)) != 0ULL) &&
                        (platform_environment("LISTEN_FDS", count_text, EMBED_SIZEOF(count_text)) != 0ULL) &&
                        (platform_decimal_read(pid_text) == platform_process_id()) &&
-                       (platform_decimal_read(count_text) == 1ULL);
+                       (platform_decimal_read(count_text) == 1ULL) &&
+                       // the manager leaves the socket open at an exec. The mark fails where nothing is open there
+                       (kernel_fcntl(3, KERNEL_F_SETFD, KERNEL_FD_CLOEXEC) == 0);
     *listening = handed ? 3 : -1;
     return handed;
 }

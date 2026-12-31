@@ -92,6 +92,11 @@ int platform_socket_handed(int *listening)
     embed_size count = 0u;
     const int handed = (launch_activate_socket("Listeners", &descriptors, &count) == 0) && (count >= 1u);
     *listening = handed ? descriptors[0] : -1;
+    if (handed)
+    {
+        // the manager leaves the socket open at an exec
+        (void)kernel_fcntl(descriptors[0], KERNEL_F_SETFD, KERNEL_FD_CLOEXEC);
+    }
     for (embed_word at = 1u; handed && (at < count); at += 1u)
     {
         (void)close(descriptors[at]);

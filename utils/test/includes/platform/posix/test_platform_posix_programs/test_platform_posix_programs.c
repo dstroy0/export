@@ -298,3 +298,59 @@ void test_a_program_that_ended_before_it_was_let_go_ends_nothing_else(void)
     TEST_IGNORE_MESSAGE("a POSIX call");
 #endif
 }
+
+void test_a_socket_that_the_service_manager_handed_goes_to_no_program(void)
+{
+#if defined(__linux__)
+    // this process as systemd starts one: the socket at 3 with no mark, and the two variables that name the process
+    const int before = kernel_fcntl(3, KERNEL_F_GETFD, 0L);
+    const int kept = (before >= 0) ? kernel_dup(3) : -1;
+    const int made = kernel_socket(KERNEL_AF_INET, KERNEL_SOCK_STREAM, 0);
+    TEST_ASSERT_TRUE(made >= 0);
+    TEST_ASSERT_EQUAL_INT(3, kernel_dup2(made, 3));
+    char own[32];
+    VerbaLinea line = mmgr_line_over(own, sizeof(own));
+    mmgr_line_decimal(&line, platform_process_id(), 1u);
+    (void)mmgr_line_finish(&line);
+    static const char *const s_words[] = {"/bin/sh", "-c", "if ( : <&3 ) 2>/dev/null; then exit 3; fi; exit 0", EMBED_NULL};
+    int listening = 0;
+    // a socket for another process, and more than one, are not for this one
+    TEST_ASSERT_EQUAL_INT(1, platform_environment_set("LISTEN_PID", "1"));
+    TEST_ASSERT_EQUAL_INT(1, platform_environment_set("LISTEN_FDS", "1"));
+    TEST_ASSERT_EQUAL_INT(0, platform_socket_handed(&listening));
+    TEST_ASSERT_EQUAL_INT(-1, listening);
+    TEST_ASSERT_EQUAL_INT(1, platform_environment_set("LISTEN_PID", own));
+    TEST_ASSERT_EQUAL_INT(1, platform_environment_set("LISTEN_FDS", "2"));
+    TEST_ASSERT_EQUAL_INT(0, platform_socket_handed(&listening));
+    TEST_ASSERT_EQUAL_INT(1, platform_environment_set("LISTEN_FDS", "1"));
+    // with no mark, the shell reads from the socket that it got
+    TEST_ASSERT_EQUAL_INT(3, (int)platform_program_run(s_words, "/dev/null"));
+    TEST_ASSERT_EQUAL_INT(1, platform_socket_handed(&listening));
+    TEST_ASSERT_EQUAL_INT(3, listening);
+    TEST_ASSERT_EQUAL_INT(KERNEL_FD_CLOEXEC, kernel_fcntl(3, KERNEL_F_GETFD, 0L));
+    TEST_ASSERT_EQUAL_INT(0, (int)platform_program_run(s_words, "/dev/null"));
+    // the variables with nothing open at 3
+    TEST_ASSERT_EQUAL_INT(0, kernel_close(3));
+    TEST_ASSERT_EQUAL_INT(0, platform_socket_handed(&listening));
+    TEST_ASSERT_EQUAL_INT(-1, listening);
+    TEST_ASSERT_EQUAL_INT(1, platform_environment_set("LISTEN_PID", ""));
+    TEST_ASSERT_EQUAL_INT(1, platform_environment_set("LISTEN_FDS", ""));
+    if (made != 3)
+    {
+        TEST_ASSERT_EQUAL_INT(0, kernel_close(made));
+    }
+    if (kept >= 0)
+    {
+        TEST_ASSERT_EQUAL_INT(3, kernel_dup2(kept, 3));
+        TEST_ASSERT_EQUAL_INT(0, kernel_fcntl(3, KERNEL_F_SETFD, (long)before));
+        TEST_ASSERT_EQUAL_INT(0, kernel_close(kept));
+    }
+#elif defined(__APPLE__)
+    // launchd did not start this process with a socket
+    int listening = 0;
+    TEST_ASSERT_EQUAL_INT(0, platform_socket_handed(&listening));
+    TEST_ASSERT_EQUAL_INT(-1, listening);
+#else
+    TEST_IGNORE_MESSAGE("a POSIX call");
+#endif
+}

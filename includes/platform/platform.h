@@ -947,7 +947,7 @@ int platform_socket_peer_user(int fd, unsigned int *user);
 
 // The one socket that listens, which the system's service manager made and handed to this process: systemd's on
 // Linux, launchd's on macOS. 1 with it in `listening`, or 0 with -1 there where no manager handed one. Windows has no
-// such socket
+// such socket. A program that this process starts after the call does not get the socket
 int platform_socket_handed(int *listening);
 
 // One stream of a wait: its handle, and whether the wait is for room to write, else for bytes to read. `ready` is 1
