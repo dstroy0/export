@@ -516,3 +516,7 @@ number	source
 0x0203	utils/test/includes/codecs/zstd/test_zstd_decode/unity_runner.c
 0x0204	utils/test/includes/graphics/raster/test_raster_scaled/test_raster_scaled.c
 0x0205	utils/test/includes/graphics/raster/test_raster_scaled/unity_runner.c
+0x0206	utils/test/includes/formats/ico/test_ico_write/test_ico_write.c
+0x0207	utils/test/includes/formats/ico/test_ico_write/unity_runner.c
+0x0208	utils/test/includes/text/parsers/test_line_read/test_line_read.c
+0x0209	utils/test/includes/text/parsers/test_line_read/unity_runner.c

@@ -317,9 +317,10 @@ int platform_program_started(const PlatformStart *start, PlatformProgram *progra
         mmgr_line_put(start->err_msg, PLATFORM_PROGRAMS_CLOSED);
         return 0;
     }
-    if (start->input_piped)
+    if (start->input_piped || start->suspended)
     {
-        // a write to a pipe whose reader ended fails, and does not end this process
+        // A write to a pipe whose reader ended fails, and does not end this process. The reader is the program, or the child
+        // that waits to run it
         kernel_signal(KERNEL_SIGPIPE, KERNEL_SIG_IGN);
     }
     PlatformEnds ends;

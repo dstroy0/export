@@ -614,6 +614,8 @@ static inline embed_u32 kernel_htonl(embed_u32 value)
 #define kernel_ntohs kernel_htons
 #define kernel_ntohl kernel_htonl
 
+// RULE: a write through kernel_send or kernel_send_descriptors to an end that the peer closed fails with KERNEL_EPIPE, and
+// sends no signal, whatever the flags are. A write through kernel_write to such a socket still ends the process on Linux
 int kernel_socket(int family, int kind, int protocol);
 // two sockets joined to each other into `ends`: 0, or -1. A child process takes one end and passes a descriptor back
 // over it (kernel_send_descriptors), as fusermount3 hands back the descriptor of a mount of FUSE. The ends thus stay open at

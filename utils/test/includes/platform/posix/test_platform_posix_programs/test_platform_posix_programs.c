@@ -277,3 +277,24 @@ void test_a_descriptor_given_to_itself_goes_to_a_program(void)
     TEST_IGNORE_MESSAGE("a POSIX call");
 #endif
 }
+
+void test_a_program_that_ended_before_it_was_let_go_ends_nothing_else(void)
+{
+#if !defined(_WIN32)
+    // the signal at its default, which ends the process
+    (void)kernel_signal(KERNEL_SIGPIPE, KERNEL_SIG_DFL);
+    static const char *const s_words[] = {"/bin/sh", "-c", ":", EMBED_NULL};
+    VerbaLinea why = mmgr_line_over(s_why, sizeof(s_why));
+    const PlatformStart start = {.words = s_words, .output = PLATFORM_OUTPUT_NONE, .suspended = 1, .err_msg = &why};
+    PlatformProgram program;
+    TEST_ASSERT_EQUAL_INT(1, platform_program_started(&start, &program));
+    platform_program_killed(&program);
+    // the kernel closes the pipe of the child as the child ends
+    platform_paused(100ULL);
+    platform_program_resumed(&program);
+    TEST_ASSERT_EQUAL_INT64(-1LL, platform_program_waited(&program));
+    platform_program_closed(&program);
+#else
+    TEST_IGNORE_MESSAGE("a POSIX call");
+#endif
+}

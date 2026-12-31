@@ -62,27 +62,14 @@ unsigned long long line_longest(const unsigned char *bytes, unsigned long long s
 // `*at` moved past the spaces and tabs at it
 static void line_spaces_passed(const char **at)
 {
-    while ((**at == ' ') || (**at == '\t'))
-    {
-        *at += 1;
-    }
-}
-
-// 1 where `character` ends a word: a space, a tab, a line's end or the text's end
-static int line_word_ended(char character)
-{
-    return (character == ' ') || (character == '\t') || (character == '\r') || (character == '\n') ||
-           (character == '\0');
+    *at += EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = *at, .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = " \t");
 }
 
 int line_word(const char **at, char *word, embed_word room)
 {
     line_spaces_passed(at);
-    embed_word length = 0u;
-    while (!line_word_ended((*at)[length]))
-    {
-        length += 1u;
-    }
+    const embed_word length = EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = *at,
+                                         .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = " \t\r\n");
     if ((length == 0u) || (length >= room))
     {
         return 0;

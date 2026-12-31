@@ -144,3 +144,46 @@ void test_a_process_that_ended_has_no_start_time(void)
     TEST_IGNORE_MESSAGE("a fork of POSIX");
 #endif
 }
+
+void test_a_send_to_an_end_that_closed_fails_and_ends_nothing(void)
+{
+#if !defined(_WIN32)
+    // the signal at its default, which ends the process
+    (void)kernel_signal(KERNEL_SIGPIPE, KERNEL_SIG_DFL);
+    int pair[2];
+    TEST_ASSERT_EQUAL_INT(0, kernel_socketpair(KERNEL_AF_UNIX, KERNEL_SOCK_STREAM, 0, pair));
+    TEST_ASSERT_EQUAL_INT(1, (int)kernel_send(pair[0], "a", 1u, 0));
+    TEST_ASSERT_EQUAL_INT(0, kernel_close(pair[1]));
+    TEST_ASSERT_EQUAL_INT(-1, (int)kernel_send(pair[0], "b", 1u, 0));
+    TEST_ASSERT_EQUAL_INT(KERNEL_EPIPE, kernel_error_last());
+    TEST_ASSERT_EQUAL_INT(-1, (int)kernel_send_descriptors(pair[0], "c", 1u, &pair[0], 1u, 0));
+    TEST_ASSERT_EQUAL_INT(0, kernel_close(pair[0]));
+    // a connection of the internet, whose far end closed with a byte that it did not read
+    KernelAddressIp address;
+    TEST_ASSERT_EQUAL_INT(0, kernel_host_address("127.0.0.1", 0u, &address));
+    const int listening = kernel_socket(KERNEL_AF_INET, KERNEL_SOCK_STREAM, 0);
+    TEST_ASSERT_EQUAL_INT(0, kernel_bind(listening, &address, sizeof(address)));
+    TEST_ASSERT_EQUAL_INT(0, kernel_listen(listening, 1));
+    kernel_socklen length = sizeof(address);
+    TEST_ASSERT_EQUAL_INT(0, kernel_getsockname(listening, &address, &length));
+    const int calling = kernel_socket(KERNEL_AF_INET, KERNEL_SOCK_STREAM, 0);
+    TEST_ASSERT_EQUAL_INT(0, kernel_connect(calling, &address, sizeof(address)));
+    const int accepted = kernel_accept(listening, EMBED_NULL, EMBED_NULL);
+    TEST_ASSERT_TRUE(accepted >= 0);
+    TEST_ASSERT_EQUAL_INT(1, (int)kernel_send(calling, "a", 1u, 0));
+    TEST_ASSERT_EQUAL_INT(0, kernel_close(accepted));
+    // the first send after the close can go out, and one after it meets the answer of the far end
+    int sent = 1;
+    for (unsigned int turn = 0u; (sent == 1) && (turn < 200u); turn += 1u)
+    {
+        platform_paused(5ULL);
+        sent = (int)kernel_send(calling, "b", 1u, 0);
+    }
+    TEST_ASSERT_EQUAL_INT(-1, sent);
+    TEST_ASSERT_EQUAL_INT(-1, (int)kernel_send(calling, "c", 1u, 0));
+    TEST_ASSERT_EQUAL_INT(0, kernel_close(calling));
+    TEST_ASSERT_EQUAL_INT(0, kernel_close(listening));
+#else
+    TEST_IGNORE_MESSAGE("a POSIX call");
+#endif
+}

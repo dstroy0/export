@@ -17,6 +17,7 @@ extern void test_a_missing_file_does_not_map(void);
 extern void test_a_sleep_on_a_word_that_changed_returns_at_once(void);
 extern void test_a_process_has_one_start_time_and_no_process_has_none(void);
 extern void test_a_process_that_ended_has_no_start_time(void);
+extern void test_a_send_to_an_end_that_closed_fails_and_ends_nothing(void);
 
 
 /*=======Mock Management=====*/
@@ -100,6 +101,8 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
       UNITY_PRINT_EOL();
       UnityPrint("  test_a_process_that_ended_has_no_start_time");
       UNITY_PRINT_EOL();
+      UnityPrint("  test_a_send_to_an_end_that_closed_fails_and_ends_nothing");
+      UNITY_PRINT_EOL();
       return 0;
     }
     return parse_status;
@@ -113,6 +116,7 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
   run_test(test_a_sleep_on_a_word_that_changed_returns_at_once, "test_a_sleep_on_a_word_that_changed_returns_at_once", 91);
   run_test(test_a_process_has_one_start_time_and_no_process_has_none, "test_a_process_has_one_start_time_and_no_process_has_none", 102);
   run_test(test_a_process_that_ended_has_no_start_time, "test_a_process_that_ended_has_no_start_time", 112);
+  run_test(test_a_send_to_an_end_that_closed_fails_and_ends_nothing, "test_a_send_to_an_end_that_closed_fails_and_ends_nothing", 148);
 
   return UNITY_END();
 }

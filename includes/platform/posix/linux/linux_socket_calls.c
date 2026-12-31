@@ -56,7 +56,8 @@ kernel_ssize kernel_send(int socket, const void *bytes, embed_word count, int fl
 {
     linux_passed();
     // Explicit casts carry the words of the call as the words of the instruction
-    return linux_answered(linux_call6(LINUX_CALL_SENDTO, (long)socket, (long)bytes, (long)count, (long)flags, 0L, 0L));
+    return linux_answered(linux_call6(LINUX_CALL_SENDTO, (long)socket, (long)bytes, (long)count,
+                                      (long)(flags | KERNEL_MSG_NOSIGNAL), 0L, 0L));
 }
 
 kernel_ssize kernel_recv(int socket, void *bytes, embed_word count, int flags)

@@ -97,7 +97,8 @@ EMBED_INLINE int dbus_send(const PosixPickerCtx *args)
     const unsigned char *at = (const unsigned char *)args->bytes_bytess;
     while (size > 0ULL)
     {
-        const kernel_ssize wrote = kernel_write(args->socket, at, (embed_word)size);
+        // a bus that went away gives an error here, and no signal
+        const kernel_ssize wrote = kernel_send(args->socket, at, (embed_word)size, 0);
         if ((wrote < 0) && (kernel_error_last() == KERNEL_EINTR))
         {
             continue;

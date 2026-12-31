@@ -530,9 +530,21 @@ KernelHandler kernel_signal(int number, KernelHandler handler)
 
 // ---- sockets ----
 
+// The socket `made` marked, as macos_marked marks it. A write through it to an end that the peer closed then fails with no
+// signal. The socket has a setting for that on macOS, and a send has no flag for it
+static int macos_socket_marked(int made)
+{
+    const int on = 1;
+    if (made >= 0)
+    {
+        (void)setsockopt(made, SOL_SOCKET, SO_NOSIGPIPE, &on, EMBED_SIZEOF(on));
+    }
+    return macos_marked(made);
+}
+
 int kernel_socket(int family, int kind, int protocol)
 {
-    return macos_marked(socket(family, kind, protocol));
+    return macos_socket_marked(socket(family, kind, protocol));
 }
 
 int kernel_bind(int socket, const void *address, kernel_socklen length)
@@ -548,13 +560,20 @@ int kernel_listen(int socket, int backlog)
 
 int kernel_socketpair(int family, int kind, int protocol, int ends[2])
 {
-    return socketpair(family, kind, protocol, ends);
+    const int made = socketpair(family, kind, protocol, ends);
+    const int on = 1;
+    for (unsigned int end = 0u; (made == 0) && (end < 2u); end += 1u)
+    {
+        // the ends stay open at an exec, and thus they get this setting alone
+        (void)setsockopt(ends[end], SOL_SOCKET, SO_NOSIGPIPE, &on, EMBED_SIZEOF(on));
+    }
+    return made;
 }
 
 int kernel_accept(int socket, void *address, kernel_socklen *length)
 {
     // Explicit cast reads the address as the head of an address of a socket
-    return macos_marked(accept(socket, (struct sockaddr *)address, length));
+    return macos_socket_marked(accept(socket, (struct sockaddr *)address, length));
 }
 
 int kernel_connect(int socket, const void *address, kernel_socklen length)
