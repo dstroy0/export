@@ -16,6 +16,8 @@
 //                            program reads it where PROGRAM_SETTING has no value.
 //
 //   PROGRAM_REPOSITORY       The repository on GitHub that its reports go to.
+//   PROGRAM_VERSION          The version that the program and its reports give. A program without its own has that of
+//                            base.
 //
 //   PROGRAM_SHARED_NAME      The folder that holds the files of its open windows. Programs that find the windows
 //                            of each other give the same name here.
@@ -37,6 +39,10 @@
 #define PROGRAM_NAME "base"
 #define PROGRAM_SETTING "BASE"
 #define PROGRAM_REPOSITORY "dstroy0/base"
+#endif
+
+#ifndef PROGRAM_VERSION
+#define PROGRAM_VERSION "1.10.0"
 #endif
 
 #ifndef PROGRAM_HOME_NAME

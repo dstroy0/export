@@ -7,6 +7,7 @@
 #define COMMAND_LINE_BASE_H
 #include "../whole_file/whole_file.h"
 #include "../../platform/platform_internal.h"
+#include "../../program/program_names.h"
 #include "../bounds/bounds.h"
 #include "../callback_cfg/callback_cfg.h"
 #include "../ticket_order/ticket_order.h"
@@ -15,8 +16,8 @@
 #include "query_internal.h"
 #include "system_calls.h"
 
-// The program's version
-#define VERSION "1.10.0"
+// The program's version, which it can give itself (program_names.h)
+#define VERSION PROGRAM_VERSION
 
 // A folder or file mounted beside the tree, under its name
 typedef struct
