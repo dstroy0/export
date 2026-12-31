@@ -556,6 +556,35 @@ void test_a_bake_past_its_budget_or_its_size_is_refused(void)
                                       .budget = 1ULL << 20u, .owner = g_checks_owner, .sheet_out = &s_sheet));
 }
 
+void test_components_with_no_stroke_take_no_time_in_a_frame(void)
+{
+    // seven glyphs with no stroke, each of 60 of the one before it, and a glyph with one dot over them
+    static char s_text[1u << 14u];
+    VerbaLinea line = {s_text, EMBED_SIZEOF(s_text), 0ULL};
+    mmgr_line_put(&line, "font a\nglyph g0\nend\n");
+    for (unsigned int glyph = 1u; glyph <= 7u; glyph += 1u)
+    {
+        mmgr_line_put(&line, "glyph g");
+        mmgr_line_decimal(&line, glyph, 1u);
+        mmgr_line_put(&line, (glyph == 7u) ? " U+0041\n" : "\n");
+        for (unsigned int use = 0u; use < 60u; use += 1u)
+        {
+            mmgr_line_put(&line, "use g");
+            mmgr_line_decimal(&line, glyph - 1u, 1u);
+            mmgr_line_put(&line, " 0 0\n");
+        }
+        mmgr_line_put(&line, (glyph == 7u) ? "dot 300 300\nend\n" : "end\n");
+    }
+    TEST_ASSERT_TRUE(mmgr_line_finish(&line) != 0ULL);
+    unsigned int at = 0u;
+    TEST_ASSERT_EQUAL_UINT(FONT_READ, read_text(s_text, &at));
+    TEST_ASSERT_EQUAL_UINT(FONT_READ, frame_of('A', "", 0u, 1000u));
+    TEST_ASSERT_EQUAL_UINT(1u, s_frame_glyph.pieces);
+    // the dot is in the frame
+    TEST_ASSERT_TRUE(EMBED_CALL(memor.run, MemoriaCfg, .src = s_frame, .val = 0u, .bytes = EMBED_SIZEOF(s_frame)) <
+                     EMBED_SIZEOF(s_frame));
+}
+
 void test_strokes_past_the_bound_of_a_glyph_are_refused(void)
 {
     static char s_many[4096];

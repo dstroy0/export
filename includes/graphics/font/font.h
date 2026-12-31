@@ -39,6 +39,9 @@ typedef struct FontPartsCfg FontPartsCfg;
 // the most subtables of one feature of a font that the font keeps
 #define FONT_FEATURE_TABLES 32u
 
+// the most fonts of a collection that the search for a style looks at
+#define FONT_COLLECTION_FONTS 1024u
+
 // The subtables of one feature of GPOS or GSUB, in the order of their lookups: the place of each, and the index of
 // its lookup
 typedef struct
@@ -78,6 +81,9 @@ typedef struct
 // the glyphs that one outline places at most, each with a matrix of its own
 #define FONT_OUTLINE_MATRICES 64u
 
+// the most parts of a glyph made of other glyphs, those of its parts too
+#define FONT_OUTLINE_PARTS 512u
+
 // A glyph's outline: closed contours of points in font units, each contour's last point's place after the one
 // before's. A point with `control` 1 is the control of a quadratic curve between the points on each side of it. The
 // other points are on the outline, and a line joins two of them that come one after the other. The last point of a
@@ -112,7 +118,8 @@ typedef struct
 // FONT_RANGES. From a collection, the call reads the first font whose head table has `style`, FONT_STYLE_*, and the
 // first font for FONT_STYLE_REGULAR. A file of one font is that font, and `style` does not matter.
 //
-// The result is 1. It is 0 where the bytes read as no font, and where the collection holds no font of the style
+// The result is 1. It is 0 where the bytes read as no font, where an em has no units, and where the collection holds no
+// font of the style. A map of characters with more ranges than FONT_RANGES keeps the first ones
 int font_read(const FontDataCfg *args);
 // the glyph that draws `character`, 0 where the font has none; how far a glyph moves the pen, in font units
 unsigned int font_glyph(const FontCfg *args);
@@ -123,7 +130,8 @@ unsigned int font_u16(const FontAtCfg *args);
 int font_i16(const FontAtCfg *args);
 // The outline of a glyph, put after the contours of `out` in font units, with `matrix` after the matrices of `out`.
 // The matrix is [a, b, c, d, e, f]. It gives x' = a x + c y + e, y' = b x + d y + f, in pixels with y up. A glyph past
-// FONT_OUTLINE_MATRICES puts no contour (font_outline.c)
+// FONT_OUTLINE_MATRICES puts no contour, and a part past FONT_OUTLINE_PARTS does not either. The outline counts its
+// parts in `parts`, which the caller leaves at EMBED_NULL (font_outline.c)
 void font_outline(const FontGlyphMatrixCfg *args);
 // `contours`, with their matrices, drawn as coverage into `mask` by the inverse-mapped rasterizer (font_inverse.h).
 // `reach` moves each edge away from the ink, in pixels. The cover goes in `cover`, sized for `capacity`. The curves go
@@ -142,6 +150,7 @@ struct FontGlyphMatrixCfg
     const float *matrix;
     unsigned int depth;
     FontContours *out;
+    unsigned int *parts;
 };
 
 struct FontGlyphCfg

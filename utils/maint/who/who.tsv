@@ -544,3 +544,5 @@ number	source
 0x021f	utils/test/includes/text/json_tree/test_json_tree_text/unity_runner.c
 0x0220	utils/test/includes/base/whole_file/test_whole_file_seal/test_whole_file_seal.c
 0x0221	utils/test/includes/base/whole_file/test_whole_file_seal/unity_runner.c
+0x0222	utils/test/includes/graphics/font/test_font_limits/test_font_limits.c
+0x0223	utils/test/includes/graphics/font/test_font_limits/unity_runner.c

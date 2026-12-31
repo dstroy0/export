@@ -24,6 +24,7 @@ typedef struct
     const Font *font;
     unsigned long long at;
     unsigned int depth;
+    unsigned int *parts;
     unsigned char *flags;
     unsigned int points;
     float *xs;
@@ -66,8 +67,10 @@ EMBED_INLINE void outline_composite(const FontOutlineCtx *args)
         return;
     }
     unsigned long long part = at + 10u;
-    for (;;)
+    // the parts of the whole outline have one bound, however deep each one is
+    while (*args->parts < FONT_OUTLINE_PARTS)
     {
+        *args->parts += 1u;
         const unsigned int flags = EMBED_CALL(font_at.u16, FontAtCfg, .font = font, .at = part);
         const unsigned int child = EMBED_CALL(font_at.u16, FontAtCfg, .font = font, .at = part + 2u);
         part += 4u;
@@ -117,7 +120,7 @@ EMBED_INLINE void outline_composite(const FontOutlineCtx *args)
                                        (matrix[0] * dx) + (matrix[2] * dy) + matrix[4],
                                        (matrix[1] * dx) + (matrix[3] * dy) + matrix[5]};
         EMBED_CALL(font_glyph_matrix.outline, FontGlyphMatrixCfg, .font = font, .glyph = child, .matrix = child_matrix,
-                   .depth = depth + 1u, .out = out);
+                   .depth = depth + 1u, .out = out, .parts = args->parts);
         if ((flags & 0x20u) == 0u)
         {
             return;
@@ -260,8 +263,9 @@ void font_outline(const FontGlyphMatrixCfg *args)
     const int contours = EMBED_CALL(font_at.i16, FontAtCfg, .font = args->font, .at = at);
     if (contours < 0)
     {
+        unsigned int parts = 0u;
         EMBED_CALL(outline_composite, FontOutlineCtx, .font = args->font, .at = at, .matrix = args->matrix,
-                   .depth = args->depth, .out = args->out);
+                   .depth = args->depth, .out = args->out, .parts = (args->parts != EMBED_NULL) ? args->parts : &parts);
         return;
     }
     // the contours' count is not negative here

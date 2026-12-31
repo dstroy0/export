@@ -270,7 +270,8 @@ EMBED_INLINE void font_stroke_made(const FontBakeCtx *args)
 }
 
 // The strokes of the glyph `glyph` in their order, with its components at their places. The read holds the depth of
-// components to FONT_PROGRAM_DEPTH, and a component comes before each glyph that uses it. Thus this call ends
+// components to FONT_PROGRAM_DEPTH, and a component comes before each glyph that uses it. The walk passes over a
+// component with no stroke. Each one that it takes has a stroke, and a glyph has at most FONT_PROGRAM_STROKES of them
 static void font_glyph_made(const FontBakeCtx *args)
 {
     const FontProgram *const program = args->program;
@@ -282,6 +283,10 @@ static void font_glyph_made(const FontBakeCtx *args)
         for (; (use < uses_end) && (program->use[use].at == own); use += 1u)
         {
             const FontUse *const component = &program->use[use];
+            if (program->glyph[component->component].strokes == 0u)
+            {
+                continue;
+            }
             // a move is within twice FONT_PROGRAM_EM_MAX of 0, and a scale is at most 1000, which floats hold whole
             const FontPlace place = {args->place.dx + (args->place.scale_x * (float)component->dx),
                                      args->place.dy + (args->place.scale_y * (float)component->dy),

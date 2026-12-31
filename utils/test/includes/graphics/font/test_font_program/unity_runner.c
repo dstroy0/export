@@ -39,6 +39,7 @@ extern void test_pieces_that_the_order_joins_sweep_as_one_stroke(void);
 extern void test_each_neighbor_moves_one_cell_and_none_moves_nothing(void);
 extern void test_a_component_that_a_rule_puts_last_goes_last_in_the_order(void);
 extern void test_a_bake_past_its_budget_or_its_size_is_refused(void);
+extern void test_components_with_no_stroke_take_no_time_in_a_frame(void);
 extern void test_strokes_past_the_bound_of_a_glyph_are_refused(void);
 
 
@@ -169,6 +170,8 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
       UNITY_PRINT_EOL();
       UnityPrint("  test_a_bake_past_its_budget_or_its_size_is_refused");
       UNITY_PRINT_EOL();
+      UnityPrint("  test_components_with_no_stroke_take_no_time_in_a_frame");
+      UNITY_PRINT_EOL();
       UnityPrint("  test_strokes_past_the_bound_of_a_glyph_are_refused");
       UNITY_PRINT_EOL();
       return 0;
@@ -207,7 +210,8 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
   run_test(test_each_neighbor_moves_one_cell_and_none_moves_nothing, "test_each_neighbor_moves_one_cell_and_none_moves_nothing", 512);
   run_test(test_a_component_that_a_rule_puts_last_goes_last_in_the_order, "test_a_component_that_a_rule_puts_last_goes_last_in_the_order", 531);
   run_test(test_a_bake_past_its_budget_or_its_size_is_refused, "test_a_bake_past_its_budget_or_its_size_is_refused", 550);
-  run_test(test_strokes_past_the_bound_of_a_glyph_are_refused, "test_strokes_past_the_bound_of_a_glyph_are_refused", 559);
+  run_test(test_components_with_no_stroke_take_no_time_in_a_frame, "test_components_with_no_stroke_take_no_time_in_a_frame", 559);
+  run_test(test_strokes_past_the_bound_of_a_glyph_are_refused, "test_strokes_past_the_bound_of_a_glyph_are_refused", 588);
 
   return UNITY_END();
 }

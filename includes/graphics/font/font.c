@@ -122,7 +122,10 @@ EMBED_INLINE int font_cmap_read(const FontCtx *args)
     if (EMBED_CALL(font_at.u16, FontAtCfg, .font = font, .at = best) == 12u)
     {
         const unsigned long long groups = EMBED_CALL(font_u32, FontCtx, .font = font, .at = best + 12u);
-        for (unsigned long long group = 0ULL; group < groups; group += 1ULL)
+        // a group past the end of the font, or past the room of the ranges, gives none
+        for (unsigned long long group = 0ULL;
+             (group < groups) && (font->ranges < FONT_RANGES) && ((best + 28ULL + (group * 12ULL)) <= font->size);
+             group += 1ULL)
         {
             const unsigned long long at = best + 16u + (group * 12ULL);
             // each is a 32 bit field of the table
@@ -149,7 +152,7 @@ EMBED_INLINE int font_cmap_read(const FontCtx *args)
         {
             continue;
         }
-        for (unsigned int code = start; code <= end; code += 1u)
+        for (unsigned int code = start; (code <= end) && (font->ranges < FONT_RANGES); code += 1u)
         {
             unsigned int glyph = (code + delta) & 0xffffu;
             if (range_offset != 0u)
@@ -173,7 +176,8 @@ EMBED_INLINE void font_feature_lookups(const FontCtx *args)
     unsigned int *lookups = args->indices;
     unsigned int *count = args->count;
     const unsigned long long record = features + 2u + (args->glyph * 6ULL);
-    if (memor.cmp(&(MemoriaCfg){.src = font->data + record, .other = args->feature, .bytes = 4u}) != 0)
+    if (((record + 6ULL) > font->size) ||
+        (memor.cmp(&(MemoriaCfg){.src = font->data + record, .other = args->feature, .bytes = 4u}) != 0))
     {
         return;
     }
@@ -242,11 +246,8 @@ EMBED_INLINE void font_feature_read(const FontCtx *args)
     {
         const unsigned int feature =
             EMBED_CALL(font_at.u16, FontAtCfg, .font = font, .at = system + 6u + (index * 2ULL));
-        if ((features + 2u + (feature * 6ULL) + 6ULL) <= font->size)
-        {
-            EMBED_CALL(font_feature_lookups, FontCtx, .font = font, .at = features, .glyph = feature,
-                       .feature = args->feature, .indices = named, .count = &names);
-        }
+        EMBED_CALL(font_feature_lookups, FontCtx, .font = font, .at = features, .glyph = feature,
+                   .feature = args->feature, .indices = named, .count = &names);
     }
     // The lookups apply in the order of their indices. Thus the walk goes over the lookup list and keeps the named ones
     const unsigned int lookup_count = EMBED_CALL(font_at.u16, FontAtCfg, .font = font, .at = lookups);
@@ -290,12 +291,14 @@ EMBED_INLINE void font_feature_read(const FontCtx *args)
 static int font_collection_find(const FontCtx *args)
 {
     const Font *const font = args->font;
-    const unsigned long long fonts = EMBED_CALL(font_u32, FontCtx, .font = font, .at = 8u);
+    const unsigned long long given = EMBED_CALL(font_u32, FontCtx, .font = font, .at = 8u);
+    const unsigned long long fonts = (given < FONT_COLLECTION_FONTS) ? given : FONT_COLLECTION_FONTS;
     for (unsigned long long index = 0ULL; (index < fonts) && ((16ULL + (index * 4ULL)) <= font->size); index += 1ULL)
     {
         const unsigned long long base = EMBED_CALL(font_u32, FontCtx, .font = font, .at = 12ULL + (index * 4ULL));
         const unsigned int count = EMBED_CALL(font_at.u16, FontAtCfg, .font = font, .at = base + 4u);
-        for (unsigned int table = 0u; table < count; table += 1u)
+        // font_read takes no font with more tables
+        for (unsigned int table = 0u; (table < count) && (count <= FONT_TABLES); table += 1u)
         {
             const unsigned long long at = base + 12u + (table * 16ULL);
             if ((at + 16ULL) > font->size)
@@ -361,6 +364,11 @@ int font_read(const FontDataCfg *args)
         return 0;
     }
     font->units = (float)EMBED_CALL(font_at.u16, FontAtCfg, .font = font, .at = head + 18u);
+    // each caller divides by the units
+    if (font->units <= 0.0f)
+    {
+        return 0;
+    }
     font->long_loca = EMBED_CALL(font_at.i16, FontAtCfg, .font = font, .at = head + 50u) == 1;
     font->ascent = (float)EMBED_CALL(font_at.i16, FontAtCfg, .font = font, .at = hhea + 4u);
     font->descent = (float)EMBED_CALL(font_at.i16, FontAtCfg, .font = font, .at = hhea + 6u);
