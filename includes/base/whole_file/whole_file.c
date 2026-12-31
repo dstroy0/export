@@ -37,12 +37,19 @@ static int whole_file_leaf(void *context, const unsigned char *leaf, unsigned lo
     return platform_file_put(writing->seal, leaf, KSG_SIGNUM_BYTES);
 }
 
-// Whether the file `path` gets a seal, with the places of the seal where it does: 1, or 0 where a place does not fit
+// Whether the file `path` gets a seal, with the places of the seal where it does: 1, or 0 where a place does not fit. A
+// write whose caller asks for no seal still keeps the place of one, as an old seal can be there. That place is empty for
+// a type that takes no seal. It is also empty where it does not fit, as no writer can put a seal there
 static int whole_file_seal_named(WholeFile *writing, const char *path, const char *beside, int seal)
 {
-    writing->sealed = (seal != WHOLE_FILE_SEAL_NONE) && whole_file_type_sealed(path);
-    return !writing->sealed || (whole_file_named(path, KSG_SUFFIX, writing->seal_path) &&
-                                whole_file_named(writing->seal_path, beside, writing->seal_part));
+    const int typed = whole_file_type_sealed(path);
+    const int placed = typed && whole_file_named(path, KSG_SUFFIX, writing->seal_path);
+    writing->sealed = typed && (seal != WHOLE_FILE_SEAL_NONE);
+    if (!placed)
+    {
+        writing->seal_path[0] = '\0';
+    }
+    return !writing->sealed || (placed && whole_file_named(writing->seal_path, beside, writing->seal_part));
 }
 
 // the seal of a file that gets one begun beside its place: 1, or 0 where its make failed
@@ -76,6 +83,15 @@ static int whole_file_seal_ended(WholeFile *writing, int ok)
     const int whole = ok && ksg_seal_ended(&writing->sealing, writing->root, trailer) &&
                       platform_file_put(writing->seal, trailer, EMBED_SIZEOF(trailer));
     return platform_file_closed(writing->seal) && whole;
+}
+
+// The old seal at the place of a file that gets none, taken away. A file that gets a seal keeps the old one until the new
+// one takes its place. The result is 1, or 0 where the old seal had to go and stays
+static int whole_file_old_seal_removed(const WholeFile *writing)
+{
+    unsigned long long size = 0ULL;
+    return writing->sealed || (writing->seal_path[0] == '\0') || platform_file_removed(writing->seal_path) ||
+           !platform_file_size(writing->seal_path, &size);
 }
 
 // the closed seal put in its place where `ok` is 1, and else taken away. The result is `ok`, or 0 where it did not go
@@ -128,6 +144,12 @@ static int whole_file_seal_ended(const WholeFile *writing, int ok)
 {
     (void)writing;
     return ok;
+}
+
+static int whole_file_old_seal_removed(const WholeFile *writing)
+{
+    (void)writing;
+    return 1;
 }
 
 static int whole_file_seal_settled(const WholeFile *writing, int ok)
@@ -195,7 +217,9 @@ int whole_file_ended(WholeFile *writing, int whole)
     ok = platform_file_closed(writing->file) && ok;
     writing->file = -1;
     writing->whole = 0;
-    // the file goes first: a write cut between the two leaves the new file beside a seal of the old, which fails
+    // A file with no seal goes after the old seal does. A cut at each point then leaves a file with its own seal or with
+    // none. A file with a seal goes before it: a cut between the two leaves it beside a seal of the old, which fails
+    ok = ok && whole_file_old_seal_removed(writing);
     if (ok)
     {
         ok = platform_file_placed(writing->part, writing->path);

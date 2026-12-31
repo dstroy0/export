@@ -542,3 +542,5 @@ number	source
 0x021d	utils/test/includes/program/machine/test_settings_in_force/unity_runner.c
 0x021e	utils/test/includes/text/json_tree/test_json_tree_text/test_json_tree_text.c
 0x021f	utils/test/includes/text/json_tree/test_json_tree_text/unity_runner.c
+0x0220	utils/test/includes/base/whole_file/test_whole_file_seal/test_whole_file_seal.c
+0x0221	utils/test/includes/base/whole_file/test_whole_file_seal/unity_runner.c

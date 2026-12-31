@@ -7,16 +7,24 @@
 // write. The file goes into its place first and then its seal. A cut between the two leaves a file that its old seal
 // does not match. A program with no ksg writes each file with no seal (whole_file.c).
 //
-// A caller can also ask for no seal, whatever the type is, through the calls that end in `_as`. Such a write leaves a seal
-// that is beside the place already, and that seal does not match the new file. The caller takes it away where it must go
+// A caller can also ask for no seal, whatever the type is, through the calls that end in `_as`. A seal that is beside the
+// place already does not match the new file. Once the new file is whole beside its place, the write takes that seal away,
+// and then puts the file in its place. A cut between the two leaves the old file with no seal, and a move that fails does
+// too. Where the old seal stays, the write gives 0 and leaves the old file and its seal. A write that does not end whole
+// also leaves both
+//
+// A program can bring seals of its own. It then defines WHOLE_FILE_SEALS as 1, and declares the calls of ksg before it
+// includes this file
 #ifndef WHOLE_FILE_H
 #define WHOLE_FILE_H
 
+#ifndef WHOLE_FILE_SEALS
 #if __has_include("file_defs/ksg/ksg.h")
 #include "file_defs/ksg/ksg.h"
 #define WHOLE_FILE_SEALS 1
 #else
 #define WHOLE_FILE_SEALS 0
+#endif
 #endif
 
 #ifdef __cplusplus
