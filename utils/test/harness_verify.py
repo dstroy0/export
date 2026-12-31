@@ -57,6 +57,7 @@ NOT_TAKEN = {
         "includes/platform/windows/platform_windows_programs.c": "its headers of Windows have no pseudo console",
         "includes/platform/windows/windows_processes.c": "its headers of Windows have no PROCESS_MEMORY_COUNTERS_EX2"},
     "msvc": {"includes/platform/windows/windows_runtime.c": "it has no assembly in a C source"},
+    "clang-cl": {"includes/platform/windows/windows_runtime.c": "it reads assembly in the form of Intel"},
 }
 # the modules that take the place of the C runtime, which the suites of Windows keep (windows_runtime.sh runs them)
 NO_BEHAVIOR = ("includes/platform/windows/windows_runtime.c",)

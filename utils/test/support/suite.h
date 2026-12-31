@@ -40,7 +40,7 @@ void cli_unity_begun(void);
 void cli_unity_folder(const char *name, char *full);
 // the file `name` under the folder `root` written with the string `text`
 void cli_unity_file(const char *root, const char *name, const char *text);
-// The temporary tier of the pool filled with cells of `owner`, so that the pool refuses the next temporary cell. Each
+// The temporary tier and the persistent tier filled with cells of `owner`, so that the pool refuses the next cell. Each
 // cell is half the size of the last that the pool refused, down to one word. A case that fills the pool empties it
 void cli_unity_pool_filled(const CellOwner *owner);
 // each cell that cli_unity_pool_filled took given back

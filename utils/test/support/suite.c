@@ -77,7 +77,7 @@ void cli_unity_file(const char *root, const char *name, const char *text)
                              name);
 }
 
-// The cells that fill the temporary tier, their count and their owner
+// The cells that fill the temporary tier and the persistent tier, their count and their owner
 static struct
 {
     void *cell[1u << 16u];
@@ -89,16 +89,22 @@ void cli_unity_pool_filled(const CellOwner *owner)
 {
     s_unity_fill.count = 0u;
     s_unity_fill.owner = owner;
-    for (unsigned long long size = 1ULL << 32u; (size >= 8ULL) && (s_unity_fill.count < (1u << 16u));)
+    // The two tiers share one block in a program with no regions. A program that has regions keeps the temporary tier in
+    // them, and its persistent tier has room of its own
+    for (unsigned int tier = 0u; tier < 2u; tier += 1u)
     {
-        void *const cell = g_platform_guard->temporary_buf_alloc(size, owner);
-        if (cell == EMBED_NULL)
+        for (unsigned long long size = 1ULL << 32u; (size >= 8ULL) && (s_unity_fill.count < (1u << 16u));)
         {
-            size /= 2ULL;
-            continue;
+            void *const cell = (tier == 0u) ? g_platform_guard->temporary_buf_alloc(size, owner)
+                                            : g_platform_guard->persistent_buf_alloc(size, owner);
+            if (cell == EMBED_NULL)
+            {
+                size /= 2ULL;
+                continue;
+            }
+            s_unity_fill.cell[s_unity_fill.count] = cell;
+            s_unity_fill.count += 1u;
         }
-        s_unity_fill.cell[s_unity_fill.count] = cell;
-        s_unity_fill.count += 1u;
     }
 }
 

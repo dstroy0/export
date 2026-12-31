@@ -499,6 +499,26 @@ FilePageAnswer file_paging_lines_write(const FilePagingOpenCfg *args)
     return (answer != FILE_PAGE_DONE) ? answer : (written ? FILE_PAGE_DONE : FILE_PAGE_UNWRITTEN);
 }
 
+// The record of `paged`, whose index is whole, into `copy`. Two words of the index can still change then: the thread that
+// read the index clears `read_state` last, and a caller sets `cancel` at any time. A copy of all the bytes at once would
+// race with them. Each atomic word thus goes by a load and a store. No thread reads an index for the copy, and its
+// `read_state` is 0. The words lie one after another in the record, and the plain fields lie before and after them
+static void paged_record_copied(FilePaged *copy, const FilePaged *paged)
+{
+    const embed_word words = EMBED_OFFSETOF(FilePaged, index) + EMBED_OFFSETOF(FilePageIndex, starts);
+    const embed_word rest = EMBED_OFFSETOF(FilePaged, index) + EMBED_OFFSETOF(FilePageIndex, mixed);
+    // Explicit casts take the two records as their bytes
+    memor.cpy(&(MemoriaCfg){.dst = copy, .src = paged, .bytes = words});
+    memor.cpy(&(MemoriaCfg){.dst = (unsigned char *)copy + rest,
+                            .src = (const unsigned char *)paged + rest,
+                            .bytes = EMBED_SIZEOF(*paged) - rest});
+    EMBED_ATOMIC_STORE(&copy->index.starts, EMBED_ATOMIC_LOAD(&paged->index.starts));
+    EMBED_ATOMIC_STORE(&copy->index.lines, EMBED_ATOMIC_LOAD(&paged->index.lines));
+    EMBED_ATOMIC_STORE(&copy->index.done, 1u);
+    EMBED_ATOMIC_STORE(&copy->index.read_state, 0u);
+    EMBED_ATOMIC_STORE(&copy->index.cancel, EMBED_ATOMIC_LOAD(&paged->index.cancel));
+}
+
 FilePageAnswer file_paging_copy(const FilePagingCopyCfg *args)
 {
     const FilePaged *const paged = args->paged_read;
@@ -519,7 +539,7 @@ FilePageAnswer file_paging_copy(const FilePagingCopyCfg *args)
         &(CarcerMovableCfg){.cell = paged->piece, .offset = 0u, .dst = pieces, .bytes = bytes});
     (void)g_platform_guard->movable_buf_write(&(CarcerMovableCfg){.cell = kept, .src = pieces, .bytes = bytes});
     g_platform_guard->buf_release(pieces, paged->owner);
-    memor.cpy(&(MemoriaCfg){.dst = args->copy, .src = paged, .bytes = EMBED_SIZEOF(*paged)});
+    paged_record_copied(args->copy, paged);
     args->copy->piece = kept;
     return FILE_PAGE_DONE;
 }

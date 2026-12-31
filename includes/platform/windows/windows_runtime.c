@@ -51,10 +51,8 @@ __attribute__((used, section(".rdata$T"))) const IMAGE_TLS_DIRECTORY64 _tls_used
 // one at a time, each as a read touches the guard page below it. The probe thus reads each page of the frame in order. It
 // changes no register but those that its convention leaves to it
 #if defined(__x86_64__)
-// The probe keeps rax, which holds the bytes of the frame. The first line says that the assembly is in the form of AT&T,
-// since clang-cl reads the form of Intel
-__asm__(".att_syntax prefix\n"
-        ".text\n"
+// rax holds the bytes of the frame, and stays as it is
+__asm__(".text\n"
         ".globl __chkstk\n"
         "__chkstk:\n"
         "    movq %rax, %r10\n"

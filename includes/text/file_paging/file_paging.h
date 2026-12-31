@@ -89,6 +89,7 @@ typedef struct
     const CarcerMovableEntry *start;
     const CarcerMovableEntry *line;
     unsigned long long starts_max;
+    // the atomic words lie between `starts` and `mixed`, and file_paging_copy counts on that (file_paging_edit.c)
     embed_atomic_u64 starts;
     embed_atomic_u64 lines;
     embed_atomic_u32 done;

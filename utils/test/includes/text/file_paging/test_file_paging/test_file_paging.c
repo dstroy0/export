@@ -938,6 +938,36 @@ static void model_opened(const char *name, unsigned int count)
     }
 }
 
+void test_a_copy_has_an_index_that_no_thread_reads(void)
+{
+    file_opened("copied.txt", "one\r\ntwo\nthree\n", 15ULL);
+    // the thread of the index stores `done` first and clears `read_state` after that, and a copy can fall between the two
+    EMBED_ATOMIC_STORE(&s_paged.index.read_state, 1u);
+    EMBED_ATOMIC_STORE(&s_paged.index.cancel, 1u);
+    FilePaged copy;
+    TEST_ASSERT_EQUAL_INT(FILE_PAGE_DONE,
+                          EMBED_CALL(file_paging_copy, FilePagingCopyCfg, .paged_read = &s_paged, .copy = &copy));
+    TEST_ASSERT_EQUAL_UINT(1u, EMBED_ATOMIC_LOAD(&copy.index.done));
+    TEST_ASSERT_EQUAL_UINT(0u, EMBED_ATOMIC_LOAD(&copy.index.read_state));
+    TEST_ASSERT_EQUAL_UINT(1u, EMBED_ATOMIC_LOAD(&copy.index.cancel));
+    TEST_ASSERT_EQUAL_UINT64(EMBED_ATOMIC_LOAD(&s_paged.index.starts), EMBED_ATOMIC_LOAD(&copy.index.starts));
+    TEST_ASSERT_EQUAL_UINT64(EMBED_ATOMIC_LOAD(&s_paged.index.lines), EMBED_ATOMIC_LOAD(&copy.index.lines));
+    // the plain fields on both sides of the words
+    TEST_ASSERT_EQUAL_STRING(s_paged.path, copy.path);
+    TEST_ASSERT_EQUAL_PTR(s_paged.index.start, copy.index.start);
+    TEST_ASSERT_EQUAL_PTR(s_paged.index.line, copy.index.line);
+    TEST_ASSERT_EQUAL_UINT64(s_paged.index.starts_max, copy.index.starts_max);
+    TEST_ASSERT_EQUAL_INT(1, copy.index.mixed);
+    TEST_ASSERT_EQUAL_UINT64(s_paged.index.read_to, copy.index.read_to);
+    TEST_ASSERT_EQUAL_UINT(s_paged.index.tail_size, copy.index.tail_size);
+    TEST_ASSERT_EQUAL_MEMORY(s_paged.index.tail, copy.index.tail, sizeof(copy.index.tail));
+    TEST_ASSERT_EQUAL_PTR(s_paged.owner, copy.owner);
+    TEST_ASSERT_EQUAL_UINT(s_paged.pieces, copy.pieces);
+    EMBED_ATOMIC_STORE(&s_paged.index.read_state, 0u);
+    EMBED_ATOMIC_STORE(&s_paged.index.cancel, 0u);
+    EMBED_CALL(file_paging_copy_free, FilePagingCopyCfg, .copy = &copy);
+}
+
 void test_a_span_taken_from_a_copy_reads_as_its_lines_after_edits(void)
 {
     model_opened("scattered.txt", 1000u);
