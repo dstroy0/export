@@ -173,7 +173,8 @@ static int mp3_head_matches(const Mp3Head *one, const Mp3Head *other)
 // the file
 static unsigned int mp3_frame_found(const Mp3Cfg *args, unsigned int at, const Mp3Head *like, Mp3Head *head)
 {
-    while ((at + 4u) <= args->length)
+    // `at` is at max the length, and the difference stays inside an unsigned int for a file of any size
+    while ((args->length - at) >= 4u)
     {
         if (mp3_head_read(args->text + at, head) && (head->bytes <= (args->length - at)) &&
             (head->bytes >= (head->head + mp3_side_bytes(head))))

@@ -35,7 +35,7 @@ EMBED_INLINE void vp8_motion(unsigned char *out, const unsigned char *pixel, uns
     for (unsigned int y = 0u; y < side; y += 1u)
     {
         // three bytes, whose sums are far inside an int
-        const int from = (int)pixel[((unsigned long long)y * stride) - 1ULL] - (int)above[-1];
+        const int from = (int)(pixel - 1)[(unsigned long long)y * stride] - (int)above[-1];
         for (unsigned int x = 0u; x < side; x += 1u)
         {
             out[(y * VP8_GUESS) + x] = vp8_byte(from + (int)above[x]);
@@ -68,7 +68,7 @@ void vp8_part_predicted(unsigned char *out, const unsigned char *pixel, unsigned
             EMBED_CALL(memor.cpy, MemoriaCfg, .dst = to, .src = row, .bytes = side);
             continue;
         }
-        const unsigned int value = (mode == VP8_MODE_LEFT) ? pixel[((unsigned long long)y * stride) - 1ULL] : mean;
+        const unsigned int value = (mode == VP8_MODE_LEFT) ? (pixel - 1)[(unsigned long long)y * stride] : mean;
         // the value is a byte
         EMBED_CALL(memor.set, MemoriaCfg, .dst = to, .val = (embed_u8)value, .bytes = side);
     }
@@ -169,7 +169,7 @@ void vp8_block_predicted(unsigned char *out, const unsigned char *pixel, unsigne
     unsigned char edge[14];
     for (unsigned int at = 0u; at < VP8_BLOCK; at += 1u)
     {
-        edge[at] = pixel[((unsigned long long)(VP8_BLOCK - 1u - at) * stride) - 1ULL];
+        edge[at] = (pixel - 1)[(unsigned long long)(VP8_BLOCK - 1u - at) * stride];
     }
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &edge[4], .src = pixel - stride - 1, .bytes = 5u);
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &edge[9], .src = beyond, .bytes = 4u);
@@ -353,6 +353,6 @@ void vp8_plane_begun(Vp8Plane *plane, unsigned char *pixels, unsigned int width,
     plane->pixels = pixels + plane->stride + (VP8_BORDER / 2u);
     for (unsigned int y = 0u; y < height; y += 1u)
     {
-        plane->pixels[((unsigned long long)y * plane->stride) - 1ULL] = 129u;
+        (plane->pixels - 1)[(unsigned long long)y * plane->stride] = 129u;
     }
 }

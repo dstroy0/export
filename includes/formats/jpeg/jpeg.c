@@ -21,6 +21,9 @@
 #define JPEG_LOOK_BITS 8u
 // the largest blocks of a component across or down one unit of an interleaved scan
 #define JPEG_SAMPLING 4u
+// The most scans of one coefficient of a component: the first, and one for each bit that it can drop. The largest shift
+// of the format is 13
+#define JPEG_COEFFICIENT_SCANS 14u
 
 // the markers that the walk acts on
 #define JPEG_SOF0 0xc0u
@@ -74,6 +77,7 @@ typedef struct
     unsigned int dc_table;
     unsigned int ac_table;
     int before;
+    unsigned char scans[JPEG_BLOCK];
 } JpegPart;
 
 // The image as the walk reads it: the file, the head, and whether the frame is progressive. Then the Adobe marker's
@@ -314,6 +318,15 @@ static int jpeg_scan_head_read(JpegImage *image, const unsigned char *data, unsi
             memor.cpy(
                 &(MemoriaCfg){.dst = part->step, .src = image->step[part->table], .bytes = EMBED_SIZEOF(part->step)});
             part->stepped = 1;
+        }
+        // a coefficient with more scans than its bits is in no file of the format
+        for (unsigned int place = image->band_first; place <= image->band_last; place += 1u)
+        {
+            part->scans[place] += 1u;
+            if (part->scans[place] > JPEG_COEFFICIENT_SCANS)
+            {
+                return 0;
+            }
         }
         image->scanned[one] = part;
         blocks += part->across * part->down;

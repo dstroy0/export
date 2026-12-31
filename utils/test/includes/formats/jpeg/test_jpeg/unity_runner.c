@@ -13,6 +13,7 @@ extern void test_a_gray_file_gives_the_level_of_each_block_with_its_restarts(voi
 extern void test_a_coefficient_gives_the_cosine_that_the_format_gives_it(void);
 extern void test_a_color_file_with_half_the_chroma_gives_its_colors(void);
 extern void test_the_progressive_form_gives_the_pixels_of_the_baseline_form(void);
+extern void test_a_coefficient_has_one_scan_for_each_of_its_bits_at_most(void);
 extern void test_the_head_gives_the_size_and_the_density_of_the_file(void);
 extern void test_a_file_that_is_no_jpeg_and_a_form_that_the_call_does_not_read_refuse(void);
 extern void test_a_photograph_gives_the_pixels_that_another_reader_gives(void);
@@ -93,6 +94,8 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
       UNITY_PRINT_EOL();
       UnityPrint("  test_the_progressive_form_gives_the_pixels_of_the_baseline_form");
       UNITY_PRINT_EOL();
+      UnityPrint("  test_a_coefficient_has_one_scan_for_each_of_its_bits_at_most");
+      UNITY_PRINT_EOL();
       UnityPrint("  test_the_head_gives_the_size_and_the_density_of_the_file");
       UNITY_PRINT_EOL();
       UnityPrint("  test_a_file_that_is_no_jpeg_and_a_form_that_the_call_does_not_read_refuse");
@@ -109,9 +112,10 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
   run_test(test_a_coefficient_gives_the_cosine_that_the_format_gives_it, "test_a_coefficient_gives_the_cosine_that_the_format_gives_it", 315);
   run_test(test_a_color_file_with_half_the_chroma_gives_its_colors, "test_a_color_file_with_half_the_chroma_gives_its_colors", 338);
   run_test(test_the_progressive_form_gives_the_pixels_of_the_baseline_form, "test_the_progressive_form_gives_the_pixels_of_the_baseline_form", 382);
-  run_test(test_the_head_gives_the_size_and_the_density_of_the_file, "test_the_head_gives_the_size_and_the_density_of_the_file", 454);
-  run_test(test_a_file_that_is_no_jpeg_and_a_form_that_the_call_does_not_read_refuse, "test_a_file_that_is_no_jpeg_and_a_form_that_the_call_does_not_read_refuse", 470);
-  run_test(test_a_photograph_gives_the_pixels_that_another_reader_gives, "test_a_photograph_gives_the_pixels_that_another_reader_gives", 492);
+  run_test(test_a_coefficient_has_one_scan_for_each_of_its_bits_at_most, "test_a_coefficient_has_one_scan_for_each_of_its_bits_at_most", 487);
+  run_test(test_the_head_gives_the_size_and_the_density_of_the_file, "test_the_head_gives_the_size_and_the_density_of_the_file", 504);
+  run_test(test_a_file_that_is_no_jpeg_and_a_form_that_the_call_does_not_read_refuse, "test_a_file_that_is_no_jpeg_and_a_form_that_the_call_does_not_read_refuse", 520);
+  run_test(test_a_photograph_gives_the_pixels_that_another_reader_gives, "test_a_photograph_gives_the_pixels_that_another_reader_gives", 542);
 
   return UNITY_END();
 }

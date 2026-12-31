@@ -141,7 +141,7 @@ static void vp8_edges_begun(const Vp8Work *work)
                    .bytes = ((embed_word)work->across * side) + 1u + VP8_MACRO);
         for (unsigned int y = 0u; y < (work->down * side); y += 1u)
         {
-            made->pixels[((unsigned long long)y * made->stride) - 1ULL] = 129u;
+            (made->pixels - 1)[(unsigned long long)y * made->stride] = 129u;
         }
     }
 }

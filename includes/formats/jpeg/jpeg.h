@@ -44,8 +44,10 @@ typedef struct
 unsigned int jpeg_head(const JpegCfg *args);
 // The `size` bytes of a JPEG file read into `raster`, whose pixels hold `capacity` pixels. The raster's size fits
 // inside `width_max` by `height_max`. The call takes its cell from `owner` and gives it back before it returns. A file
-// that ends early gives the part of the image that it holds. The answer is JPEG_READ, or why not. A refusal leaves the
-// size of the raster as before
+// that ends early gives the part of the image that it holds.
+//
+// A coefficient has 14 scans at most, and a file with more of them is JPEG_UNREAD. The answer is JPEG_READ, or why not. A
+// refusal leaves the size of the raster as before
 unsigned int jpeg_read(const JpegCfg *args);
 
 struct JpegCfg

@@ -451,6 +451,56 @@ void test_the_progressive_form_gives_the_pixels_of_the_baseline_form(void)
     TEST_ASSERT_EQUAL_HEX32_ARRAY(s_baseline, s_pixels, 24u * 8u);
 }
 
+// a file of the marker `marker` with one gray block, whose DC value has a first scan and `more` scans after it
+static void scans_made(unsigned int marker, unsigned int more)
+{
+    s_size = 0ULL;
+    file_begun(5u);
+    frame_put(marker, 8u, 8u, 1u, 0x11u);
+    const int progressive = marker == 0xc2u;
+    for (unsigned int scan = 0u; scan <= more; scan += 1u)
+    {
+        // the first scan drops 13 bits, and each one after it gives the next of them. A scan past those gives the last
+        // again
+        const unsigned int low = (scan < 13u) ? (13u - scan) : 0u;
+        const unsigned int shifts = (scan == 0u) ? low : (((low + 1u) << 4u) | low);
+        scan_put(1u, 1u, 0u, progressive ? 0u : 63u, progressive ? shifts : 0u);
+        int before = 0;
+        if (!progressive || (scan == 0u))
+        {
+            dc_put(0, &before);
+        }
+        else
+        {
+            bits_put(0u, 1u);
+        }
+        if (!progressive)
+        {
+            const int s_none[BLOCK] = {0};
+            ac_put(s_none, 1u, 63u, 0u);
+        }
+        bits_ended();
+    }
+    end_put();
+}
+
+void test_a_coefficient_has_one_scan_for_each_of_its_bits_at_most(void)
+{
+    // the first scan and one for each of the 13 bits that it can drop
+    scans_made(0xc2u, 13u);
+    TEST_ASSERT_EQUAL_UINT(JPEG_READ, file_read(8u));
+    TEST_ASSERT_EQUAL_HEX32(0xff808080u, s_pixels[0]);
+    scans_made(0xc2u, 14u);
+    TEST_ASSERT_EQUAL_UINT(JPEG_UNREAD, file_read(8u));
+    scans_made(0xc2u, 4000u);
+    TEST_ASSERT_EQUAL_UINT(JPEG_UNREAD, file_read(8u));
+    // the baseline form has one scan of a component, and a file that repeats it has the same bound
+    scans_made(0xc0u, 0u);
+    TEST_ASSERT_EQUAL_UINT(JPEG_READ, file_read(8u));
+    scans_made(0xc0u, 4000u);
+    TEST_ASSERT_EQUAL_UINT(JPEG_UNREAD, file_read(8u));
+}
+
 void test_the_head_gives_the_size_and_the_density_of_the_file(void)
 {
     file_begun(1u);
