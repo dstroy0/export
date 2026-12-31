@@ -42,6 +42,10 @@ typedef struct SettingsOutCfg SettingsOutCfg;
 
 #define SETTINGS_NAMES_DEEP 8u
 
+// The most settings that the names of one read of the layers go through, all together. A name past them stays as it is.
+// A file can name a setting many times at each depth, and without this bound such a read has no end
+#define SETTINGS_READS 16384u
+
 // the max bytes of the layers' texts, and the max problems a chain or the layers report
 #define SETTINGS_TEXT (1u << 21u)
 

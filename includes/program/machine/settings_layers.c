@@ -16,8 +16,9 @@ typedef struct
 } LayerRaw;
 
 // What a `${name}` reads: the settings in force by key, in the read's cell with the max records that it holds. Also the
-// tree's folder, the reader's home folder and the system, and the names that nothing gives. Last, the texts that the
-// call reads a value into, one, and one for each depth where a name reads another
+// tree's folder, the reader's home folder and the system, and the names that nothing gives. Then the count of the
+// settings that the names went through. Last, the texts that the call reads a value into, one, and one for each depth
+// where a name reads another
 typedef struct
 {
     LayerRaw *raw;
@@ -29,6 +30,7 @@ typedef struct
     unsigned int depth;
     char missing[SETTINGS_PROBLEMS][NAME_MAX_LEN];
     unsigned int missings;
+    unsigned int reads;
     char *value_text;
     char *depth_text;
 } Names;
@@ -40,8 +42,6 @@ typedef struct
     PartValue *values;
     TypeSet *types;
 } LayerLists;
-
-// the bytes the layers' texts are first taken with
 
 // the texts of a read whose cell the pool refused: each place reads the empty text there
 static char s_no_text[1];
@@ -156,8 +156,9 @@ static int layers_look(const EachNameLengthOutCfg *args)
         found = EMBED_CALL(query_name_out_internal.environment_write, QueryNameOutCtx, .name = variable, .out = out);
     }
     else if ((args->length > 8ULL) && (memor.cmp(&(MemoriaCfg){.src = name, .other = "setting:", .bytes = 8u}) == 0) &&
-             (names->depth < SETTINGS_NAMES_DEEP))
+             (names->depth < SETTINGS_NAMES_DEEP) && (names->reads < SETTINGS_READS))
     {
+        names->reads += 1u;
         unsigned int at = names->raws;
         while (!found && (at > 0u))
         {
