@@ -270,6 +270,27 @@ int kernel_setenv(const char *name, const char *value)
 
 // ---- the search along PATH ----
 
+// The tries of an exec of a file that is open to write somewhere, and the longest pause between two of them. The pauses
+// are 1, 2, 4 and up to 64 milliseconds, about a second in all
+#define POSIX_BUSY_TRIES 21u
+#define POSIX_BUSY_PAUSE 64ULL
+
+// The exec of the file at `path`. A file that a program wrote a moment ago can still be open to write. Another thread of
+// this process forked before the close, and its child holds the descriptor until its own exec. The kernel then refuses with
+// ETXTBSY. That child goes on at once, and thus a short wait serves
+static int posix_file_execed(const char *path, char *const words[], char *const environment[])
+{
+    unsigned long long pause = 1ULL;
+    int answer = kernel_execve(path, words, environment);
+    for (unsigned int tried = 1u; (kernel_error_last() == KERNEL_ETXTBSY) && (tried < POSIX_BUSY_TRIES); tried += 1u)
+    {
+        platform_paused(pause);
+        pause = (pause < POSIX_BUSY_PAUSE) ? (pause * 2ULL) : POSIX_BUSY_PAUSE;
+        answer = kernel_execve(path, words, environment);
+    }
+    return answer;
+}
+
 int kernel_execvp(const char *file, char *const words[])
 {
     return kernel_execvpe(file, words, kernel_environment());
@@ -280,11 +301,13 @@ int kernel_execvpe(const char *file, char *const words[], char *const environmen
     if (EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = file, .cap = PLATFORM_TEXT_TO_TERMINATOR, .byte = '/') !=
         EMBED_NULL)
     {
-        return kernel_execve(file, words, environment);
+        return posix_file_execed(file, words, environment);
     }
     const char *const folders = kernel_getenv("PATH");
     const char *at = (folders != EMBED_NULL) ? folders : "/usr/local/bin:/usr/bin:/bin";
     const embed_word file_length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = file, .cap = POSIX_PATH_BYTES);
+    // the error of a file that is there and does not run says more than that of a folder without the file
+    int found = KERNEL_ENOENT;
     for (;;)
     {
         const embed_word folder_length =
@@ -298,10 +321,13 @@ int kernel_execvpe(const char *file, char *const words[], char *const environmen
             EMBED_CALL(memor.cpy, MemoriaCfg, .dst = path, .src = folder, .bytes = used);
             path[used] = '/';
             EMBED_CALL(memor.cpy, MemoriaCfg, .dst = path + used + 1u, .src = file, .bytes = file_length + 1u);
-            (void)kernel_execve(path, words, environment);
+            (void)posix_file_execed(path, words, environment);
+            const int failed = kernel_error_last();
+            found = ((failed == KERNEL_ENOENT) || (failed == KERNEL_ENOTDIR)) ? found : failed;
         }
         if (at[folder_length] == '\0')
         {
+            kernel_error_set(found);
             return -1;
         }
         at += folder_length + 1u;

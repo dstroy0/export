@@ -5,6 +5,12 @@
 #include "platform/owners.h"
 #include "platform/platform.h"
 #include "utils/test/support/suite.h"
+#if defined(__APPLE__)
+#include "platform/posix/posix_kernel.h"
+
+#include <fcntl.h>
+#include <sys/mman.h>
+#endif
 
 #define COUNT_OF(array_) (sizeof(array_) / sizeof((array_)[0]))
 
@@ -405,6 +411,45 @@ void test_a_read_past_the_cache_gives_the_bytes_of_any_place(void)
     TEST_ASSERT_TRUE(platform_file_read_uncached(s_path, 5ULL, s_back, 0ULL, &got));
     TEST_ASSERT_EQUAL_UINT64(0ULL, got);
     TEST_ASSERT_FALSE(platform_file_read_uncached(path_of("absent.bin"), 0ULL, s_back, 10ULL, &got));
+}
+
+#if defined(__APPLE__)
+// the pages of the file at `path` that the cache of the system holds. A mapping of the file asks, and touches no page
+static unsigned int pages_cached(const char *path, embed_word bytes)
+{
+    static char s_held[64];
+    const embed_word page = kernel_page_bytes();
+    const int file = open(path, O_RDONLY);
+    TEST_ASSERT_TRUE(file >= 0);
+    void *const mapped = mmap(EMBED_NULL, bytes, PROT_READ, MAP_SHARED, file, 0);
+    TEST_ASSERT_TRUE(mapped != MAP_FAILED);
+    TEST_ASSERT_EQUAL_INT(0, mincore(mapped, bytes, s_held));
+    unsigned int count = 0u;
+    for (embed_word at = 0u; at < ((bytes + page - 1u) / page); at += 1u)
+    {
+        count += ((s_held[at] & MINCORE_INCORE) != 0) ? 1u : 0u;
+    }
+    TEST_ASSERT_EQUAL_INT(0, munmap(mapped, bytes));
+    TEST_ASSERT_EQUAL_INT(0, kernel_close(file));
+    return count;
+}
+#endif
+
+void test_a_read_past_the_cache_leaves_no_page_of_an_earlier_read(void)
+{
+#if defined(__APPLE__)
+    const char *const path = path_of("cached.bin");
+    TEST_ASSERT_EQUAL_INT(1, platform_file_written(path, s_bytes, sizeof(s_bytes)));
+    unsigned long long got = 0ULL;
+    TEST_ASSERT_EQUAL_INT(1, platform_file_read_at(path, 0ULL, s_back, sizeof(s_back), &got));
+    TEST_ASSERT_TRUE(pages_cached(path, sizeof(s_bytes)) > 0u);
+    TEST_ASSERT_EQUAL_INT(1, platform_file_read_uncached(path, 0ULL, s_back, sizeof(s_back), &got));
+    TEST_ASSERT_EQUAL_UINT64(sizeof(s_bytes), got);
+    TEST_ASSERT_EQUAL_MEMORY(s_bytes, s_back, sizeof(s_bytes));
+    TEST_ASSERT_EQUAL_UINT(0u, pages_cached(path, sizeof(s_bytes)));
+#else
+    TEST_IGNORE_MESSAGE("the cache of macOS");
+#endif
 }
 
 void test_a_sync_takes_a_file_that_is_there(void)

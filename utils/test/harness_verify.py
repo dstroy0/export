@@ -51,6 +51,15 @@ ROOT = findroot.root()
 WINDOWS = os.name == "nt"
 # the groups that --tag names, each the folders of its sources
 TAGS = {one: ("includes/" + one,) for one in ("base", "codecs", "formats", "graphics", "network", "platform", "program", "text")}
+# The sources that a toolchain does not take, by the name of the toolchain, each with the reason. The run leaves them out
+NOT_TAKEN = {
+    "gcc": {} if not WINDOWS else {
+        "includes/platform/windows/platform_windows_programs.c": "its headers of Windows have no pseudo console",
+        "includes/platform/windows/windows_processes.c": "its headers of Windows have no PROCESS_MEMORY_COUNTERS_EX2"},
+    "msvc": {"includes/platform/windows/windows_runtime.c": "it has no assembly in a C source"},
+}
+# the modules that take the place of the C runtime, which the suites of Windows keep (windows_runtime.sh runs them)
+NO_BEHAVIOR = ("includes/platform/windows/windows_runtime.c",)
 GHIDRA_SCRIPT = os.path.join("deps", "mmgr", "test", "verify", "DecompileAll.java")
 GHIDRA_WSL = "/mnt/orior_test/tools/ghidra"
 # the copies of Ghidra that run at once, each a Java machine with a heap of its own
@@ -234,15 +243,23 @@ class Suites:
         self.unity = harness_unity.unity_folder(ROOT)
         self.folders = {}
         self.sources = {}
+        self.included = {}
         for folder in harness_unity.suite_dirs(ROOT, [], (harness_unity.SUITES_FOUND,)):
             tested = os.path.relpath(os.path.dirname(folder), os.path.join(ROOT, "utils", "test")).replace("\\", "/")
             if tested in folders:
                 self.sources[folder] = harness_unity.generate_runner(ROOT, folder, self.unity)
                 self.folders.setdefault(tested, []).append(folder)
+                with open(os.path.join(folder, os.path.basename(folder) + ".c"), encoding="utf-8") as suite:
+                    self.included[folder] = {"includes/" + one for one in re.findall(r'^#include "([^"]+\.c)"', suite.read(), re.M)}
 
     def of(self, path):
-        """the folders of the suites that test the folder of the module at `path`"""
-        return self.folders.get(os.path.dirname(path), [])
+        """The folders of the suites that test the folder of the module at `path`. A suite that includes a source of that
+        folder has the names of the module already, and it takes no second one"""
+        folder = os.path.dirname(path)
+        if path in NO_BEHAVIOR:
+            return []
+        return [suite for suite in self.folders.get(folder, [])
+                if not any(os.path.dirname(one) == folder for one in self.included[suite])]
 
     def room(self, run_root, folder):
         """The folder that a program runs in, two under the top of the tree, since a suite names the files of its
@@ -366,13 +383,13 @@ def verify(names, tags, use_ghidra, jobs):
             concurrent.futures.ThreadPoolExecutor(max_workers=GHIDRA_JOBS) as readers, \
             concurrent.futures.ThreadPoolExecutor(max_workers=jobs) as players:
         built = {(path, chain.name): pool.submit(module_compiled, run_root, chain, path, every[path], objdump)
-                 for path in modules for chain in chains}
+                 for path in modules for chain in chains if path not in NOT_TAKEN.get(chain.name, {})}
         clang = next((chain for chain in chains if chain.name == "clang"), None)
         from_ir = {path: pool.submit(lowered, clang, every[path], os.path.join(ROOT, path),
                                      os.path.join(run_root, stem_of(path)), "module") for path in modules if clang}
         read = {(path, chain.name): readers.submit(object_read, ghidra, built[(path, chain.name)],
                                                    object_of(run_root, chain, path))
-                for path in modules for chain in chains if ghidra}
+                for path in modules for chain in chains if ghidra and (path, chain.name) in built}
         suites = Suites({os.path.dirname(path) for path in modules})
         if suites.library is None:
             print("verify: the library of the suites did not build, and no behavior runs")
@@ -382,7 +399,7 @@ def verify(names, tags, use_ghidra, jobs):
         def module_played(path):
             """the behavior of the module at `path`, once each of its objects is there"""
             objects = {(chain.name, "behavior"): object_of(run_root, chain, path) if built[(path, chain.name)].result()[0] is not None
-                       else None for chain in chains if chain.links}
+                       else None for chain in chains if chain.links and (path, chain.name) in built}
             if clang is not None:
                 objects[("clang", "ir run")] = from_ir[path].result()[0]
             return behavior(run_root, suites, path, objects)
@@ -393,6 +410,9 @@ def verify(names, tags, use_ghidra, jobs):
             print("== %s" % path)
             counts = {}
             for chain in chains:
+                if (path, chain.name) not in built:
+                    print("  %-9s compile   left out: %s" % (chain.name, NOT_TAKEN[chain.name][path]))
+                    continue
                 listing, why = built[(path, chain.name)].result()
                 if listing is None:
                     print("  %-9s compile   FAILED\n%s" % (chain.name, why))

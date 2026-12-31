@@ -362,7 +362,12 @@ int platform_file_read_at(const char *path, unsigned long long from, void *out, 
 
 // `count` bytes of the file at `path` from its byte `from` read into `out`, their count into `got`. The read goes past
 // the system's cache of files. Thus a large read does not push other files out of the cache. A read past the file's
-// end gives fewer. 1, or 0 where the system cannot open the file or a read fails
+// end gives fewer. 1, or 0 where the system cannot open the file or a read fails.
+//
+// The bytes come from the storage device, and not from a page that an earlier read left in memory. Linux and Windows read
+// past the cache. macOS has no such read. The call there writes the changed pages of the file, discards them all, and reads.
+// A file system of Linux that refuses a direct read, as one in memory does, goes the way of macOS. The kernel can keep a
+// page there that a program uses at that moment. The cache of the device itself is past the reach of each system
 int platform_file_read_uncached(const char *path, unsigned long long from, void *out, unsigned long long count,
                                 unsigned long long *got);
 
@@ -428,9 +433,16 @@ int platform_file_closed(long long file);
 // there or the device did not take them. What a stream still holds in its buffer is no part of them
 int platform_file_synced(const char *path);
 
-// The names in the folder at `path` sent to the storage device: 1, or 0 where no folder is there or the device did not
-// take them. A new file, and a file moved to its place, keeps its name through a loss of power after this call. The sync
-// of the file gives its bytes alone
+// The names in the folder at `path` sent to the storage device. A new file, and a file moved to its place, keeps its name
+// through a loss of power after this call. The sync of the file gives its bytes alone, and thus a caller syncs both. 1, or 0
+// where no folder is there, where the system refuses the call, or where the device did not take the names. After a 0 the
+// system can lose the names, and the caller keeps what it would remove.
+//
+// - Linux: fsync of the folder, which waits for the device
+// - macOS: F_FULLFSYNC of the folder, which also empties the cache of the drive. A file system without it gets fsync, which
+//   stops at that cache
+// - Windows: FlushFileBuffers of the folder. Microsoft documents that call for a file and for a volume, and not for a folder.
+//   NTFS keeps its names whole through its journal, and it can still lose a name of the last moments
 int platform_folder_synced(const char *path);
 
 // The file at `path` locked for one writer, with no wait: 1 with the lock in `*lock`, or 0 where another holds it or the
@@ -883,8 +895,11 @@ typedef struct
 // of its own on Windows with no console, and a process group of its own elsewhere. The job ends every process in it as
 // this process ends. Where `outlives`, it leaves the job of this process on Windows and heads no job, and elsewhere it
 // heads a process group of its own. A processor mask puts the program on those processors, and on Windows in a job of
-// its own that counts its processor time. Where the caller gives `refusal` and `suspended` is 0, a program that the
-// system cannot run is a failed start on every system.
+// its own that counts its processor time.
+//
+// Where `suspended` is 0, a program that the system cannot run is a failed
+// start on every system. `err_msg` has the reason, and so has `refusal`, where the caller gives one. On Linux and macOS a
+// file that is still open to write is a failed start only after about a second.
 //
 // On Windows a process with no console window can start a program whose output and input are not its own. That program
 // gets a console with no window, as a `windowless` start does.

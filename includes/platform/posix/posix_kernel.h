@@ -181,7 +181,7 @@ void kernel_error_set(int number);
 #define KERNEL_O_DIRECTORY 0x100000
 #define KERNEL_O_NOFOLLOW 0x100
 #define KERNEL_O_CLOEXEC 0x1000000
-// macOS has no direct read by a flag of open, and kernel_fadvise takes no advice there
+// macOS has no direct read by a flag of open. kernel_fadvise takes the pages of a file out of the cache there
 #define KERNEL_O_DIRECT 0
 #define KERNEL_FADV_DONTNEED 4
 #define KERNEL_F_DUPFD_CLOEXEC 67

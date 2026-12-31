@@ -16,9 +16,11 @@ add_compile_definitions(MMGR_CARCER_OWNERS=1024u MMGR_CARCER_REGIONS=16u MMGR_CA
 set(FETCHCONTENT_SOURCE_DIR_EMBEDDED_TYPES "${EMBEDDED_TYPES_FOLDER}")
 add_subdirectory("${MMGR_FOLDER}" deps/mmgr)
 get_property(MMGR_HOST_MODULES GLOBAL PROPERTY MMGR_TARGETS_host)
-# The code generator writes calls to the names of the string shim after the link-time optimization chose what to keep. A
-# shim that takes part in it can go before those calls are there, and thus it never takes part, whatever library.sh passes
-if(TARGET mmgr_string_shim_host)
+# The code generator writes calls to the names of the string shim after the link-time optimization chose what to keep. On
+# Windows the shim goes into a link as an object (MMGR_SHIM_OBJECTS of library.sh). One that takes part in the
+# optimization can go before those calls are there. On Linux it lies in an archive as bitcode, and lld takes it in for those
+# names before the optimization. A shim with no bitcode comes in after it, when MMgr has no definition left for its calls
+if(TARGET mmgr_string_shim_host AND CMAKE_C_COMPILER_TARGET MATCHES "windows")
     target_compile_options(mmgr_string_shim_host PRIVATE -fno-lto)
 endif()
 add_custom_target(mmgr_host_modules)

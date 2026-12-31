@@ -443,14 +443,15 @@ int platform_file_read_uncached(const char *path, unsigned long long from, void 
                                 unsigned long long *got)
 {
     *got = 0ULL;
-    // A file system with no direct read refuses the flag. The read then goes through the cache, and the advice gives
-    // the file's pages back to the system
-    int file = kernel_open(path, KERNEL_O_RDONLY | KERNEL_O_DIRECT, 0u);
+    // A file system with no direct read refuses the flag, and macOS has no such flag. The pages of the file then go out of
+    // the cache first. A page that no sync wrote stays there, and thus the sync comes before
+    int file = (KERNEL_O_DIRECT != 0) ? kernel_open(path, KERNEL_O_RDONLY | KERNEL_O_DIRECT, 0u) : -1;
     if (file < 0)
     {
         file = kernel_open(path, KERNEL_O_RDONLY, 0u);
         if (file >= 0)
         {
+            (void)kernel_fsync(file);
             (void)kernel_fadvise(file, 0, 0, KERNEL_FADV_DONTNEED);
         }
     }

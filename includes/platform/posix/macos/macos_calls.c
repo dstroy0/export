@@ -158,14 +158,32 @@ int kernel_flock(int descriptor, int operation)
     return flock(descriptor, operation);
 }
 
-// macOS has no fadvise. The advice is a hint, and a kernel that takes none answers as one that took it
+// macOS has no fadvise. The one advice of the platform is that the pages of the file go out of the cache. An msync that
+// invalidates a mapping of the file does that: it writes each changed page first, and then discards them all. F_NOCACHE
+// keeps the pages of a later read through the descriptor out of the cache. That flag alone is not enough, since a read
+// takes a page that is in the cache already
 int kernel_fadvise(int descriptor, kernel_offset at, kernel_offset length, int advice)
 {
-    (void)descriptor;
-    (void)at;
-    (void)length;
-    (void)advice;
-    return 0;
+    struct stat found;
+    if ((advice != KERNEL_FADV_DONTNEED) || (at != 0) || (length != 0) || (fstat(descriptor, &found) != 0) ||
+        (fcntl(descriptor, F_NOCACHE, 1) != 0))
+    {
+        return -1;
+    }
+    if (found.st_size <= 0)
+    {
+        return 0;
+    }
+    // Explicit cast takes the size of the file, which is above 0
+    const embed_word bytes = (embed_word)found.st_size;
+    void *const mapped = mmap(EMBED_NULL, bytes, PROT_READ, MAP_SHARED, descriptor, 0);
+    if (mapped == MAP_FAILED)
+    {
+        return -1;
+    }
+    const int answer = msync(mapped, bytes, MS_SYNC | MS_INVALIDATE);
+    (void)munmap(mapped, bytes);
+    return answer;
 }
 
 // the facts of a file copied from what stat gives into the fields that the platform reads
@@ -428,7 +446,13 @@ int kernel_execve(const char *path, char *const words[], char *const environment
 
 kernel_pid kernel_waitpid(kernel_pid process, int *status, int options)
 {
-    return waitpid(process, status, options);
+    // a signal breaks the wait, and the wait runs again
+    pid_t answer = waitpid(process, status, options);
+    while ((answer < 0) && (errno == EINTR))
+    {
+        answer = waitpid(process, status, options);
+    }
+    return answer;
 }
 
 int kernel_waitid(int which, kernel_id id, KernelChild *child, int options)

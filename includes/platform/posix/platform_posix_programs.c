@@ -205,7 +205,7 @@ static int platform_ends_made(const PlatformStart *start, PlatformEnds *ends, in
     whole = whole && ((output != PLATFORM_OUTPUT_APART) || platform_pipe_made(ends->err));
     whole = whole && (!start->input_piped || platform_pipe_made(ends->in));
     whole = whole && (!start->suspended || platform_pipe_made(ends->go));
-    whole = whole && ((start->refusal == EMBED_NULL) || start->suspended || platform_pipe_made(ends->report));
+    whole = whole && (start->suspended || platform_pipe_made(ends->report));
     if (whole && (output == PLATFORM_OUTPUT_FILE))
     {
         ends->file = (start->output_path != EMBED_NULL)
@@ -268,13 +268,10 @@ static void platform_child_run(const PlatformStart *start, const PlatformEnds *e
     platform_child_placed(start);
     platform_process_priority(start->priority);
     char **const environment = platform_settings_made(start);
-    if ((start->folder != EMBED_NULL) && (kernel_chdir(start->folder) != 0))
-    {
-        kernel_exit(127);
-    }
     // the confinement comes last, since the child forks no more, and the exec that follows still runs
-    const int confined = !start->confined || platform_child_confined(start);
-    if (confined)
+    const int ready = ((start->folder == EMBED_NULL) || (kernel_chdir(start->folder) == 0)) &&
+                      (!start->confined || platform_child_confined(start));
+    if (ready)
     {
         // exec takes its words as its declaration has them, and it writes to none of them
         kernel_execvpe(start->words[0], (char *const *)(embed_address)start->words, environment);
@@ -359,7 +356,9 @@ int platform_program_started(const PlatformStart *start, PlatformProgram *progra
         const int own_ends[4] = {ends.out[0], ends.err[0], ends.in[1], ends.report[0]};
         platform_ends_closed(own_ends, 4u);
         platform_refusal_given(start, PLATFORM_REFUSED_START, (unsigned long long)code);
-        mmgr_line_put(start->err_msg, "the program could not be run");
+        mmgr_line_put(start->err_msg, "the program could not be run, error ");
+        // Explicit cast takes the number of the error, which is above 0
+        mmgr_line_decimal(start->err_msg, (unsigned long long)code, 1u);
         return 0;
     }
     if (ends.report[0] >= 0)

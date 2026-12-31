@@ -5,6 +5,7 @@
 #include "platform/owners.h"
 #include "platform/platform.h"
 #include "utils/test/support/suite.h"
+#include "platform/posix/posix_kernel.h"
 
 /*=======External Functions This Runner Calls=====*/
 extern void setUp(void);
@@ -22,6 +23,7 @@ extern void test_a_field_out_of_its_type_refuses(void);
 extern void test_a_lock_has_one_holder(void);
 extern void test_a_cut_takes_the_end_of_a_file_alone(void);
 extern void test_a_read_past_the_cache_gives_the_bytes_of_any_place(void);
+extern void test_a_read_past_the_cache_leaves_no_page_of_an_earlier_read(void);
 extern void test_a_sync_takes_a_file_that_is_there(void);
 
 
@@ -118,6 +120,8 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
       UNITY_PRINT_EOL();
       UnityPrint("  test_a_read_past_the_cache_gives_the_bytes_of_any_place");
       UNITY_PRINT_EOL();
+      UnityPrint("  test_a_read_past_the_cache_leaves_no_page_of_an_earlier_read");
+      UNITY_PRINT_EOL();
       UnityPrint("  test_a_sync_takes_a_file_that_is_there");
       UNITY_PRINT_EOL();
       return 0;
@@ -126,20 +130,21 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
   }
 #endif
   UnityBegin("utils/test/includes/platform/test_platform_file/test_platform_file.c");
-  run_test(test_a_mode_that_is_no_mode_opens_nothing, "test_a_mode_that_is_no_mode_opens_nothing", 55);
-  run_test(test_a_pool_with_no_cell_opens_nothing, "test_a_pool_with_no_cell_opens_nothing", 74);
-  run_test(test_items_past_the_buffer_come_back, "test_items_past_the_buffer_come_back", 83);
-  run_test(test_a_file_reads_by_the_line_and_by_the_byte, "test_a_file_reads_by_the_line_and_by_the_byte", 115);
-  run_test(test_a_move_of_the_place_counts_from_each_of_the_three, "test_a_move_of_the_place_counts_from_each_of_the_three", 138);
-  run_test(test_a_file_for_update_turns_between_reads_and_writes, "test_a_file_for_update_turns_between_reads_and_writes", 163);
-  run_test(test_a_text_file_has_the_line_ends_of_the_system, "test_a_text_file_has_the_line_ends_of_the_system", 180);
-  run_test(test_the_output_stream_is_one_file, "test_the_output_stream_is_one_file", 203);
-  run_test(test_the_fields_of_a_text_and_of_a_file_are_the_same, "test_the_fields_of_a_text_and_of_a_file_are_the_same", 272);
-  run_test(test_a_field_out_of_its_type_refuses, "test_a_field_out_of_its_type_refuses", 286);
-  run_test(test_a_lock_has_one_holder, "test_a_lock_has_one_holder", 334);
-  run_test(test_a_cut_takes_the_end_of_a_file_alone, "test_a_cut_takes_the_end_of_a_file_alone", 364);
-  run_test(test_a_read_past_the_cache_gives_the_bytes_of_any_place, "test_a_read_past_the_cache_gives_the_bytes_of_any_place", 380);
-  run_test(test_a_sync_takes_a_file_that_is_there, "test_a_sync_takes_a_file_that_is_there", 410);
+  run_test(test_a_mode_that_is_no_mode_opens_nothing, "test_a_mode_that_is_no_mode_opens_nothing", 61);
+  run_test(test_a_pool_with_no_cell_opens_nothing, "test_a_pool_with_no_cell_opens_nothing", 80);
+  run_test(test_items_past_the_buffer_come_back, "test_items_past_the_buffer_come_back", 89);
+  run_test(test_a_file_reads_by_the_line_and_by_the_byte, "test_a_file_reads_by_the_line_and_by_the_byte", 121);
+  run_test(test_a_move_of_the_place_counts_from_each_of_the_three, "test_a_move_of_the_place_counts_from_each_of_the_three", 144);
+  run_test(test_a_file_for_update_turns_between_reads_and_writes, "test_a_file_for_update_turns_between_reads_and_writes", 169);
+  run_test(test_a_text_file_has_the_line_ends_of_the_system, "test_a_text_file_has_the_line_ends_of_the_system", 186);
+  run_test(test_the_output_stream_is_one_file, "test_the_output_stream_is_one_file", 209);
+  run_test(test_the_fields_of_a_text_and_of_a_file_are_the_same, "test_the_fields_of_a_text_and_of_a_file_are_the_same", 278);
+  run_test(test_a_field_out_of_its_type_refuses, "test_a_field_out_of_its_type_refuses", 292);
+  run_test(test_a_lock_has_one_holder, "test_a_lock_has_one_holder", 340);
+  run_test(test_a_cut_takes_the_end_of_a_file_alone, "test_a_cut_takes_the_end_of_a_file_alone", 370);
+  run_test(test_a_read_past_the_cache_gives_the_bytes_of_any_place, "test_a_read_past_the_cache_gives_the_bytes_of_any_place", 386);
+  run_test(test_a_read_past_the_cache_leaves_no_page_of_an_earlier_read, "test_a_read_past_the_cache_leaves_no_page_of_an_earlier_read", 438);
+  run_test(test_a_sync_takes_a_file_that_is_there, "test_a_sync_takes_a_file_that_is_there", 455);
 
   return UNITY_END();
 }
