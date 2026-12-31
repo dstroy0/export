@@ -50,9 +50,9 @@ compile_objects() {
     printf '%s\n' "$words_now" > "$begun"
     if [ -f "$stamp" ]; then
         # Each name without its folders; sed, since the find of macOS has no -printf. A folder of a build, of Lean or of
-        # git holds no source of the tree
+        # git holds no source of the tree. A source of the platform includes one of mmgr, which has it in its folder src
         changed="$(find "$TOP/ui" "$TOP/includes" "$TOP/utils/test/src" "$TOP/src" "$TOP/include" "$TOP/test" \
-            "$TOP"/deps/*/includes "$TOP"/deps/*/include \( -name build -o -name .lake -o -name .git \) -prune -o \
+            "$TOP"/deps/*/includes "$TOP"/deps/*/include "$TOP"/deps/*/src \( -name build -o -name .lake -o -name .git \) -prune -o \
             \( -name '*.h' -o -name '*.c' \) -newer "$stamp" -print 2>/dev/null | sed 's|.*/||')"
         if [ -n "$changed" ]; then
             printf '%s\n' "$changed" > "$objects/changed"
