@@ -43,6 +43,9 @@ unsigned int utf8_character_before(const Utf8EndCfg *args);
 // surrogate fails, and so do a code point past U+10FFFF and a form longer than its shortest. The read of a character
 // takes those as a byte of their own. This call leaves `length` unread
 unsigned long long utf8_whole(const Utf8AtCfg *args);
+// The last place at or before `at` that cuts no well-formed character of `size` bytes of `text`. An `at` past `size`
+// gives `size`. This call leaves `length` unread
+unsigned long long utf8_cut(const Utf8AtCfg *args);
 // the first place from `at` below `size` whose byte the set `set` holds, `size` where none is; the first whose byte it
 // does not hold. The place past the last byte before `at` the set holds, and the place past the last it does not hold,
 // 0 where none is. A set is a zero-ended string of at max UTF8_SET_MAX bytes. Thus it cannot hold the byte 0x00. A walk
@@ -96,11 +99,13 @@ typedef struct
 {
     unsigned int (*character)(const Utf8AtCfg *args);
     unsigned long long (*whole)(const Utf8AtCfg *args);
+    unsigned long long (*cut)(const Utf8AtCfg *args);
 } Utf8AtNs;
-EMBED_TABLE_LAYOUT(Utf8AtNs, character, whole);
+EMBED_TABLE_LAYOUT(Utf8AtNs, character, whole, cut);
 EMBED_TABLE_STORAGE Utf8AtNs utf8_at EMBED_UNUSED = {
     .character = utf8_character,
     .whole = utf8_whole,
+    .cut = utf8_cut,
 };
 
 typedef struct

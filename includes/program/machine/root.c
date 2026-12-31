@@ -7,6 +7,7 @@
 #include "../../base/system_calls/command_line_base.h"
 #include "../../text/messages/messages.h"
 #include "../../text/text.h"
+#include "../../text/utf8/utf8.h"
 #include "../program_names.h"
 
 // the folders and files mounted beside the tree, each under its name, in the order of their mounts. They are records in
@@ -236,10 +237,19 @@ int command_line_mount(const PathErrMsgNameCtx *args)
         {
             break;
         }
+        // A stem with no room for the count ends at the last whole character that leaves it. Each count then gives
+        // another name, and the search ends
+        char counted[24];
+        VerbaLinea count_line = {counted, EMBED_SIZEOF(counted), 0ULL};
+        mmgr_line_ch(&count_line, '-');
+        mmgr_line_decimal(&count_line, count, 0u);
+        const embed_word count_length = mmgr_line_finish(&count_line);
+        const embed_word stem_length = cellul.len(&(CatenaFinitaCfg){.src = stem, .cap = EMBED_SIZEOF(stem)});
         name_line.at = 0ULL;
-        mmgr_line_put(&name_line, stem);
-        mmgr_line_ch(&name_line, '-');
-        mmgr_line_decimal(&name_line, count, 0u);
+        mmgr_line_put_n(&name_line, stem,
+                        (embed_word)EMBED_CALL(utf8_at.cut, Utf8AtCfg, .text = stem,
+                                               .at = NAME_MAX_LEN - 1u - count_length, .size = stem_length));
+        mmgr_line_put(&name_line, counted);
         mmgr_line_finish(&name_line);
     }
     (void)cellul.copy(&(CatenaFinitaCfg){.dst = mount.name, .src = args->name_out, .cap = NAME_MAX_LEN});

@@ -84,6 +84,23 @@ void test_whole_takes_no_character_cut_short_or_broken(void)
     EMBED_CALL(utf8_at.character, Utf8AtCfg, .text = (text_), .at = (at_), .size = EMBED_SIZEOF(text_) - 1u,           \
                .length = (length_))
 
+void test_a_cut_goes_between_two_characters(void)
+{
+    // a text of characters of one, two, three and four bytes, and the last cut that each place gives
+    static const char s_text[] = "a\xc3\xa9\xe5\xad\x97\xf0\x9f\x98\x80z";
+    static const unsigned long long s_cuts[13] = {0ULL, 1ULL, 1ULL, 3ULL,  3ULL,  3ULL, 6ULL,
+                                                  6ULL, 6ULL, 6ULL, 10ULL, 11ULL, 11ULL};
+    for (unsigned long long at = 0ULL; at < 13ULL; at += 1ULL)
+    {
+        TEST_ASSERT_EQUAL_UINT64(s_cuts[at], EMBED_CALL(utf8_at.cut, Utf8AtCfg, .text = s_text, .at = at,
+                                                        .size = EMBED_SIZEOF(s_text) - 1u));
+    }
+    // bytes that are no character stay as they are
+    TEST_ASSERT_EQUAL_UINT64(2ULL,
+                             EMBED_CALL(utf8_at.cut, Utf8AtCfg, .text = "\xad\x97\xad\x97", .at = 2ULL, .size = 4ULL));
+    TEST_ASSERT_EQUAL_UINT64(2ULL, EMBED_CALL(utf8_at.cut, Utf8AtCfg, .text = "a\xe5\xad", .at = 2ULL, .size = 3ULL));
+}
+
 void test_a_character_takes_its_bytes_and_a_broken_one_reads_as_its_lead(void)
 {
     unsigned long long length = 0ULL;

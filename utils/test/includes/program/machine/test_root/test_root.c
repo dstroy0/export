@@ -86,6 +86,49 @@ void test_mounting_a_folder_again_saves_its_name(void)
     TEST_ASSERT_EQUAL_STRING(s_folder, again);
 }
 
+void test_folders_with_one_name_of_no_room_for_a_count_each_get_a_name(void)
+{
+    // a name of 85 characters of three bytes each, the longest that a name of a mount holds whole
+    char longest[NAME_MAX_LEN];
+    VerbaLinea line = {longest, EMBED_SIZEOF(longest), 0ULL};
+    for (unsigned int at = 0u; at < 85u; at += 1u)
+    {
+        mmgr_line_put(&line, "\xe5\xad\x97");
+    }
+    TEST_ASSERT_EQUAL_UINT64(255ULL, mmgr_line_finish(&line));
+    static const char *const s_parents[3] = {"one", "two", "three"};
+    char names[3][NAME_MAX_LEN];
+    char base[PATH_MAX_LEN];
+    cli_unity_folder("mounts_long", base);
+    for (unsigned int at = 0u; at < 3u; at += 1u)
+    {
+        char parent[PATH_MAX_LEN];
+        char path[PATH_MAX_LEN];
+        char inside[PATH_MAX_LEN];
+        EMBED_CALL(root_internal.full, JupyterRootCtx, .root = base, .relative = s_parents[at], .joined = parent);
+        EMBED_CALL(root_internal.full, JupyterRootCtx, .root = parent, .relative = longest, .joined = path);
+        TEST_ASSERT_TRUE(EMBED_CALL(query_folder_context_internal.folder_init, QueryFolderContextCtx, .folder = path));
+        cli_unity_file(path, "its.txt", s_parents[at]);
+        VerbaLinea err_msg = {s_error, EMBED_SIZEOF(s_error), 0ULL};
+        TEST_ASSERT_TRUE(EMBED_CALL(path_err_msg_name_internal.mount, PathErrMsgNameCtx, .path = path,
+                                    .name_out = names[at], .err_msg = &err_msg));
+        char relative[PATH_MAX_LEN];
+        mounted_path(relative, names[at], "/its.txt");
+        TEST_ASSERT_TRUE(resolved(relative, inside));
+        assert_reads(s_parents[at], inside);
+    }
+    TEST_ASSERT_EQUAL_STRING(longest, names[0]);
+    // the count comes after 84 whole characters, the most that leave room for it
+    TEST_ASSERT_EQUAL_MEMORY(longest, names[1], 252u);
+    TEST_ASSERT_EQUAL_STRING("-2", names[1] + 252u);
+    TEST_ASSERT_EQUAL_MEMORY(longest, names[2], 252u);
+    TEST_ASSERT_EQUAL_STRING("-3", names[2] + 252u);
+    for (unsigned int at = 0u; at < 3u; at += 1u)
+    {
+        EMBED_CALL(err_msg_name_internal.unmount, ErrMsgNameCtx, .name = names[at]);
+    }
+}
+
 void test_a_file_in_a_mounted_folder_is_reached_by_its_name(void)
 {
     char relative[PATH_MAX_LEN];

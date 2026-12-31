@@ -67,6 +67,24 @@ unsigned long long utf8_whole(const Utf8AtCfg *args)
     return shortest ? want : 0ULL;
 }
 
+unsigned long long utf8_cut(const Utf8AtCfg *args)
+{
+    if (args->at >= args->size)
+    {
+        return args->size;
+    }
+    // a character has at max four bytes, and the one that `at` cuts thus starts at max three before it
+    for (unsigned long long back = 1ULL; (back < 4ULL) && (back <= args->at); back += 1ULL)
+    {
+        const Utf8AtCfg start = {.text = args->text, .at = args->at - back, .size = args->size};
+        if (utf8_whole(&start) > back)
+        {
+            return start.at;
+        }
+    }
+    return args->at;
+}
+
 unsigned int utf8_character_before(const Utf8EndCfg *args)
 {
     unsigned long long *length = args->length;

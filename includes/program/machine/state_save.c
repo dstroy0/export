@@ -7,6 +7,7 @@
 #include "../../base/system_calls/command_line_base_calls.h"
 #include "../../text/messages/messages.h"
 #include "../../text/text.h"
+#include "../../text/utf8/utf8.h"
 #include "state_internal.h"
 
 // the files stored, one save at a time. Each tree and text that a save reads and writes is a cell of its own, sized to
@@ -65,7 +66,8 @@ EMBED_INLINE int atomic_write(const StateSaveCtx *args)
     {
         return 0;
     }
-    // the file's path with its extension put as `saving`
+    // The file's path with its extension put as `save`. That is as long as `json`, and a name that has room for the one
+    // thus has room for the other
     char adjacent[PATH_MAX_LEN];
     const char *name = path;
     const unsigned long long name_end =
@@ -82,7 +84,7 @@ EMBED_INLINE int atomic_write(const StateSaveCtx *args)
     mmgr_line_put_n(&line, path,
                     (dot != EMBED_NULL) ? (unsigned long long)(dot - path)
                                         : cellul.len(&(CatenaFinitaCfg){.src = path, .cap = POOL_BYTES}));
-    mmgr_line_put(&line, ".saving");
+    mmgr_line_put(&line, ".save");
     mmgr_line_finish(&line);
     if (!EMBED_CALL(query_path_bytes_size_internal.file_write, QueryPathBytesSizeCtx, .path = adjacent, .bytes = text,
                     .size = size) ||
@@ -173,9 +175,12 @@ EMBED_INLINE unsigned int json_tree_write(const StateSaveCtx *args)
                       .text = text, .length = length);
 }
 
-// a theme's file name, into `out`, sized for NAME_MAX_LEN. That is its name with `_` for each character that a file
-// name cannot or should not contain, and `.` and spaces trimmed from its ends. It is `theme` where nothing remains,
-// then `.json`
+// the most bytes of the name of a theme's file before its `.json`
+#define THEME_STEM_MAX (NAME_MAX_LEN - 1u - 5u)
+
+// A theme's file name, into `out`, sized for NAME_MAX_LEN. That is its name with `_` for each character that a file
+// name cannot or should not contain, and `.` and spaces trimmed from its ends. It ends at the last whole character that
+// leaves room for `.json`. It is `theme` where nothing remains, or where the name has NAME_MAX_LEN bytes or more
 EMBED_INLINE void theme_file(const StateSaveCtx *args)
 {
     char *out = args->out;
@@ -197,7 +202,9 @@ EMBED_INLINE void theme_file(const StateSaveCtx *args)
     }
     else
     {
-        mmgr_line_put_n(&file, from, (unsigned long long)(to - from));
+        mmgr_line_put_n(&file, from,
+                        (embed_word)EMBED_CALL(utf8_at.cut, Utf8AtCfg, .text = from, .at = THEME_STEM_MAX,
+                                               .size = (unsigned long long)(to - from)));
     }
     mmgr_line_put(&file, ".json");
     mmgr_line_finish(&file);
@@ -275,10 +282,19 @@ EMBED_INLINE int themes_save(const StateSaveCtx *args)
             {
                 break;
             }
+            // A name with no room for the count ends at the last whole character that leaves it. Each count then gives
+            // another name, and the search ends
+            char count_text[24];
+            VerbaLinea count_line = {count_text, EMBED_SIZEOF(count_text), 0ULL};
+            mmgr_line_ch(&count_line, ' ');
+            mmgr_line_decimal(&count_line, inner_count, 1u);
+            const embed_word count_length = mmgr_line_finish(&count_line);
+            const embed_word stem_length = cellul.len(&(CatenaFinitaCfg){.src = base, .cap = EMBED_SIZEOF(base)}) - 5u;
             VerbaLinea counted = {name, EMBED_SIZEOF(name), 0ULL};
-            mmgr_line_put_n(&counted, base, cellul.len(&(CatenaFinitaCfg){.src = base, .cap = POOL_BYTES}) - 5u);
-            mmgr_line_ch(&counted, ' ');
-            mmgr_line_decimal(&counted, inner_count, 1u);
+            mmgr_line_put_n(&counted, base,
+                            (embed_word)EMBED_CALL(utf8_at.cut, Utf8AtCfg, .text = base,
+                                                   .at = THEME_STEM_MAX - count_length, .size = stem_length));
+            mmgr_line_put(&counted, count_text);
             mmgr_line_put(&counted, ".json");
             mmgr_line_finish(&counted);
         }

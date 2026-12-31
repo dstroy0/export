@@ -133,6 +133,104 @@ void test_an_entry_is_read_by_its_place_and_its_size_by_its_key(void)
     state_entries_release(&(StateEntriesCfg){.entries = &entries, .owner = g_text_owner});
 }
 
+// a name of `count` times `character`, then `end`, into `name`, sized for PATH_MAX_LEN
+static void long_name(char *name, const char *character, unsigned int count, const char *end)
+{
+    VerbaLinea line = {name, PATH_MAX_LEN, 0ULL};
+    for (unsigned int at = 0u; at < count; at += 1u)
+    {
+        mmgr_line_put(&line, character);
+    }
+    mmgr_line_put(&line, end);
+    TEST_ASSERT_TRUE(mmgr_line_finish(&line) != 0ULL);
+}
+
+static unsigned int s_themes_there;
+
+static void theme_heard(void *context, const char *name, int folder)
+{
+    (void)context;
+    (void)name;
+    (void)folder;
+    s_themes_there += 1u;
+}
+
+// `named` characters `character` make the name of three themes. Each save writes them to the same three files, the
+// names of which have `stems` of those characters before the end and the count. Each load reads three themes
+static void themes_named(const char *character, unsigned int named, const unsigned int *stems)
+{
+    static const char *const s_ends[3] = {".json", " 2.json", " 3.json"};
+    char name[PATH_MAX_LEN];
+    char folder[PATH_MAX_LEN];
+    cli_unity_folder("state_themes", s_folder);
+    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = s_folder, .relative = "themes", .joined = folder);
+    long_name(name, character, named, "");
+    for (unsigned int time = 0u; time < 2u; time += 1u)
+    {
+        VerbaLinea themes = {s_read, EMBED_SIZEOF(s_read), 0ULL};
+        for (unsigned int theme = 0u; theme < 3u; theme += 1u)
+        {
+            mmgr_line_put(&themes, (theme == 0u) ? "[{\"name\":\"" : ",{\"name\":\"");
+            mmgr_line_put(&themes, name);
+            mmgr_line_put(&themes, "\",\"base\":\"dark\",\"colors\":{}}");
+        }
+        mmgr_line_put(&themes, "]");
+        VerbaLinea changes = {s_text, EMBED_SIZEOF(s_text), 0ULL};
+        mmgr_line_put(&changes, "{\"themes\":");
+        EMBED_CALL(json_tree_text_length.json_quote, JsonTreeTextLengthCfg, .out = &changes, .text = s_read,
+                   .length = themes.at);
+        mmgr_line_ch(&changes, '}');
+        VerbaLinea err_msg = {s_error, EMBED_SIZEOF(s_error), 0ULL};
+        TEST_ASSERT_TRUE(EMBED_CALL(state_folder.save, StateFolderCfg, .folder = s_folder, .changes = s_text,
+                                    .length = changes.at, .err_msg = &err_msg));
+        s_themes_there = 0u;
+        TEST_ASSERT_TRUE(platform_folder_listed(folder, theme_heard, EMBED_NULL));
+        TEST_ASSERT_EQUAL_UINT(3u, s_themes_there);
+        for (unsigned int theme = 0u; theme < 3u; theme += 1u)
+        {
+            char file[PATH_MAX_LEN];
+            char path[PATH_MAX_LEN];
+            long_name(file, (stems != EMBED_NULL) ? character : "theme", (stems != EMBED_NULL) ? stems[theme] : 1u,
+                      s_ends[theme]);
+            EMBED_CALL(root_internal.full, JupyterRootCtx, .root = folder, .relative = file, .joined = path);
+            TEST_ASSERT_TRUE(EMBED_CALL(query_path_seconds_internal.is_file, QueryPathSecondsCtx, .path = path));
+        }
+        // the load gives each theme one time, with its whole name
+        VerbaLinea read = {s_read, EMBED_SIZEOF(s_read), 0ULL};
+        TEST_ASSERT_TRUE(EMBED_CALL(machine_state_out.read, StateOutCfg, .folder = s_folder, .out = &read));
+        TEST_ASSERT_TRUE(mmgr_line_finish(&read) != 0ULL);
+        unsigned int loaded = 0u;
+        const char *at = s_read;
+        while ((at = cellul.find(&(CatenaFinitaCfg){
+                    .src = at, .cap = POOL_BYTES, .other = name, .other_cap = POOL_BYTES})) != EMBED_NULL)
+        {
+            loaded += 1u;
+            at += CLI_UNITY_LENGTH(name);
+        }
+        TEST_ASSERT_EQUAL_UINT(3u, loaded);
+    }
+}
+
+void test_themes_with_one_name_keep_their_files_from_save_to_save(void)
+{
+    // a name with room for its count goes whole into the name of its file
+    themes_named("n", 20u, (const unsigned int[]){20u, 20u, 20u});
+    themes_named("n", 246u, (const unsigned int[]){246u, 246u, 246u});
+    themes_named("\xe5\xad\x97", 82u, (const unsigned int[]){82u, 82u, 82u});
+}
+
+void test_themes_with_one_name_of_no_room_for_a_count_each_get_a_file(void)
+{
+    themes_named("n", 248u, (const unsigned int[]){248u, 248u, 248u});
+    themes_named("n", 249u, (const unsigned int[]){249u, 248u, 248u});
+    themes_named("n", 250u, (const unsigned int[]){250u, 248u, 248u});
+    themes_named("n", 255u, (const unsigned int[]){250u, 248u, 248u});
+    themes_named("\xe5\xad\x97", 83u, (const unsigned int[]){83u, 82u, 82u});
+    themes_named("\xe5\xad\x97", 85u, (const unsigned int[]){83u, 82u, 82u});
+    // a name past the room of a name goes into files that `theme` names
+    themes_named("n", 256u, EMBED_NULL);
+}
+
 void test_the_synced_entries_are_the_settings_and_the_themes_and_a_value_is_read_back_as_the_page_stores_it(void)
 {
     static const char s_values[] = "{\"a\":\"text\",\"b\":[1,2]}";
