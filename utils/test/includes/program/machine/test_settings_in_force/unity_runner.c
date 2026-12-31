@@ -19,6 +19,8 @@ extern void test_names_that_go_round_have_an_end(void);
 extern void test_names_of_many_names_have_an_end(void);
 extern void test_a_type_of_file_sets_its_theme_alone(void);
 extern void test_the_problems_of_the_chains_come_too_each_one_time(void);
+extern void test_a_value_has_the_room_that_its_names_ask_for(void);
+extern void test_a_value_with_no_room_left_is_a_problem_of_its_file(void);
 extern void test_no_file_and_a_full_pool_give_empty_layers(void);
 
 
@@ -105,6 +107,10 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
       UNITY_PRINT_EOL();
       UnityPrint("  test_the_problems_of_the_chains_come_too_each_one_time");
       UNITY_PRINT_EOL();
+      UnityPrint("  test_a_value_has_the_room_that_its_names_ask_for");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_value_with_no_room_left_is_a_problem_of_its_file");
+      UNITY_PRINT_EOL();
       UnityPrint("  test_no_file_and_a_full_pool_give_empty_layers");
       UNITY_PRINT_EOL();
       return 0;
@@ -121,7 +127,9 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
   run_test(test_names_of_many_names_have_an_end, "test_names_of_many_names_have_an_end", 244);
   run_test(test_a_type_of_file_sets_its_theme_alone, "test_a_type_of_file_sets_its_theme_alone", 271);
   run_test(test_the_problems_of_the_chains_come_too_each_one_time, "test_the_problems_of_the_chains_come_too_each_one_time", 298);
-  run_test(test_no_file_and_a_full_pool_give_empty_layers, "test_no_file_and_a_full_pool_give_empty_layers", 309);
+  run_test(test_a_value_has_the_room_that_its_names_ask_for, "test_a_value_has_the_room_that_its_names_ask_for", 334);
+  run_test(test_a_value_with_no_room_left_is_a_problem_of_its_file, "test_a_value_with_no_room_left_is_a_problem_of_its_file", 350);
+  run_test(test_no_file_and_a_full_pool_give_empty_layers, "test_no_file_and_a_full_pool_give_empty_layers", 377);
 
   return UNITY_END();
 }

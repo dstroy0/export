@@ -118,7 +118,9 @@ void settings_expand(const SettingsTextCtx *args)
         if (!EMBED_CALL(args->look, EachNameLengthOutCfg, .context = args->context, .name = text + open + 2ULL,
                         .length = close - open - 2ULL, .out = args->out_verba_linea_pointer))
         {
-            args->out_verba_linea_pointer->at = mark;
+            // a line that grows passes its bytes on, and a place in it from before is no place after
+            args->out_verba_linea_pointer->at =
+                (args->out_verba_linea_pointer->flush == EMBED_NULL) ? mark : args->out_verba_linea_pointer->at;
             mmgr_line_put_n(args->out_verba_linea_pointer, text + open, close + 1ULL - open);
         }
         at = close + 1ULL;

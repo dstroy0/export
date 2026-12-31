@@ -25,9 +25,7 @@ void settings_home(const MachineSettingsCtx *args);
 // read stays as it is
 void settings_expand(const SettingsTextCtx *args);
 
-// the max bytes of a setting's text, and the parts one file has at most: its own, its system's and its machine's
-#define LAYER_VALUE (1u << 16u)
-
+// the parts one file has at most: its own, its system's and its machine's
 #define LAYER_FILE_PARTS 3u
 
 // Where a part is: under the reader's own settings.json, as settings.json itself, or over it
@@ -66,7 +64,8 @@ typedef struct
     unsigned int object;
 } TypeSet;
 
-// a text put in the layers' texts: its place (settings_layers.c)
+// A text put in the layers' texts: its place, or 0 where the pool refused its room, and the layers' `refused` is then 1
+// (settings_layers.c)
 unsigned int settings_text_store(const SettingsTextLengthCtx *args);
 // a problem put after the layers', reported once
 void settings_problem(const SettingsLayersProblemCtx *args);

@@ -306,6 +306,74 @@ void test_the_problems_of_the_chains_come_too_each_one_time(void)
     TEST_ASSERT_NOT_NULL(problem_with("none.json"));
 }
 
+// The file of the reader, where `c` is a text of 3000000 bytes and `d` a list of one text of 100000, all from names
+static void long_values_put(void)
+{
+    static char s_long[FILE_ROOM];
+    VerbaLinea line = mmgr_line_over(s_long, sizeof(s_long));
+    mmgr_line_put(&line, "{\"a\": \"");
+    for (unsigned int at = 0u; at < 100u; at += 1u)
+    {
+        mmgr_line_put(&line, "0123456789");
+    }
+    mmgr_line_put(&line, "\", \"b\": \"");
+    for (unsigned int at = 0u; at < 100u; at += 1u)
+    {
+        mmgr_line_put(&line, "${setting:a}");
+    }
+    mmgr_line_put(&line, "\", \"c\": \"");
+    for (unsigned int at = 0u; at < 30u; at += 1u)
+    {
+        mmgr_line_put(&line, "${setting:b}");
+    }
+    mmgr_line_put(&line, "\", \"d\": [\"${setting:b}\"], \"e\": \"${system}\"}");
+    TEST_ASSERT_NOT_EQUAL(0, mmgr_line_finish(&line));
+    file_put("reader.json", s_long);
+}
+
+void test_a_value_has_the_room_that_its_names_ask_for(void)
+{
+    long_values_put();
+    layers_read();
+    TEST_ASSERT_EQUAL_UINT(0u, s_layers.problems);
+    const char *const value = over("c");
+    const char *const list = over("d");
+    TEST_ASSERT_NOT_NULL(value);
+    TEST_ASSERT_NOT_NULL(list);
+    TEST_ASSERT_EQUAL_UINT64(3000000u, cellul.len(&(CatenaFinitaCfg){.src = value, .cap = POOL_BYTES}));
+    TEST_ASSERT_EQUAL_MEMORY("0123456789", value + 2999990u, 10u);
+    TEST_ASSERT_EQUAL_UINT64(100004u, cellul.len(&(CatenaFinitaCfg){.src = list, .cap = POOL_BYTES}));
+    TEST_ASSERT_EQUAL_MEMORY("9\"]", list + 100001u, 4u);
+    TEST_ASSERT_EQUAL_STRING(settings_system(), over("e"));
+}
+
+void test_a_value_with_no_room_left_is_a_problem_of_its_file(void)
+{
+    long_values_put();
+    chain_read("reader.json", &s_reader);
+    chain_read("tree.json", &s_tree);
+    // the room left on each tier is less than the long value takes, and more than the others take
+    void *const room = g_platform_guard->temporary_buf_alloc(2ULL << 20u, g_settings_owner);
+    void *const kept = g_platform_guard->persistent_buf_alloc(1ULL << 20u, g_settings_owner);
+    cli_unity_pool_filled(g_settings_owner);
+    g_platform_guard->buf_release(room, g_settings_owner);
+    g_platform_guard->buf_release(kept, g_settings_owner);
+    settings_layers(&(SettingsRootCfg){.root = s_root, .reader = &s_reader, .tree = &s_tree, .layers = &s_layers});
+    const char *const problem = problem_with("memory");
+    const int named = (problem != EMBED_NULL) && (problem_with("reader.json") == problem);
+    const int absent = over("c") == EMBED_NULL;
+    const char *const last = over("e");
+    const int others =
+        (last != EMBED_NULL) && cellul.eq(&(CatenaFinitaCfg){.src = last, .other = settings_system(), .cap = 16u});
+    platform_text_ended(&s_layers.grown);
+    cli_unity_pool_emptied();
+    TEST_ASSERT_NOT_NULL(room);
+    TEST_ASSERT_NOT_NULL(kept);
+    TEST_ASSERT_TRUE(named);
+    TEST_ASSERT_TRUE(absent);
+    TEST_ASSERT_TRUE(others);
+}
+
 void test_no_file_and_a_full_pool_give_empty_layers(void)
 {
     static const MachineChain s_none;

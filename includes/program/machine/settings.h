@@ -46,8 +46,9 @@ typedef struct SettingsOutCfg SettingsOutCfg;
 // A file can name a setting many times at each depth, and without this bound such a read has no end
 #define SETTINGS_READS 16384u
 
-// the max bytes of the layers' texts, and the max problems a chain or the layers report
-#define SETTINGS_TEXT (1u << 21u)
+// The bytes that a place of 32 bits can name in the layers' texts, and the max problems a chain or the layers report.
+// The texts take their room from the pool, and the pool bounds them before this does
+#define SETTINGS_TEXT 0xffffffffu
 
 #define SETTINGS_PROBLEMS 64u
 
@@ -125,6 +126,7 @@ typedef struct
     char *text;
     unsigned long long used;
     unsigned long long capacity;
+    int refused; // 1 where the pool refused the room of a text, until the read reports it.
     PlatformText grown;
 } Layers;
 
@@ -147,7 +149,8 @@ void settings_tree(const SettingsPathCfg *args);
 // settings_chain puts them (settings.c)
 void settings_reader(const SettingsPathCfg *args);
 // the settings in force from the reader's chain and the tree's, for the tree at `root`, into `layers`, which contain
-// nothing before. Their texts go in a cell at their max (settings_layers.c)
+// nothing before. Their texts grow on the movable tier while the call reads. They then go into one persistent cell at
+// their count, which platform_text_ended on `grown` gives back (settings_layers.c)
 void settings_layers(const SettingsRootCfg *args);
 
 struct SettingsRootCfg
