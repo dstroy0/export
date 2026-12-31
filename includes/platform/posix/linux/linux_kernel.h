@@ -317,16 +317,35 @@ static inline long linux_call6(long number, long one, long two, long three, long
                      : "rcx", "r11", "memory");
     return answer;
 }
-#elif defined(__powerpc64__)
+#else
+// the registers of the number and of the words, on PowerPC and on AArch64
+#if defined(__powerpc64__)
+#define LINUX_REGISTER_NUMBER "r0"
+#define LINUX_REGISTER_ONE "r3"
+#define LINUX_REGISTER_TWO "r4"
+#define LINUX_REGISTER_THREE "r5"
+#define LINUX_REGISTER_FOUR "r6"
+#define LINUX_REGISTER_FIVE "r7"
+#define LINUX_REGISTER_SIX "r8"
+#else
+#define LINUX_REGISTER_NUMBER "x8"
+#define LINUX_REGISTER_ONE "x0"
+#define LINUX_REGISTER_TWO "x1"
+#define LINUX_REGISTER_THREE "x2"
+#define LINUX_REGISTER_FOUR "x3"
+#define LINUX_REGISTER_FIVE "x4"
+#define LINUX_REGISTER_SIX "x5"
+#endif
 static inline long linux_call6(long number, long one, long two, long three, long four, long five, long six)
 {
-    register long word_number __asm__("r0") = number;
-    register long word_one __asm__("r3") = one;
-    register long word_two __asm__("r4") = two;
-    register long word_three __asm__("r5") = three;
-    register long word_four __asm__("r6") = four;
-    register long word_five __asm__("r7") = five;
-    register long word_six __asm__("r8") = six;
+    register long word_number __asm__(LINUX_REGISTER_NUMBER) = number;
+    register long word_one __asm__(LINUX_REGISTER_ONE) = one;
+    register long word_two __asm__(LINUX_REGISTER_TWO) = two;
+    register long word_three __asm__(LINUX_REGISTER_THREE) = three;
+    register long word_four __asm__(LINUX_REGISTER_FOUR) = four;
+    register long word_five __asm__(LINUX_REGISTER_FIVE) = five;
+    register long word_six __asm__(LINUX_REGISTER_SIX) = six;
+#if defined(__powerpc64__)
     // The kernel marks an error in the summary overflow of cr0, and gives its number with no sign. The branch passes
     // the negation where the mark is clear. The call loses each register that a function can lose
     __asm__ volatile("sc\n"
@@ -337,22 +356,12 @@ static inline long linux_call6(long number, long one, long two, long three, long
                        "+r"(word_five), "+r"(word_six)
                      :
                      : "r9", "r10", "r11", "r12", "cr0", "ctr", "xer", "memory");
-    return word_one;
-}
 #else
-static inline long linux_call6(long number, long one, long two, long three, long four, long five, long six)
-{
-    register long word_number __asm__("x8") = number;
-    register long word_one __asm__("x0") = one;
-    register long word_two __asm__("x1") = two;
-    register long word_three __asm__("x2") = three;
-    register long word_four __asm__("x3") = four;
-    register long word_five __asm__("x4") = five;
-    register long word_six __asm__("x5") = six;
     __asm__ volatile("svc 0"
                      : "+r"(word_one)
                      : "r"(word_number), "r"(word_two), "r"(word_three), "r"(word_four), "r"(word_five), "r"(word_six)
                      : "memory");
+#endif
     return word_one;
 }
 #endif

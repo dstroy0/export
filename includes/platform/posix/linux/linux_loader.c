@@ -33,10 +33,10 @@ extern __attribute__((weak)) int pthread_attr_setdetachstate(embed_u64 *attribut
 
 int linux_loader_there(void)
 {
-    return (dlopen != EMBED_NULL) && (dlsym != EMBED_NULL) && (dlclose != EMBED_NULL) &&
-           (pthread_create != EMBED_NULL) && (pthread_join != EMBED_NULL) && (pthread_attr_init != EMBED_NULL) &&
-           (pthread_attr_destroy != EMBED_NULL) && (pthread_attr_setstacksize != EMBED_NULL) &&
-           (pthread_attr_setdetachstate != EMBED_NULL);
+    return (&dlopen != EMBED_NULL) && (&dlsym != EMBED_NULL) && (&dlclose != EMBED_NULL) &&
+           (&pthread_create != EMBED_NULL) && (&pthread_join != EMBED_NULL) && (&pthread_attr_init != EMBED_NULL) &&
+           (&pthread_attr_destroy != EMBED_NULL) && (&pthread_attr_setstacksize != EMBED_NULL) &&
+           (&pthread_attr_setdetachstate != EMBED_NULL);
 }
 
 void *kernel_library_opened(const char *name)

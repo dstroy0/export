@@ -492,3 +492,6 @@ number	source
 0x01eb	utils/test/includes/platform/posix/test_posix_kernel_shared/test_posix_kernel_shared.c
 0x01ec	utils/test/includes/platform/posix/test_posix_kernel_shared/unity_runner.c
 0x01ed	includes/platform/posix/linux/linux_loader.c
+0x01ee	utils/test/includes/platform/test_platform_file/test_platform_file.c
+0x01ef	utils/test/includes/platform/test_platform_file/unity_runner.c
+0x01f0	utils/test/support/suite_jump.c

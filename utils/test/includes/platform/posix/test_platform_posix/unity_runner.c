@@ -2,6 +2,8 @@
 
 /*=======Automagically Detected Files To Include=====*/
 #include "unity.h"
+#include "embed_turnstile.h"
+#include "platform/platform.h"
 #include "utils/test/support/suite.h"
 
 /*=======External Functions This Runner Calls=====*/
@@ -11,6 +13,7 @@ extern void test_a_file_of_many_pages_maps_as_written(void);
 extern void test_a_file_end_a_mebibyte_maps_as_written(void);
 extern void test_an_empty_file_maps_to_no_bytes(void);
 extern void test_a_missing_file_does_not_map(void);
+extern void test_a_sleep_on_a_word_that_changed_returns_at_once(void);
 
 
 /*=======Mock Management=====*/
@@ -88,16 +91,19 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
       UNITY_PRINT_EOL();
       UnityPrint("  test_a_missing_file_does_not_map");
       UNITY_PRINT_EOL();
+      UnityPrint("  test_a_sleep_on_a_word_that_changed_returns_at_once");
+      UNITY_PRINT_EOL();
       return 0;
     }
     return parse_status;
   }
 #endif
   UnityBegin("utils/test/includes/platform/posix/test_platform_posix/test_platform_posix.c");
-  run_test(test_a_file_of_many_pages_maps_as_written, "test_a_file_of_many_pages_maps_as_written", 47);
-  run_test(test_a_file_end_a_mebibyte_maps_as_written, "test_a_file_end_a_mebibyte_maps_as_written", 52);
-  run_test(test_an_empty_file_maps_to_no_bytes, "test_an_empty_file_maps_to_no_bytes", 57);
-  run_test(test_a_missing_file_does_not_map, "test_a_missing_file_does_not_map", 70);
+  run_test(test_a_file_of_many_pages_maps_as_written, "test_a_file_of_many_pages_maps_as_written", 49);
+  run_test(test_a_file_end_a_mebibyte_maps_as_written, "test_a_file_end_a_mebibyte_maps_as_written", 54);
+  run_test(test_an_empty_file_maps_to_no_bytes, "test_an_empty_file_maps_to_no_bytes", 59);
+  run_test(test_a_missing_file_does_not_map, "test_a_missing_file_does_not_map", 72);
+  run_test(test_a_sleep_on_a_word_that_changed_returns_at_once, "test_a_sleep_on_a_word_that_changed_returns_at_once", 88);
 
   return UNITY_END();
 }

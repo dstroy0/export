@@ -7,6 +7,7 @@
 
 #include "base/system_calls/command_line_base.h"
 #include "text/json_tree/json_tree.h"
+#include "suite_jump.h"
 #include "unity.h"
 
 // the size of a NUL-terminated string, no longer than the pool
@@ -34,8 +35,6 @@
 // the memory pool started, once for the process: every suite's setUp calls it
 void cli_unity_begun(void);
 
-// one character of Unity's report onto the output line of the platform
-void cli_unity_output_char(int character);
 // the folder `name` under the working directory, deleted and created empty; its full path into `full`, PATH_MAX_LEN
 // bytes
 void cli_unity_folder(const char *name, char *full);

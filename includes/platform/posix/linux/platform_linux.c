@@ -66,24 +66,33 @@ int platform_socket_handed(int *listening)
     return handed;
 }
 
+// The low half of the word, which a futex compares and a wake names. A futex has 32 bits, and the bits that a sleeper
+// watches lie in the low half. That half is the first one in memory on a little-endian processor, and the last one on a
+// big-endian processor. The wait and the wake must have one address
+static volatile embed_u32 *platform_word_low(embed_atomic_word *word)
+{
+    // Explicit casts step from the word to its low half
+    return (volatile embed_u32 *)((embed_address)&word->value +
+                                  (EMBED_BIG_ENDIAN ? (EMBED_SIZEOF(embed_atomic_word_value) - 4u) : 0u));
+}
+
 void platform_word_slept(embed_atomic_word *word, embed_atomic_word_value old_value, embed_word nanoseconds)
 {
     KernelTime span;
     // the seconds and the nanoseconds of the limit, each in the range of its field
     span.tv_sec = (kernel_time)((embed_u64)nanoseconds / 1000000000ULL);
     span.tv_nsec = (long)((embed_u64)nanoseconds % 1000000000ULL);
-    // The futex compares 32 bits: on this little-endian host the low half of the word, where the bits that a sleeper
-    // watches lie. The sleeper tests the whole word again after the wake. Explicit casts take the low half of the
-    // word and of its old value, and the nanoseconds of the limit as signed, below 2^63
+    // The sleeper tests the whole word again after the wake. Explicit casts take the low half of the old value, and the
+    // nanoseconds of the limit as signed, below 2^63
     (void)span;
-    (void)kernel_word_wait((volatile embed_u32 *)(embed_address)&word->value, (embed_u32)old_value,
+    (void)kernel_word_wait(platform_word_low(word), (embed_u32)old_value,
                            (nanoseconds == EMBED_WAIT_INFINITE) ? -1LL : (long long)nanoseconds);
 }
 
 void platform_word_woken(embed_atomic_word *word)
 {
-    // Explicit cast takes the low half of the word, where the futex lies, and every sleeper wakes
-    kernel_word_wake((volatile embed_u32 *)(embed_address)&word->value, 0x7FFFFFFFu);
+    // every sleeper wakes
+    kernel_word_wake(platform_word_low(word), 0x7FFFFFFFu);
 }
 
 embed_word platform_thread_id(void)

@@ -90,7 +90,8 @@ if [[ -n "${ORIOR_COVERAGE:-}" ]]; then
 fi
 
 mkdir -p "$OUT/bundle"
-compile_objects "$OUT/objects" "${SOURCES[@]}" "$EXPORT_TOP/includes/platform/platform_carcer.c" || exit 1
+# Unity's output and its jump are in the library, and each suite takes them from there
+compile_objects "$OUT/objects" "${SOURCES[@]}" "$EXPORT_TOP/includes/platform/platform_carcer.c" "$SUPPORT/suite_jump.c" || exit 1
 mmgr_built "$HOST"
 LIBRARY_OBJECTS=("${OBJECTS[@]}" "${MMGR_OBJECTS[@]}" ${COVERAGE_OBJECTS[@]+"${COVERAGE_OBJECTS[@]}"})
 archived "$OUT/bundle/library.a" "${LIBRARY_OBJECTS[@]}" || { echo "  build failed: the library was not archived"; exit 1; }

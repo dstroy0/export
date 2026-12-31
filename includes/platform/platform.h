@@ -424,6 +424,20 @@ int platform_file_durable(long long file);
 // the file sent to the storage device and closed: 1, or 0 where either failed
 int platform_file_closed(long long file);
 
+// The bytes of the file at `path` sent to the storage device, whichever handle wrote them. 1, or 0 where the file is not
+// there or the device did not take them. What a stream still holds in its buffer is no part of them
+int platform_file_synced(const char *path);
+
+// The file at `path` locked for one writer, with no wait: 1 with the lock in `*lock`, or 0 where another holds it or the
+// file is not there. The lock ends with platform_file_unlocked, or as the process ends by any cause. It stops no read and
+// no write. It stops only another lock of the file, in this process and in each other one
+int platform_file_locked(const char *path, long long *lock);
+void platform_file_unlocked(long long lock);
+
+// The file at `path` cut to its first `bytes` bytes: 1, or 0 where it has fewer bytes, is not there, or the system
+// refused. The call makes no file longer
+int platform_file_cut(const char *path, unsigned long long bytes);
+
 // The file at `beside` put in the place of the file at `placed`, whole, with its folder on the disk. The result is 1,
 // or 0 where the move failed, and the call then takes the file at `beside` away
 int platform_file_placed(const char *beside, const char *placed);

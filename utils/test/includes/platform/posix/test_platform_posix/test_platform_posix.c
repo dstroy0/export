@@ -8,6 +8,8 @@
 //
 // test_mapped.c: memory-mapped file reads. A mapped file reads as its bytes across page sizes. An empty file maps to
 // no bytes, and a path with no file does not map
+#include "embed_turnstile.h"
+#include "platform/platform.h"
 #include "utils/test/support/suite.h"
 
 static char s_folder[PATH_MAX_LEN];
@@ -73,4 +75,23 @@ void test_a_missing_file_does_not_map(void)
     EMBED_CALL(root_internal.full, JupyterRootCtx, .root = s_folder, .relative = "absent.txt", .joined = full);
     unsigned long long size = 0ULL;
     TEST_ASSERT_NULL(platform_file_mapped(full, &size));
+}
+
+// the milliseconds that a sleep on `word` takes where the sleeper saw `old`, with a limit of 300
+static unsigned long long slept_for(embed_atomic_word *word, embed_atomic_word_value old)
+{
+    const unsigned long long began = platform_clock_ns();
+    (void)EMBED_CALL(embed_word_wait, EmbedWordWaitCfg, .word = word, .old_value = old, .nanoseconds = 300000000u);
+    return (platform_clock_ns() - began) / 1000000ULL;
+}
+
+void test_a_sleep_on_a_word_that_changed_returns_at_once(void)
+{
+    // a wake that comes before the sleep leaves the word changed in its low bits alone, and the sleep must see that
+    embed_atomic_word word = EMBED_ATOMIC_INIT(1u);
+    TEST_ASSERT_LESS_THAN_UINT64(200ULL, slept_for(&word, 0u));
+    // a word that holds the value of the sleeper, in its low bits and in all of them, lets it sleep to its limit
+    TEST_ASSERT_GREATER_THAN_UINT64(200ULL, slept_for(&word, 1u));
+    EMBED_ATOMIC_STORE(&word, 0u);
+    TEST_ASSERT_GREATER_THAN_UINT64(200ULL, slept_for(&word, 0u));
 }

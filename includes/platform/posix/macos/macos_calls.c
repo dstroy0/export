@@ -235,7 +235,9 @@ int kernel_unlink(const char *path)
 
 int kernel_fsync(int descriptor)
 {
-    return fsync(descriptor);
+    // fsync of macOS gives the bytes to the drive, which can keep them in a cache of its own. F_FULLFSYNC waits for the
+    // disk. A file system that does not have it gets the plain call
+    return (fcntl(descriptor, F_FULLFSYNC) == 0) ? 0 : fsync(descriptor);
 }
 
 int kernel_shm_open(const char *name, int flags, kernel_mode mode)

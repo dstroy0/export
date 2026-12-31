@@ -735,6 +735,77 @@ int platform_file_closed(long long file)
     return (CloseHandle((HANDLE)(intptr_t)file) != 0) && flushed;
 }
 
+// The file at `path`, which is there, open to write and shared with each other program: its handle, or
+// INVALID_HANDLE_VALUE
+static HANDLE platform_file_shared(const char *path)
+{
+    wchar_t wide[PLATFORM_WIDE_PATH];
+    return platform_wide_path(path, wide, PLATFORM_WIDE_PATH)
+               ? CreateFileW(wide, GENERIC_READ | GENERIC_WRITE, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE,
+                             EMBED_NULL, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, EMBED_NULL)
+               : INVALID_HANDLE_VALUE;
+}
+
+int platform_file_synced(const char *path)
+{
+    const HANDLE file = platform_file_shared(path);
+    // Explicit casts carry the handle as the number of a file
+    return (file != INVALID_HANDLE_VALUE) && platform_file_closed((long long)(intptr_t)file);
+}
+
+// The one byte that a lock takes. Windows stops each read and write of a byte that another handle locked. No file reaches
+// this byte, and thus a lock stops no more than another lock
+static OVERLAPPED platform_lock_place(void)
+{
+    OVERLAPPED place;
+    memor.set(&(MemoriaCfg){.dst = &place, .val = 0, .bytes = EMBED_SIZEOF(place)});
+    place.Offset = 0xfffffffeu;
+    place.OffsetHigh = 0x7fffffffu;
+    return place;
+}
+
+int platform_file_locked(const char *path, long long *lock)
+{
+    const HANDLE file = platform_file_shared(path);
+    if (file == INVALID_HANDLE_VALUE)
+    {
+        return 0;
+    }
+    OVERLAPPED place = platform_lock_place();
+    if (!LockFileEx(file, LOCKFILE_EXCLUSIVE_LOCK | LOCKFILE_FAIL_IMMEDIATELY, 0u, 1u, 0u, &place))
+    {
+        (void)CloseHandle(file);
+        return 0;
+    }
+    *lock = (long long)(intptr_t)file;
+    return 1;
+}
+
+void platform_file_unlocked(long long lock)
+{
+    // Explicit cast takes the lock back as the handle that it is
+    const HANDLE file = (HANDLE)(intptr_t)lock;
+    OVERLAPPED place = platform_lock_place();
+    (void)UnlockFileEx(file, 0u, 1u, 0u, &place);
+    (void)CloseHandle(file);
+}
+
+int platform_file_cut(const char *path, unsigned long long bytes)
+{
+    const HANDLE file = platform_file_shared(path);
+    if (file == INVALID_HANDLE_VALUE)
+    {
+        return 0;
+    }
+    LARGE_INTEGER size;
+    LARGE_INTEGER end;
+    // Explicit casts compare the size of the file, which is not negative, and give the cut as a place inside it
+    end.QuadPart = (LONGLONG)bytes;
+    const int cut = GetFileSizeEx(file, &size) && ((unsigned long long)size.QuadPart >= bytes) &&
+                    SetFilePointerEx(file, end, EMBED_NULL, FILE_BEGIN) && SetEndOfFile(file);
+    return (CloseHandle(file) != 0) && cut;
+}
+
 // A rename fails with `ERROR_SHARING_VIOLATION` or `ERROR_ACCESS_DENIED` while another handle has one of the two files
 // open without `FILE_SHARE_DELETE`. Such a handle is short: a reader opens the file, reads it and closes it. The rename
 // tries again every PLATFORM_PLACED_PAUSE_MS for PLATFORM_PLACED_TRIES tries at max, and fails after them
@@ -892,7 +963,8 @@ unsigned long long platform_stream_opened(const char *path, int type)
     // a type for update opens as its plain type, and the handle reads the file as well
     const int update = type >= PLATFORM_STREAM_UPDATE;
     const int plain = update ? (type - PLATFORM_STREAM_UPDATE) : type;
-    const DWORD written = (plain == 0) ? 0u : ((plain == 1) ? GENERIC_WRITE : FILE_APPEND_DATA);
+    // a file read takes writes for update alone, and a file written after its end takes them there alone
+    const DWORD written = (plain == 2) ? FILE_APPEND_DATA : (((plain == 1) || update) ? GENERIC_WRITE : 0u);
     const DWORD access = ((plain == 0) || update) ? (GENERIC_READ | written) : written;
     const DWORD disposition = (plain == 0) ? OPEN_EXISTING : ((plain == 1) ? CREATE_ALWAYS : OPEN_ALWAYS);
     // The file shares reads and writes with the other handles of it, as fopen shares them. A read then opens a file

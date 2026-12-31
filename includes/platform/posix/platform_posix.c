@@ -504,6 +504,50 @@ int platform_file_closed(long long file)
     return (kernel_close((int)file) == 0) && flushed;
 }
 
+int platform_file_synced(const char *path)
+{
+    const int file = kernel_open(path, KERNEL_O_RDONLY | KERNEL_O_CLOEXEC, 0u);
+    return (file >= 0) && platform_file_closed((long long)file);
+}
+
+int platform_file_locked(const char *path, long long *lock)
+{
+    const int file = kernel_open(path, KERNEL_O_RDONLY | KERNEL_O_CLOEXEC, 0u);
+    if (file < 0)
+    {
+        return 0;
+    }
+    if (kernel_flock(file, KERNEL_LOCK_EX | KERNEL_LOCK_NB) != 0)
+    {
+        (void)kernel_close(file);
+        return 0;
+    }
+    *lock = (long long)file;
+    return 1;
+}
+
+void platform_file_unlocked(long long lock)
+{
+    // Explicit casts take the lock back as the descriptor that it is. The unlock comes first, since a child between its
+    // fork and its exec can hold the descriptor open past the close
+    (void)kernel_flock((int)lock, KERNEL_LOCK_UN);
+    (void)kernel_close((int)lock);
+}
+
+int platform_file_cut(const char *path, unsigned long long bytes)
+{
+    const int file = kernel_open(path, KERNEL_O_WRONLY | KERNEL_O_CLOEXEC, 0u);
+    if (file < 0)
+    {
+        return 0;
+    }
+    KernelFacts facts;
+    // Explicit casts compare the size of the file, which is not negative, and give the cut as an offset inside it
+    const int cut = (kernel_fstat(file, &facts) == 0) && ((unsigned long long)facts.st_size >= bytes) &&
+                    (kernel_ftruncate(file, (kernel_offset)bytes) == 0);
+    return (kernel_close(file) == 0) && cut;
+}
+
 // the folder `path` is in made sure of on the disk; a rename into it therefore is once the call returns
 static void platform_folder_synced(const char *path)
 {

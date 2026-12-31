@@ -1,0 +1,406 @@
+// export - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
+// test_platform_file.c: the cases of a file as a stream and of its fields (includes/platform/platform_file.c). Then come
+// the sync, the lock and the cut of a file by its path, which each system defines
+#include "platform/owners.h"
+#include "platform/platform.h"
+#include "utils/test/support/suite.h"
+
+#define COUNT_OF(array_) (sizeof(array_) / sizeof((array_)[0]))
+
+static char s_folder[PATH_MAX_LEN];
+static char s_path[PATH_MAX_LEN];
+static char s_bytes[3u * PLATFORM_FILE_BUFFER_BYTES];
+static char s_back[3u * PLATFORM_FILE_BUFFER_BYTES];
+
+// the file `name` of the folder of the suite, its path in s_path
+static const char *path_of(const char *name)
+{
+    VerbaLinea line = mmgr_line_over(s_path, sizeof(s_path));
+    mmgr_line_put(&line, s_folder);
+    mmgr_line_ch(&line, '/');
+    mmgr_line_put(&line, name);
+    TEST_ASSERT_TRUE(mmgr_line_finish(&line) != 0u);
+    return s_path;
+}
+
+// the file `name` with the bytes of `text`
+static const char *file_with(const char *name, const char *text)
+{
+    PlatformFile *const file = platform_file_open(path_of(name), "wb");
+    TEST_ASSERT_NOT_NULL(file);
+    TEST_ASSERT_EQUAL_INT(0, platform_file_text_put(text, file));
+    TEST_ASSERT_EQUAL_INT(0, platform_file_close(file));
+    return s_path;
+}
+
+// the bytes of the file at `path` are those of `text`
+static void file_holds(const char *path, const char *text)
+{
+    unsigned long long size = 0ULL;
+    TEST_ASSERT_TRUE(platform_file_read(path, s_back, sizeof(s_back), &size));
+    CLI_TEST_ASSERT_TEXT(text, s_back, size);
+}
+
+void setUp(void)
+{
+    cli_unity_begun();
+    cli_unity_folder("platform_file", s_folder);
+}
+
+void tearDown(void)
+{
+}
+
+void test_a_mode_that_is_no_mode_opens_nothing(void)
+{
+    static const char *const s_wrong[] = {"", "x", "rr", "r++", "rbb", "rb+b", "wq", "+r"};
+    (void)file_with("mode.txt", "text");
+    for (unsigned int each = 0u; each < COUNT_OF(s_wrong); each += 1u)
+    {
+        TEST_ASSERT_NULL_MESSAGE(platform_file_open(s_path, s_wrong[each]), s_wrong[each]);
+    }
+    static const char *const s_right[] = {"r", "rb", "r+", "rb+", "r+b", "a", "a+b"};
+    for (unsigned int each = 0u; each < COUNT_OF(s_right); each += 1u)
+    {
+        PlatformFile *const file = platform_file_open(s_path, s_right[each]);
+        TEST_ASSERT_NOT_NULL_MESSAGE(file, s_right[each]);
+        TEST_ASSERT_EQUAL_INT(0, platform_file_close(file));
+    }
+    TEST_ASSERT_NULL(platform_file_open(path_of("absent.txt"), "rb"));
+    TEST_ASSERT_EQUAL_INT(PLATFORM_FILE_END, platform_file_close(EMBED_NULL));
+}
+
+void test_a_pool_with_no_cell_opens_nothing(void)
+{
+    (void)file_with("cell.txt", "text");
+    cli_unity_pool_filled(g_checks_owner);
+    PlatformFile *const file = platform_file_open(s_path, "rb");
+    cli_unity_pool_emptied();
+    TEST_ASSERT_NULL(file);
+}
+
+void test_items_past_the_buffer_come_back(void)
+{
+    for (unsigned int at = 0u; at < sizeof(s_bytes); at += 1u)
+    {
+        // the remainder of a division by 251 is a byte
+        s_bytes[at] = (char)(unsigned char)(at % 251u);
+    }
+    PlatformFile *file = platform_file_open(path_of("items.bin"), "wb");
+    TEST_ASSERT_NOT_NULL(file);
+    const unsigned long long mark = platform_file_mark(file);
+    TEST_ASSERT_EQUAL_UINT64(sizeof(s_bytes) / 8u, platform_file_write_items(s_bytes, 8u, sizeof(s_bytes) / 8u, file));
+    TEST_ASSERT_EQUAL_UINT64(0u, platform_file_write_items(s_bytes, 0u, 5u, file));
+    TEST_ASSERT_EQUAL_UINT64(0u, platform_file_write_items(s_bytes, 5u, 0u, file));
+    TEST_ASSERT_EQUAL_INT(sizeof(s_bytes), platform_file_written_since(file, mark));
+    TEST_ASSERT_EQUAL_INT64(sizeof(s_bytes), platform_file_tell(file));
+    TEST_ASSERT_EQUAL_INT(0, platform_file_flush(file));
+    TEST_ASSERT_EQUAL_INT(0, platform_file_failed(file));
+    TEST_ASSERT_EQUAL_INT(0, platform_file_close(file));
+    file = platform_file_open(s_path, "rb");
+    TEST_ASSERT_NOT_NULL(file);
+    TEST_ASSERT_EQUAL_UINT64(0u, platform_file_read_items(s_back, 0u, 5u, file));
+    TEST_ASSERT_EQUAL_UINT64(0u, platform_file_read_items(s_back, 5u, 0u, file));
+    // seven bytes to an item: the last item is not whole, and the count leaves it out
+    TEST_ASSERT_EQUAL_UINT64(sizeof(s_bytes) / 7u, platform_file_read_items(s_back, 7u, sizeof(s_bytes) / 7u, file));
+    TEST_ASSERT_EQUAL_INT(0, platform_file_ended(file));
+    TEST_ASSERT_EQUAL_UINT64(0u, platform_file_read_items(s_back + ((sizeof(s_bytes) / 7u) * 7u), 7u, 1u, file));
+    TEST_ASSERT_EQUAL_INT(1, platform_file_ended(file));
+    TEST_ASSERT_EQUAL_MEMORY(s_bytes, s_back, sizeof(s_bytes));
+    TEST_ASSERT_EQUAL_INT(PLATFORM_FILE_END, platform_file_char_get(file));
+    TEST_ASSERT_EQUAL_INT(0, platform_file_close(file));
+}
+
+void test_a_file_reads_by_the_line_and_by_the_byte(void)
+{
+    (void)file_with("lines.txt", "one\ntwo and more\n\nlast");
+    PlatformFile *const file = platform_file_open(s_path, "rb");
+    TEST_ASSERT_NOT_NULL(file);
+    char line[8];
+    TEST_ASSERT_EQUAL_STRING("one\n", platform_file_text_read(line, sizeof(line), file));
+    // a line past the room comes in parts
+    TEST_ASSERT_EQUAL_STRING("two and", platform_file_text_read(line, sizeof(line), file));
+    TEST_ASSERT_EQUAL_STRING(" more\n", platform_file_text_read(line, sizeof(line), file));
+    TEST_ASSERT_EQUAL_STRING("\n", platform_file_text_read(line, sizeof(line), file));
+    TEST_ASSERT_EQUAL_INT('l', platform_file_char_get(file));
+    TEST_ASSERT_EQUAL_STRING("", platform_file_text_read(line, 1, file));
+    TEST_ASSERT_NULL(platform_file_text_read(line, 0, file));
+    TEST_ASSERT_EQUAL_STRING("ast", platform_file_text_read(line, sizeof(line), file));
+    TEST_ASSERT_NULL(platform_file_text_read(line, sizeof(line), file));
+    // a write to a file read fails the file
+    TEST_ASSERT_EQUAL_INT(PLATFORM_FILE_END, platform_file_char_put('x', file));
+    TEST_ASSERT_EQUAL_INT(1, platform_file_failed(file));
+    TEST_ASSERT_EQUAL_INT(-1, platform_file_written_since(file, 0ULL));
+    (void)platform_file_close(file);
+}
+
+void test_a_move_of_the_place_counts_from_each_of_the_three(void)
+{
+    (void)file_with("seek.txt", "0123456789");
+    PlatformFile *file = platform_file_open(s_path, "rb");
+    TEST_ASSERT_NOT_NULL(file);
+    TEST_ASSERT_EQUAL_INT('0', platform_file_char_get(file));
+    TEST_ASSERT_EQUAL_INT64(1, platform_file_tell(file));
+    TEST_ASSERT_EQUAL_INT(0, platform_file_seek(file, 3, PLATFORM_FILE_FROM_HERE));
+    TEST_ASSERT_EQUAL_INT('4', platform_file_char_get(file));
+    TEST_ASSERT_EQUAL_INT(0, platform_file_seek(file, -2, PLATFORM_FILE_FROM_END));
+    TEST_ASSERT_EQUAL_INT('8', platform_file_char_get(file));
+    TEST_ASSERT_EQUAL_INT(0, platform_file_seek(file, 2, PLATFORM_FILE_FROM_START));
+    TEST_ASSERT_EQUAL_INT('2', platform_file_char_get(file));
+    TEST_ASSERT_EQUAL_INT(-1, platform_file_seek(file, -99, PLATFORM_FILE_FROM_START));
+    TEST_ASSERT_EQUAL_INT(0, platform_file_close(file));
+    file = platform_file_open(s_path, "ab");
+    TEST_ASSERT_NOT_NULL(file);
+    TEST_ASSERT_EQUAL_INT64(10, platform_file_tell(file));
+    TEST_ASSERT_EQUAL_INT('A', platform_file_char_put('A', file));
+    TEST_ASSERT_EQUAL_INT64(11, platform_file_tell(file));
+    TEST_ASSERT_EQUAL_INT(0, platform_file_seek(file, 0, PLATFORM_FILE_FROM_START));
+    TEST_ASSERT_EQUAL_INT(0, platform_file_close(file));
+    file_holds(path_of("seek.txt"), "0123456789A");
+}
+
+void test_a_file_for_update_turns_between_reads_and_writes(void)
+{
+    (void)file_with("update.txt", "abcdef");
+    PlatformFile *const file = platform_file_open(s_path, "rb+");
+    TEST_ASSERT_NOT_NULL(file);
+    TEST_ASSERT_EQUAL_INT('a', platform_file_char_get(file));
+    TEST_ASSERT_EQUAL_INT('b', platform_file_char_get(file));
+    // the write goes to the place that the reads left, whatever the buffer holds past it
+    TEST_ASSERT_EQUAL_INT(0, platform_file_text_put("XY", file));
+    TEST_ASSERT_EQUAL_INT(0, platform_file_seek(file, 0, PLATFORM_FILE_FROM_HERE));
+    TEST_ASSERT_EQUAL_INT('e', platform_file_char_get(file));
+    mmgr_line_put(platform_file_line(file), "Z");
+    TEST_ASSERT_EQUAL_INT(PLATFORM_FILE_END, platform_file_char_get(file));
+    TEST_ASSERT_EQUAL_INT(0, platform_file_close(file));
+    file_holds(path_of("update.txt"), "abXYeZ");
+}
+
+void test_a_text_file_has_the_line_ends_of_the_system(void)
+{
+    PlatformFile *file = platform_file_open(path_of("text.txt"), "w");
+    TEST_ASSERT_NOT_NULL(file);
+    TEST_ASSERT_EQUAL_INT(0, platform_file_text_put("one\ntwo\n", file));
+#if defined(_WIN32)
+    TEST_ASSERT_EQUAL_INT64(10, platform_file_tell(file));
+#else
+    TEST_ASSERT_EQUAL_INT64(8, platform_file_tell(file));
+#endif
+    TEST_ASSERT_EQUAL_INT(0, platform_file_close(file));
+#if defined(_WIN32)
+    file_holds(s_path, "one\r\ntwo\r\n");
+#else
+    file_holds(s_path, "one\ntwo\n");
+#endif
+    file = platform_file_open(s_path, "r");
+    TEST_ASSERT_NOT_NULL(file);
+    TEST_ASSERT_EQUAL_UINT64(8u, platform_file_read_items(s_back, 1u, 100u, file));
+    TEST_ASSERT_EQUAL_MEMORY("one\ntwo\n", s_back, 8u);
+    TEST_ASSERT_EQUAL_INT(0, platform_file_close(file));
+}
+
+void test_the_output_stream_is_one_file(void)
+{
+    PlatformFile *const file = platform_file_output();
+    TEST_ASSERT_EQUAL_PTR(file, platform_file_output());
+    const unsigned long long mark = platform_file_mark(file);
+    TEST_ASSERT_EQUAL_INT(0, platform_file_text_put("a line of the suite\n", file));
+    TEST_ASSERT_EQUAL_INT(20, platform_file_written_since(file, mark));
+    TEST_ASSERT_EQUAL_INT(0, platform_file_failed(file));
+    // the close flushes the stream and keeps it
+    TEST_ASSERT_EQUAL_INT(0, platform_file_close(file));
+    TEST_ASSERT_EQUAL_INT(0, platform_file_text_put("and one after its close\n", file));
+    TEST_ASSERT_EQUAL_INT(0, platform_file_flush(file));
+    PlatformFile *const input = platform_file_input(1);
+    if (input != EMBED_NULL)
+    {
+        // the harness gives a suite no input
+        TEST_ASSERT_EQUAL_INT(PLATFORM_FILE_END, platform_file_char_get(input));
+        (void)platform_file_close(input);
+    }
+}
+
+// the numbers of a line, from a text and from a file
+static void fields_checked(PlatformFields *fields)
+{
+    int narrow = 0;
+    unsigned int whole = 0u;
+    long long wide = 0LL;
+    unsigned long long most = 0ULL;
+    unsigned int hex = 0u;
+    double real = 0.0;
+    char word[8];
+    TEST_ASSERT_EQUAL_INT(1, platform_field_i32(fields, &narrow));
+    TEST_ASSERT_EQUAL_INT(-2147483647 - 1, narrow);
+    TEST_ASSERT_EQUAL_INT(1, platform_field_u32(fields, &whole));
+    TEST_ASSERT_EQUAL_UINT(4294967295u, whole);
+    TEST_ASSERT_EQUAL_INT(1, platform_field_i64(fields, &wide));
+    TEST_ASSERT_EQUAL_INT64(-9000000000LL, wide);
+    TEST_ASSERT_EQUAL_INT(1, platform_field_u64(fields, &most));
+    TEST_ASSERT_EQUAL_UINT64(18446744073709551615ULL, most);
+    TEST_ASSERT_EQUAL_INT(1, platform_field_hex(fields, &hex, 0u));
+    TEST_ASSERT_EQUAL_HEX(0xbeefu, hex);
+    TEST_ASSERT_EQUAL_INT(1, platform_field_hex(fields, &hex, 4u));
+    TEST_ASSERT_EQUAL_HEX(0x12abu, hex);
+    TEST_ASSERT_EQUAL_INT(1, platform_field_double(fields, &real));
+    TEST_ASSERT_EQUAL_DOUBLE(-2.5, real);
+    TEST_ASSERT_EQUAL_INT(1, platform_field_word(fields, word, sizeof(word)));
+    TEST_ASSERT_EQUAL_STRING("word", word);
+    TEST_ASSERT_EQUAL_INT(1, platform_field_text(fields, " of  many"));
+    // each read with no place for its value skips the field
+    TEST_ASSERT_EQUAL_INT(1, platform_field_i32(fields, EMBED_NULL));
+    TEST_ASSERT_EQUAL_INT(1, platform_field_u32(fields, EMBED_NULL));
+    TEST_ASSERT_EQUAL_INT(1, platform_field_i64(fields, EMBED_NULL));
+    TEST_ASSERT_EQUAL_INT(1, platform_field_u64(fields, EMBED_NULL));
+    TEST_ASSERT_EQUAL_INT(1, platform_field_hex(fields, EMBED_NULL, 0u));
+    TEST_ASSERT_EQUAL_INT(1, platform_field_hex(fields, EMBED_NULL, 2u));
+    TEST_ASSERT_EQUAL_INT(1, platform_field_double(fields, EMBED_NULL));
+    TEST_ASSERT_EQUAL_INT(1, platform_field_word(fields, EMBED_NULL, 0u));
+    // no field comes after the last one
+    TEST_ASSERT_EQUAL_INT(0, platform_field_i32(fields, &narrow));
+    TEST_ASSERT_EQUAL_INT(0, platform_field_u32(fields, &whole));
+    TEST_ASSERT_EQUAL_INT(0, platform_field_hex(fields, &hex, 4u));
+    TEST_ASSERT_EQUAL_INT(0, platform_field_double(fields, &real));
+    TEST_ASSERT_EQUAL_INT(0, platform_field_word(fields, word, sizeof(word)));
+    TEST_ASSERT_EQUAL_INT(0, platform_field_text(fields, "more"));
+}
+
+static const char s_fields[] = "  -2147483648 4294967295\t-9000000000 18446744073709551615\nbeef 12ab -2.5 word of many "
+                               "1 2 3 4 5 66 7.0 skipped \n";
+
+void test_the_fields_of_a_text_and_of_a_file_are_the_same(void)
+{
+    PlatformFields fields;
+    TEST_ASSERT_EQUAL_INT(1, platform_fields_text(&fields, s_fields));
+    TEST_ASSERT_EQUAL_INT(0, platform_fields_ended(&fields));
+    fields_checked(&fields);
+    TEST_ASSERT_EQUAL_INT(1, platform_fields_ended(&fields));
+    PlatformFile *const file = platform_file_open(file_with("fields.txt", s_fields), "rb");
+    TEST_ASSERT_NOT_NULL(file);
+    TEST_ASSERT_EQUAL_INT(1, platform_fields_file(&fields, file));
+    fields_checked(&fields);
+    TEST_ASSERT_EQUAL_INT(0, platform_file_close(file));
+}
+
+void test_a_field_out_of_its_type_refuses(void)
+{
+    static char s_long[PLATFORM_FIELD_BYTES + 8u];
+    PlatformFields fields;
+    int narrow = 7;
+    unsigned int whole = 7u;
+    unsigned int hex = 7u;
+    char word[4];
+    (void)platform_fields_text(&fields, "2147483648");
+    TEST_ASSERT_EQUAL_INT(0, platform_field_i32(&fields, &narrow));
+    (void)platform_fields_text(&fields, "4294967296");
+    TEST_ASSERT_EQUAL_INT(0, platform_field_u32(&fields, &whole));
+    (void)platform_fields_text(&fields, "-1");
+    TEST_ASSERT_EQUAL_INT(0, platform_field_u32(&fields, &whole));
+    (void)platform_fields_text(&fields, "+1");
+    TEST_ASSERT_EQUAL_INT(0, platform_field_u32(&fields, &whole));
+    (void)platform_fields_text(&fields, "100000000");
+    TEST_ASSERT_EQUAL_INT(0, platform_field_hex(&fields, &hex, 0u));
+    TEST_ASSERT_EQUAL_INT(0, platform_field_hex(&fields, &hex, 9u));
+    (void)platform_fields_text(&fields, "xyz");
+    TEST_ASSERT_EQUAL_INT(0, platform_field_i32(&fields, EMBED_NULL));
+    TEST_ASSERT_EQUAL_INT(0, platform_field_hex(&fields, &hex, 2u));
+    TEST_ASSERT_EQUAL_INT(0, platform_field_double(&fields, EMBED_NULL));
+    (void)platform_fields_text(&fields, "four");
+    TEST_ASSERT_EQUAL_INT(0, platform_field_word(&fields, word, sizeof(word)));
+    TEST_ASSERT_EQUAL_INT(0, platform_field_text(&fields, "fours"));
+    TEST_ASSERT_EQUAL_INT(7, narrow);
+    TEST_ASSERT_EQUAL_UINT(7u, whole);
+    TEST_ASSERT_EQUAL_UINT(7u, hex);
+    // a text goes on after its number, and a run of a file has to be the number alone
+    (void)platform_fields_text(&fields, "12px");
+    TEST_ASSERT_EQUAL_INT(1, platform_field_i32(&fields, &narrow));
+    TEST_ASSERT_EQUAL_INT(1, platform_field_text(&fields, "px"));
+    PlatformFile *file = platform_file_open(file_with("run.txt", "12px other"), "rb");
+    TEST_ASSERT_NOT_NULL(file);
+    (void)platform_fields_file(&fields, file);
+    TEST_ASSERT_EQUAL_INT(0, platform_field_i32(&fields, &narrow));
+    TEST_ASSERT_EQUAL_INT(0, platform_field_text(&fields, "others"));
+    (void)platform_file_close(file);
+    // a run past the bytes of a field
+    memor.set(&(MemoriaCfg){.dst = s_long, .val = 'a', .bytes = sizeof(s_long) - 1u});
+    file = platform_file_open(file_with("long.txt", s_long), "rb");
+    TEST_ASSERT_NOT_NULL(file);
+    (void)platform_fields_file(&fields, file);
+    TEST_ASSERT_EQUAL_INT(0, platform_field_word(&fields, EMBED_NULL, 0u));
+    (void)platform_file_close(file);
+}
+
+void test_a_lock_has_one_holder(void)
+{
+    const char *const path = file_with("lock.txt", "locked");
+    long long first = -1LL;
+    long long second = -1LL;
+    TEST_ASSERT_EQUAL_INT(1, platform_file_locked(path, &first));
+    TEST_ASSERT_EQUAL_INT(0, platform_file_locked(path, &second));
+    TEST_ASSERT_EQUAL_INT64(-1, second);
+    // the lock stops no read and no write
+    file_holds(path, "locked");
+    PlatformFile *const file = platform_file_open(path, "ab");
+    TEST_ASSERT_NOT_NULL(file);
+    TEST_ASSERT_EQUAL_INT(0, platform_file_text_put(" and written", file));
+    TEST_ASSERT_EQUAL_INT(0, platform_file_close(file));
+    file_holds(path, "locked and written");
+    platform_file_unlocked(first);
+    TEST_ASSERT_EQUAL_INT(1, platform_file_locked(path, &second));
+    platform_file_unlocked(second);
+    TEST_ASSERT_EQUAL_INT(0, platform_file_locked(path_of("absent.txt"), &second));
+}
+
+void test_a_cut_takes_the_end_of_a_file_alone(void)
+{
+    const char *const path = file_with("cut.txt", "0123456789");
+    TEST_ASSERT_EQUAL_INT(1, platform_file_cut(path, 10ULL));
+    file_holds(path, "0123456789");
+    TEST_ASSERT_EQUAL_INT(1, platform_file_cut(path, 4ULL));
+    file_holds(path, "0123");
+    // a cut makes no file longer
+    TEST_ASSERT_EQUAL_INT(0, platform_file_cut(path, 5ULL));
+    TEST_ASSERT_EQUAL_INT(0, platform_file_cut(path, ~0ULL));
+    file_holds(path, "0123");
+    TEST_ASSERT_EQUAL_INT(1, platform_file_cut(path, 0ULL));
+    file_holds(path, "");
+    TEST_ASSERT_EQUAL_INT(0, platform_file_cut(path_of("absent.txt"), 0ULL));
+}
+
+void test_a_read_past_the_cache_gives_the_bytes_of_any_place(void)
+{
+    static const unsigned long long s_spans[][2] = {{0ULL, 49152ULL}, {1ULL, 4095ULL}, {4096ULL, 4096ULL},
+                                                    {4095ULL, 2ULL},  {40000ULL, 9152ULL}};
+    for (unsigned int at = 0u; at < sizeof(s_bytes); at += 1u)
+    {
+        // the remainder of a division by 253 is a byte
+        s_bytes[at] = (char)(unsigned char)(at % 253u);
+    }
+    PlatformFile *const file = platform_file_open(path_of("uncached.bin"), "wb");
+    TEST_ASSERT_NOT_NULL(file);
+    TEST_ASSERT_EQUAL_UINT64(sizeof(s_bytes), platform_file_write_items(s_bytes, 1u, sizeof(s_bytes), file));
+    TEST_ASSERT_EQUAL_INT(0, platform_file_close(file));
+    unsigned long long got = 0ULL;
+    for (unsigned int each = 0u; each < COUNT_OF(s_spans); each += 1u)
+    {
+        TEST_ASSERT_TRUE(platform_file_read_uncached(s_path, s_spans[each][0], s_back, s_spans[each][1], &got));
+        TEST_ASSERT_EQUAL_UINT64(s_spans[each][1], got);
+        TEST_ASSERT_EQUAL_MEMORY(s_bytes + s_spans[each][0], s_back, s_spans[each][1]);
+    }
+    // a read past the end gives the bytes that are there
+    TEST_ASSERT_TRUE(platform_file_read_uncached(s_path, 49000ULL, s_back, 1000ULL, &got));
+    TEST_ASSERT_EQUAL_UINT64(152ULL, got);
+    TEST_ASSERT_TRUE(platform_file_read_uncached(s_path, 49152ULL, s_back, 1000ULL, &got));
+    TEST_ASSERT_EQUAL_UINT64(0ULL, got);
+    TEST_ASSERT_TRUE(platform_file_read_uncached(s_path, 5ULL, s_back, 0ULL, &got));
+    TEST_ASSERT_EQUAL_UINT64(0ULL, got);
+    TEST_ASSERT_FALSE(platform_file_read_uncached(path_of("absent.bin"), 0ULL, s_back, 10ULL, &got));
+}
+
+void test_a_sync_takes_a_file_that_is_there(void)
+{
+    TEST_ASSERT_EQUAL_INT(1, platform_file_synced(file_with("sync.txt", "bytes")));
+    file_holds(s_path, "bytes");
+    TEST_ASSERT_EQUAL_INT(0, platform_file_synced(path_of("absent.txt")));
+}

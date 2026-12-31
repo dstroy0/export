@@ -18,6 +18,15 @@
 #define CLI_UNITY_FRAME_WORDS 22
 #endif
 
+// a suite of CUDA and its runner compile as C++, and the names of these calls are those of C
+#ifdef __cplusplus
+extern "C"
+{
+#endif
+
+// one character of Unity's report onto the output line of the platform
+void cli_unity_output_char(int character);
+
 // the frame of the test that runs, of CLI_UNITY_FRAME_WORDS words
 unsigned long long *cli_unity_jump_frame(void);
 
@@ -26,5 +35,9 @@ __attribute__((returns_twice)) int cli_unity_setjmp(unsigned long long *frame);
 
 // the registers of `frame` restored, and the call of cli_unity_setjmp that saved them answers `value`, 1 where it is 0
 __attribute__((noreturn)) void cli_unity_longjmp(unsigned long long *frame, int value);
+
+#ifdef __cplusplus
+}
+#endif
 
 #endif
