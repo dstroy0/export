@@ -496,6 +496,7 @@
     "window-runs.do-not-allow": "Don't Allow",
     "window-runs.system-s-picker-open": "The system's picker is open. Choose in it or close it.",
     "window.all-open": "The program's three windows are already open.",
+    "window.block-not-there": "The memory for the window is not there.",
     "window.class-not-registered": "Could not register the window class.",
     "window.close": "Close",
     "window.maximize": "Maximize",
