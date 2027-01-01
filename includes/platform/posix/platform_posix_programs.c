@@ -48,8 +48,8 @@ static char **platform_settings_made(const PlatformStart *start)
     static char s_pairs[PLATFORM_SETTING_PAIRS];
     unsigned int entries = 0u;
     unsigned int at_entry = 0u;
-    for (char *entry = kernel_environment_entry(0u);
-         (entry != EMBED_NULL) && (entries < PLATFORM_ENVIRONMENT_ENTRIES); entry = kernel_environment_entry(at_entry))
+    for (char *entry = kernel_environment_entry(0u); (entry != EMBED_NULL) && (entries < PLATFORM_ENVIRONMENT_ENTRIES);
+         entry = kernel_environment_entry(at_entry))
     {
         if (!platform_entry_named(start, entry))
         {
@@ -85,41 +85,6 @@ static char **platform_settings_made(const PlatformStart *start)
 static long long platform_status_code(int status)
 {
     return KERNEL_WIFEXITED(status) ? (long long)KERNEL_WEXITSTATUS(status) : -1LL;
-}
-
-int platform_program_shared(const PlatformStart *start, long long *code)
-{
-    if (!platform_programs_open())
-    {
-        mmgr_line_put(start->err_msg, PLATFORM_PROGRAMS_CLOSED);
-        return 0;
-    }
-    if (!platform_words_named(start->words))
-    {
-        mmgr_line_put(start->err_msg, PLATFORM_WORDS_BROKEN);
-        return 0;
-    }
-    const kernel_pid child = kernel_fork();
-    if (child < 0)
-    {
-        mmgr_line_put(start->err_msg, "no process could be made");
-        return 0;
-    }
-    if (child == 0)
-    {
-        char **const environment = platform_settings_made(start);
-        if ((start->folder != EMBED_NULL) && (kernel_chdir(start->folder) != 0))
-        {
-            kernel_exit(127);
-        }
-        // exec takes its words as its declaration has them, and it writes to none of them
-        kernel_execvpe(start->words[0], (char *const *)(embed_address)start->words, environment);
-        kernel_exit(127);
-    }
-    int status = 0;
-    const kernel_pid waited = kernel_waitpid(child, &status, 0);
-    *code = (waited > 0) ? platform_status_code(status) : -1LL;
-    return 1;
 }
 
 // The call nices a guest or an idle program. A run keeps the level that it starts at, because a raise takes a privilege
@@ -223,6 +188,15 @@ static int platform_ends_made(const PlatformStart *start, PlatformEnds *ends, in
     return whole;
 }
 
+// The end of a child whose program did not run: the number of the error goes to the parent through `report`
+static void platform_exec_failed(int report)
+{
+    const int failed = kernel_error_last();
+    const kernel_ssize written = kernel_write(report, &failed, EMBED_SIZEOF(failed));
+    (void)written;
+    kernel_exit(127);
+}
+
 // The child of a fork made ready, then its program run. The call sets its standard descriptors, its group and its
 // priority. Then it sets its processors, its environment, its folder and its confinement. It waits on `go` first where
 // the start suspends it. A confinement that the system refuses fails the start as a failed exec does. It does not
@@ -283,9 +257,7 @@ static void platform_child_run(const PlatformStart *start, const PlatformEnds *e
     }
     if (ends->report[1] >= 0)
     {
-        const int failed = kernel_error_last();
-        const kernel_ssize written = kernel_write(ends->report[1], &failed, EMBED_SIZEOF(failed));
-        (void)written;
+        platform_exec_failed(ends->report[1]);
     }
     kernel_exit(127);
 }
@@ -314,6 +286,64 @@ static int platform_exec_reported(kernel_pid child, int report, int *code)
     return 0;
 }
 
+// the reason of a program that did not run, with the number `code` of its error
+static void platform_exec_refused(const PlatformStart *start, int code)
+{
+    mmgr_line_put(start->err_msg, "the program could not be run, error ");
+    // Explicit cast takes the number of the error, which is above 0
+    mmgr_line_decimal(start->err_msg, (unsigned long long)code, 1u);
+}
+
+int platform_program_shared(const PlatformStart *start, long long *code)
+{
+    if (!platform_programs_open())
+    {
+        mmgr_line_put(start->err_msg, PLATFORM_PROGRAMS_CLOSED);
+        return 0;
+    }
+    if (!platform_words_named(start->words))
+    {
+        mmgr_line_put(start->err_msg, PLATFORM_WORDS_BROKEN);
+        return 0;
+    }
+    int report[2];
+    if (!platform_pipe_made(report))
+    {
+        mmgr_line_put(start->err_msg, "no pipe or output file could be made");
+        return 0;
+    }
+    const kernel_pid child = kernel_fork();
+    if (child < 0)
+    {
+        platform_ends_closed(report, 2u);
+        mmgr_line_put(start->err_msg, "no process could be made");
+        return 0;
+    }
+    if (child == 0)
+    {
+        char **const environment = platform_settings_made(start);
+        if ((start->folder == EMBED_NULL) || (kernel_chdir(start->folder) == 0))
+        {
+            // exec takes its words as its declaration has them, and it writes to none of them
+            kernel_execvpe(start->words[0], (char *const *)(embed_address)start->words, environment);
+        }
+        platform_exec_failed(report[1]);
+    }
+    kernel_close(report[1]);
+    int failed = 0;
+    const int runs = platform_exec_reported(child, report[0], &failed);
+    kernel_close(report[0]);
+    if (!runs)
+    {
+        platform_exec_refused(start, failed);
+        return 0;
+    }
+    int status = 0;
+    const kernel_pid waited = kernel_waitpid(child, &status, 0);
+    *code = (waited > 0) ? platform_status_code(status) : -1LL;
+    return 1;
+}
+
 int platform_program_started(const PlatformStart *start, PlatformProgram *program)
 {
     EMBED_CALL(memor.set, MemoriaCfg, .dst = program, .val = 0, .bytes = EMBED_SIZEOF(*program));
@@ -330,8 +360,8 @@ int platform_program_started(const PlatformStart *start, PlatformProgram *progra
     }
     if (start->input_piped || start->suspended)
     {
-        // A write to a pipe whose reader ended fails, and does not end this process. The reader is the program, or the child
-        // that waits to run it
+        // A write to a pipe whose reader ended fails, and does not end this process. The reader is the program, or the
+        // child that waits to run it
         kernel_signal(KERNEL_SIGPIPE, KERNEL_SIG_IGN);
     }
     PlatformEnds ends;
@@ -368,9 +398,7 @@ int platform_program_started(const PlatformStart *start, PlatformProgram *progra
         const int own_ends[4] = {ends.out[0], ends.err[0], ends.in[1], ends.report[0]};
         platform_ends_closed(own_ends, 4u);
         platform_refusal_given(start, PLATFORM_REFUSED_START, (unsigned long long)code);
-        mmgr_line_put(start->err_msg, "the program could not be run, error ");
-        // Explicit cast takes the number of the error, which is above 0
-        mmgr_line_decimal(start->err_msg, (unsigned long long)code, 1u);
+        platform_exec_refused(start, code);
         return 0;
     }
     if (ends.report[0] >= 0)

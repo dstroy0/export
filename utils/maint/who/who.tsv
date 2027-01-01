@@ -588,3 +588,5 @@ number	source
 0x024b	utils/test/includes/program/command_line/test_saved_setting/test_saved_setting.c
 0x024c	utils/test/includes/program/command_line/test_saved_setting/unity_runner.c
 0x024d	includes/platform/posix/library_calls.c
+0x024e	utils/test/includes/base/system_calls/test_programs/test_programs.c
+0x024f	utils/test/includes/base/system_calls/test_programs/unity_runner.c

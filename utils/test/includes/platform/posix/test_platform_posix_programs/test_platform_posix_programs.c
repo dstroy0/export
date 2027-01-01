@@ -554,11 +554,11 @@ void test_a_start_with_no_words_refuses(void)
     // a program that is not there, and a folder that is not there
     static const char *const s_absent[] = {"/none/of/this/name", EMBED_NULL};
     start.words = s_absent;
-    TEST_ASSERT_EQUAL_INT(1, platform_program_shared(&start, &code));
-    TEST_ASSERT_EQUAL_INT64(127LL, code);
+    TEST_ASSERT_EQUAL_INT(0, platform_program_shared(&start, &code));
+    TEST_ASSERT_EQUAL_INT64(-5LL, code);
     start.folder = "/none/of/this/name";
-    TEST_ASSERT_EQUAL_INT(1, platform_program_shared(&start, &code));
-    TEST_ASSERT_EQUAL_INT64(127LL, code);
+    TEST_ASSERT_EQUAL_INT(0, platform_program_shared(&start, &code));
+    TEST_ASSERT_EQUAL_INT64(-5LL, code);
 #else
     TEST_IGNORE_MESSAGE("a POSIX call");
 #endif
