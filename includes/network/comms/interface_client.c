@@ -242,6 +242,9 @@ static int client_request(const InterfaceClientCtx *args)
 IpcClient *ipc_join(const IpcErrMsgAddressCfg *args)
 {
     embed_word stamp = 0u;
+    int absent = 0;
+    int *const told = (args->absent != EMBED_NULL) ? args->absent : &absent;
+    *told = 0;
     const unsigned int place = ticket_place_taken(&s_place_ring, &s_place_turnstiles, &s_place_ticket,
                                                   (unsigned char *)s_clients, EMBED_SIZEOF(s_clients[0]), &stamp);
     IpcClient *const client = (place < IPC_CLIENTS) ? &s_clients[place] : EMBED_NULL;
@@ -286,7 +289,7 @@ IpcClient *ipc_join(const IpcErrMsgAddressCfg *args)
     unsigned long long size = 0ULL;
     int joined =
         EMBED_CALL(ipc_internal.connect, IpcCtx, .address_read = args->address_read, .end = &client->end,
-                   .err_msg = args->err_msg) &&
+                   .absent = told, .err_msg = args->err_msg) &&
         EMBED_CALL(ipc_end_internal.frame_write, IpcEndCtx, .end = &client->end, .bytes = request.out,
                    .size = request.at, .region = EMBED_NULL) &&
         (EMBED_CALL(ipc_err_msg_end_internal.frame_read, IpcErrMsgEndCtx, .end = &client->end, .frame = client->frame,

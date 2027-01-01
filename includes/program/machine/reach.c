@@ -391,14 +391,21 @@ int reach_request_in(const ReachMenuCfg *args)
         }
         char why[ERR_MSG_MAX_LEN];
         VerbaLinea refused = {why, EMBED_SIZEOF(why), 0ULL};
-        IpcClient *const client = EMBED_CALL(ipc_err_msg_address.join, IpcErrMsgAddressCfg,
-                                             .address_read = entry->address, .key = entry->key, .err_msg = &refused);
-        if (client == EMBED_NULL)
+        int absent = 0;
+        IpcClient *const client =
+            EMBED_CALL(ipc_err_msg_address.join, IpcErrMsgAddressCfg, .address_read = entry->address, .key = entry->key,
+                       .absent = &absent, .err_msg = &refused);
+        // The file of a window goes where nothing listens at its address. A join can also fail for a reason of this
+        // process, and the window then lives and keeps its file
+        if (absent)
         {
             char path[PATH_MAX_LEN];
             EMBED_CALL(reach_file, ReachCtx, .folder_read = folder, .before = "", .process = entry->process,
                        .path = path);
             (void)EMBED_CALL(query_path_seconds_internal.remove, QueryPathSecondsCtx, .path = path);
+        }
+        if (client == EMBED_NULL)
+        {
             continue;
         }
         answered =

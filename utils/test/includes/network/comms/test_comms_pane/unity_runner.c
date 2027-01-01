@@ -5,6 +5,8 @@
 #include "network/comms/comms.h"
 #include "text/messages/messages.h"
 #include "utils/test/support/suite.h"
+#include "platform/posix/linux/linux_kernel.h"
+#include "platform/posix/posix_kernel.h"
 
 /*=======External Functions This Runner Calls=====*/
 extern void setUp(void);
@@ -19,6 +21,10 @@ extern void test_a_name_or_a_grant_of_the_room_is_refused_and_registers_no_part(
 extern void test_the_tables_have_a_bound_and_a_reason(void);
 extern void test_a_queued_listener_counts_what_it_takes(void);
 extern void test_a_key_says_what_its_part_is(void);
+extern void test_each_cell_of_the_layer_that_the_pool_refuses(void);
+extern void test_a_part_has_no_key_where_the_system_gives_no_random_bytes(void);
+extern void test_a_refusal_and_a_transfer_past_the_most_channels_count_nowhere(void);
+extern void test_two_parts_that_listen_on_a_channel_are_both_its_listeners(void);
 
 
 /*=======Mock Management=====*/
@@ -108,22 +114,34 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
       UNITY_PRINT_EOL();
       UnityPrint("  test_a_key_says_what_its_part_is");
       UNITY_PRINT_EOL();
+      UnityPrint("  test_each_cell_of_the_layer_that_the_pool_refuses");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_part_has_no_key_where_the_system_gives_no_random_bytes");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_refusal_and_a_transfer_past_the_most_channels_count_nowhere");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_two_parts_that_listen_on_a_channel_are_both_its_listeners");
+      UNITY_PRINT_EOL();
       return 0;
     }
     return parse_status;
   }
 #endif
   UnityBegin("utils/test/includes/network/comms/test_comms_pane/test_comms_pane.c");
-  run_test(test_a_view_before_its_first_step_is_empty, "test_a_view_before_its_first_step_is_empty", 107);
-  run_test(test_the_view_lists_the_parts_and_the_channels_by_name, "test_the_view_lists_the_parts_and_the_channels_by_name", 130);
-  run_test(test_an_open_channel_has_its_last_messages, "test_an_open_channel_has_its_last_messages", 173);
-  run_test(test_the_other_views_take_no_step, "test_the_other_views_take_no_step", 223);
-  run_test(test_a_layer_that_starts_again_is_a_change_each_time, "test_a_layer_that_starts_again_is_a_change_each_time", 240);
-  run_test(test_a_name_and_a_grant_of_one_byte_less_than_the_room_go_in, "test_a_name_and_a_grant_of_one_byte_less_than_the_room_go_in", 267);
-  run_test(test_a_name_or_a_grant_of_the_room_is_refused_and_registers_no_part, "test_a_name_or_a_grant_of_the_room_is_refused_and_registers_no_part", 281);
-  run_test(test_the_tables_have_a_bound_and_a_reason, "test_the_tables_have_a_bound_and_a_reason", 316);
-  run_test(test_a_queued_listener_counts_what_it_takes, "test_a_queued_listener_counts_what_it_takes", 356);
-  run_test(test_a_key_says_what_its_part_is, "test_a_key_says_what_its_part_is", 377);
+  run_test(test_a_view_before_its_first_step_is_empty, "test_a_view_before_its_first_step_is_empty", 124);
+  run_test(test_the_view_lists_the_parts_and_the_channels_by_name, "test_the_view_lists_the_parts_and_the_channels_by_name", 147);
+  run_test(test_an_open_channel_has_its_last_messages, "test_an_open_channel_has_its_last_messages", 197);
+  run_test(test_the_other_views_take_no_step, "test_the_other_views_take_no_step", 247);
+  run_test(test_a_layer_that_starts_again_is_a_change_each_time, "test_a_layer_that_starts_again_is_a_change_each_time", 264);
+  run_test(test_a_name_and_a_grant_of_one_byte_less_than_the_room_go_in, "test_a_name_and_a_grant_of_one_byte_less_than_the_room_go_in", 291);
+  run_test(test_a_name_or_a_grant_of_the_room_is_refused_and_registers_no_part, "test_a_name_or_a_grant_of_the_room_is_refused_and_registers_no_part", 305);
+  run_test(test_the_tables_have_a_bound_and_a_reason, "test_the_tables_have_a_bound_and_a_reason", 341);
+  run_test(test_a_queued_listener_counts_what_it_takes, "test_a_queued_listener_counts_what_it_takes", 383);
+  run_test(test_a_key_says_what_its_part_is, "test_a_key_says_what_its_part_is", 404);
+  run_test(test_each_cell_of_the_layer_that_the_pool_refuses, "test_each_cell_of_the_layer_that_the_pool_refuses", 470);
+  run_test(test_a_part_has_no_key_where_the_system_gives_no_random_bytes, "test_a_part_has_no_key_where_the_system_gives_no_random_bytes", 480);
+  run_test(test_a_refusal_and_a_transfer_past_the_most_channels_count_nowhere, "test_a_refusal_and_a_transfer_past_the_most_channels_count_nowhere", 491);
+  run_test(test_two_parts_that_listen_on_a_channel_are_both_its_listeners, "test_two_parts_that_listen_on_a_channel_are_both_its_listeners", 521);
 
   return UNITY_END();
 }

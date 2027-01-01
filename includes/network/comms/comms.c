@@ -298,22 +298,20 @@ static int comms_register_persistent_run(const CommsNameCfg *args)
     {
         return 0;
     }
+    // the part that the call above registered
     const unsigned int at = EMBED_CALL(comms_part_get, CommsCtx, .key = args->key_out);
-    if (at < COMMS_PARTS)
-    {
-        CommsPart part = {0};
-        (void)g_platform_guard->movable_buf_read(
-            &(CarcerMovableCfg){.cell = s_comms.tables,
-                                .offset = COMMS_PARTS_AT + ((unsigned long long)at * EMBED_SIZEOF(part)),
-                                .dst = &part,
-                                .bytes = EMBED_SIZEOF(part)});
-        part.persistent = 1;
-        (void)g_platform_guard->movable_buf_write(
-            &(CarcerMovableCfg){.cell = s_comms.tables,
-                                .offset = COMMS_PARTS_AT + ((unsigned long long)at * EMBED_SIZEOF(CommsPart)),
-                                .src = &part,
-                                .bytes = EMBED_SIZEOF(CommsPart)});
-    }
+    CommsPart part = {0};
+    (void)g_platform_guard->movable_buf_read(
+        &(CarcerMovableCfg){.cell = s_comms.tables,
+                            .offset = COMMS_PARTS_AT + ((unsigned long long)at * EMBED_SIZEOF(part)),
+                            .dst = &part,
+                            .bytes = EMBED_SIZEOF(part)});
+    part.persistent = 1;
+    (void)g_platform_guard->movable_buf_write(
+        &(CarcerMovableCfg){.cell = s_comms.tables,
+                            .offset = COMMS_PARTS_AT + ((unsigned long long)at * EMBED_SIZEOF(CommsPart)),
+                            .src = &part,
+                            .bytes = EMBED_SIZEOF(CommsPart)});
     return 1;
 }
 
@@ -396,15 +394,17 @@ int comms_register_under(const CommsNameCfg *args)
 static int comms_is_persistent_run(const CommsProcessCfg *args)
 {
     const unsigned int at = EMBED_CALL(comms_part_get, CommsCtx, .key = args->key);
-    CommsPart part_2 = {0};
-    (void)g_platform_guard->movable_buf_read(
-        &(CarcerMovableCfg){.cell = s_comms.tables,
-                            .offset = COMMS_PARTS_AT + ((unsigned long long)at * EMBED_SIZEOF(part_2)),
-                            .dst = &part_2,
-                            .bytes = EMBED_SIZEOF(part_2)});
-
-    const int persistent = (at < COMMS_PARTS) && part_2.persistent;
-    return persistent;
+    CommsPart part = {0};
+    // a key of no part has no place in the table, and the record stays zero
+    if (at < COMMS_PARTS)
+    {
+        (void)g_platform_guard->movable_buf_read(
+            &(CarcerMovableCfg){.cell = s_comms.tables,
+                                .offset = COMMS_PARTS_AT + ((unsigned long long)at * EMBED_SIZEOF(part)),
+                                .dst = &part,
+                                .bytes = EMBED_SIZEOF(part)});
+    }
+    return part.persistent;
 }
 
 // One call of comms_is_persistent as a job of the comms: its arguments, and its result as the job ends
@@ -548,9 +548,8 @@ static int comms_process_get_run(const CommsKeyProcessCfg *args)
                                 .dst = &part,
                                 .bytes = EMBED_SIZEOF(part)});
     }
-    const int has = (at < COMMS_PARTS) && part.has_process;
-    *process = has ? part.process : 0u;
-    return has;
+    *process = part.has_process ? part.process : 0u;
+    return part.has_process;
 }
 
 // One call of comms_process_get as a job of the comms: its arguments, and its result as the job ends
@@ -1111,7 +1110,7 @@ EMBED_INLINE void comms_listeners_put(const CommsViewCtx *args)
                                 .offset = COMMS_LISTENERS_AT + ((unsigned long long)one * EMBED_SIZEOF(listener)),
                                 .dst = &listener,
                                 .bytes = EMBED_SIZEOF(listener)});
-        if (!listener.reserved || (listener.part >= s_comms.parts_capacity) ||
+        if (!listener.reserved ||
             !EMBED_CALL(comms_grant.grants, CommsGrantCfg, .grant = listener.pattern, .channel = args->channel))
         {
             continue;
@@ -1203,7 +1202,7 @@ EMBED_INLINE void comms_order_sorted(const CommsViewCtx *args)
 }
 
 // every text of the view written into `line`. Where `item` is not EMBED_NULL, the call puts each item in place with its
-// texts' places. It also puts in `message` the messages under the open channels, `messages_max` of them at max. It
+// texts' places. It also puts in `message` the messages under the open channels. It
 // writes how many messages into `messages_out`, and sets the summary's place
 EMBED_INLINE void comms_written(const CommsViewCtx *args)
 {
@@ -1330,31 +1329,21 @@ EMBED_INLINE void comms_written(const CommsViewCtx *args)
                                             : 0u;
             for (unsigned int one = 0u; one < stored; one += 1u)
             {
-                if ((args->item != EMBED_NULL) && (messages >= args->messages_max))
-                {
-                    break;
-                }
                 const CommsStoredMsg *const stored_msg = &ring->last[MMGR_RING_WRAP(front + one, COMMS_STORED_RING)];
                 const unsigned long long stored_bytes = stored_msg->from_size + stored_msg->size;
-                char *const text = (stored_bytes != 0ULL)
-                                       ? g_platform_guard->temporary_buf_alloc(stored_bytes, g_comms_owner)
-                                       : EMBED_NULL;
-                unsigned long long read = 0ULL;
-                if ((text != EMBED_NULL) && (stored_msg->cell != EMBED_NULL))
+                // the bytes have the name of the part with its end, and thus they are never none
+                char *const text = g_platform_guard->temporary_buf_alloc(stored_bytes, g_comms_owner);
+                CommsMessage written = {0};
+                written.from = EMBED_CALL(comms_place, CommsViewCtx, .line = line);
+                if (text != EMBED_NULL)
                 {
                     (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){
                         .cell = stored_msg->cell, .offset = 0ULL, .dst = text, .bytes = stored_bytes});
-                    read = stored_bytes;
-                }
-                CommsMessage written = {0};
-                written.from = EMBED_CALL(comms_place, CommsViewCtx, .line = line);
-                if (read >= stored_msg->from_size)
-                {
                     mmgr_line_put_n(line, text, stored_msg->from_size - 1ULL);
                 }
                 written.from_length = EMBED_CALL(comms_place, CommsViewCtx, .line = line) - written.from;
                 written.body = EMBED_CALL(comms_place, CommsViewCtx, .line = line);
-                if (read == stored_bytes)
+                if (text != EMBED_NULL)
                 {
                     (void)mmgr_line_put_n(line, text + stored_msg->from_size, stored_msg->size);
                 }
@@ -1462,7 +1451,7 @@ EMBED_INLINE void comms_listed(const CommsViewCtx *args)
     VerbaLinea text_line = {text, text_bytes + 1ULL, 0ULL};
     unsigned int positioned_messages = 0u;
     EMBED_CALL(comms_written, CommsViewCtx, .line = &text_line, .order = order, .parts = parts, .channels = channels,
-               .item = item, .message = message, .messages_max = messages, .messages_out = &positioned_messages);
+               .item = item, .message = message, .messages_out = &positioned_messages);
     (void)mmgr_line_finish(&text_line);
     g_platform_guard->buf_release(order, g_comms_owner);
     first_row[0] = 0u;

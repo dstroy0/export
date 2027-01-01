@@ -179,6 +179,11 @@ int ipc_connect(const IpcCtx *args)
     }
     if (kernel_connect(fd, (const struct sockaddr *)&joined, EMBED_SIZEOF(joined)) != 0)
     {
+        const int error = kernel_error_last();
+        if ((args->absent != EMBED_NULL) && ((error == KERNEL_ECONNREFUSED) || (error == KERNEL_ENOENT)))
+        {
+            *args->absent = 1;
+        }
         EMBED_CALL(ipc_fail, PosixInterfaceCtx, .err_msg = args->err_msg, .what = args->address_read);
         kernel_close(fd);
         return 0;

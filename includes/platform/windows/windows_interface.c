@@ -216,6 +216,10 @@ int ipc_connect(const IpcCtx *args)
         const DWORD error = GetLastError();
         if ((error != ERROR_PIPE_BUSY) || (clock_milliseconds() >= until))
         {
+            if ((args->absent != EMBED_NULL) && ((error == ERROR_FILE_NOT_FOUND) || (error == ERROR_PATH_NOT_FOUND)))
+            {
+                *args->absent = 1;
+            }
             const unsigned long long code = error;
             command_line_message_put(&(MessageCfg){.id = "files.windows-error",
                                                    .out = args->err_msg,

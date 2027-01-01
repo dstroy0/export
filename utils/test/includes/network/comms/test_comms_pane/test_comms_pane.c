@@ -1,10 +1,15 @@
 // export - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // test_comms_pane.c: the cases of the view of the comms layer, and of the bounds of the layer
-// (includes/network/comms/comms.c, comms_view.c, comms_grants.c). Each case starts with an empty layer and an empty view
+// (includes/network/comms/comms.c, comms_view.c, comms_grants.c). Each case starts with an empty layer and an empty
+// view
 #include "network/comms/comms.h"
 #include "text/messages/messages.h"
 #include "utils/test/support/suite.h"
+#if defined(__linux__)
+#include "platform/posix/linux/linux_kernel.h"
+#include "platform/posix/posix_kernel.h"
+#endif
 
 #define PARTS_MOST 256u
 #define LISTENERS_MOST 512u
@@ -28,9 +33,13 @@ static int message_received(const CommsRecvCfg *args)
 static int registered(const char *name, const char *listen, const char *send)
 {
     VerbaLinea why = mmgr_line_over(s_why, sizeof(s_why));
-    const int made = comms_comms_register(&(CommsNameCfg){.name = name, .listen = &listen, .listens = (listen != EMBED_NULL) ? 1u : 0u,
-                                                          .send_grant = &send, .send_grants = (send != EMBED_NULL) ? 1u : 0u,
-                                                          .key_out = s_key, .err_msg = &why});
+    const int made = comms_comms_register(&(CommsNameCfg){.name = name,
+                                                          .listen = &listen,
+                                                          .listens = (listen != EMBED_NULL) ? 1u : 0u,
+                                                          .send_grant = &send,
+                                                          .send_grants = (send != EMBED_NULL) ? 1u : 0u,
+                                                          .key_out = s_key,
+                                                          .err_msg = &why});
     (void)mmgr_line_finish(&why);
     return made;
 }
@@ -38,8 +47,12 @@ static int registered(const char *name, const char *listen, const char *send)
 static int listened(const char *key, const char *channel, int queued, unsigned int *listener)
 {
     VerbaLinea why = mmgr_line_over(s_why, sizeof(s_why));
-    const int made = comms_listen(&(CommsChannelCfg){.key = key, .channel = channel, .queued = queued, .recv = message_received,
-                                                     .listener = listener, .err_msg = &why});
+    const int made = comms_listen(&(CommsChannelCfg){.key = key,
+                                                     .channel = channel,
+                                                     .queued = queued,
+                                                     .recv = message_received,
+                                                     .listener = listener,
+                                                     .err_msg = &why});
     (void)mmgr_line_finish(&why);
     return made;
 }
@@ -49,8 +62,12 @@ static long long sent(const char *key, const char *channel, const char *body)
 {
     unsigned long long delivered = 0ULL;
     VerbaLinea why = mmgr_line_over(s_why, sizeof(s_why));
-    const int went = comms_send(&(CommsChannelErrMsgCfg){.key = key, .channel = channel, .body = body, .size = CLI_UNITY_LENGTH(body),
-                                                         .delivered = &delivered, .err_msg = &why});
+    const int went = comms_send(&(CommsChannelErrMsgCfg){.key = key,
+                                                         .channel = channel,
+                                                         .body = body,
+                                                         .size = CLI_UNITY_LENGTH(body),
+                                                         .delivered = &delivered,
+                                                         .err_msg = &why});
     (void)mmgr_line_finish(&why);
     // a count of listeners is far inside a long long
     return went ? (long long)delivered : -1LL;
@@ -133,8 +150,15 @@ void test_the_view_lists_the_parts_and_the_channels_by_name(void)
     static const char *const s_sends[] = {"b"};
     char zeta[COMMS_KEY];
     VerbaLinea why = mmgr_line_over(s_why, sizeof(s_why));
-    TEST_ASSERT_EQUAL_INT(1, comms_comms_register(&(CommsNameCfg){.name = "zeta", .has_process = 1, .process = 42u, .listen = s_listens, .listens = 2u,
-                                                                  .send_grant = s_sends, .send_grants = 1u, .key_out = zeta, .err_msg = &why}));
+    TEST_ASSERT_EQUAL_INT(1, comms_comms_register(&(CommsNameCfg){.name = "zeta",
+                                                                  .has_process = 1,
+                                                                  .process = 42u,
+                                                                  .listen = s_listens,
+                                                                  .listens = 2u,
+                                                                  .send_grant = s_sends,
+                                                                  .send_grants = 1u,
+                                                                  .key_out = zeta,
+                                                                  .err_msg = &why}));
     TEST_ASSERT_EQUAL_INT(1, registered("alpha", EMBED_NULL, EMBED_NULL));
     unsigned int listener = 0u;
     TEST_ASSERT_EQUAL_INT(1, listened(zeta, "b", 0, &listener));
@@ -291,7 +315,8 @@ void test_a_name_or_a_grant_of_the_room_is_refused_and_registers_no_part(void)
         for (unsigned int way = 0u; way < 3u; way += 1u)
         {
             memor.set(&(MemoriaCfg){.dst = s_key, .val = 0x5A, .bytes = COMMS_KEY});
-            TEST_ASSERT_EQUAL_INT(0, registered((way == 0u) ? s_name : "short", (way == 1u) ? s_name : "a", (way == 2u) ? s_name : "a"));
+            TEST_ASSERT_EQUAL_INT(
+                0, registered((way == 0u) ? s_name : "short", (way == 1u) ? s_name : "a", (way == 2u) ? s_name : "a"));
             if (way == 0u)
             {
                 CLI_TEST_ASSERT_CONTAINS("too long", s_why);
@@ -327,7 +352,9 @@ void test_the_tables_have_a_bound_and_a_reason(void)
     TEST_ASSERT_EQUAL_STRING(command_line_message("comms.comms-layer-maximum-number"), s_why);
     static const char *const s_grants[COMMS_GRANTS + 1u] = {"a"};
     VerbaLinea why = mmgr_line_over(s_why, sizeof(s_why));
-    TEST_ASSERT_EQUAL_INT(0, comms_comms_register(&(CommsNameCfg){.name = "many", .listen = s_grants, .listens = COMMS_GRANTS + 1u, .key_out = s_key, .err_msg = &why}));
+    TEST_ASSERT_EQUAL_INT(
+        0, comms_comms_register(&(CommsNameCfg){
+               .name = "many", .listen = s_grants, .listens = COMMS_GRANTS + 1u, .key_out = s_key, .err_msg = &why}));
     (void)mmgr_line_finish(&why);
     TEST_ASSERT_EQUAL_STRING(command_line_message("comms.part-max-16-grants"), s_why);
     unsigned int listener = 0u;
@@ -379,7 +406,8 @@ void test_a_key_says_what_its_part_is(void)
     VerbaLinea why = mmgr_line_over(s_why, sizeof(s_why));
     static const char *const s_grant[] = {"a"};
     char key[COMMS_KEY];
-    TEST_ASSERT_EQUAL_INT(1, comms_register_persistent(&(CommsNameCfg){.name = "kept", .listen = s_grant, .listens = 1u, .key_out = key, .err_msg = &why}));
+    TEST_ASSERT_EQUAL_INT(1, comms_register_persistent(&(CommsNameCfg){
+                                 .name = "kept", .listen = s_grant, .listens = 1u, .key_out = key, .err_msg = &why}));
     TEST_ASSERT_EQUAL_INT(1, comms_is_persistent(&(CommsProcessCfg){.key = key}));
     unsigned int process = 9u;
     TEST_ASSERT_EQUAL_INT(0, comms_process_get(&(CommsKeyProcessCfg){.key = key, .process_pointer = &process}));
@@ -391,6 +419,119 @@ void test_a_key_says_what_its_part_is(void)
     char name[NAME_MAX_LEN];
     TEST_ASSERT_EQUAL_INT(0, comms_name_get(&(CommsKeyCfg){.key = "no key", .name_out = name}));
     // a part under one that is not there, and a persistent one with too many grants
-    TEST_ASSERT_EQUAL_INT(0, comms_register_under(&(CommsNameCfg){.parent = "no key", .name = "under", .key_out = key, .err_msg = &why}));
-    TEST_ASSERT_EQUAL_INT(0, comms_register_persistent(&(CommsNameCfg){.name = "many", .listen = s_grant, .listens = COMMS_GRANTS + 1u, .key_out = key, .err_msg = &why}));
+    TEST_ASSERT_EQUAL_INT(
+        0, comms_register_under(&(CommsNameCfg){.parent = "no key", .name = "under", .key_out = key, .err_msg = &why}));
+    TEST_ASSERT_EQUAL_INT(
+        0, comms_register_persistent(&(CommsNameCfg){
+               .name = "many", .listen = s_grant, .listens = COMMS_GRANTS + 1u, .key_out = key, .err_msg = &why}));
+}
+
+#if defined(__linux__)
+// A layer with a part that listens and sends, its messages, and the view over them. Each send gives its count of listeners
+static int swept_run(void)
+{
+    static char s_body[1200];
+    char key[COMMS_KEY];
+    unsigned int listener = 0u;
+    int wrong = 0;
+    memor.set(&(MemoriaCfg){.dst = s_body, .val = 'x', .bytes = sizeof(s_body) - 1u});
+    comms_transfer(&(CommsChannelBytesCfg){.channel = "a", .bytes = 9ULL});
+    if (registered("one", "a", "*"))
+    {
+        memor.cpy(&(MemoriaCfg){.dst = key, .src = s_key, .bytes = COMMS_KEY});
+        const int listens = listened(key, "a", 0, &listener);
+        for (unsigned int at = 0u; at < (STORED_MOST + 2u); at += 1u)
+        {
+            s_received = 0u;
+            s_body[sizeof(s_body) - 1u] = '\0';
+            // the last bodies are longer than the cells of the first ones
+            const long long went = sent(key, "a", (at < STORED_MOST) ? "short" : s_body);
+            wrong = ((went == (listens ? 1LL : 0LL)) && (s_received == (listens ? 1u : 0u))) ? wrong : 1;
+        }
+    }
+    const int did = stepped(1);
+    comms_pane_toggle(&(CommsPaneCfg){.at = 3u});
+    const unsigned int rows = comms_pane_rows(&(CommsPaneCfg){.at = 0u});
+    for (unsigned int at = 0u; did && (at < rows); at += 1u)
+    {
+        wrong = comms_pane_row(&(CommsPaneCfg){.at = at, .row = &s_row}) ? wrong : 2;
+    }
+    comms_end();
+    comms_pane_end();
+    return wrong;
+}
+
+static int child_without_random_bytes(void)
+{
+    return (!registered("one", "a", "a") && (s_why[0] != '\0')) ? 0 : 1;
+}
+#endif
+
+void test_each_cell_of_the_layer_that_the_pool_refuses(void)
+{
+#if defined(__linux__)
+    (void)swept_run();
+    cli_unity_takes_swept(g_comms_owner, swept_run);
+#else
+    TEST_IGNORE_MESSAGE("the suites refuse one take on Linux alone");
+#endif
+}
+
+void test_a_part_has_no_key_where_the_system_gives_no_random_bytes(void)
+{
+#if defined(__linux__)
+    const CliUnityRefusal refused[2] = {{.call = LINUX_CALL_GETRANDOM, .error = KERNEL_EIO},
+                                        {.call = LINUX_CALL_OPENAT, .error = KERNEL_EIO}};
+    TEST_ASSERT_EQUAL_INT(0, cli_unity_refused(refused, 2u, child_without_random_bytes));
+#else
+    TEST_IGNORE_MESSAGE("the kernel of Linux alone takes a list of calls to refuse");
+#endif
+}
+
+void test_a_refusal_and_a_transfer_past_the_most_channels_count_nowhere(void)
+{
+    char key[COMMS_KEY];
+    char name[32];
+    TEST_ASSERT_EQUAL_INT(1, registered("sends", EMBED_NULL, "*"));
+    memor.cpy(&(MemoriaCfg){.dst = key, .src = s_key, .bytes = COMMS_KEY});
+    TEST_ASSERT_EQUAL_INT(1, registered("silent", EMBED_NULL, EMBED_NULL));
+    for (unsigned int at = 0u; at < CHANNELS_MOST; at += 1u)
+    {
+        numbered(name, "c", at);
+        TEST_ASSERT_EQUAL_INT64(0LL, sent(key, name, "x"));
+    }
+    TEST_ASSERT_EQUAL_INT64(-1LL, sent(s_key, "past", "x"));
+    comms_transfer(&(CommsChannelBytesCfg){.channel = "past", .bytes = 9ULL});
+    TEST_ASSERT_EQUAL_INT(1, comms_pane_step(&(CommsPaneCfg){.displayed = 1, .force = 1, .now_ms = 0ULL}));
+    TEST_ASSERT_EQUAL_STRING("2 parts, 256 channels", summary());
+    // a part with more grants to send than a part can have, and a key of no part
+    static const char *const s_grants[COMMS_GRANTS + 1u] = {"a"};
+    VerbaLinea why = mmgr_line_over(s_why, sizeof(s_why));
+    TEST_ASSERT_EQUAL_INT(0, comms_comms_register(&(CommsNameCfg){.name = "many",
+                                                                  .send_grant = s_grants,
+                                                                  .send_grants = COMMS_GRANTS + 1u,
+                                                                  .key_out = s_key,
+                                                                  .err_msg = &why}));
+    unsigned int process = 9u;
+    TEST_ASSERT_EQUAL_INT(0, comms_is_persistent(&(CommsProcessCfg){.key = "no key"}));
+    TEST_ASSERT_EQUAL_INT(0, comms_process_get(&(CommsKeyProcessCfg){.key = "no key", .process_pointer = &process}));
+    TEST_ASSERT_EQUAL_UINT(0u, process);
+}
+
+void test_two_parts_that_listen_on_a_channel_are_both_its_listeners(void)
+{
+    char one[COMMS_KEY];
+    unsigned int listener = 0u;
+    TEST_ASSERT_EQUAL_INT(1, registered("one", "a/*", "a/b"));
+    memor.cpy(&(MemoriaCfg){.dst = one, .src = s_key, .bytes = COMMS_KEY});
+    TEST_ASSERT_EQUAL_INT(1, registered("two", "a/*", EMBED_NULL));
+    // a listener of the first part on another channel, and one that stays as the other part leaves
+    TEST_ASSERT_EQUAL_INT(1, listened(one, "a/c", 0, &listener));
+    TEST_ASSERT_EQUAL_INT(1, listened(one, "a/b", 0, &listener));
+    TEST_ASSERT_EQUAL_INT(1, listened(s_key, "a/b", 0, &listener));
+    TEST_ASSERT_EQUAL_INT64(2LL, sent(one, "a/b", "x"));
+    TEST_ASSERT_EQUAL_INT(1, stepped(1));
+    row_is(4u, COMMS_ROW_CHANNEL, "a/b", "1 message", "1 byte; listeners: one, two");
+    comms_leave(&(CommsProcessCfg){.key = s_key});
+    TEST_ASSERT_EQUAL_INT64(1LL, sent(one, "a/b", "x"));
 }

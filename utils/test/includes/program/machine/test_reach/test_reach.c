@@ -12,6 +12,10 @@
 #include "program/machine/reach.h"
 #include "program/program_names.h"
 #include "utils/test/support/suite.h"
+#if defined(__linux__)
+#include "platform/posix/linux/linux_kernel.h"
+#include "platform/posix/posix_kernel.h"
+#endif
 
 #if !defined(_WIN32)
 #include "platform/posix/posix_kernel.h"
@@ -471,4 +475,97 @@ void test_a_command_that_comes_during_a_take_waits_for_the_next(void)
     reach_forget();
     TEST_ASSERT_EQUAL_UINT(0u, stored_windows());
     reach_close();
+}
+
+#if defined(__linux__)
+// a command for the tree, in a child that cannot make a socket
+static int child_without_sockets(void)
+{
+    return (EMBED_CALL(reach_menu.request_in, ReachMenuCfg, .home = s_home, .root = s_tree, .menu = "file",
+                       .command = "save", .request = EMBED_NULL, .count = 0u, .answer = &s_answer,
+                       .err_msg = &s_err_msg) < 0)
+               ? 0
+               : 1;
+}
+#endif
+
+void test_a_window_that_this_process_cannot_join_keeps_its_file(void)
+{
+#if defined(__linux__)
+    const CliUnityRefusal refused = {.call = LINUX_CALL_SOCKET, .error = KERNEL_EMFILE};
+    window_answering();
+    TEST_ASSERT_EQUAL_UINT(1u, stored_windows());
+    TEST_ASSERT_EQUAL_INT(0, cli_unity_refused(&refused, 1u, child_without_sockets));
+    TEST_ASSERT_EQUAL_UINT(1u, stored_windows());
+#else
+    TEST_IGNORE_MESSAGE("the kernel of Linux alone takes a list of calls to refuse");
+#endif
+}
+
+#if defined(__linux__)
+static int child_without_a_home(void)
+{
+    (void)platform_environment_set(PROGRAM_SHARED_SETTING "_HOME", "");
+    (void)platform_environment_set(PROGRAM_SETTING "_HOME", "");
+    (void)platform_environment_set("XDG_CONFIG_HOME", "");
+    (void)platform_environment_set("HOME", "");
+    reach_forget();
+    return (!reach_store(&(ReachCfg){.root = s_tree, .address = "a", .key = "k", .err_msg = &s_err_msg}) &&
+            (s_err_msg.at != 0ULL) &&
+            (reach_request(&(ReachMenuCfg){
+                 .root = s_tree, .menu = "file", .command = "save", .answer = &s_answer, .err_msg = &s_err_msg}) < 0))
+               ? 0
+               : 1;
+}
+
+// the windows of a home read, with none that answers. No window is there to join, and each file of one goes
+static int swept_run(void)
+{
+    for (unsigned int at = 0u; at < 6u; at += 1u)
+    {
+        (void)EMBED_CALL(machine_reach.store_in, ReachCfg, .home = s_home, .process = 2000000u + at, .root = s_tree,
+                         .address = "gone", .key = "00", .err_msg = &s_err_msg);
+    }
+    s_err_msg.at = 0ULL;
+    return child_without_sockets();
+}
+#endif
+
+void test_a_program_with_no_folder_stores_no_window(void)
+{
+#if defined(__linux__)
+    TEST_ASSERT_EQUAL_INT(0, cli_unity_refused(EMBED_NULL, 0u, child_without_a_home));
+#else
+    TEST_IGNORE_MESSAGE("the suites start a child on Linux alone");
+#endif
+}
+
+void test_each_refusal_of_a_read_of_the_windows(void)
+{
+#if defined(__linux__)
+    cli_unity_takes_swept(g_machine_owner, swept_run);
+#else
+    TEST_IGNORE_MESSAGE("the suites refuse one take on Linux alone");
+#endif
+}
+
+void test_each_call_of_a_read_of_the_windows_that_the_kernel_refuses(void)
+{
+#if CLI_UNITY_CALLS_SWEPT
+    cli_unity_calls_swept(KERNEL_EIO, swept_run);
+#else
+    TEST_IGNORE_MESSAGE("the suites refuse one call on Linux on x86-64 alone");
+#endif
+}
+
+void test_a_command_past_its_room_is_refused(void)
+{
+    static char s_word[40000];
+    static const char *s_words[2] = {s_word, s_word};
+    memor.set(&(MemoriaCfg){.dst = s_word, .val = 'w', .bytes = sizeof(s_word) - 1u});
+    window_answering();
+    TEST_ASSERT_EQUAL_INT(0, EMBED_CALL(reach_menu.request_in, ReachMenuCfg, .home = s_home, .root = s_tree,
+                                        .menu = "file", .command = "save", .request = s_words, .count = 2u,
+                                        .answer = &s_answer, .err_msg = &s_err_msg));
+    TEST_ASSERT_TRUE(mmgr_line_finish(&s_err_msg) != 0ULL);
 }

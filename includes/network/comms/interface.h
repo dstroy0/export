@@ -37,7 +37,8 @@ typedef struct IpcClient IpcClient;
 // why given
 int ipc_open(const IpcAddressCfg *args);
 
-// the interface at `address` joined with `key`: the client, or EMBED_NULL with why given (interface_client.c)
+// The interface at `address` joined with `key`: the client, or EMBED_NULL with why given. Where the caller gives
+// `absent`, it gets 1 where nothing listens at the address, and 0 for any other failure (interface_client.c)
 IpcClient *ipc_join(const IpcErrMsgAddressCfg *args);
 // the name that the client joined as (interface_client.c)
 const char *ipc_name(const IpcCfg *args);
@@ -78,6 +79,7 @@ struct IpcErrMsgAddressCfg
     VerbaLinea *err_msg;
     const char *address_read;
     const char *key;
+    int *absent;
 };
 
 struct IpcAddressCfg

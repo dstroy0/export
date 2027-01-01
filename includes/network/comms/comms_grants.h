@@ -73,7 +73,6 @@ typedef struct
     unsigned int channels;
     CommsItem *item;
     CommsMessage *message;
-    unsigned int messages_max;
     unsigned int *messages_out;
     unsigned long long offset;
     unsigned long long count;

@@ -56,6 +56,8 @@ typedef struct
 // end let go (platform/windows_interface.c, platform/posix_interface.c)
 int ipc_listening(const IpcListenerAddressCtx *args);
 int ipc_accept(const IpcListenerCtx *args);
+// Where the caller gives `absent`, a connect puts 1 in it where nothing listens at the address. Any other failure
+// leaves it, as the other end can then live
 int ipc_connect(const IpcCtx *args);
 int ipc_read(const IpcEndBytesCtx *args);
 int ipc_write(const IpcEndSizeCtx *args);
@@ -120,6 +122,7 @@ struct IpcCtx
     VerbaLinea *err_msg;
     IpcEnd *end;
     const char *address_read;
+    int *absent;
 };
 
 struct IpcListenerAddressCtx
