@@ -3,6 +3,7 @@
 /*=======Automagically Detected Files To Include=====*/
 #include "unity.h"
 #include "formats/ogg/ogg.h"
+#include "formats/ogg/vorbis_internal.h"
 #include "memoria_operor/memoria_operor.h"
 #include "utils/test/support/suite.h"
 
@@ -16,6 +17,13 @@ extern void test_a_stream_cut_from_a_longer_one_starts_at_its_first_block(void);
 extern void test_a_file_cut_short_gives_the_samples_before_the_cut(void);
 extern void test_a_packet_past_the_bound_is_passed(void);
 extern void test_a_file_with_no_sound_that_reads_is_refused(void);
+extern void test_each_field_of_a_setup_has_its_range(void);
+extern void test_a_packet_cut_anywhere_is_refused(void);
+extern void test_a_setup_with_any_bit_changed_is_refused_or_reads_blocks(void);
+extern void test_a_file_says_what_its_codebooks_take_before_it_takes_it(void);
+extern void test_blocks_of_each_form_take_channels_with_and_with_no_sound(void);
+extern void test_a_book_with_no_code_ends_its_packet(void);
+extern void test_a_packet_that_is_no_sound_has_no_block(void);
 
 
 /*=======Mock Management=====*/
@@ -99,19 +107,40 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
       UNITY_PRINT_EOL();
       UnityPrint("  test_a_file_with_no_sound_that_reads_is_refused");
       UNITY_PRINT_EOL();
+      UnityPrint("  test_each_field_of_a_setup_has_its_range");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_packet_cut_anywhere_is_refused");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_setup_with_any_bit_changed_is_refused_or_reads_blocks");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_file_says_what_its_codebooks_take_before_it_takes_it");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_blocks_of_each_form_take_channels_with_and_with_no_sound");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_book_with_no_code_ends_its_packet");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_packet_that_is_no_sound_has_no_block");
+      UNITY_PRINT_EOL();
       return 0;
     }
     return parse_status;
   }
 #endif
   UnityBegin("utils/test/includes/formats/ogg/test_ogg/test_ogg.c");
-  run_test(test_a_file_gives_the_samples_of_the_reference_decoder, "test_a_file_gives_the_samples_of_the_reference_decoder", 858);
-  run_test(test_another_stream_and_other_bytes_between_the_pages_change_nothing, "test_another_stream_and_other_bytes_between_the_pages_change_nothing", 878);
-  run_test(test_a_lost_page_takes_its_packet_alone, "test_a_lost_page_takes_its_packet_alone", 893);
-  run_test(test_a_stream_cut_from_a_longer_one_starts_at_its_first_block, "test_a_stream_cut_from_a_longer_one_starts_at_its_first_block", 903);
-  run_test(test_a_file_cut_short_gives_the_samples_before_the_cut, "test_a_file_cut_short_gives_the_samples_before_the_cut", 916);
-  run_test(test_a_packet_past_the_bound_is_passed, "test_a_packet_past_the_bound_is_passed", 925);
-  run_test(test_a_file_with_no_sound_that_reads_is_refused, "test_a_file_with_no_sound_that_reads_is_refused", 952);
+  run_test(test_a_file_gives_the_samples_of_the_reference_decoder, "test_a_file_gives_the_samples_of_the_reference_decoder", 859);
+  run_test(test_another_stream_and_other_bytes_between_the_pages_change_nothing, "test_another_stream_and_other_bytes_between_the_pages_change_nothing", 879);
+  run_test(test_a_lost_page_takes_its_packet_alone, "test_a_lost_page_takes_its_packet_alone", 894);
+  run_test(test_a_stream_cut_from_a_longer_one_starts_at_its_first_block, "test_a_stream_cut_from_a_longer_one_starts_at_its_first_block", 904);
+  run_test(test_a_file_cut_short_gives_the_samples_before_the_cut, "test_a_file_cut_short_gives_the_samples_before_the_cut", 917);
+  run_test(test_a_packet_past_the_bound_is_passed, "test_a_packet_past_the_bound_is_passed", 926);
+  run_test(test_a_file_with_no_sound_that_reads_is_refused, "test_a_file_with_no_sound_that_reads_is_refused", 953);
+  run_test(test_each_field_of_a_setup_has_its_range, "test_each_field_of_a_setup_has_its_range", 1268);
+  run_test(test_a_packet_cut_anywhere_is_refused, "test_a_packet_cut_anywhere_is_refused", 1337);
+  run_test(test_a_setup_with_any_bit_changed_is_refused_or_reads_blocks, "test_a_setup_with_any_bit_changed_is_refused_or_reads_blocks", 1356);
+  run_test(test_a_file_says_what_its_codebooks_take_before_it_takes_it, "test_a_file_says_what_its_codebooks_take_before_it_takes_it", 1415);
+  run_test(test_blocks_of_each_form_take_channels_with_and_with_no_sound, "test_blocks_of_each_form_take_channels_with_and_with_no_sound", 1435);
+  run_test(test_a_book_with_no_code_ends_its_packet, "test_a_book_with_no_code_ends_its_packet", 1453);
+  run_test(test_a_packet_that_is_no_sound_has_no_block, "test_a_packet_that_is_no_sound_has_no_block", 1463);
 
   return UNITY_END();
 }

@@ -4,6 +4,7 @@
 // file, and the reference decoder gives its samples. A page of the file has one segment, and thus most packets go
 // on over several pages
 #include "formats/ogg/ogg.h"
+#include "formats/ogg/vorbis_internal.h"
 #include "memoria_operor/memoria_operor.h"
 #include "utils/test/support/suite.h"
 
@@ -972,4 +973,507 @@ void test_a_file_with_no_sound_that_reads_is_refused(void)
     TEST_ASSERT_EQUAL_UINT(OGG_LARGE, ogg_read(&(OggCfg){.text = s_made, .length = s_made_bytes, .samples = s_samples,
                                                          .count = whole.count, .cell = s_cell,
                                                          .cell_bytes = whole.cell - 1u}));
+}
+
+// The fields of the packets that a case builds. Each case changes one field of s_built_whole. That one has the
+// smallest parts that a stream can have: two codebooks, a floor, a residue, a mapping and a mode
+typedef struct
+{
+    unsigned int version;
+    unsigned int channels;
+    unsigned int rate;
+    unsigned int small;
+    unsigned int large;
+    unsigned int mark;
+    unsigned int dimensions;
+    unsigned int entries;
+    unsigned int ordered;
+    unsigned int sparse;
+    unsigned int uncoded;
+    unsigned int length;
+    unsigned int lookup;
+    unsigned int least;
+    unsigned int sequence;
+    unsigned int time;
+    unsigned int floor_type;
+    unsigned int multiplier;
+    unsigned int class_bits;
+    unsigned int class_book;
+    unsigned int choice;
+    unsigned int place;
+    unsigned int parts;
+    unsigned int form;
+    unsigned int begin;
+    unsigned int end;
+    unsigned int residue_book;
+    unsigned int vector_book;
+    unsigned int late_pass;
+    unsigned int mapping_type;
+    unsigned int submaps;
+    unsigned int submap;
+    unsigned int couple;
+    unsigned int reserved;
+    unsigned int floor;
+    unsigned int residue;
+    unsigned int is_long;
+    unsigned int mode_forms;
+    unsigned int mode_mapping;
+    unsigned int framing;
+} Built;
+
+// 1.0 and 0.5 as the format writes a float, and 2^-700 and 2^200 at the ends of its exponents
+#define BUILT_ONE ((788u << 21u) | 1u)
+#define BUILT_HALF ((787u << 21u) | 1u)
+#define BUILT_LEAST ((88u << 21u) | 1u)
+#define BUILT_MOST ((988u << 21u) | 1u)
+#define BUILT_BYTES 2048u
+
+static const Built s_built_whole = {.channels = 2u,
+                                    .rate = 44100u,
+                                    .small = 6u,
+                                    .large = 7u,
+                                    .mark = 0x564342u,
+                                    .dimensions = 2u,
+                                    .entries = 4u,
+                                    .length = 2u,
+                                    .lookup = 1u,
+                                    .least = BUILT_ONE,
+                                    .floor_type = 1u,
+                                    .multiplier = 1u,
+                                    .class_bits = 1u,
+                                    .choice = 1u,
+                                    .place = 8u,
+                                    .parts = 1u,
+                                    .form = 2u,
+                                    .end = 64u,
+                                    .vector_book = 1u,
+                                    .submaps = 1u,
+                                    .couple = 1u,
+                                    .framing = 1u};
+static unsigned char s_built[BUILT_BYTES + VORBIS_PAST];
+static unsigned long long s_built_bits;
+static VorbisSetup s_setup;
+static VorbisWork s_work;
+static double s_tables[(1u << 20u) / sizeof(double)];
+
+// the low `count` bits of `value` put after the packet, the lowest first
+static void bits_put(unsigned int value, unsigned int count)
+{
+    for (unsigned int at = 0u; at < count; at += 1u)
+    {
+        TEST_ASSERT_TRUE(s_built_bits < (BUILT_BYTES * 8ULL));
+        const unsigned int bit = (value >> at) & 1u;
+        s_built[s_built_bits >> 3u] |= (unsigned char)(bit << (s_built_bits & 7u));
+        s_built_bits += 1ULL;
+    }
+}
+
+static void packet_begun(unsigned int kind)
+{
+    memor.set(&(MemoriaCfg){.dst = s_built, .val = 0, .bytes = sizeof(s_built)});
+    s_built_bits = 0ULL;
+    bits_put(kind, 8u);
+    for (unsigned int at = 0u; at < 6u; at += 1u)
+    {
+        bits_put((unsigned char)"vorbis"[at], 8u);
+    }
+}
+
+static unsigned int packet_bytes(void)
+{
+    return (unsigned int)((s_built_bits + 7ULL) >> 3u);
+}
+
+static void first_built(const Built *built)
+{
+    packet_begun(1u);
+    bits_put(built->version, 32u);
+    bits_put(built->channels, 8u);
+    bits_put(built->rate, 32u);
+    bits_put(0u, 32u);
+    bits_put(0u, 32u);
+    bits_put(0u, 32u);
+    bits_put(built->small, 4u);
+    bits_put(built->large, 4u);
+    bits_put(1u, 8u);
+}
+
+// a codebook of `entries` entries of one length, with the vectors `lookup`
+static void book_built(const Built *built, unsigned int dimensions, unsigned int lookup)
+{
+    bits_put(built->mark, 24u);
+    bits_put(dimensions, 16u);
+    bits_put(built->entries, 24u);
+    bits_put(built->ordered, 1u);
+    if (built->ordered != 0u)
+    {
+        bits_put(built->length - 1u, 5u);
+        bits_put(built->entries, vorbis_width(built->entries));
+    }
+    else
+    {
+        bits_put(built->sparse, 1u);
+        for (unsigned int entry = 0u; entry < built->entries; entry += 1u)
+        {
+            bits_put(1u - built->uncoded, built->sparse);
+            bits_put(built->length - 1u, (built->uncoded != 0u) ? 0u : 5u);
+        }
+    }
+    bits_put(lookup, 4u);
+    if (lookup != 0u)
+    {
+        bits_put(built->least, 32u);
+        bits_put(BUILT_HALF | 0x80000000u, 32u);
+        bits_put(3u, 4u);
+        bits_put(built->sequence, 1u);
+        // two numbers for the first form with 4 entries of 2 values, and one for each value in the second form
+        const unsigned int numbers = (lookup == 1u) ? 2u : (built->entries * dimensions);
+        for (unsigned int at = 0u; at < numbers; at += 1u)
+        {
+            bits_put(at + 1u, 4u);
+        }
+    }
+}
+
+static void setup_built(const Built *built)
+{
+    packet_begun(5u);
+    bits_put(1u, 8u);
+    book_built(built, 1u, 0u);
+    book_built(built, built->dimensions, built->lookup);
+    bits_put(0u, 6u);
+    bits_put(built->time, 16u);
+    bits_put(0u, 6u);
+    bits_put(built->floor_type, 16u);
+    bits_put(built->parts, 5u);
+    for (unsigned int part = 0u; part < built->parts; part += 1u)
+    {
+        bits_put(0u, 4u);
+    }
+    if (built->parts != 0u)
+    {
+        // one class of 8 places for the most of parts, and of 2 places else
+        bits_put((built->parts > 1u) ? 7u : 1u, 3u);
+        bits_put(built->class_bits, 2u);
+        bits_put(built->class_book, (built->class_bits != 0u) ? 8u : 0u);
+        bits_put(built->choice, 8u);
+        bits_put(0u, (built->class_bits != 0u) ? 8u : 0u);
+    }
+    bits_put(built->multiplier - 1u, 2u);
+    bits_put(6u, 4u);
+    for (unsigned int at = 0u; (built->parts != 0u) && (at < ((built->parts > 1u) ? (built->parts * 8u) : 2u));
+         at += 1u)
+    {
+        bits_put((at == 0u) ? built->place : (16u + at), 6u);
+    }
+    bits_put(0u, 6u);
+    bits_put(built->form, 16u);
+    bits_put(built->begin, 24u);
+    bits_put(built->end, 24u);
+    bits_put(7u, 24u);
+    // two classes: the first has a book in its first pass, and the second one can have it in its last
+    bits_put(1u, 6u);
+    bits_put(built->residue_book, 8u);
+    bits_put(1u, 3u);
+    bits_put(0u, 1u);
+    bits_put(0u, 3u);
+    bits_put(built->late_pass, 1u);
+    bits_put(16u, (built->late_pass != 0u) ? 5u : 0u);
+    bits_put(built->vector_book, 8u);
+    bits_put(1u, (built->late_pass != 0u) ? 8u : 0u);
+    bits_put(0u, 6u);
+    bits_put(built->mapping_type, 16u);
+    bits_put((built->submaps > 1u) ? 1u : 0u, 1u);
+    bits_put(built->submaps - 1u, (built->submaps > 1u) ? 4u : 0u);
+    const unsigned int width = vorbis_width(built->channels - 1u);
+    bits_put((built->couple != 0u) ? 1u : 0u, 1u);
+    if (built->couple != 0u)
+    {
+        bits_put(0u, 8u);
+        bits_put(0u, width);
+        bits_put(built->couple - 0u, width);
+    }
+    bits_put(built->reserved, 2u);
+    for (unsigned int channel = 0u; (built->submaps > 1u) && (channel < built->channels); channel += 1u)
+    {
+        bits_put((channel == 0u) ? 0u : built->submap, 4u);
+    }
+    for (unsigned int own = 0u; own < built->submaps; own += 1u)
+    {
+        bits_put(0u, 8u);
+        bits_put(built->floor, 8u);
+        bits_put(built->residue, 8u);
+    }
+    bits_put(0u, 6u);
+    bits_put(built->is_long, 1u);
+    bits_put(built->mode_forms, 32u);
+    bits_put(built->mode_mapping, 8u);
+    bits_put(built->framing, 1u);
+}
+
+// blocks of any bits read with the setup in s_setup. Each block after the first one ends the samples of its size
+static void blocks_read(unsigned int seed, unsigned int blocks)
+{
+    static unsigned char s_bits[96u + VORBIS_PAST];
+    unsigned int state = seed;
+    unsigned int before = 0u;
+    memor.set(&(MemoriaCfg){.dst = &s_work, .val = 0, .bytes = sizeof(s_work)});
+    vorbis_work_begun(&s_setup, &s_work);
+    for (unsigned int block = 0u; block < blocks; block += 1u)
+    {
+        for (unsigned int at = 0u; at < 96u; at += 1u)
+        {
+            state = (state * 1664525u) + 1013904223u;
+            s_bits[at] = (unsigned char)(state >> 24u);
+        }
+        // a packet of sound has 0 as its first bit, and a channel has sound where its bit is 1
+        s_bits[0] = (unsigned char)((s_bits[0] & 0xF8u) | 2u);
+        // each second packet ends early
+        VorbisBits bits = {.text = s_bits,
+                           .end = ((block % 2u) != 0u) ? (8ULL * (1ULL + (block % 40u))) : (96ULL * 8ULL)};
+        memor.set(&(MemoriaCfg){.dst = s_bits + (bits.end >> 3u), .val = 0, .bytes = VORBIS_PAST});
+        VorbisHead head;
+        if (!vorbis_head_read(&s_setup, &bits, &head))
+        {
+            continue;
+        }
+        TEST_ASSERT_EQUAL_UINT(vorbis_samples_ended(before, head.size),
+                               vorbis_block_read(&s_setup, &s_work, &bits, &head));
+        before = head.size;
+    }
+}
+
+// the two packets of `built` read: the answer of the one that refuses, or of the last
+static unsigned int built_read(const Built *built)
+{
+    first_built(built);
+    const unsigned int first = vorbis_begun(s_built, packet_bytes(), &s_setup);
+    if (first != OGG_READ)
+    {
+        return first;
+    }
+    setup_built(built);
+    return vorbis_setup_read(s_built, packet_bytes(), &s_setup);
+}
+
+typedef struct
+{
+    const char *name;
+    embed_word at;
+    unsigned int value;
+    unsigned int want;
+} BuiltRow;
+#define ROW(field_, value_, want_) {#field_ " " #value_, EMBED_OFFSETOF(Built, field_), (value_), (want_)}
+
+void test_each_field_of_a_setup_has_its_range(void)
+{
+    static const BuiltRow s_rows[] = {ROW(version, 1u, OGG_NOT),         ROW(channels, 0u, OGG_NOT),
+                                      ROW(channels, 9u, OGG_NOT),        ROW(rate, 0u, OGG_NOT),
+                                      ROW(small, 5u, OGG_NOT),           ROW(small, 8u, OGG_NOT),
+                                      ROW(large, 14u, OGG_NOT),          ROW(large, 13u, OGG_READ),
+                                      ROW(mark, 0x564343u, OGG_NOT),     ROW(dimensions, 0u, OGG_NOT),
+                                      ROW(entries, 0u, OGG_NOT),         ROW(ordered, 1u, OGG_READ),
+                                      ROW(sparse, 1u, OGG_READ),         ROW(length, 5u, OGG_READ),
+                                      ROW(length, 12u, OGG_READ),        ROW(lookup, 2u, OGG_READ),
+                                      ROW(lookup, 3u, OGG_NOT),          ROW(lookup, 0u, OGG_NOT),
+                                      ROW(least, BUILT_LEAST, OGG_READ), ROW(least, BUILT_MOST, OGG_READ),
+                                      ROW(sequence, 1u, OGG_READ),       ROW(time, 1u, OGG_NOT),
+                                      ROW(floor_type, 0u, OGG_NOT),      ROW(multiplier, 2u, OGG_READ),
+                                      ROW(multiplier, 3u, OGG_READ),     ROW(multiplier, 4u, OGG_READ),
+                                      ROW(class_bits, 0u, OGG_READ),     ROW(class_book, 2u, OGG_NOT),
+                                      ROW(choice, 0u, OGG_READ),         ROW(choice, 3u, OGG_NOT),
+                                      ROW(place, 17u, OGG_NOT),          ROW(place, 0u, OGG_NOT),
+                                      ROW(place, 63u, OGG_READ),         ROW(parts, 0u, OGG_READ),
+                                      ROW(parts, 8u, OGG_NOT),           ROW(form, 0u, OGG_READ),
+                                      ROW(form, 1u, OGG_READ),           ROW(form, 3u, OGG_NOT),
+                                      ROW(begin, 65u, OGG_NOT),          ROW(begin, 60u, OGG_READ),
+                                      ROW(end, 4096u, OGG_READ),         ROW(residue_book, 2u, OGG_NOT),
+                                      ROW(residue_book, 1u, OGG_READ),   ROW(vector_book, 0u, OGG_NOT),
+                                      ROW(vector_book, 2u, OGG_NOT),     ROW(late_pass, 1u, OGG_READ),
+                                      ROW(mapping_type, 1u, OGG_NOT),    ROW(submaps, 2u, OGG_READ),
+                                      ROW(couple, 0u, OGG_READ),         ROW(reserved, 1u, OGG_NOT),
+                                      ROW(floor, 1u, OGG_NOT),           ROW(residue, 1u, OGG_NOT),
+                                      ROW(is_long, 1u, OGG_READ),        ROW(mode_forms, 1u, OGG_NOT),
+                                      ROW(mode_mapping, 1u, OGG_NOT),    ROW(framing, 0u, OGG_NOT)};
+    TEST_ASSERT_EQUAL_UINT(OGG_READ, built_read(&s_built_whole));
+    for (unsigned int row = 0u; row < COUNT_OF(s_rows); row += 1u)
+    {
+        Built built = s_built_whole;
+        // Explicit cast reads the record as its bytes, with the field of the row at its offset
+        memor.cpy(&(MemoriaCfg){
+            .dst = (unsigned char *)&built + s_rows[row].at, .src = &s_rows[row].value, .bytes = sizeof(unsigned int)});
+        TEST_ASSERT_EQUAL_UINT_MESSAGE(s_rows[row].want, built_read(&built), s_rows[row].name);
+        if (s_rows[row].want == OGG_READ)
+        {
+            TEST_ASSERT_TRUE(s_setup.tables <= sizeof(s_tables));
+            TEST_ASSERT_EQUAL_UINT_MESSAGE(OGG_READ, vorbis_tables_made(s_built, packet_bytes(), &s_setup, s_tables),
+                                           s_rows[row].name);
+            blocks_read(row + 1u, 40u);
+        }
+    }
+    // a submap past the ones of the mapping, a submap for the second channel, and a couple of one channel
+    Built built = s_built_whole;
+    built.submaps = 2u;
+    built.submap = 2u;
+    TEST_ASSERT_EQUAL_UINT(OGG_NOT, built_read(&built));
+    built.submap = 1u;
+    built.form = 1u;
+    TEST_ASSERT_EQUAL_UINT(OGG_READ, built_read(&built));
+    TEST_ASSERT_EQUAL_UINT(OGG_READ, vorbis_tables_made(s_built, packet_bytes(), &s_setup, s_tables));
+    blocks_read(99u, 40u);
+    built = s_built_whole;
+    built.channels = 3u;
+    built.couple = 3u;
+    TEST_ASSERT_EQUAL_UINT(OGG_NOT, built_read(&built));
+    built.channels = 1u;
+    TEST_ASSERT_EQUAL_UINT(OGG_NOT, built_read(&built));
+    // four codes of one bit have no place in a tree
+    built = s_built_whole;
+    built.length = 1u;
+    TEST_ASSERT_EQUAL_UINT(OGG_READ, built_read(&built));
+    TEST_ASSERT_EQUAL_UINT(OGG_NOT, vorbis_tables_made(s_built, packet_bytes(), &s_setup, s_tables));
+}
+
+void test_a_packet_cut_anywhere_is_refused(void)
+{
+    first_built(&s_built_whole);
+    const unsigned int first = packet_bytes();
+    for (unsigned int bytes = 0u; bytes < first; bytes += 1u)
+    {
+        TEST_ASSERT_EQUAL_UINT(OGG_NOT, vorbis_begun(s_built, bytes, &s_setup));
+    }
+    TEST_ASSERT_EQUAL_UINT(OGG_READ, built_read(&s_built_whole));
+    const unsigned int whole = packet_bytes();
+    for (unsigned int bytes = 0u; bytes < whole; bytes += 1u)
+    {
+        static unsigned char s_cut[BUILT_BYTES + VORBIS_PAST];
+        memor.set(&(MemoriaCfg){.dst = s_cut, .val = 0, .bytes = sizeof(s_cut)});
+        memor.cpy(&(MemoriaCfg){.dst = s_cut, .src = s_built, .bytes = bytes});
+        TEST_ASSERT_EQUAL_UINT(OGG_NOT, vorbis_setup_read(s_cut, bytes, &s_setup));
+    }
+}
+
+void test_a_setup_with_any_bit_changed_is_refused_or_reads_blocks(void)
+{
+    static const unsigned int s_ordered[2] = {0u, 1u};
+    unsigned int reads = 0u;
+    for (unsigned int each = 0u; each < 2u; each += 1u)
+    {
+        Built built = s_built_whole;
+        built.ordered = s_ordered[each];
+        TEST_ASSERT_EQUAL_UINT(OGG_READ, built_read(&built));
+        const unsigned int bytes = packet_bytes();
+        for (unsigned int bit = 56u; bit < (bytes * 8u); bit += 1u)
+        {
+            s_built[bit >> 3u] ^= (unsigned char)(1u << (bit & 7u));
+            if ((vorbis_setup_read(s_built, bytes, &s_setup) == OGG_READ) && (s_setup.tables <= sizeof(s_tables)) &&
+                (vorbis_tables_made(s_built, bytes, &s_setup, s_tables) == OGG_READ))
+            {
+                blocks_read(bit, 3u);
+                reads += 1u;
+            }
+            s_built[bit >> 3u] ^= (unsigned char)(1u << (bit & 7u));
+        }
+    }
+    TEST_ASSERT_TRUE(reads != 0u);
+}
+
+// the packet at hand put into the made file, on a page of its own
+static void page_put(unsigned int number, unsigned int kind, unsigned long long place)
+{
+    unsigned char head[27u + 255u] = {'O', 'g', 'g', 'S'};
+    const unsigned int bytes = packet_bytes();
+    head[5] = (unsigned char)kind;
+    memor.cpy(&(MemoriaCfg){.dst = head + 6u, .src = &place, .bytes = 8u});
+    head[14] = 7u;
+    head[18] = (unsigned char)number;
+    head[26] = (unsigned char)((bytes / 255u) + 1u);
+    memor.set(&(MemoriaCfg){.dst = head + 27u, .val = 0xFF, .bytes = bytes / 255u});
+    head[27u + (bytes / 255u)] = (unsigned char)(bytes % 255u);
+    made_put(head, 28u + (bytes / 255u));
+    made_put(s_built, bytes);
+}
+
+// a file of `built`, with no block: its answer, and that of its read
+static unsigned int file_counted(const Built *built, unsigned int *read)
+{
+    OggSound sound = {0};
+    s_made_bytes = 0u;
+    first_built(built);
+    page_put(0u, 2u, 0ULL);
+    packet_begun(3u);
+    page_put(1u, 0u, 0ULL);
+    setup_built(built);
+    page_put(2u, 4u, 0ULL);
+    const unsigned int counted =
+        ogg_counted(&(OggCfg){.text = s_made, .length = s_made_bytes, .sound_out = &sound, .cell = s_cell});
+    *read = ogg_read(&(OggCfg){
+        .text = s_made, .length = s_made_bytes, .samples = s_samples, .cell = s_cell, .cell_bytes = sizeof(s_cell)});
+    return counted;
+}
+
+void test_a_file_says_what_its_codebooks_take_before_it_takes_it(void)
+{
+    unsigned int read = 9u;
+    TEST_ASSERT_EQUAL_UINT(OGG_READ, file_counted(&s_built_whole, &read));
+    TEST_ASSERT_EQUAL_UINT(OGG_READ, read);
+    // codes that have no place in a tree
+    Built built = s_built_whole;
+    built.length = 1u;
+    TEST_ASSERT_EQUAL_UINT(OGG_READ, file_counted(&built, &read));
+    TEST_ASSERT_EQUAL_UINT(OGG_NOT, read);
+    // a few bytes that ask for the tables of 16 million entries
+    built = s_built_whole;
+    built.ordered = 1u;
+    built.length = 24u;
+    built.entries = 0xFFFFFFu;
+    built.dimensions = 23u;
+    TEST_ASSERT_EQUAL_UINT(OGG_LARGE, file_counted(&built, &read));
+    TEST_ASSERT_EQUAL_UINT(OGG_LARGE, read);
+}
+
+void test_blocks_of_each_form_take_channels_with_and_with_no_sound(void)
+{
+    for (unsigned int way = 0u; way < 24u; way += 1u)
+    {
+        Built built = s_built_whole;
+        built.form = way % 3u;
+        built.couple = (way / 3u) % 2u;
+        // a long block has more lines than the curve has places
+        built.is_long = (way / 6u) % 2u;
+        built.large = (built.is_long != 0u) ? 13u : 7u;
+        built.end = (built.is_long != 0u) ? 8192u : 64u;
+        built.multiplier = (way < 12u) ? 1u : 4u;
+        TEST_ASSERT_EQUAL_UINT(OGG_READ, built_read(&built));
+        TEST_ASSERT_EQUAL_UINT(OGG_READ, vorbis_tables_made(s_built, packet_bytes(), &s_setup, s_tables));
+        blocks_read(way + 7u, 60u);
+    }
+}
+
+void test_a_book_with_no_code_ends_its_packet(void)
+{
+    Built built = s_built_whole;
+    built.sparse = 1u;
+    built.uncoded = 1u;
+    TEST_ASSERT_EQUAL_UINT(OGG_READ, built_read(&built));
+    TEST_ASSERT_EQUAL_UINT(OGG_READ, vorbis_tables_made(s_built, packet_bytes(), &s_setup, s_tables));
+    blocks_read(3u, 20u);
+}
+
+void test_a_packet_that_is_no_sound_has_no_block(void)
+{
+    static unsigned char s_packet[4u + VORBIS_PAST];
+    VorbisHead head;
+    TEST_ASSERT_EQUAL_UINT(OGG_READ, built_read(&s_built_whole));
+    s_packet[0] = 1u;
+    VorbisBits bits = {.text = s_packet, .end = 32ULL};
+    TEST_ASSERT_EQUAL_INT(0, vorbis_head_read(&s_setup, &bits, &head));
+    s_packet[0] = 0u;
+    bits = (VorbisBits){.text = s_packet};
+    TEST_ASSERT_EQUAL_INT(0, vorbis_head_read(&s_setup, &bits, &head));
+    // three modes take two bits, and the fourth number of them is no mode
+    s_setup.modes = 3u;
+    s_packet[0] = 6u;
+    bits = (VorbisBits){.text = s_packet, .end = 32ULL};
+    TEST_ASSERT_EQUAL_INT(0, vorbis_head_read(&s_setup, &bits, &head));
 }

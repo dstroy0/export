@@ -24,6 +24,8 @@ extern void test_a_video_of_av1_has_its_setup_and_no_alpha(void);
 extern void test_a_frame_has_its_bytes_round_it(void);
 extern void test_the_clusters_the_sounds_and_the_cues_have_their_sizes(void);
 extern void test_the_head_packets_of_a_sound_join_with_their_sizes(void);
+extern void test_two_channels_come_back_each_near_what_it_was(void);
+extern void test_each_value_of_a_sound_stream_has_its_range(void);
 
 
 /*=======Mock Management=====*/
@@ -111,6 +113,10 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
       UNITY_PRINT_EOL();
       UnityPrint("  test_the_head_packets_of_a_sound_join_with_their_sizes");
       UNITY_PRINT_EOL();
+      UnityPrint("  test_two_channels_come_back_each_near_what_it_was");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_each_value_of_a_sound_stream_has_its_range");
+      UNITY_PRINT_EOL();
       return 0;
     }
     return parse_status;
@@ -126,6 +132,8 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
   run_test(test_a_frame_has_its_bytes_round_it, "test_a_frame_has_its_bytes_round_it", 280);
   run_test(test_the_clusters_the_sounds_and_the_cues_have_their_sizes, "test_the_clusters_the_sounds_and_the_cues_have_their_sizes", 312);
   run_test(test_the_head_packets_of_a_sound_join_with_their_sizes, "test_the_head_packets_of_a_sound_join_with_their_sizes", 339);
+  run_test(test_two_channels_come_back_each_near_what_it_was, "test_two_channels_come_back_each_near_what_it_was", 465);
+  run_test(test_each_value_of_a_sound_stream_has_its_range, "test_each_value_of_a_sound_stream_has_its_range", 479);
 
   return UNITY_END();
 }

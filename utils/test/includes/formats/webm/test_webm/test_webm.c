@@ -348,3 +348,178 @@ void test_the_head_packets_of_a_sound_join_with_their_sizes(void)
     TEST_ASSERT_EQUAL_MEMORY(s_start, s_file, 5u);
     TEST_ASSERT_EQUAL_UINT64(604ULL, size);
 }
+
+// a sound written and read back: its rate, its channels, its quality, and the most that the error can be of the sound
+typedef struct
+{
+    const char *name;
+    unsigned int rate;
+    unsigned int channels;
+    unsigned int quality;
+    double share;
+} SoundCase;
+
+// the sample `at` of `channel` in the sound `name`
+static embed_i16 sound_at(const SoundCase *sound, unsigned int at, unsigned int channel)
+{
+    const double wave = arith_sin(6.283185307179586 * 440.0 * (double)at / (double)sound->rate);
+    switch (sound->name[0])
+    {
+    case 's':
+        // the two channels have near the same tone
+        return (embed_i16)(((channel == 0u) ? 10000.0 : 7000.0) * wave);
+    case 'o':
+        // the second channel goes the other way
+        return (embed_i16)(((channel == 0u) ? 9000.0 : -9000.0) * wave);
+    case 'l':
+        // one channel alone has sound, and only in the middle
+        return ((channel == 0u) && (at > 6000u) && (at < 9000u)) ? (embed_i16)(20000.0 * wave) : 0;
+    case 'f':
+        // a square of full size
+        return (wave > 0.0) ? 32767 : -32768;
+    default:
+        return 0;
+    }
+}
+
+static void sound_round(const SoundCase *sound)
+{
+    enum
+    {
+        ROUND = 12000
+    };
+    static unsigned char s_head[VORBIS_WRITE_HEAD];
+    static unsigned char s_packet[VORBIS_WRITE_PACKET];
+    static embed_i16 s_sides[ROUND * 2];
+    static float s_sides_back[2][ROUND + 4096];
+    unsigned int packets[3] = {0u, 0u, 0u};
+    unsigned long long size = 0ULL;
+    unsigned long long time = 0ULL;
+    VorbisWriteCfg stream = {.rate = sound->rate,
+                             .channels = sound->channels,
+                             .quality = sound->quality,
+                             .packets = packets,
+                             .out = s_head,
+                             .room = sizeof(s_head),
+                             .size_out = &size,
+                             .time_out = &time};
+    stream.cell = cell_taken(vorbis_write_bytes(&stream));
+    TEST_ASSERT_EQUAL_UINT_MESSAGE(VORBIS_WRITTEN, vorbis_write_begun(&stream), sound->name);
+    VorbisSetup *const setup = (VorbisSetup *)cell_taken(sizeof(VorbisSetup));
+    const unsigned char *const third = s_head + packets[0] + packets[1];
+    TEST_ASSERT_EQUAL_UINT(OGG_READ, vorbis_begun(s_head, packets[0], setup));
+    TEST_ASSERT_EQUAL_UINT(OGG_READ, vorbis_setup_read(third, packets[2], setup));
+    TEST_ASSERT_EQUAL_UINT(sound->channels, setup->channels);
+    VorbisWork *const work = (VorbisWork *)cell_taken(sizeof(VorbisWork) + setup->tables);
+    TEST_ASSERT_EQUAL_UINT(OGG_READ, vorbis_tables_made(third, packets[2], setup, work + 1));
+    memor.set(&(MemoriaCfg){.dst = work, .val = 0, .bytes = sizeof(VorbisWork)});
+    vorbis_work_begun(setup, work);
+    for (unsigned int at = 0u; at < ROUND; at += 1u)
+    {
+        for (unsigned int channel = 0u; channel < sound->channels; channel += 1u)
+        {
+            s_sides[(at * sound->channels) + channel] = sound_at(sound, at, channel);
+        }
+    }
+    unsigned int count = 0u;
+    stream.out = s_packet;
+    stream.room = sizeof(s_packet) - VORBIS_PAST;
+    for (unsigned int from = 0u; from < ROUND; from += stream.count)
+    {
+        stream.samples = &s_sides[from * sound->channels];
+        stream.count = ((ROUND - from) < 1000u) ? (ROUND - from) : 1000u;
+        TEST_ASSERT_EQUAL_UINT(VORBIS_WRITTEN, vorbis_write_put(&stream));
+        stream.ends = (from + stream.count) == ROUND;
+        while (vorbis_write_packet(&stream) == VORBIS_WRITTEN)
+        {
+            memor.set(&(MemoriaCfg){.dst = &s_packet[size], .val = 0, .bytes = VORBIS_PAST});
+            VorbisBits bits = {.text = s_packet, .end = size * 8ULL};
+            VorbisHead head;
+            TEST_ASSERT_TRUE(vorbis_head_read(setup, &bits, &head) != 0);
+            const unsigned int ended = vorbis_block_read(setup, work, &bits, &head);
+            TEST_ASSERT_TRUE((count + ended) <= (ROUND + 4096u));
+            for (unsigned int channel = 0u; channel < sound->channels; channel += 1u)
+            {
+                memor.cpy(&(MemoriaCfg){
+                    .dst = &s_sides_back[channel][count], .src = work->lines[channel], .bytes = ended * sizeof(float)});
+            }
+            count += ended;
+        }
+    }
+    g_platform_guard->buf_release(work, g_checks_owner);
+    g_platform_guard->buf_release(setup, g_checks_owner);
+    g_platform_guard->buf_release(stream.cell, g_checks_owner);
+    TEST_ASSERT_TRUE_MESSAGE(count >= ROUND, sound->name);
+    double whole = 0.0;
+    double error = 0.0;
+    for (unsigned int at = 0u; at < (ROUND * sound->channels); at += 1u)
+    {
+        const double was = (double)s_sides[at] / 32768.0;
+        const double apart = (double)s_sides_back[at % sound->channels][at / sound->channels] - was;
+        whole += was * was;
+        error += apart * apart;
+    }
+    TEST_ASSERT_TRUE_MESSAGE(error <= (whole * sound->share), sound->name);
+}
+
+void test_two_channels_come_back_each_near_what_it_was(void)
+{
+    static const SoundCase s_sounds[] = {
+        {"same, good", 44100u, 2u, 10u, 0.01}, {"same, small", 44100u, 2u, 0u, 0.1},
+        {"same, slow", 8000u, 2u, 5u, 0.1},    {"same, fast", 48000u, 2u, 5u, 0.05},
+        {"other way", 44100u, 2u, 6u, 0.05},   {"left alone", 44100u, 2u, 6u, 0.1},
+        {"full square", 44100u, 1u, 10u, 0.1}, {"full square, two", 44100u, 2u, 10u, 0.1},
+        {"nothing", 44100u, 2u, 6u, 0.0}};
+    for (unsigned int at = 0u; at < (sizeof(s_sounds) / sizeof(s_sounds[0])); at += 1u)
+    {
+        sound_round(&s_sounds[at]);
+    }
+}
+
+void test_each_value_of_a_sound_stream_has_its_range(void)
+{
+    static const unsigned int s_wrong[][3] = {{RATE, 0u, 6u}, {7999u, 1u, 6u}, {48001u, 1u, 6u}, {RATE, 1u, 11u}};
+    static unsigned char s_head[VORBIS_WRITE_HEAD];
+    unsigned int packets[3] = {0u, 0u, 0u};
+    unsigned long long size = 0ULL;
+    unsigned long long time = 0ULL;
+    VorbisWriteCfg stream = {.rate = RATE,
+                             .channels = 1u,
+                             .quality = 6u,
+                             .packets = packets,
+                             .out = s_head,
+                             .room = sizeof(s_head),
+                             .size_out = &size,
+                             .time_out = &time};
+    stream.cell = cell_taken(vorbis_write_bytes(&stream));
+    for (unsigned int at = 0u; at < (sizeof(s_wrong) / sizeof(s_wrong[0])); at += 1u)
+    {
+        VorbisWriteCfg wrong = stream;
+        wrong.rate = s_wrong[at][0];
+        wrong.channels = s_wrong[at][1];
+        wrong.quality = s_wrong[at][2];
+        TEST_ASSERT_EQUAL_UINT(VORBIS_RANGE, vorbis_write_begun(&wrong));
+    }
+    TEST_ASSERT_EQUAL_UINT(VORBIS_WRITTEN, vorbis_write_begun(&stream));
+    // each room under the whole head refuses, also one that has the packets and not the zeros after them
+    const unsigned long long whole = size;
+    for (unsigned long long room = 0ULL; room < (whole + VORBIS_PAST); room += 7ULL)
+    {
+        stream.room = room;
+        TEST_ASSERT_EQUAL_UINT(VORBIS_LARGE, vorbis_write_begun(&stream));
+    }
+    stream.room = whole + VORBIS_PAST;
+    TEST_ASSERT_EQUAL_UINT(VORBIS_WRITTEN, vorbis_write_begun(&stream));
+    // a buffer that no packet takes from fills up, and a packet with no room refuses
+    unsigned int runs = 0u;
+    stream.samples = s_samples;
+    stream.count = 4000u;
+    while ((vorbis_write_put(&stream) == VORBIS_WRITTEN) && (runs < 100u))
+    {
+        runs += 1u;
+    }
+    TEST_ASSERT_TRUE((runs != 0u) && (runs < 100u));
+    stream.room = 2ULL;
+    TEST_ASSERT_EQUAL_UINT(VORBIS_LARGE, vorbis_write_packet(&stream));
+    g_platform_guard->buf_release(stream.cell, g_checks_owner);
+}
