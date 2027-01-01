@@ -432,3 +432,211 @@ void test_a_swap_goes_whole_through_a_line_that_passes_its_bytes_on(void)
     TEST_ASSERT_FALSE(mmgr_line_ok(&line));
     TEST_ASSERT_EQUAL_STRING("/a/fold", few);
 }
+
+// what the two writes below leave after the line, with a room of `room` bytes for it: the bytes past the room are as
+// before
+static void passed_through(unsigned int room, int lower, const char *text, const char *want)
+{
+    char bytes[80];
+    memor.set(&(MemoriaCfg){.dst = bytes, .val = 0x5A, .bytes = sizeof(bytes)});
+    memor.set(&(MemoriaCfg){.dst = s_passed, .val = 0, .bytes = sizeof(s_passed)});
+    s_passed_bytes = 0u;
+    VerbaLinea line = {bytes, room, 0u, passed_on, EMBED_NULL, 0u};
+    mmgr_line_put(&line, "A:");
+    if (lower)
+    {
+        EMBED_CALL(text_out_name.append_lower, TextOutNameCfg, .text = text, .out = &line);
+    }
+    else
+    {
+        EMBED_CALL(text_classes.append_save, TextClassesCfg, .text = text, .classes = TEXT_CHARACTERS, .set = ".",
+                   .other = '-', .out = &line);
+    }
+    TEST_ASSERT_TRUE(mmgr_line_flush(&line));
+    TEST_ASSERT_EQUAL_STRING_LEN("A:", s_passed, 2);
+    TEST_ASSERT_EQUAL_STRING(want, s_passed + 2);
+    for (unsigned int at = room; at < sizeof(bytes); at += 1u)
+    {
+        TEST_ASSERT_EQUAL_HEX8(0x5A, bytes[at]);
+    }
+}
+
+void test_a_lower_case_and_a_saved_text_go_whole_through_a_line_that_passes_its_bytes_on(void)
+{
+    for (unsigned int room = 2u; room < 60u; room += 1u)
+    {
+        passed_through(room, 1, "A Long TEXT That Passes ITS Line \xC3\x84 AND Goes On",
+                       "a long text that passes its line \xC3\x84 and goes on");
+        passed_through(room, 0, "a long/text that.passes 1 line and/goes on!",
+                       "a-long-text-that.passes---line-and-goes-on-");
+    }
+    // a line with no flush that fills has the start of the text
+    char few[6];
+    VerbaLinea line = mmgr_line_over(few, sizeof(few));
+    EMBED_CALL(text_out_name.append_lower, TextOutNameCfg, .text = "ABCDEFGH", .out = &line);
+    TEST_ASSERT_FALSE(mmgr_line_ok(&line));
+    TEST_ASSERT_EQUAL_STRING("abcde", few);
+    line = mmgr_line_over(few, sizeof(few));
+    EMBED_CALL(text_classes.append_save, TextClassesCfg, .text = "a b c d e", .classes = TEXT_CHARACTERS, .set = "",
+               .other = '-', .out = &line);
+    TEST_ASSERT_FALSE(mmgr_line_ok(&line));
+    TEST_ASSERT_EQUAL_STRING("a-b-c", few);
+}
+
+void test_each_white_space_of_unicode_is_white_and_its_neighbors_are_not(void)
+{
+    static const unsigned int s_white[] = {' ',     '\t',    '\n',    '\v',    '\f',    '\r',    0x85u,   0xA0u,
+                                           0x1680u, 0x2000u, 0x200Au, 0x2028u, 0x2029u, 0x202Fu, 0x205Fu, 0x3000u};
+    static const unsigned int s_other[] = {0u,      8u,      0xEu,    0x1Fu,   '!',     0x84u,   0x86u,   0xA1u,
+                                           0x167Fu, 0x1FFFu, 0x200Bu, 0x2027u, 0x202Au, 0x2030u, 0x2060u, 0x3001u};
+    for (unsigned int at = 0u; at < (sizeof(s_white) / sizeof(s_white[0])); at += 1u)
+    {
+        TEST_ASSERT_TRUE(EMBED_CALL(text_table.white, TextCfg, .character = s_white[at]));
+        TEST_ASSERT_FALSE(EMBED_CALL(text_table.white, TextCfg, .character = s_other[at]));
+    }
+    // the white space of a text in front, behind and between its words, in ASCII and past it
+    static const char s_spaced[] = "\xE2\x80\xA8 one\xC2\xA0two \xE3\x80\x80";
+    const unsigned long long size = sizeof(s_spaced) - 1u;
+    unsigned long long from = 0ULL;
+    unsigned long long to = 0ULL;
+    EMBED_CALL(text_size_from_u_64s.trim, TextSizeFromU64sCfg, .text = s_spaced, .size = size, .from_u64s = &from,
+               .to_u64s = &to);
+    TEST_ASSERT_EQUAL_UINT64(4ULL, from);
+    TEST_ASSERT_EQUAL_UINT64(size - 4ULL, to);
+    EMBED_CALL(text_size_from_u_64s.trim, TextSizeFromU64sCfg, .text = " \xC2\xA0 ", .size = 4ULL, .from_u64s = &from,
+               .to_u64s = &to);
+    TEST_ASSERT_EQUAL_UINT64(from, to);
+    unsigned long long at = 0ULL;
+    unsigned long long word = 0ULL;
+    unsigned long long length = 0ULL;
+    const TextSizeLengthCfg words = {
+        .text = s_spaced, .size = size, .at_pointer = &at, .word_text = &word, .length = &length};
+    TEST_ASSERT_TRUE(text_size_length.word_text(&words));
+    TEST_ASSERT_EQUAL_MEMORY("one", s_spaced + word, 3u);
+    TEST_ASSERT_EQUAL_UINT64(3ULL, length);
+    TEST_ASSERT_TRUE(text_size_length.word_text(&words));
+    TEST_ASSERT_EQUAL_MEMORY("two", s_spaced + word, 3u);
+    TEST_ASSERT_FALSE(text_size_length.word_text(&words));
+}
+
+void test_hexadecimal_digits_read_in_either_case_and_say_where_they_end(void)
+{
+    static const struct
+    {
+        const char *text;
+        unsigned long long value;
+        unsigned long long end;
+    } s_read[] = {{"", 0ULL, 0ULL},
+                  {"x", 0ULL, 0ULL},
+                  {"0", 0ULL, 1ULL},
+                  {"aF9", 0xAF9ULL, 3ULL},
+                  {"1234567", 0x1234567ULL, 7ULL},
+                  {"12345678", 0x12345678ULL, 8ULL},
+                  {"DEADbeef0 ", 0xDEADBEEF0ULL, 9ULL},
+                  {"0123456789abcdef", 0x0123456789ABCDEFULL, 16ULL},
+                  {"fedcba9876543210g", 0xFEDCBA9876543210ULL, 16ULL},
+                  {"1fedcba9876543210", ~0ULL, 17ULL},
+                  {"12:4", 0x12ULL, 2ULL},
+                  {"12@4", 0x12ULL, 2ULL},
+                  {"12`4", 0x12ULL, 2ULL},
+                  {"12/4", 0x12ULL, 2ULL}};
+    for (unsigned int each = 0u; each < (sizeof(s_read) / sizeof(s_read[0])); each += 1u)
+    {
+        const unsigned long long size = CLI_UNITY_LENGTH(s_read[each].text);
+        unsigned long long end = 99ULL;
+        TEST_ASSERT_EQUAL_HEX64_MESSAGE(
+            s_read[each].value,
+            EMBED_CALL(text_at_size.hex, TextAtSizeCfg, .text = s_read[each].text, .size = size, .end = &end),
+            s_read[each].text);
+        TEST_ASSERT_EQUAL_UINT64_MESSAGE(s_read[each].end, end, s_read[each].text);
+    }
+    TEST_ASSERT_EQUAL_HEX64(0x2Fu,
+                            EMBED_CALL(text_at_size.hex, TextAtSizeCfg, .text = "zz2F", .at = 2ULL, .size = 4ULL));
+    TEST_ASSERT_EQUAL_HEX64(
+        ~0ULL, EMBED_CALL(text_at_size.number, TextAtSizeCfg, .text = "12345678901234567890", .size = 20ULL));
+    static const char s_digits[] = "09afAF/:@G`g";
+    static const unsigned int s_values[] = {0u, 9u, 10u, 15u, 10u, 15u, 16u, 16u, 16u, 16u, 16u, 16u};
+    for (unsigned int each = 0u; each < (sizeof(s_digits) - 1u); each += 1u)
+    {
+        TEST_ASSERT_EQUAL_UINT(s_values[each], EMBED_CALL(text_byte.hex_digit, TextByteCfg, .byte = s_digits[each]));
+    }
+}
+
+void test_a_quote_ends_at_its_close_at_its_line_or_at_the_text(void)
+{
+    static const struct
+    {
+        const char *text;
+        unsigned long long end;
+    } s_quoted[] = {{"\"ab\" c", 4ULL}, {"'a\\'b' c", 6ULL}, {"\"ab\nc\"", 4ULL},
+                    {"\"ab", 3ULL},     {"\"ab\\", 4ULL},    {"\"\"\"a\"\nb\"\"\" c", 10ULL},
+                    {"'''ab", 5ULL},    {"'\"' x", 3ULL}};
+    unsigned long long end = 0ULL;
+    for (unsigned int each = 0u; each < (sizeof(s_quoted) / sizeof(s_quoted[0])); each += 1u)
+    {
+        TEST_ASSERT_TRUE_MESSAGE(EMBED_CALL(text_at_size.quoted_end, TextAtSizeCfg, .text = s_quoted[each].text,
+                                            .size = CLI_UNITY_LENGTH(s_quoted[each].text), .end = &end),
+                                 s_quoted[each].text);
+        TEST_ASSERT_EQUAL_UINT64_MESSAGE(s_quoted[each].end, end, s_quoted[each].text);
+    }
+    TEST_ASSERT_FALSE(EMBED_CALL(text_at_size.quoted_end, TextAtSizeCfg, .text = "ab", .size = 2ULL, .end = &end));
+    TEST_ASSERT_FALSE(
+        EMBED_CALL(text_at_size.quoted_end, TextAtSizeCfg, .text = "ab", .at = 2ULL, .size = 2ULL, .end = &end));
+}
+
+void test_an_escape_cut_short_or_with_no_digits_stays_as_it_is(void)
+{
+    static const char *const s_escaped[][2] = {
+        {"%41%4a%4A", "AJJ"}, {"100%", "100%"}, {"a%4", "a%4"}, {"%4g%g4%", "%4g%g4%"}, {"", ""}};
+    for (unsigned int each = 0u; each < (sizeof(s_escaped) / sizeof(s_escaped[0])); each += 1u)
+    {
+        char bytes[32];
+        VerbaLinea line = mmgr_line_over(bytes, sizeof(bytes));
+        EMBED_CALL(text_size_set.append_unescaped, TextSizeSetCfg, .text = s_escaped[each][0],
+                   .size = CLI_UNITY_LENGTH(s_escaped[each][0]), .out = &line);
+        (void)mmgr_line_finish(&line);
+        TEST_ASSERT_EQUAL_STRING(s_escaped[each][1], bytes);
+    }
+}
+
+void test_a_text_finds_a_part_from_each_side_and_one_of_no_bytes(void)
+{
+    unsigned long long at = 99ULL;
+    TextSizeAtCfg sought = {
+        .text = "abcabcab", .length_value = 8ULL, .required = "abc", .size = 3ULL, .at_pointer = &at};
+    TEST_ASSERT_TRUE(text_size_at.find(&sought));
+    TEST_ASSERT_EQUAL_UINT64(0ULL, at);
+    TEST_ASSERT_TRUE(text_size_at.find_last(&sought));
+    TEST_ASSERT_EQUAL_UINT64(3ULL, at);
+    sought.required = "abd";
+    TEST_ASSERT_FALSE(text_size_at.find(&sought));
+    TEST_ASSERT_FALSE(text_size_at.find_last(&sought));
+    sought.size = 0ULL;
+    TEST_ASSERT_TRUE(text_size_at.find(&sought));
+    TEST_ASSERT_EQUAL_UINT64(0ULL, at);
+    TEST_ASSERT_TRUE(text_size_at.find_last(&sought));
+    TEST_ASSERT_EQUAL_UINT64(8ULL, at);
+    sought.size = 9ULL;
+    TEST_ASSERT_FALSE(text_size_at.find_last(&sought));
+}
+
+void test_utf_8_is_valid_where_each_character_is_whole(void)
+{
+    static const char s_valid[] = "eight bytes and \xC3\xA4 \xE2\x82\xAC \xF0\x9F\x98\x80 more of them";
+    static const char *const s_broken[] = {
+        "12345678\xC3", "\x80", "ab\xC0\xAF", "\xED\xA0\x80", "\xF5\x80\x80\x80", "12345678\xE2\x82 12345678"};
+    TEST_ASSERT_TRUE(EMBED_CALL(text_size_type.utf8_valid, TextSizeTypeCfg,
+                                .text_bytes = (const unsigned char *)s_valid, .size = sizeof(s_valid) - 1u));
+    TEST_ASSERT_TRUE(
+        EMBED_CALL(text_size_type.utf8_valid, TextSizeTypeCfg, .text_bytes = (const unsigned char *)"", .size = 0ULL));
+    for (unsigned int each = 0u; each < (sizeof(s_broken) / sizeof(s_broken[0])); each += 1u)
+    {
+        TEST_ASSERT_FALSE(EMBED_CALL(text_size_type.utf8_valid, TextSizeTypeCfg,
+                                     .text_bytes = (const unsigned char *)s_broken[each],
+                                     .size = CLI_UNITY_LENGTH(s_broken[each])));
+    }
+    // a text of ASCII alone, and one with a byte past it in its last word
+    TEST_ASSERT_TRUE(EMBED_CALL(text_size_byte.all_ascii, TextSizeByteCfg, .text = "0123456789", .size = 10ULL));
+    TEST_ASSERT_FALSE(EMBED_CALL(text_size_byte.all_ascii, TextSizeByteCfg, .text = "01234567\xC3\xA4", .size = 10ULL));
+    TEST_ASSERT_TRUE(EMBED_CALL(text_size_byte.all_ascii, TextSizeByteCfg, .text = "01234567\xC3\xA4", .size = 8ULL));
+}

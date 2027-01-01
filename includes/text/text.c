@@ -503,26 +503,42 @@ void text_append_double(const TextSetCfg *args)
     }
 }
 
+// each byte goes into the line one time, in lower case already, as a line with a flush can pass its bytes on
 void text_append_lower(const TextOutNameCfg *args)
 {
-    const embed_word start = args->out->at;
-    const embed_word reserved =
-        mmgr_line_put_n(args->out, args->text, cellul.len(&(CatenaFinitaCfg){.src = args->text, .cap = POOL_BYTES}));
-    if ((args->out->out != EMBED_NULL) && (reserved != 0u))
+    const unsigned long long size = cellul.len(&(CatenaFinitaCfg){.src = args->text, .cap = POOL_BYTES});
+    unsigned long long at = 0ULL;
+    while (at < size)
     {
-        EMBED_CALL(text_size_from.lower, TextSizeFromCfg, .text_out = args->out->out + start, .size = reserved);
+        const unsigned long long stop =
+            EMBED_CALL(text_at_size_classes.to_class, TextAtSizeClassesCfg, .text = args->text, .at = at, .size = size,
+                       .classes = TEXT_UPPER, .set = "");
+        mmgr_line_put_n(args->out, args->text + at, (embed_word)(stop - at));
+        if (stop < size)
+        {
+            // Explicit casts read the capital as its code point, and the small letter back as a byte of the text
+            mmgr_line_ch(args->out, (char)ascii.lower(&(AsciiCfg){.byte = (embed_u8)args->text[stop]}));
+        }
+        at = stop + 1ULL;
     }
 }
 
+// each byte goes into the line one time, with `other` in its place already where the classes and the set lack it
 void text_append_save(const TextClassesCfg *args)
 {
-    const embed_word start = args->out->at;
-    const embed_word reserved =
-        mmgr_line_put_n(args->out, args->text, cellul.len(&(CatenaFinitaCfg){.src = args->text, .cap = POOL_BYTES}));
-    if ((args->out->out != EMBED_NULL) && (reserved != 0u))
+    const unsigned long long size = cellul.len(&(CatenaFinitaCfg){.src = args->text, .cap = POOL_BYTES});
+    unsigned long long at = 0ULL;
+    while (at < size)
     {
-        EMBED_CALL(text_text_size.save, TextSizeCfg, .text_out = args->out->out + start, .size = reserved,
-                   .classes = args->classes, .set = args->set, .other = args->other);
+        const unsigned long long stop =
+            EMBED_CALL(text_at_size_classes.end_class, TextAtSizeClassesCfg, .text = args->text, .at = at, .size = size,
+                       .classes = args->classes, .set = args->set);
+        mmgr_line_put_n(args->out, args->text + at, (embed_word)(stop - at));
+        if (stop < size)
+        {
+            mmgr_line_ch(args->out, args->other);
+        }
+        at = stop + 1ULL;
     }
 }
 
