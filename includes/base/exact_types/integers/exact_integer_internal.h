@@ -89,9 +89,6 @@ embed_u32 limbs_accumulate(embed_u32 *value, embed_word count, const embed_u32 *
 
 embed_u32 limbs_deduct(embed_u32 *value, embed_word count, const embed_u32 *taken, embed_word taken_count);
 
-void limbs_long_product(embed_u32 *result, const embed_u32 *left, embed_word left_count, const embed_u32 *right,
-                        embed_word right_count);
-
 int limbs_product(embed_u32 *result, const embed_u32 *left, embed_word left_count, const embed_u32 *right,
                   embed_word right_count);
 

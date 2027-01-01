@@ -136,6 +136,20 @@ extern "C"
                                           OriorExactInteger *result);
 
     /**
+     * @brief Multiplies two magnitudes of the lengths that the caller gives, by long multiplication.
+     *
+     * @param[out] result      The left_count + right_count limbs of the product [BORROWS]. It overlaps no factor.
+     * @param[in]  left        First factor, the least significant limb first [BORROWS].
+     * @param[in]  left_count  Limbs of the first factor.
+     * @param[in]  right       Second factor, the least significant limb first [BORROWS].
+     * @param[in]  right_count Limbs of the second factor.
+     * @note The product always fits. The call takes time for these limbs alone, and not for the width of
+     *       OriorExactInteger. It is the product for a caller whose values have a small bound, as two words of 64 bits.
+     */
+    void limbs_long_product(embed_u32 *result, const embed_u32 *left, embed_word left_count, const embed_u32 *right,
+                            embed_word right_count);
+
+    /**
      * @brief Multiplies two integers by the Schonhage-Strassen transform at any size.
      *
      * @param[in]  left   First factor [BORROWS].
