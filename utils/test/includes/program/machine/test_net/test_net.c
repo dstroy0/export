@@ -8,7 +8,9 @@
 //
 // The host of an address comes from a URL, from an ssh address, and from a host with a port. The names of localhost
 // are local. A folder or a file on this machine is a path
+#include "platform/platform.h"
 #include "program/machine/net.h"
+#include "program/program_names.h"
 #include "utils/test/support/suite.h"
 
 // the host parsed from `address` is `required`
@@ -26,6 +28,46 @@ void setUp(void)
 
 void tearDown(void)
 {
+}
+
+static char s_home[PATH_MAX_LEN];
+static char s_log[PATH_MAX_LEN];
+static char s_why[ERR_MSG_MAX_LEN];
+
+// a home of its own for the log of the addresses
+static void home_made(void)
+{
+    cli_unity_folder("net_home", s_home);
+    TEST_ASSERT_EQUAL_INT(1, platform_environment_set(PROGRAM_SETTING "_HOME", s_home));
+    VerbaLinea line = mmgr_line_over(s_log, sizeof(s_log));
+    mmgr_line_put(&line, s_home);
+    mmgr_line_put(&line, "/network.jsonl");
+    TEST_ASSERT_TRUE(mmgr_line_finish(&line) != 0u);
+}
+
+static int reached(const char *address)
+{
+    VerbaLinea err_msg = mmgr_line_over(s_why, sizeof(s_why));
+    const int may = net_reach(&(NetAddressCfg){.address = address, .purpose = "a case", .err_msg = &err_msg});
+    (void)mmgr_line_finish(&err_msg);
+    return may;
+}
+
+// The first case, as a later one sets the switch for good: the settings say whether the network is off until then
+void test_the_settings_say_whether_the_network_is_off_until_the_window_does(void)
+{
+    home_made();
+    TEST_ASSERT_FALSE(net_is_disable());
+    cli_unity_file(s_home, "settings.json", "{ // a comment\n \"network\": \"off\", }");
+    TEST_ASSERT_TRUE(net_is_disable());
+    cli_unity_file(s_home, "settings.json", "{\"network\": \"on\"}");
+    TEST_ASSERT_FALSE(net_is_disable());
+    cli_unity_file(s_home, "settings.json", "{\"network\": 5}");
+    TEST_ASSERT_FALSE(net_is_disable());
+    cli_unity_file(s_home, "settings.json", "{\"other\": \"off\"}");
+    TEST_ASSERT_FALSE(net_is_disable());
+    cli_unity_file(s_home, "settings.json", "no json");
+    TEST_ASSERT_FALSE(net_is_disable());
 }
 
 void test_host_of_a_url_drops_scheme_port_path_and_query(void)
@@ -96,4 +138,75 @@ void test_impero_is_blocked_from_the_network_as_the_window_sets_it_and_let_on_ag
     TEST_ASSERT_TRUE(net_is_disable());
     EMBED_CALL(machine_net.disable, NetCfg, .off = 0);
     TEST_ASSERT_FALSE(net_is_disable());
+}
+
+void test_an_address_reached_has_a_line_in_the_log(void)
+{
+    unsigned long long size = 0ULL;
+    home_made();
+    EMBED_CALL(machine_net.disable, NetCfg, .off = 0);
+    TEST_ASSERT_EQUAL_INT(1, reached("https://example.com/\"one\""));
+    TEST_ASSERT_EQUAL_INT(1, reached("http://localhost:80/"));
+    TEST_ASSERT_EQUAL_INT(1, reached("../shared"));
+    char *const log = (char *)EMBED_CALL(path_internal.file_alloc, CommandLinePathCtx, .path = s_log,
+                                         .size_pointer = &size, .owner = g_platform_owner);
+    TEST_ASSERT_NOT_NULL(log);
+    TEST_ASSERT_EQUAL_MEMORY("{\"at\":", log, 6u);
+    CLI_TEST_ASSERT_CONTAINS(",\"address\":\"https://example.com/\\\"one\\\"\",\"for\":\"a case\"}\n", log);
+    CLI_TEST_ASSERT_NOT_CONTAINS("localhost", log);
+    g_platform_guard->buf_release(log, g_platform_owner);
+}
+
+void test_an_address_is_refused_with_its_purpose_where_the_network_is_off(void)
+{
+    home_made();
+    EMBED_CALL(machine_net.disable, NetCfg, .off = 1);
+    TEST_ASSERT_EQUAL_INT(0, reached("https://example.com/"));
+    EMBED_CALL(machine_net.disable, NetCfg, .off = 0);
+    CLI_TEST_ASSERT_CONTAINS("a case", s_why);
+    CLI_TEST_ASSERT_CONTAINS("https://example.com/", s_why);
+}
+
+void test_the_log_keeps_its_last_lines(void)
+{
+    static char s_lines[2100u * 8u];
+    unsigned long long size = 0ULL;
+    VerbaLinea line = mmgr_line_over(s_lines, sizeof(s_lines));
+    for (unsigned int at = 0u; at < 2005u; at += 1u)
+    {
+        mmgr_line_decimal(&line, at, 4u);
+        mmgr_line_ch(&line, '\n');
+    }
+    TEST_ASSERT_TRUE(mmgr_line_finish(&line) != 0u);
+    home_made();
+    cli_unity_file(s_home, "network.jsonl", s_lines);
+    EMBED_CALL(machine_net.disable, NetCfg, .off = 0);
+    TEST_ASSERT_EQUAL_INT(1, reached("https://example.com/"));
+    char *const log = (char *)EMBED_CALL(path_internal.file_alloc, CommandLinePathCtx, .path = s_log,
+                                         .size_pointer = &size, .owner = g_platform_owner);
+    TEST_ASSERT_NOT_NULL(log);
+    unsigned int lines = 0u;
+    for (unsigned long long at = 0ULL; at < size; at += 1ULL)
+    {
+        lines += (log[at] == '\n') ? 1u : 0u;
+    }
+    TEST_ASSERT_EQUAL_UINT(1000u, lines);
+    TEST_ASSERT_EQUAL_MEMORY("1006\n", log, 5u);
+    g_platform_guard->buf_release(log, g_platform_owner);
+}
+
+void test_an_address_with_no_cell_or_no_home_has_no_line(void)
+{
+    home_made();
+    EMBED_CALL(machine_net.disable, NetCfg, .off = 0);
+    cli_unity_pool_filled(g_machine_owner);
+    const int may = reached("https://example.com/");
+    cli_unity_pool_emptied();
+    TEST_ASSERT_EQUAL_INT(1, may);
+    unsigned long long size = 0ULL;
+    TEST_ASSERT_EQUAL_INT(0, platform_file_size(s_log, &size));
+    // no name of a host is this machine
+    TEST_ASSERT_TRUE(EMBED_CALL(net_host.local, NetHostCfg, .host_read = " \t"));
+    TEST_ASSERT_TRUE(EMBED_CALL(net_host.local, NetHostCfg, .host_read = "0.0.0.0"));
+    TEST_ASSERT_TRUE(EMBED_CALL(net_host.local, NetHostCfg, .host_read = " LocalHost "));
 }

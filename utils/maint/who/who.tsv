@@ -579,3 +579,11 @@ number	source
 0x0242	utils/test/includes/platform/test_platform_calls/unity_runner.c
 0x0243	utils/test/includes/program/bundle/test_library_bundle/test_library_bundle.c
 0x0244	utils/test/includes/program/bundle/test_library_bundle/unity_runner.c
+0x0245	utils/test/includes/base/pool/test_pool/test_pool.c
+0x0246	utils/test/includes/base/pool/test_pool/unity_runner.c
+0x0247	utils/test/includes/base/system_calls/test_file_calls/test_file_calls.c
+0x0248	utils/test/includes/base/system_calls/test_file_calls/unity_runner.c
+0x0249	utils/test/includes/base/system_calls/test_run_result/test_run_result.c
+0x024a	utils/test/includes/base/system_calls/test_run_result/unity_runner.c
+0x024b	utils/test/includes/program/command_line/test_saved_setting/test_saved_setting.c
+0x024c	utils/test/includes/program/command_line/test_saved_setting/unity_runner.c

@@ -80,9 +80,99 @@ void test_a_path_past_its_room_makes_no_file(void)
     {
         s_path[s_lengths[each]] = '\0';
         VerbaLinea why = mmgr_line_over(s_why, sizeof(s_why));
-        TEST_ASSERT_EQUAL_INT(0, EMBED_CALL(path_text_err_msg_internal.home_file_ensure, PathTextErrMsgCtx, .path = s_path,
-                                            .text = "x", .err_msg = &why));
+        TEST_ASSERT_EQUAL_INT(0, EMBED_CALL(path_text_err_msg_internal.home_file_ensure, PathTextErrMsgCtx,
+                                            .path = s_path, .text = "x", .err_msg = &why));
         (void)mmgr_line_finish(&why);
         CLI_TEST_ASSERT_CONTAINS("too long", s_why);
     }
+}
+
+void test_each_folder_of_the_home_is_under_it(void)
+{
+    char path[PATH_MAX_LEN];
+    TEST_ASSERT_EQUAL_INT(1, machine_home_plugins(&(FolderCtx){.folder_out = path}));
+    CLI_TEST_ASSERT_CONTAINS("home_home/plugins", path);
+    TEST_ASSERT_EQUAL_INT(1, machine_home_languages(&(FolderCtx){.folder_out = path}));
+    CLI_TEST_ASSERT_CONTAINS("home_home/languages", path);
+    TEST_ASSERT_EQUAL_INT(0, machine_home_also(&(FolderCtx){.folder_out = path}));
+    TEST_ASSERT_EQUAL_STRING("", path);
+    TEST_ASSERT_EQUAL_INT(1, machine_shared_folder(&(FolderCtx){.folder_out = path}));
+    CLI_TEST_ASSERT_CONTAINS("home_home", path);
+}
+
+void test_the_home_comes_from_the_folders_of_the_system(void)
+{
+#if defined(_WIN32)
+    TEST_IGNORE_MESSAGE("the folders of Windows come from variables that this process keeps");
+#else
+    char path[PATH_MAX_LEN];
+    char kept[PATH_MAX_LEN];
+    const unsigned long long home = platform_environment("HOME", kept, sizeof(kept));
+    TEST_ASSERT_EQUAL_INT(1, platform_environment_set(PROGRAM_SETTING "_HOME", ""));
+    TEST_ASSERT_EQUAL_INT(1, platform_environment_set("XDG_CONFIG_HOME", "/config"));
+    const int first = machine_home_folder(&(FolderCtx){.folder_out = path});
+    const int is_first =
+        cellul.eq(&(CatenaFinitaCfg){.src = path, .other = "/config/" PROGRAM_HOME_NAME, .cap = PATH_MAX_LEN});
+    TEST_ASSERT_EQUAL_INT(1, platform_environment_set("XDG_CONFIG_HOME", ""));
+    TEST_ASSERT_EQUAL_INT(1, platform_environment_set("HOME", "/home/suite"));
+    const int second = machine_home_folder(&(FolderCtx){.folder_out = path});
+    const int is_second = cellul.eq(
+        &(CatenaFinitaCfg){.src = path, .other = "/home/suite/.config/" PROGRAM_HOME_NAME, .cap = PATH_MAX_LEN});
+    TEST_ASSERT_EQUAL_INT(1, platform_environment_set("HOME", ""));
+    const int none = machine_home_folder(&(FolderCtx){.folder_out = path});
+    const int no_plugins = machine_home_plugins(&(FolderCtx){.folder_out = path});
+    VerbaLinea err_msg = mmgr_line_over(s_error, sizeof(s_error));
+    const int no_menus = command_line_home_ensure_menus(&(PathErrMsgTypeCtx){.path_out = path, .err_msg = &err_msg});
+    TEST_ASSERT_EQUAL_INT(1, platform_environment_set("HOME", (home != 0ULL) ? kept : ""));
+    TEST_ASSERT_TRUE(first && is_first);
+    TEST_ASSERT_TRUE(second && is_second);
+    TEST_ASSERT_FALSE(none);
+    TEST_ASSERT_FALSE(no_plugins);
+    TEST_ASSERT_FALSE(no_menus);
+    TEST_ASSERT_TRUE(mmgr_line_finish(&err_msg) != 0u);
+#endif
+}
+
+void test_a_file_of_the_home_is_made_one_time(void)
+{
+    char home[PATH_MAX_LEN];
+    char path[PATH_MAX_LEN];
+    char held[8];
+    unsigned long long bytes = 0ULL;
+    cli_unity_folder("home_home", home);
+    VerbaLinea line = mmgr_line_over(path, sizeof(path));
+    mmgr_line_put(&line, home);
+    mmgr_line_put(&line, "/inside/settings.json");
+    TEST_ASSERT_TRUE(mmgr_line_finish(&line) != 0u);
+    VerbaLinea err_msg = mmgr_line_over(s_error, sizeof(s_error));
+    TEST_ASSERT_EQUAL_INT(1, command_line_settings_ensure(&(PathErrMsgTypeCtx){.path_out = path, .err_msg = &err_msg}));
+    TEST_ASSERT_EQUAL_INT(1, platform_file_written(path, "kept", 4ULL));
+    TEST_ASSERT_EQUAL_INT(1, command_line_settings_ensure(&(PathErrMsgTypeCtx){.path_out = path, .err_msg = &err_msg}));
+    TEST_ASSERT_EQUAL_INT(1, platform_file_read(path, held, sizeof(held), &bytes));
+    CLI_TEST_ASSERT_TEXT("kept", held, bytes);
+    // the system makes no folder under a file, and a folder in the place of the file takes no write
+    mmgr_line_put(&line, "/below/file");
+    TEST_ASSERT_TRUE(mmgr_line_finish(&line) != 0u);
+    TEST_ASSERT_EQUAL_INT(0, command_line_settings_ensure(&(PathErrMsgTypeCtx){.path_out = path, .err_msg = &err_msg}));
+    TEST_ASSERT_TRUE(mmgr_line_finish(&err_msg) != 0u);
+    err_msg = mmgr_line_over(s_error, sizeof(s_error));
+    TEST_ASSERT_EQUAL_INT(0, command_line_settings_ensure(&(PathErrMsgTypeCtx){.path_out = home, .err_msg = &err_msg}));
+    TEST_ASSERT_TRUE(mmgr_line_finish(&err_msg) != 0u);
+}
+
+void test_a_folder_with_no_opener_says_so(void)
+{
+#if defined(__linux__)
+    static char s_kept[QUERY_ENVIRONMENT_MAX_LEN];
+    const unsigned long long there = platform_environment("PATH", s_kept, sizeof(s_kept));
+    VerbaLinea err_msg = mmgr_line_over(s_error, sizeof(s_error));
+    TEST_ASSERT_EQUAL_INT(1, platform_environment_set("PATH", "/no/such/folder"));
+    const int opened = command_line_home_reveal(&(PathErrMsgNameCtx){.path = "/the/folder", .err_msg = &err_msg});
+    TEST_ASSERT_EQUAL_INT(1, platform_environment_set("PATH", (there != 0ULL) ? s_kept : ""));
+    TEST_ASSERT_FALSE(opened);
+    TEST_ASSERT_TRUE(mmgr_line_finish(&err_msg) != 0u);
+    CLI_TEST_ASSERT_CONTAINS("/the/folder", s_error);
+#else
+    TEST_IGNORE_MESSAGE("the opener of the system is always there");
+#endif
 }

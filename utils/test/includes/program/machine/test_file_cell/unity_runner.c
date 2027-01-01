@@ -30,6 +30,8 @@ extern void test_a_missing_file_read_complete_is_null_with_size_zero(void);
 extern void test_releasing_null_changes_nothing(void);
 extern void test_bytes_that_are_not_utf8_are_refused(void);
 extern void test_bytes_that_are_utf8_are_read(void);
+extern void test_a_file_that_is_no_utf8_gives_no_cell(void);
+extern void test_the_bytes_of_a_tree_leave_out_what_it_builds(void);
 
 
 /*=======Mock Management=====*/
@@ -135,6 +137,10 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
       UNITY_PRINT_EOL();
       UnityPrint("  test_bytes_that_are_utf8_are_read");
       UNITY_PRINT_EOL();
+      UnityPrint("  test_a_file_that_is_no_utf8_gives_no_cell");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_the_bytes_of_a_tree_leave_out_what_it_builds");
+      UNITY_PRINT_EOL();
       return 0;
     }
     return parse_status;
@@ -159,6 +165,8 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
   run_test(test_releasing_null_changes_nothing, "test_releasing_null_changes_nothing", 238);
   run_test(test_bytes_that_are_not_utf8_are_refused, "test_bytes_that_are_not_utf8_are_refused", 245);
   run_test(test_bytes_that_are_utf8_are_read, "test_bytes_that_are_utf8_are_read", 251);
+  run_test(test_a_file_that_is_no_utf8_gives_no_cell, "test_a_file_that_is_no_utf8_gives_no_cell", 318);
+  run_test(test_the_bytes_of_a_tree_leave_out_what_it_builds, "test_the_bytes_of_a_tree_leave_out_what_it_builds", 335);
 
   return UNITY_END();
 }

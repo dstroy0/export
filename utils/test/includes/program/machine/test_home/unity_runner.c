@@ -13,6 +13,10 @@ extern void test_the_menus_list_starts_empty(void);
 extern void test_the_hide_list_starts_empty(void);
 extern void test_the_toolbar_list_starts_empty(void);
 extern void test_a_path_past_its_room_makes_no_file(void);
+extern void test_each_folder_of_the_home_is_under_it(void);
+extern void test_the_home_comes_from_the_folders_of_the_system(void);
+extern void test_a_file_of_the_home_is_made_one_time(void);
+extern void test_a_folder_with_no_opener_says_so(void);
 
 
 /*=======Mock Management=====*/
@@ -92,6 +96,14 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
       UNITY_PRINT_EOL();
       UnityPrint("  test_a_path_past_its_room_makes_no_file");
       UNITY_PRINT_EOL();
+      UnityPrint("  test_each_folder_of_the_home_is_under_it");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_the_home_comes_from_the_folders_of_the_system");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_file_of_the_home_is_made_one_time");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_folder_with_no_opener_says_so");
+      UNITY_PRINT_EOL();
       return 0;
     }
     return parse_status;
@@ -103,6 +115,10 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
   run_test(test_the_hide_list_starts_empty, "test_the_hide_list_starts_empty", 63);
   run_test(test_the_toolbar_list_starts_empty, "test_the_toolbar_list_starts_empty", 68);
   run_test(test_a_path_past_its_room_makes_no_file, "test_a_path_past_its_room_makes_no_file", 73);
+  run_test(test_each_folder_of_the_home_is_under_it, "test_each_folder_of_the_home_is_under_it", 90);
+  run_test(test_the_home_comes_from_the_folders_of_the_system, "test_the_home_comes_from_the_folders_of_the_system", 103);
+  run_test(test_a_file_of_the_home_is_made_one_time, "test_a_file_of_the_home_is_made_one_time", 136);
+  run_test(test_a_folder_with_no_opener_says_so, "test_a_folder_with_no_opener_says_so", 163);
 
   return UNITY_END();
 }

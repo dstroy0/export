@@ -314,3 +314,48 @@ void tearDown(void)
         file_cell_tear_down();
     }
 }
+
+void test_a_file_that_is_no_utf8_gives_no_cell(void)
+{
+    char path[PATH_MAX_LEN];
+    unsigned long long size = 7ULL;
+    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = s_folder, .relative = "text.txt", .joined = path);
+    TEST_ASSERT_EQUAL_INT(1, platform_file_written(path, "\xC3\x28", 2ULL));
+    TEST_ASSERT_NULL(
+        machine_file_alloc_utf8(&(CommandLinePathCtx){.path = path, .size_pointer = &size, .owner = g_checks_owner}));
+    TEST_ASSERT_EQUAL_UINT64(0ULL, size);
+    TEST_ASSERT_EQUAL_INT(1, platform_file_written(path, "\xC3\xA9", 2ULL));
+    unsigned char *const text =
+        machine_file_alloc_utf8(&(CommandLinePathCtx){.path = path, .size_pointer = &size, .owner = g_checks_owner});
+    TEST_ASSERT_NOT_NULL(text);
+    TEST_ASSERT_EQUAL_UINT64(2ULL, size);
+    g_platform_guard->buf_release(text, g_checks_owner);
+}
+
+void test_the_bytes_of_a_tree_leave_out_what_it_builds(void)
+{
+    static const char *const s_folders[3] = {"inside", "build", ".git"};
+    static const char *const s_files[3] = {"inside/two.txt", "build/three.txt", ".git/four.txt"};
+    char path[PATH_MAX_LEN];
+    cli_unity_folder("file_cell_tree", path);
+    cli_unity_file(path, "one.txt", "12345");
+    for (unsigned int at = 0u; at < 3u; at += 1u)
+    {
+        char inside[PATH_MAX_LEN];
+        EMBED_CALL(root_internal.full, JupyterRootCtx, .root = path, .relative = s_folders[at], .joined = inside);
+        TEST_ASSERT_EQUAL_INT(1, platform_folder_made(inside));
+        cli_unity_file(path, s_files[at], "123");
+    }
+    TEST_ASSERT_EQUAL_UINT64(8ULL, command_line_tree_bytes(&(PathRootCtx){.root = path}));
+    static char s_long[PATH_MAX_LEN + 2];
+    memor.set(&(MemoriaCfg){.dst = s_long, .val = 'r', .bytes = PATH_MAX_LEN + 1});
+    TEST_ASSERT_EQUAL_UINT64(0ULL, command_line_tree_bytes(&(PathRootCtx){.root = s_long}));
+    cli_unity_pool_filled(g_machine_owner);
+    const unsigned long long none = command_line_tree_bytes(&(PathRootCtx){.root = path});
+    unsigned long long size = 0ULL;
+    const unsigned char *const cell =
+        machine_file_alloc(&(CommandLinePathCtx){.path = s_folder, .size_pointer = &size, .owner = g_checks_owner});
+    cli_unity_pool_emptied();
+    TEST_ASSERT_EQUAL_UINT64(0ULL, none);
+    TEST_ASSERT_NULL(cell);
+}
