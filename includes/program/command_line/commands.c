@@ -14,6 +14,7 @@
 #include "../../base/job_ring/job_ring.h"
 #include "../../base/pool/pool.h"
 #include "../../base/system_calls/command_line_base_calls.h"
+#include "../../base/system_calls/query_calls.h"
 #include "../../formats/cfg_json/cfg_json.h"
 #include "../../text/json_tree/json_tree.h"
 #include "../../text/messages/messages.h"
@@ -893,6 +894,35 @@ unsigned int command_line_menu_rows(const MenusCfg *args)
     MenuRowsJob job = {args, 0};
     job_ring_run(&s_commands_menus_jobs, menu_rows_job, &job);
     return job.out;
+}
+
+unsigned int command_line_usage_written(const char *lead)
+{
+    const unsigned int list = line_list();
+    const unsigned int count = command_line_rows_count(&(MenusCfg){.list = list});
+    CommandLineItem *const rows = command_line_items_alloc(&(MenusCfg){.count = count});
+    if (rows == EMBED_NULL)
+    {
+        return 0u;
+    }
+    const unsigned int read = command_line_menu_rows(&(MenusCfg){.list = list, .items = rows, .capacity = count});
+    for (unsigned int at = 0u; at < read; at += 1u)
+    {
+        // a row has a lead, a word, its arguments and its label, each below LABEL_MAX_LEN bytes
+        char out[4u * LABEL_MAX_LEN];
+        VerbaLinea line = mmgr_line_over(out, EMBED_SIZEOF(out));
+        mmgr_line_put(&line, lead);
+        mmgr_line_put(&line, rows[at].command);
+        mmgr_line_ch(&line, ' ');
+        mmgr_line_put(&line, rows[at].args);
+        mmgr_line_put(&line, "\n    ");
+        mmgr_line_put(&line, rows[at].label);
+        mmgr_line_ch(&line, '\n');
+        const embed_word length = mmgr_line_finish(&line);
+        EMBED_CALL(query_errors_internal.terminal_write, QueryErrorsCtx, .errors = 0, .text = out, .length = length);
+    }
+    items_release(&(MenusCfg){.items = rows});
+    return read;
 }
 
 static unsigned int menu_list_run(const MenusCfg *args)

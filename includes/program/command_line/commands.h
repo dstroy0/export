@@ -314,6 +314,10 @@ void items_release(const MenusCfg *args);
 // the list of the command line's own words, as `line` in the list names them, which command_line_menu_rows reads.
 // Returns 0 where it has none (commands.c)
 unsigned int line_list(void);
+// The rows of that list written to the output of the terminal, for the usage of a program: `lead`, the command and the
+// words that it takes, and under them its label. Returns the count of the rows, 0 where the list has none or the
+// temporary tier refuses the cell (commands.c)
+unsigned int command_line_usage_written(const char *lead);
 // the list of a menu's own rows (commands.c)
 unsigned int command_line_menu_list(const MenusCfg *args);
 // whether a menu takes a title on the window's bar: it has rows, and it is neither the strip's nor a popup

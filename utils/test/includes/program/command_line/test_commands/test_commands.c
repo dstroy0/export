@@ -3,6 +3,7 @@
 // test_commands.c: the cases of the commands and of the menus that open in a window
 // (includes/program/command_line/commands.c, commands_keys.c, commands_reader.c). The list is
 // utils/test/support/commands.json. The program holds it, and each suite reads the same one
+#include "base/system_calls/query_calls.h"
 #include "program/command_line/commands.h"
 #include "program/command_line/reader_menus.h"
 #include "program/machine/settings_internal.h"
@@ -216,6 +217,18 @@ void test_a_menu_gives_its_items_and_its_rows(void)
     TEST_ASSERT_EQUAL_UINT(
         0u, command_line_menu_items(&(CommandsMenuCapacityCfg){.menu = empty, .capacity = 1u, .items = &s_item}));
     TEST_ASSERT_EQUAL_UINT(2u, command_line_rows_count(&(MenusCfg){.list = line_list()}));
+}
+
+void test_the_usage_has_a_line_for_each_word(void)
+{
+    char said[1024];
+    VerbaLinea sink = mmgr_line_over(said, sizeof(said));
+    query_terminal_sink(&(QueryErrorsCtx){.sink = &sink});
+    const unsigned int rows = command_line_usage_written("tab ");
+    query_terminal_sink(&(QueryErrorsCtx){.sink = EMBED_NULL});
+    (void)mmgr_line_finish(&sink);
+    TEST_ASSERT_EQUAL_UINT(2u, rows);
+    TEST_ASSERT_EQUAL_STRING("tab help [word]\n    Help\ntab version \n    About\n", said);
 }
 
 void test_a_command_and_a_chain_find_their_item(void)
