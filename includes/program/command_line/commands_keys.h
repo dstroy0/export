@@ -86,6 +86,15 @@ int commands_is(const CommandsCtx *args);
 // a key's name read: whether Alt is down, whether any other modifier is, and the key's own name after them
 const char *commands_key_read(const CommandsCtx *args);
 
+// the modifiers of a key as bits, with Ctrl and Mod the same one
+#define COMMANDS_MOD_CONTROL 1u
+#define COMMANDS_MOD_ALT 2u
+#define COMMANDS_MOD_SHIFT 4u
+
+// the modifiers of the key `name` of `length` bytes into `mods`, and the key itself after them, with its bytes into
+// `rest`
+const char *commands_mods_read(const CommandsCtx *args);
+
 // Whether the `bytes` of the stroke `text` name the `length` bytes of the stroke `name`. A stroke is one press, its
 // modifiers and its key
 int commands_stroke_is(const CommandsCtx *args);

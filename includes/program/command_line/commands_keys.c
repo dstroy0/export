@@ -14,8 +14,6 @@
 #include "embed_types.h"
 #include "reader_menus.h"
 
-static const char *commands_mods_read(const CommandsCtx *args);
-
 // the `bytes` more of `held` claimed. Returns where they start, or TEXT_NONE where the cells refuse the growth.
 // Where they outgrow a cell, the code puts one of twice the capacity in its place until they fit. It copies the bytes
 // through and gives the old back
@@ -125,7 +123,7 @@ const char *commands_key_read(const CommandsCtx *args)
 
 // the modifiers of a key's name read off its front, into `mods`, with Ctrl and Mod the same bit. Also the key's own
 // name after them, with its bytes into `rest`
-static const char *commands_mods_read(const CommandsCtx *args)
+const char *commands_mods_read(const CommandsCtx *args)
 {
     const char *name = args->name;
     unsigned long long length = args->length;
@@ -134,7 +132,10 @@ static const char *commands_mods_read(const CommandsCtx *args)
         const char *mark;
         unsigned long long bytes;
         unsigned int bit;
-    } s_marks[] = {{"Ctrl+", 5ULL, 1u}, {"Mod+", 4ULL, 1u}, {"Alt+", 4ULL, 2u}, {"Shift+", 6ULL, 4u}};
+    } s_marks[] = {{"Ctrl+", 5ULL, COMMANDS_MOD_CONTROL},
+                   {"Mod+", 4ULL, COMMANDS_MOD_CONTROL},
+                   {"Alt+", 4ULL, COMMANDS_MOD_ALT},
+                   {"Shift+", 6ULL, COMMANDS_MOD_SHIFT}};
     *args->mods = 0u;
     for (unsigned int at = 0u; at < (EMBED_SIZEOF(s_marks) / EMBED_SIZEOF(s_marks[0]));)
     {
