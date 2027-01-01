@@ -41,6 +41,11 @@ extern void test_a_component_that_a_rule_puts_last_goes_last_in_the_order(void);
 extern void test_a_bake_past_its_budget_or_its_size_is_refused(void);
 extern void test_components_with_no_stroke_take_no_time_in_a_frame(void);
 extern void test_strokes_past_the_bound_of_a_glyph_are_refused(void);
+extern void test_each_statement_out_of_its_form_is_refused_at_its_line(void);
+extern void test_an_input_keeps_its_keys_and_its_pairs_in_order(void);
+extern void test_a_letter_keeps_its_forms_and_the_kern_pairs_go_in_order(void);
+extern void test_components_past_their_depth_or_past_the_strokes_are_refused(void);
+extern void test_bytes_that_are_no_text_and_a_full_pool_are_refused(void);
 
 
 /*=======Mock Management=====*/
@@ -174,6 +179,16 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
       UNITY_PRINT_EOL();
       UnityPrint("  test_strokes_past_the_bound_of_a_glyph_are_refused");
       UNITY_PRINT_EOL();
+      UnityPrint("  test_each_statement_out_of_its_form_is_refused_at_its_line");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_an_input_keeps_its_keys_and_its_pairs_in_order");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_letter_keeps_its_forms_and_the_kern_pairs_go_in_order");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_components_past_their_depth_or_past_the_strokes_are_refused");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_bytes_that_are_no_text_and_a_full_pool_are_refused");
+      UNITY_PRINT_EOL();
       return 0;
     }
     return parse_status;
@@ -212,6 +227,11 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
   run_test(test_a_bake_past_its_budget_or_its_size_is_refused, "test_a_bake_past_its_budget_or_its_size_is_refused", 550);
   run_test(test_components_with_no_stroke_take_no_time_in_a_frame, "test_components_with_no_stroke_take_no_time_in_a_frame", 559);
   run_test(test_strokes_past_the_bound_of_a_glyph_are_refused, "test_strokes_past_the_bound_of_a_glyph_are_refused", 588);
+  run_test(test_each_statement_out_of_its_form_is_refused_at_its_line, "test_each_statement_out_of_its_form_is_refused_at_its_line", 604);
+  run_test(test_an_input_keeps_its_keys_and_its_pairs_in_order, "test_an_input_keeps_its_keys_and_its_pairs_in_order", 721);
+  run_test(test_a_letter_keeps_its_forms_and_the_kern_pairs_go_in_order, "test_a_letter_keeps_its_forms_and_the_kern_pairs_go_in_order", 764);
+  run_test(test_components_past_their_depth_or_past_the_strokes_are_refused, "test_components_past_their_depth_or_past_the_strokes_are_refused", 787);
+  run_test(test_bytes_that_are_no_text_and_a_full_pool_are_refused, "test_bytes_that_are_no_text_and_a_full_pool_are_refused", 838);
 
   return UNITY_END();
 }

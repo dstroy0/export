@@ -600,3 +600,268 @@ void test_strokes_past_the_bound_of_a_glyph_are_refused(void)
     TEST_ASSERT_EQUAL_UINT(FONT_STROKES_MANY, read_text(s_many, &line));
     TEST_ASSERT_EQUAL_UINT(3u + FONT_PROGRAM_STROKES, line);
 }
+
+void test_each_statement_out_of_its_form_is_refused_at_its_line(void)
+{
+    static const struct
+    {
+        const char *text;
+        unsigned int answer;
+        unsigned int line;
+    } s_refused[] = {
+        {"", FONT_NO_HEAD, 0u},
+        {"; a remark alone\n", FONT_NO_HEAD, 1u},
+        {"font a b\n", FONT_WORDS, 1u},
+        {"font \"a\n", FONT_WORDS, 1u},
+        {"font a-name-past-the-bound-of-thirty-two-bytes\n", FONT_TEXT_LONG, 1u},
+        {"font a\nfont b\n", FONT_TWICE, 2u},
+        {"font a\nem 1000 2\n", FONT_WORDS, 2u},
+        {"font a\nem \"\"\n", FONT_NUMBER, 2u},
+        {"font a\nem -\n", FONT_NUMBER, 2u},
+        {"font a\nem 1234567890\n", FONT_NUMBER, 2u},
+        {"font a\nbaseline 900\nem 800\n", FONT_RANGE, 3u},
+        {"font a\ncompose latin\n", FONT_UNKNOWN, 2u},
+        {"font a\nglyph 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20 21 22 23 24\n", FONT_WORDS, 2u},
+        {"font a\nkern U+41 U+42\n", FONT_WORDS, 2u},
+        {"font a\nkern U+0 U+42 1\n", FONT_RANGE, 2u},
+        {"font a\nkern X+41 U+42 1\n", FONT_NUMBER, 2u},
+        {"font a\nkern U-41 U+42 1\n", FONT_NUMBER, 2u},
+        {"font a\nkern U+ U+42 1\n", FONT_NUMBER, 2u},
+        {"font a\nkern U+1234567 U+42 1\n", FONT_NUMBER, 2u},
+        {"font a\nkern U+4G U+42 1\n", FONT_NUMBER, 2u},
+        {"font a\nkern U+41 U+4G 1\n", FONT_NUMBER, 2u},
+        {"font a\nkern U+41 U+42 x\n", FONT_NUMBER, 2u},
+        {"font a\nkern U+41 U+42 1\nkern U+41 U+42 2\n", FONT_TWICE, 0u},
+        {"font a\ncategory\n", FONT_WORDS, 2u},
+        {"font a\ncategory \"\"\n", FONT_UNKNOWN, 2u},
+        {"font a\ncategory a-name-past-the-bound-of-thirty-two-bytes\n", FONT_TEXT_LONG, 2u},
+        {"font a\ncategory a U+42..U+41\nend\n", FONT_RANGE, 2u},
+        {"font a\ncategory a U+41..X\nend\n", FONT_NUMBER, 2u},
+        {"font a\ncategory a U+41..U+42 x\nend\n", FONT_NUMBER, 2u},
+        {"font a\ncategory a\nspin 1\nend\n", FONT_UNKNOWN, 3u},
+        {"font a\ncategory a\njoins\nend\n", FONT_WORDS, 3u},
+        {"font a\ncategory a\nwidth 1 2\nend\n", FONT_WORDS, 3u},
+        {"font a\ncategory a\nwidth 3\nend\n", FONT_RANGE, 3u},
+        {"font a\nglyph x\nline 0 0 1\nend\n", FONT_WORDS, 3u},
+        {"font a\nglyph x\nline z 0 1 1\nend\n", FONT_NUMBER, 3u},
+        {"font a\nglyph x\nline 0 0 1 z\nend\n", FONT_NUMBER, 3u},
+        {"font a\nglyph x\nline 0 0 1 1 w\nend\n", FONT_WORDS, 3u},
+        {"font a\nglyph x\nline 0 0 1 1 q 1\nend\n", FONT_WORDS, 3u},
+        {"font a\nglyph x\nline 0 0 1 1 tip round\nend\n", FONT_UNKNOWN, 3u},
+        {"font a\nglyph x\nline 0 0 1 1 w x\nend\n", FONT_NUMBER, 3u},
+        {"font a\nglyph x\nline 0 0 1 1 w 1 99999\nend\n", FONT_RANGE, 3u},
+        {"font a\nglyph x\ndot 0 0\nedge\nend\n", FONT_WORDS, 4u},
+        {"font a\nglyph x\ndot 0 0\nedge line z 0 1 1\nend\n", FONT_NUMBER, 4u},
+        {"font a\nglyph x\ndot 0 0\nedge line 0 0 1 z\nend\n", FONT_NUMBER, 4u},
+        {"font a\nglyph\n", FONT_WORDS, 2u},
+        {"font a\nglyph x U+41 z\n", FONT_WORDS, 2u},
+        {"font a\nglyph x 41\nend\n", FONT_NUMBER, 2u},
+        {"font a\nglyph x\nspin 1\nend\n", FONT_UNKNOWN, 3u},
+        {"font a\nglyph x\nend now\n", FONT_BLOCK, 3u},
+        {"font a\nglyph x\nuse y 0\nend\n", FONT_WORDS, 3u},
+        {"font a\nglyph x\nuse y z 0\nend\n", FONT_NUMBER, 3u},
+        {"font a\nglyph x\nuse y 0 z\nend\n", FONT_NUMBER, 3u},
+        {"font a\nglyph x\nuse a-name-past-the-bound-of-thirty-two-bytes 0 0\nend\n", FONT_NAME_UNKNOWN, 3u},
+        {"font a\nglyph x\ndot 0 0\norder\nend\n", FONT_WORDS, 4u},
+        {"font a\nglyph x\ndot 0 0\norder z\nend\n", FONT_NUMBER, 4u},
+        {"font a\nglyph x\ndot 0 0\norder 1+\nend\n", FONT_NUMBER, 4u},
+        {"font a\nglyph x\ndot 0 0\norder 65\nend\n", FONT_RANGE, 4u},
+        {"font a\nglyph x\ndot 0 0\nend\nlayer b\norder x\nend\n", FONT_WORDS, 6u},
+        {"font a\nlayer\n", FONT_WORDS, 2u},
+        {"font a\nlayer \"\"\n", FONT_UNKNOWN, 2u},
+        {"font a\nlayer a_b\nend\n", FONT_UNKNOWN, 2u},
+        {"font a\nlayer abcdefghijklmnopq\nend\n", FONT_TEXT_LONG, 2u},
+        {"font a\nlayer b\nspin\nend\n", FONT_UNKNOWN, 3u},
+        {"font a\nlayer b\nform\nend\nend\n", FONT_WORDS, 3u},
+        {"font a\nglyph x\nend\nlayer b\nform x\nend\nform x\nend\nend\n", FONT_TWICE, 7u},
+        {"font a\nforms U+41 - - -\n", FONT_WORDS, 2u},
+        {"font a\nforms x - - - -\n", FONT_NUMBER, 2u},
+        {"font a\nforms U+41 - - - x\n", FONT_NUMBER, 2u},
+        {"font a\nforms U+41 - - - -\n", FONT_NAME_UNKNOWN, 0u},
+        {"font a\nglyph x U+41\nend\nforms U+41 - U+42 - -\n", FONT_NAME_UNKNOWN, 0u},
+        {"font a\nrule last\n", FONT_WORDS, 2u},
+        {"font a\nrule first x\n", FONT_WORDS, 2u},
+        {"font a\nrule last x\n", FONT_NAME_UNKNOWN, 2u},
+        {"font a\nstep e\n", FONT_WORDS, 2u},
+        {"font a\nstep up e\n", FONT_UNKNOWN, 2u},
+        {"font a\nstep e up\n", FONT_UNKNOWN, 2u},
+        {"font a\ninput\n", FONT_WORDS, 2u},
+        {"font a\ninput a b c\n", FONT_WORDS, 2u},
+        {"font a\ninput A\nend\n", FONT_UNKNOWN, 2u},
+        {"font a\ninput \"\"\nend\n", FONT_UNKNOWN, 2u},
+        {"font a\ninput a b_c\nend\n", FONT_UNKNOWN, 2u},
+        {"font a\ninput a-name-past-the-bound-of-thirty-two-bytes\nend\n", FONT_TEXT_LONG, 2u},
+        {"font a\ninput a abcdefghijklmnopq\nend\n", FONT_TEXT_LONG, 2u},
+        {"font a\ninput a\nend\ninput a\nend\n", FONT_TWICE, 4u},
+        {"font a\ninput a\n", FONT_BLOCK, 2u},
+        {"font a\ninput a\nspin\nend\n", FONT_UNKNOWN, 3u},
+        {"font a\ninput a\ncompose\nend\n", FONT_WORDS, 3u},
+        {"font a\ninput a\ncompose latin\nend\n", FONT_UNKNOWN, 3u},
+        {"font a\ninput a\nkey k\nend\n", FONT_WORDS, 3u},
+        {"font a\ninput a\nkey k U+41 U+42 U+43 U+44 U+45\nend\n", FONT_WORDS, 3u},
+        {"font a\ninput a\nkey \"k k\" U+41\nend\n", FONT_UNKNOWN, 3u},
+        {"font a\ninput a\nkey abcdefgh U+41\nend\n", FONT_TEXT_LONG, 3u},
+        {"font a\ninput a\nkey k x\nend\n", FONT_NUMBER, 3u},
+        {"font a\ninput a\nkey k U+41\nkey k U+42\nend\n", FONT_TWICE, 0u},
+        {"font a\ninput a\npair U+41 U+42\nend\n", FONT_WORDS, 3u},
+        {"font a\ninput a\npair x U+42 U+43\nend\n", FONT_NUMBER, 3u},
+        {"font a\ninput a\npair U+41 x U+43\nend\n", FONT_NUMBER, 3u},
+        {"font a\ninput a\npair U+41 U+42 x\nend\n", FONT_NUMBER, 3u},
+        {"font a\ninput a\npair U+41 U+42 U+43\npair U+41 U+42 U+44\nend\n", FONT_TWICE, 0u},
+    };
+    for (unsigned int at = 0u; at < (sizeof(s_refused) / sizeof(s_refused[0])); at += 1u)
+    {
+        unsigned int line = 99u;
+        TEST_ASSERT_EQUAL_UINT_MESSAGE(s_refused[at].answer, read_text(s_refused[at].text, &line), s_refused[at].text);
+        TEST_ASSERT_EQUAL_UINT_MESSAGE(s_refused[at].line, line, s_refused[at].text);
+        TEST_ASSERT_NULL(s_program.cell);
+    }
+}
+
+void test_an_input_keeps_its_keys_and_its_pairs_in_order(void)
+{
+    unsigned int line = 0u;
+    TEST_ASSERT_EQUAL_UINT(FONT_READ, read_text("font \"a b\"\n"
+                                                "input hangul ko-KR\n"
+                                                "compose hangul\n"
+                                                "key k U+314F\n"
+                                                "key K U+3151 U+3152\n"
+                                                "pair U+3157 U+3150 U+3159\n"
+                                                "pair U+3157 U+314F U+3158\n"
+                                                "pair U+3131 U+3145 U+3133\n"
+                                                "end\n"
+                                                "input plain\n"
+                                                "key z U+7A\n"
+                                                "end\n",
+                                                &line));
+    TEST_ASSERT_EQUAL_STRING("a b", s_program.name);
+    TEST_ASSERT_EQUAL_UINT(2u, s_program.inputs);
+    TEST_ASSERT_EQUAL_UINT(3u, s_program.keys);
+    TEST_ASSERT_EQUAL_UINT(3u, s_program.pairs);
+    const FontInput *const hangul = &s_program.input[0];
+    TEST_ASSERT_EQUAL_STRING("hangul", hangul->name);
+    TEST_ASSERT_EQUAL_STRING("ko-KR", hangul->tag);
+    TEST_ASSERT_EQUAL_INT(1, hangul->hangul);
+    TEST_ASSERT_EQUAL_UINT(2u, hangul->keys);
+    TEST_ASSERT_EQUAL_UINT(3u, hangul->pairs);
+    // the keys go by their bytes, and the pairs by their two signs
+    TEST_ASSERT_EQUAL_STRING("K", s_program.key[hangul->key_first].keys);
+    TEST_ASSERT_EQUAL_UINT(2u, s_program.key[hangul->key_first].codes);
+    TEST_ASSERT_EQUAL_UINT(0x3152u, s_program.key[hangul->key_first].code[1]);
+    TEST_ASSERT_EQUAL_STRING("k", s_program.key[hangul->key_first + 1u].keys);
+    TEST_ASSERT_EQUAL_UINT(0x3133u, s_program.pair[hangul->pair_first].joined);
+    TEST_ASSERT_EQUAL_UINT(0x3158u, s_program.pair[hangul->pair_first + 1u].joined);
+    TEST_ASSERT_EQUAL_UINT(0x3159u, s_program.pair[hangul->pair_first + 2u].joined);
+    const FontInput *const plain = &s_program.input[1];
+    TEST_ASSERT_EQUAL_STRING("", plain->tag);
+    TEST_ASSERT_EQUAL_INT(0, plain->hangul);
+    TEST_ASSERT_EQUAL_UINT(1u, plain->keys);
+    TEST_ASSERT_EQUAL_UINT(0u, plain->pairs);
+    TEST_ASSERT_EQUAL_UINT(1u, s_program.key[plain->key_first].input);
+    TEST_ASSERT_EQUAL_UINT(0x7Au, s_program.key[plain->key_first].code[0]);
+}
+
+void test_a_letter_keeps_its_forms_and_the_kern_pairs_go_in_order(void)
+{
+    unsigned int line = 0u;
+    TEST_ASSERT_EQUAL_UINT(FONT_READ, read_text("font a\n"
+                                                "glyph ba U+628\nend\n"
+                                                "glyph alone U+FE8F\nend\n"
+                                                "forms U+628 U+FE8F - - -\n"
+                                                "kern U+41 U+56 -60\n"
+                                                "kern U+41 U+42 5\n"
+                                                "category one U+41..U+43\nend\n",
+                                                &line));
+    TEST_ASSERT_EQUAL_UINT(1u, s_program.forms_count);
+    TEST_ASSERT_EQUAL_UINT(0x628u, s_program.forms[0].code);
+    TEST_ASSERT_EQUAL_UINT(0xFE8Fu, s_program.forms[0].form[0]);
+    TEST_ASSERT_EQUAL_UINT(0u, s_program.forms[0].form[3]);
+    TEST_ASSERT_EQUAL_UINT(0x42u, s_program.kern[0].right);
+    TEST_ASSERT_EQUAL_INT(-60, s_program.kern[1].units);
+    // a character before each range, one in it, and one past it
+    TEST_ASSERT_NULL(font_program_category(&s_program, 0x40u));
+    TEST_ASSERT_EQUAL_PTR(&s_program.category[0], font_program_category(&s_program, 0x43u));
+    TEST_ASSERT_NULL(font_program_category(&s_program, 0x44u));
+}
+
+void test_components_past_their_depth_or_past_the_strokes_are_refused(void)
+{
+    static char s_deep[4096];
+    VerbaLinea text = {s_deep, EMBED_SIZEOF(s_deep), 0ULL};
+    mmgr_line_put(&text, "font a\nglyph g0\ndot 0 0\nend\n");
+    for (unsigned int glyph = 1u; glyph <= (FONT_PROGRAM_DEPTH + 1u); glyph += 1u)
+    {
+        mmgr_line_put(&text, "glyph g");
+        mmgr_line_decimal(&text, glyph, 1u);
+        mmgr_line_put(&text, "\nuse g");
+        mmgr_line_decimal(&text, glyph - 1u, 1u);
+        mmgr_line_put(&text, " 0 0\nend\n");
+    }
+    TEST_ASSERT_NOT_EQUAL(0, mmgr_line_finish(&text));
+    unsigned int line = 0u;
+    TEST_ASSERT_EQUAL_UINT(FONT_DEEP, read_text(s_deep, &line));
+    TEST_ASSERT_EQUAL_UINT(6u + (3u * FONT_PROGRAM_DEPTH), line);
+    // a glyph of more than half the strokes, two times in another
+    text = (VerbaLinea){s_deep, EMBED_SIZEOF(s_deep), 0ULL};
+    mmgr_line_put(&text, "font a\nglyph half\n");
+    for (unsigned int stroke = 0u; stroke <= (FONT_PROGRAM_STROKES / 2u); stroke += 1u)
+    {
+        mmgr_line_put(&text, "dot 0 0\n");
+    }
+    mmgr_line_put(&text, "end\nglyph whole\nuse half 0 0\nuse half 0 0\nend\n");
+    TEST_ASSERT_NOT_EQUAL(0, mmgr_line_finish(&text));
+    TEST_ASSERT_EQUAL_UINT(FONT_STROKES_MANY, read_text(s_deep, &line));
+    TEST_ASSERT_EQUAL_UINT(7u + (FONT_PROGRAM_STROKES / 2u), line);
+    // an order of more pieces than a glyph can have strokes
+    text = (VerbaLinea){s_deep, EMBED_SIZEOF(s_deep), 0ULL};
+    mmgr_line_put(&text, "font a\nglyph x\ndot 0 0\norder 1");
+    for (unsigned int piece = 0u; piece < FONT_PROGRAM_STROKES; piece += 1u)
+    {
+        mmgr_line_put(&text, "+1");
+    }
+    mmgr_line_put(&text, "\nend\n");
+    TEST_ASSERT_NOT_EQUAL(0, mmgr_line_finish(&text));
+    TEST_ASSERT_EQUAL_UINT(FONT_STROKES_MANY, read_text(s_deep, &line));
+    TEST_ASSERT_EQUAL_UINT(4u, line);
+    // a statement of more bytes than any
+    text = (VerbaLinea){s_deep, EMBED_SIZEOF(s_deep), 0ULL};
+    mmgr_line_put(&text, "font a\n;");
+    for (unsigned int byte = 0u; byte < FONT_PROGRAM_STATEMENT; byte += 1u)
+    {
+        mmgr_line_ch(&text, ' ');
+    }
+    TEST_ASSERT_NOT_EQUAL(0, mmgr_line_finish(&text));
+    TEST_ASSERT_EQUAL_UINT(FONT_TEXT_LONG, read_text(s_deep, &line));
+    TEST_ASSERT_EQUAL_UINT(2u, line);
+}
+
+void test_bytes_that_are_no_text_and_a_full_pool_are_refused(void)
+{
+    static const char s_text[] = "font a\n";
+    unsigned int line = 99u;
+    FontProgramCfg read = {.text = s_text, .owner = g_checks_owner, .program_out = &s_program, .line_out = &line};
+    read.size = FONT_PROGRAM_BYTES + 1ULL;
+    TEST_ASSERT_EQUAL_UINT(FONT_TOO_LARGE, font_program.read(&read));
+    // a size before the end of the text, and a text that ends before its size
+    read.size = sizeof(s_text) - 2u;
+    TEST_ASSERT_EQUAL_UINT(FONT_NOT_TEXT, font_program.read(&read));
+    static const char s_ended[] = "font\0a\n";
+    read.text = s_ended;
+    read.size = sizeof(s_ended) - 1u;
+    TEST_ASSERT_EQUAL_UINT(FONT_NOT_TEXT, font_program.read(&read));
+    TEST_ASSERT_EQUAL_UINT(0u, line);
+    read.text = s_text;
+    read.size = sizeof(s_text) - 1u;
+    cli_unity_pool_filled(g_checks_owner);
+    const unsigned int full = font_program.read(&read);
+    read.kept = 1;
+    const unsigned int full_kept = font_program.read(&read);
+    cli_unity_pool_emptied();
+    TEST_ASSERT_EQUAL_UINT(FONT_NO_CELL, full);
+    TEST_ASSERT_EQUAL_UINT(FONT_NO_CELL, full_kept);
+    TEST_ASSERT_NULL(s_program.cell);
+    // a program that the caller keeps
+    TEST_ASSERT_EQUAL_UINT(FONT_READ, font_program.read(&read));
+    TEST_ASSERT_NOT_NULL(s_program.cell);
+    TEST_ASSERT_EQUAL_STRING("a", s_program.name);
+}
