@@ -59,19 +59,15 @@ unsigned long long regexp_characters(const RegexpTextCfg *args)
     return count;
 }
 
-// `/<source>/: <why> at <place>` reported: REGEXP_FAILED
+// `/<source>/: <why> at <place>` reported: REGEXP_FAILED. The read of the pattern ends with it
 unsigned int regexp_fail(const RegexpReadErrorCtx *args)
 {
-    if (!args->reader->failed)
-    {
-        mmgr_line_ch(args->reader->err_msg, '/');
-        mmgr_line_put(args->reader->err_msg, args->reader->source);
-        mmgr_line_put(args->reader->err_msg, "/: ");
-        mmgr_line_put(args->reader->err_msg, args->why);
-        mmgr_line_put(args->reader->err_msg, " at ");
-        mmgr_line_decimal(args->reader->err_msg, args->reader->at, 0u);
-    }
-    args->reader->failed = 1;
+    mmgr_line_ch(args->reader->err_msg, '/');
+    mmgr_line_put(args->reader->err_msg, args->reader->source);
+    mmgr_line_put(args->reader->err_msg, "/: ");
+    mmgr_line_put(args->reader->err_msg, args->why);
+    mmgr_line_put(args->reader->err_msg, " at ");
+    mmgr_line_decimal(args->reader->err_msg, args->reader->at, 0u);
     return REGEXP_FAILED;
 }
 
@@ -126,16 +122,13 @@ unsigned int regexp_node(const RegexpReadTypeCtx *args)
     return made;
 }
 
+// a node is a part of one other node at most, and the parts thus have room for each
+EMBED_STATIC_ASSERT(REGEXP_PARTS >= REGEXP_NODES, "the parts of a pattern have room for each of its nodes");
 // the nodes `children`, `count` of them, put in the parts as one node of `type`: its index
 unsigned int regexp_parent(const RegexpReadTypeCtx *args)
 {
     unsigned int count = args->count;
     Regexp *const regexp = args->reader->regexp;
-    if ((regexp->parts + count) > REGEXP_PARTS)
-    {
-        return EMBED_CALL(regexp_read_error_internal.fail, RegexpReadErrorCtx, .reader = args->reader,
-                          .why = "more parts than a pattern allows");
-    }
     const unsigned int made = regexp_read_type_internal.node(args);
     if (made == REGEXP_FAILED)
     {
@@ -159,7 +152,8 @@ int regexp_number(const RegexpReadValueCtx *args)
                       .character = &character) &&
            (character >= '0') && (character <= '9'))
     {
-        read = (read * 10ULL) + (character - '0');
+        // a count past the bound stays past it, whatever digits follow
+        read = (read < REGEXP_UNBOUNDED) ? ((read * 10ULL) + (character - '0')) : read;
         args->reader->at += 1u;
     }
     // a count past what an unsigned int represents reads as the max
@@ -407,7 +401,8 @@ static int regexp_anchor(const RegexpReadCtxState *args)
     {
         return EMBED_CALL(regexp_anchor, RegexpReadCtxState, .regexp_read = args->regexp_read, .index = node->child);
     }
-    return (node->type == REGEXP_CONCAT) && (node->count > 0u) &&
+    // a sequence has two parts or more
+    return (node->type == REGEXP_CONCAT) &&
            EMBED_CALL(regexp_anchor, RegexpReadCtxState, .regexp_read = args->regexp_read,
                       .index = args->regexp_read->part[node->first]);
 }
@@ -457,7 +452,7 @@ EMBED_INLINE int regexp_read_by(const RegexpReadCtxState *args)
     VerbaLinea *err_msg = args->err_msg;
     reader->length = EMBED_CALL(regexp_text.characters, RegexpTextCfg, .text = source,
                                 .size = cellul.len(&(CatenaFinitaCfg){.src = source, .cap = REGEXP_TEXT_CAP}),
-                                .characters = reader->characters, .capacity_u64 = REGEXP_CHARACTERS);
+                                .characters = reader->characters, .capacity_u64 = REGEXP_CHARACTERS + 1ULL);
     reader->unicode =
         cellul.chr(&(CatenaFinitaCfg){.src = args->flags, .cap = REGEXP_TEXT_CAP, .byte = 'u'}) != EMBED_NULL;
     reader->regexp = regexp;
@@ -468,6 +463,13 @@ EMBED_INLINE int regexp_read_by(const RegexpReadCtxState *args)
     regexp->parts = 0u;
     regexp->fold =
         cellul.chr(&(CatenaFinitaCfg){.src = args->flags, .cap = REGEXP_TEXT_CAP, .byte = 'i'}) != EMBED_NULL;
+    if (reader->length > REGEXP_CHARACTERS)
+    {
+        // the characters that fit are another pattern than the whole one
+        EMBED_CALL(regexp_read_error_internal.fail, RegexpReadErrorCtx, .reader = reader,
+                   .why = "more parts than a pattern allows");
+        return 0;
+    }
     const unsigned int root = EMBED_CALL(regexp_read_internal.alternation, RegexpReadCtx, .reader = reader);
     if (root == REGEXP_FAILED)
     {

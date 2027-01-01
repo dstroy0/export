@@ -51,8 +51,10 @@ typedef struct
     const RegexpThen *then;
 } RegexpMatchCtxState;
 
+// Each end of a pass is a step of the match. The cell of the ends thus has room for all that the steps allow
+EMBED_STATIC_ASSERT(REGEXP_ENDS_MAX > REGEXP_STEPS, "the cell of the ends has room for an end of each step");
 // Room for one more end in the run's ends. Where they fill the match's own stack, they move once into a cell at their
-// max. 1, or 0 where they hold the max or the pool cannot meet the cell
+// max. 1, or 0 where the pool cannot meet the cell
 EMBED_INLINE int match_end_capacity(const RegexpMatchCtxState *args)
 {
     if (args->run->ends_top < args->run->ends_capacity)
@@ -60,8 +62,7 @@ EMBED_INLINE int match_end_capacity(const RegexpMatchCtxState *args)
         return 1;
     }
     // the caller's storage full, the stack goes once into a cell of the max it is at
-    unsigned int *const cell =
-        args->run->ends_reserved ? EMBED_NULL : regexp_cell_taken(REGEXP_ENDS_MAX * EMBED_SIZEOF(unsigned int));
+    unsigned int *const cell = regexp_cell_taken(REGEXP_ENDS_MAX * EMBED_SIZEOF(unsigned int));
     if (cell == EMBED_NULL)
     {
         return 0;
@@ -163,11 +164,10 @@ int regexp_one(const RegexpMatchCtx *args)
                           .a = node->character, .b = args->character);
     case REGEXP_ANY:
         return !regexp_match_internal.regexp_ends_line(args);
-    case REGEXP_CLASS:
+    default:
+        // a class, as each caller passes a node of one character
         return EMBED_CALL(regexp_class_matches, RegexpMatchCtxState, .regexp = args->regexp, .node = node,
                           .character = args->character);
-    default:
-        return -1;
     }
 }
 
@@ -311,8 +311,8 @@ int regexp_count(const RegexpMatchThenCtx *args)
     const unsigned int *const text = args->run->text;
     unsigned long long reach = 0ULL;
     // The ASCII characters forward, each by one read of the set of the character that repeats. The set tells of the
-    // ASCII character that ends the run too
-    if (!back && child->ascii_known)
+    // ASCII character that ends the run too. The read of the pattern gave each such node its set
+    if (!back)
     {
         while ((reach < room) && (text[args->at + reach] < 128u) &&
                (((child->ascii_set[text[args->at + reach] / 64u] >> (text[args->at + reach] % 64u)) & 1ULL) != 0ULL))
@@ -320,7 +320,7 @@ int regexp_count(const RegexpMatchThenCtx *args)
             reach += 1ULL;
         }
     }
-    const int ended = !back && child->ascii_known && (reach < room) && (text[args->at + reach] < 128u);
+    const int ended = !back && (reach < room) && (text[args->at + reach] < 128u);
     while (!ended && (reach < room) &&
            (EMBED_CALL(regexp_match_internal.regexp_one, RegexpMatchCtx, .regexp = args->regexp,
                        .index = args->repeat->child,
@@ -370,7 +370,8 @@ int regexp_on_pass(const RegexpMatchThenCtx *args)
         const unsigned long long to =
             EMBED_CALL(regexp_match_index_at_internal.regexp_pass, RegexpMatchIndexAtCtx, .regexp = args->regexp,
                        .index = args->repeat->child, .run_read = args->run, .at = from);
-        if ((to == REGEXP_NO_PASS) || (to <= from))
+        // a pass takes one character or more, as each node with one way does
+        if (to == REGEXP_NO_PASS)
         {
             break;
         }

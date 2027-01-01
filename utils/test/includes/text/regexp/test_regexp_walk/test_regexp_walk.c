@@ -696,3 +696,199 @@ void test_a_patterns_first_characters_are_read_at_its_root_and_a_plain_run_takes
         EMBED_CALL(regexp_index.one_way, RegexpIndexCfg, .regexp = &s_regexp, .index = s_regexp.node[repeat].child));
     TEST_ASSERT_FALSE(s_regexp.node[repeat].one_way);
 }
+
+#define COUNT_OF(array_) (sizeof(array_) / sizeof((array_)[0]))
+
+// a pattern, its flags, a text, and the match at the start of the text, EMBED_NULL for none
+typedef struct
+{
+    const char *source;
+    const char *flags;
+    const char *text;
+    const char *wanted;
+} PatternRow;
+
+static void rows_checked(const PatternRow *rows, unsigned int count)
+{
+    for (unsigned int at = 0u; at < count; at += 1u)
+    {
+        if (rows[at].wanted != EMBED_NULL)
+        {
+            assert_match(rows[at].wanted, rows[at].source, rows[at].flags, rows[at].text, 0ULL);
+        }
+        else
+        {
+            assert_no_match(rows[at].source, rows[at].flags, rows[at].text, 0ULL);
+        }
+    }
+}
+
+void test_each_escape_is_its_character(void)
+{
+    static const PatternRow s_rows[] = {{"\\x4a\\x4A\\x4f", "", "JJO", "JJO"},
+                                        {"\\xzz", "", "xzz", "xzz"},
+                                        {"\\x4", "", "x4", "x4"},
+                                        {"\\u0041\\u00e9", "", "A\xc3\xa9", "A\xc3\xa9"},
+                                        {"\\u20aC", "", "\xe2\x82\xac", "\xe2\x82\xac"},
+                                        {"\\ud800", "", "u", "u"},
+                                        {"\\udfffx", "", "ux", "ux"},
+                                        {"\\ue000", "", "\xee\x80\x80", "\xee\x80\x80"},
+                                        {"\\u12", "", "u12", "u12"},
+                                        {"\\u{1F600}", "", "\xf0\x9f\x98\x80", "\xf0\x9f\x98\x80"},
+                                        {"\\u{1f600}", "", "\xf0\x9f\x98\x80", "\xf0\x9f\x98\x80"},
+                                        {"\\u{110000}", "", "u", "u"},
+                                        {"\\u{d800}", "", "u", "u"},
+                                        {"\\u{dfff}", "", "u", "u"},
+                                        {"\\u{e000}", "", "\xee\x80\x80", "\xee\x80\x80"},
+                                        {"\\u{}", "", "u", "u"},
+                                        {"\\u{0000041}", "", "u", "u"},
+                                        {"\\cA\\cz", "", "\x01\x1a", "\x01\x1a"},
+                                        {"\\t\\n\\r\\f\\v", "", "\t\n\r\x0c\x0b", "\t\n\r\x0c\x0b"},
+                                        {"[\\b]", "", "\x08", "\x08"},
+                                        {"\\.\\-", "", ".-", ".-"},
+                                        {"[a-\\d]+", "", "a-5b", "a-5"},
+                                        {"[a-]+", "", "a-b", "a-"},
+                                        {"[\\w-]+", "", "a-b c", "a-b"},
+                                        {"[+--]+", "", "+,-.", "+,-"},
+                                        {"[a-\\x63]+", "", "abcd", "abc"},
+                                        {"a\\Bb", "", "ab", "ab"},
+                                        {"a\\B", "", "a", EMBED_NULL},
+                                        {"\\P{L}+", "u", "12a", "12"}};
+    rows_checked(s_rows, COUNT_OF(s_rows));
+}
+
+void test_a_brace_that_opens_no_quantifier_is_a_character(void)
+{
+    static const PatternRow s_rows[] = {{"a{", "", "a{", "a{"},
+                                        {"a{2", "", "a{2", "a{2"},
+                                        {"a{2,3", "", "a{2,3", "a{2,3"},
+                                        {"a{2,", "", "a{2,", "a{2,"},
+                                        {"a{2,x}", "", "a{2,x}", "a{2,x}"},
+                                        {"a{1,2}", "", "aaa", "aa"},
+                                        {"a{1,2}?", "", "aaa", "a"},
+                                        {"a{4294967295}", "", "aaa", EMBED_NULL},
+                                        {"a{18446744073709551617}", "", "aaa", EMBED_NULL},
+                                        {"a{0,18446744073709551617}", "", "aaa", "aaa"}};
+    rows_checked(s_rows, COUNT_OF(s_rows));
+}
+
+void test_a_fold_takes_the_small_and_the_capital_of_each_alphabet(void)
+{
+    static const PatternRow s_rows[] = {{"\xc3\xa9", "i", "\xc3\x89", "\xc3\x89"},
+                                        {"\xc4\x80", "i", "\xc4\x81", "\xc4\x81"},
+                                        {"\xc4\xb9", "i", "\xc4\xba", "\xc4\xba"},
+                                        {"\xd0\x96", "i", "\xd0\xb6", "\xd0\xb6"},
+                                        {"\xc5\xb8", "i", "\xc3\xbf", "\xc3\xbf"},
+                                        {"\xc4\xb0", "i", "i", "i"},
+                                        {"[\xc5\xb8]", "i", "\xc3\xbf", "\xc3\xbf"},
+                                        {"[I]", "i", "\xc4\xb1", "\xc4\xb1"},
+                                        {"[\xce\xa3]", "i", "\xcf\x82", "\xcf\x82"},
+                                        {"[\xce\x9c]", "i", "\xc2\xb5", "\xc2\xb5"},
+                                        {"[a-z]", "i", "Z", "Z"},
+                                        {"[^a]", "i", "A", EMBED_NULL},
+                                        {"\xc4\x81", "", "\xc4\x80", EMBED_NULL},
+                                        {"\\p{Ll}+", "u",
+                                         "\xc3\x9f\xc4\xb8\xc5\x89\xc2\xaa\xc2\xba"
+                                         "A",
+                                         "\xc3\x9f\xc4\xb8\xc5\x89\xc2\xaa\xc2\xba"},
+                                        {"\\p{Ll}", "u", "\xe4\xb8\x80", EMBED_NULL},
+                                        {"\\p{Lu}", "u", "\xc4\xb9", "\xc4\xb9"},
+                                        {"\\p{L}", "u", "\xe4\xb8\x80", "\xe4\xb8\x80"},
+                                        {"\\p{N}", "u", "\xe2\x85\xa0", "\xe2\x85\xa0"}};
+    rows_checked(s_rows, COUNT_OF(s_rows));
+}
+
+void test_spaces_and_line_ends_past_ascii(void)
+{
+    static const PatternRow s_rows[] = {{"\\s+", "", "\xe2\x80\x83\xc2\xa0x", "\xe2\x80\x83\xc2\xa0"},
+                                        {"\\S", "", "\xe2\x80\x8b", "\xe2\x80\x8b"},
+                                        {"\\s", "", "\xc3\xa9", EMBED_NULL},
+                                        {".+", "", "a\xe2\x80\xa8z", "a"},
+                                        {".+", "", "a\xe2\x80\xa9z", "a"},
+                                        {".+", "", "a\rz", "a"}};
+    rows_checked(s_rows, COUNT_OF(s_rows));
+}
+
+void test_a_repeat_over_alternatives_takes_each_kind_of_start(void)
+{
+    static const PatternRow s_rows[] = {{"(?:.|\\n)*z", "", "a\nbz", "a\nbz"},
+                                        {"(?:[\xc3\xa9]x|b)*", "", "\xc3\xa9xb", "\xc3\xa9xb"},
+                                        {"(?:\xc3\xa9|\xc3\xaa)*", "", "\xc3\xa9\xc3\xaa", "\xc3\xa9\xc3\xaa"},
+                                        {"(?:(?:a|b)|c)*", "", "abcd", "abc"},
+                                        {"(?:(?:a|\xc3\xa9)|c)*", "",
+                                         "a\xc3\xa9"
+                                         "cd",
+                                         "a\xc3\xa9"
+                                         "c"},
+                                        {"(?:(a)|b)*", "", "abac", "aba"},
+                                        {"(?:(?:\\ba|b)|c)*", "", "abc", "abc"},
+                                        {"(?:ab|ac)*", "", "abacad", "abac"},
+                                        {"(?:12|13)*", "", "121314", "1213"},
+                                        {"(?:\\d|x)*", "", "1x2y", "1x2"},
+                                        {"(?:\\D|1)*", "", "a1b2", "a1b"},
+                                        {"(?:\\w|-)*", "", "a-b c", "a-b"},
+                                        {"(?:[^a]|a)*", "", "ba\xc3\xa9", "ba\xc3\xa9"},
+                                        {"(?:a|b)*", "i", "aBAc", "aBA"},
+                                        {"(?:1|b)*", "i", "1Bc", "1B"},
+                                        {"(?:[a-c]|x)*", "", "abxd", "abx"},
+                                        {"(?:[a-c]|1)*", "i", "aB1d", "aB1"},
+                                        {"(?:(?:\xc3\xa9|a)|c)*", "",
+                                         "a\xc3\xa9"
+                                         "cd",
+                                         "a\xc3\xa9"
+                                         "c"},
+                                        {"(?:\\ba|c)*", "", "acb", "ac"},
+                                        {"(?:|a)*b", "", "aab", "aab"},
+                                        {"(?!.)a", "", "a", EMBED_NULL},
+                                        {"(?![ab])c", "", "c", "c"},
+                                        {"(?!ab)a", "", "ac", "a"},
+                                        {"\\2(a)", "", "a", "a"},
+                                        {"(a)?\\1b", "", "b", "b"},
+                                        {"a*(?=b)b", "", "aab", "aab"}};
+    rows_checked(s_rows, COUNT_OF(s_rows));
+}
+
+// a text of 600 passes, past the ends that a match keeps on its stack
+static const char *long_text(void)
+{
+    VerbaLinea line = mmgr_line_over(s_text, sizeof(s_text));
+    for (unsigned int at = 0u; at < 600u; at += 1u)
+    {
+        mmgr_line_put(&line, "abc");
+    }
+    (void)mmgr_line_finish(&line);
+    return s_text;
+}
+
+#if defined(__linux__)
+static const char *s_swept_source;
+static unsigned long long s_swept_taken;
+
+static int swept_run(void)
+{
+    unsigned long long taken = 0ULL;
+    return (!matched_at(s_swept_source, "", s_text, 0ULL, &taken) || (taken == s_swept_taken)) ? 0 : 1;
+}
+#endif
+
+void test_many_passes_take_a_cell_and_a_refusal_is_no_match(void)
+{
+    unsigned long long taken = 0ULL;
+    TEST_ASSERT_EQUAL_INT(1, matched_at("(?:ab|c)*", "", long_text(), 0ULL, &taken));
+    TEST_ASSERT_EQUAL_UINT64(1800ULL, taken);
+#if defined(__linux__)
+    s_swept_source = "(?:ab|c)*";
+    s_swept_taken = 1800ULL;
+    cli_unity_takes_swept(g_text_owner, swept_run);
+    // the first repeat ends at its most passes and fills the stack, and the second one begins there
+    s_swept_source = "(?:ab|c){255}(?:a|bc)*";
+    s_swept_taken = 383ULL;
+    TEST_ASSERT_EQUAL_INT(0, swept_run());
+    cli_unity_takes_swept(g_text_owner, swept_run);
+#endif
+    // a text of more passes than a match has steps is no match, and the match ends
+    memor.set(&(MemoriaCfg){.dst = s_text, .val = 'a', .bytes = sizeof(s_text) - 1u});
+    s_text[sizeof(s_text) - 1u] = '\0';
+    TEST_ASSERT_TRUE((sizeof(s_text) - 1u) > REGEXP_STEPS);
+    TEST_ASSERT_EQUAL_INT(0, matched_at("(?:a|bb)*", "", s_text, 0ULL, &taken));
+}

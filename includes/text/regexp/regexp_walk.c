@@ -219,8 +219,8 @@ static int regexp_starts(const RegexpWalkCtx *args)
         return (node->group == REGEXP_NONE) && EMBED_CALL(regexp_starts, RegexpWalkCtx, .regexp = args->regexp,
                                                           .index = node->child, .own = args->own, .end = end);
     case REGEXP_CONCAT:
-        return (node->count != 0u) &&
-               EMBED_CALL(regexp_starts, RegexpWalkCtx, .regexp = args->regexp,
+        // a sequence has two parts or more
+        return EMBED_CALL(regexp_starts, RegexpWalkCtx, .regexp = args->regexp,
                           .index = args->regexp->part[node->first], .own = args->own, .end = end);
     case REGEXP_ALT: {
         args->own[0] = 0ULL;
@@ -259,7 +259,7 @@ int regexp_one_way(const RegexpIndexCfg *args)
         return (node->group == REGEXP_NONE) &&
                EMBED_CALL(regexp_index.one_way, RegexpIndexCfg, .regexp = args->regexp, .index = node->child);
     case REGEXP_CONCAT: {
-        int all = node->count != 0u;
+        int all = 1;
         for (unsigned int at = 0u; all && (at < node->count); at += 1u)
         {
             all = EMBED_CALL(regexp_index.one_way, RegexpIndexCfg, .regexp = args->regexp,
@@ -321,8 +321,9 @@ unsigned long long regexp_pass(const RegexpMatchIndexAtCtx *args)
         }
         return to;
     }
-    case REGEXP_ALT:
-        // no two alternatives take the same character first: the first that passes takes the pass
+    default:
+        // The alternatives, as regexp_one_way gives a pass to no other node. No two of them take the same character
+        // first: the first that passes takes the pass
         for (unsigned int option = 0u; option < node->count; option += 1u)
         {
             const unsigned long long to = EMBED_CALL(
@@ -333,8 +334,6 @@ unsigned long long regexp_pass(const RegexpMatchIndexAtCtx *args)
                 return to;
             }
         }
-        return REGEXP_NO_PASS;
-    default:
         return REGEXP_NO_PASS;
     }
 }

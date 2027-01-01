@@ -19,6 +19,15 @@ extern void test_a_property_not_read_is_refused(void);
 extern void test_an_unclosed_group_is_refused(void);
 extern void test_an_unopened_group_is_refused(void);
 extern void test_a_quantifier_of_nothing_is_refused(void);
+extern void test_an_escape_that_does_not_end_is_refused(void);
+extern void test_a_quantifier_after_each_assertion_is_refused(void);
+extern void test_a_property_has_its_short_name_and_its_long_one(void);
+extern void test_a_pattern_past_its_characters_is_refused_and_not_cut(void);
+extern void test_groups_inside_groups_have_a_bound(void);
+extern void test_each_table_of_a_pattern_has_a_bound_and_a_reason(void);
+extern void test_each_kind_of_node_can_be_the_one_past_the_most(void);
+extern void test_a_pattern_with_no_cell_says_so(void);
+extern void test_a_name_can_have_a_dollar_and_a_character_past_ascii(void);
 
 
 /*=======Mock Management=====*/
@@ -110,6 +119,24 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
       UNITY_PRINT_EOL();
       UnityPrint("  test_a_quantifier_of_nothing_is_refused");
       UNITY_PRINT_EOL();
+      UnityPrint("  test_an_escape_that_does_not_end_is_refused");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_quantifier_after_each_assertion_is_refused");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_property_has_its_short_name_and_its_long_one");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_pattern_past_its_characters_is_refused_and_not_cut");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_groups_inside_groups_have_a_bound");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_each_table_of_a_pattern_has_a_bound_and_a_reason");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_each_kind_of_node_can_be_the_one_past_the_most");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_pattern_with_no_cell_says_so");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_name_can_have_a_dollar_and_a_character_past_ascii");
+      UNITY_PRINT_EOL();
       return 0;
     }
     return parse_status;
@@ -127,6 +154,15 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
   run_test(test_an_unclosed_group_is_refused, "test_an_unclosed_group_is_refused", 84);
   run_test(test_an_unopened_group_is_refused, "test_an_unopened_group_is_refused", 89);
   run_test(test_a_quantifier_of_nothing_is_refused, "test_a_quantifier_of_nothing_is_refused", 94);
+  run_test(test_an_escape_that_does_not_end_is_refused, "test_an_escape_that_does_not_end_is_refused", 124);
+  run_test(test_a_quantifier_after_each_assertion_is_refused, "test_a_quantifier_after_each_assertion_is_refused", 137);
+  run_test(test_a_property_has_its_short_name_and_its_long_one, "test_a_property_has_its_short_name_and_its_long_one", 147);
+  run_test(test_a_pattern_past_its_characters_is_refused_and_not_cut, "test_a_pattern_past_its_characters_is_refused_and_not_cut", 158);
+  run_test(test_groups_inside_groups_have_a_bound, "test_groups_inside_groups_have_a_bound", 174);
+  run_test(test_each_table_of_a_pattern_has_a_bound_and_a_reason, "test_each_table_of_a_pattern_has_a_bound_and_a_reason", 192);
+  run_test(test_each_kind_of_node_can_be_the_one_past_the_most, "test_each_kind_of_node_can_be_the_one_past_the_most", 235);
+  run_test(test_a_pattern_with_no_cell_says_so, "test_a_pattern_with_no_cell_says_so", 266);
+  run_test(test_a_name_can_have_a_dollar_and_a_character_past_ascii, "test_a_name_can_have_a_dollar_and_a_character_past_ascii", 275);
 
   return UNITY_END();
 }

@@ -32,7 +32,8 @@ typedef struct
 // It also tracks the regexp it reads into, the source, and the line a failure goes onto
 typedef struct
 {
-    unsigned int characters[REGEXP_CHARACTERS];
+    unsigned int characters[REGEXP_CHARACTERS + 1u]; // one more than a pattern allows, which tells of a longer one
+    unsigned int depth;                              // the groups open around the read
     unsigned long long length;
     unsigned long long at;
     unsigned int groups;
@@ -40,7 +41,6 @@ typedef struct
     Regexp *regexp;
     const char *source;
     VerbaLinea *err_msg;
-    int failed;
     // the names of the groups, `names` of them
     RegexpName name[REGEXP_GROUPS];
     unsigned int names;

@@ -16,7 +16,6 @@ typedef struct
     RegexpReader *reader;
     unsigned int count;
     unsigned int *character;
-    int in_class;
     RegexpItem *item;
     RegexpItem *items;
     unsigned int *count_pointer;
@@ -35,12 +34,13 @@ EMBED_INLINE int regexp_hex(const RegexpAtomsCtx *args)
     unsigned int value = 0u;
     for (unsigned int at = 0u; at < args->count; at += 1u)
     {
+        // at the end of the pattern the digit stays 0, which is no digit of a text
         unsigned int digit = 0u;
-        const int there = EMBED_CALL(regexp_read_character_type_internal.peek, RegexpReadLetterTypeCtx,
-                                     .reader_read = reader, .character = &digit);
-        const int decimal = there && (digit >= '0') && (digit <= '9');
-        const int lower = there && (digit >= 'a') && (digit <= 'f');
-        const int upper = there && (digit >= 'A') && (digit <= 'F');
+        (void)EMBED_CALL(regexp_read_character_type_internal.peek, RegexpReadLetterTypeCtx, .reader_read = reader,
+                         .character = &digit);
+        const int decimal = (digit >= '0') && (digit <= '9');
+        const int lower = (digit >= 'a') && (digit <= 'f');
+        const int upper = (digit >= 'A') && (digit <= 'F');
         if (!decimal && !lower && !upper)
         {
             reader->at = start;
@@ -94,8 +94,8 @@ EMBED_INLINE int regexp_escape_code(const RegexpAtomsCtx *args)
 // reader knows none of that name
 EMBED_INLINE unsigned int regexp_property_named(const RegexpAtomsCtx *args)
 {
-    static const char *const s_properties[8] = {"L",  "Character",           "N",  "Number",
-                                                "Lu", "Uppercase_Character", "Ll", "Lowercase_Character"};
+    static const char *const s_properties[8] = {"L",  "Letter",           "N",  "Number",
+                                                "Lu", "Uppercase_Letter", "Ll", "Lowercase_Letter"};
     const unsigned int *const characters = args->character;
     for (unsigned int at = 0u; at < 8u; at += 1u)
     {
@@ -207,8 +207,9 @@ static int regexp_escape(const RegexpAtomsCtx *args)
         }
     }
     *character = escaped;
-    if ((escaped == 'b') && args->in_class)
+    if (escaped == 'b')
     {
+        // outside a class this is the boundary of a word, which the atom read before it came here
         *character = 8u;
     }
     else if (escaped == 'x')
@@ -264,9 +265,9 @@ EMBED_INLINE int regexp_class_range(const RegexpAtomsCtx *args)
     unsigned int high = 0u;
     RegexpItem item;
     EMBED_CALL(regexp_read_character_internal.next, RegexpReadLetterCtx, .reader = reader, .character = &high);
-    const int escape = (high == '\\') ? EMBED_CALL(regexp_escape, RegexpAtomsCtx, .reader = reader, .in_class = 1,
-                                                   .item = &item, .character = &high)
-                                      : REGEXP_ESCAPE_CHARACTER;
+    const int escape =
+        (high == '\\') ? EMBED_CALL(regexp_escape, RegexpAtomsCtx, .reader = reader, .item = &item, .character = &high)
+                       : REGEXP_ESCAPE_CHARACTER;
     if (escape == REGEXP_ESCAPE_FAILED)
     {
         return 0;
@@ -301,8 +302,8 @@ EMBED_INLINE int regexp_class_member(const RegexpAtomsCtx *args)
     if (low == '\\')
     {
         RegexpItem item;
-        const int escape = EMBED_CALL(regexp_escape, RegexpAtomsCtx, .reader = reader, .in_class = 1, .item = &item,
-                                      .character = &low);
+        const int escape =
+            EMBED_CALL(regexp_escape, RegexpAtomsCtx, .reader = reader, .item = &item, .character = &low);
         if (escape != REGEXP_ESCAPE_CHARACTER)
         {
             return (escape == REGEXP_ESCAPE_ITEM) &&
@@ -399,7 +400,15 @@ EMBED_INLINE unsigned int regexp_on_wrap(const RegexpAtomsCtx *args)
 EMBED_INLINE unsigned int regexp_group_inner(const RegexpAtomsCtx *args)
 {
     RegexpReader *const reader = args->reader;
+    // each group inside a group takes stack for its read and for its match, and the bound keeps both inside it
+    if (reader->depth >= REGEXP_GROUPS)
+    {
+        return EMBED_CALL(regexp_read_error_internal.fail, RegexpReadErrorCtx, .reader = reader,
+                          .why = "more groups than a pattern allows");
+    }
+    reader->depth += 1u;
     const unsigned int inner = EMBED_CALL(regexp_read_internal.alternation, RegexpReadCtx, .reader = reader);
+    reader->depth -= 1u;
     if ((inner != REGEXP_NONE) &&
         !EMBED_CALL(regexp_read_internal.eat, RegexpReadCtx, .reader = reader, .required = ')'))
     {
@@ -528,10 +537,11 @@ EMBED_INLINE unsigned int regexp_name_closes(const RegexpReader *reader)
 EMBED_INLINE unsigned int regexp_atom_escape(const RegexpAtomsCtx *args)
 {
     RegexpReader *reader = args->reader;
+    // at the end of the pattern the character stays 0, which opens no escape
     unsigned int peeked = 0u;
-    const int there = EMBED_CALL(regexp_read_character_type_internal.peek, RegexpReadLetterTypeCtx,
-                                 .reader_read = reader, .character = &peeked);
-    if (there && ((peeked == 'b') || (peeked == 'B')))
+    (void)EMBED_CALL(regexp_read_character_type_internal.peek, RegexpReadLetterTypeCtx, .reader_read = reader,
+                     .character = &peeked);
+    if ((peeked == 'b') || (peeked == 'B'))
     {
         reader->at += 1u;
         const unsigned int made =
@@ -542,7 +552,7 @@ EMBED_INLINE unsigned int regexp_atom_escape(const RegexpAtomsCtx *args)
         }
         return made;
     }
-    if (there && (peeked >= '1') && (peeked <= '9'))
+    if ((peeked >= '1') && (peeked <= '9'))
     {
         unsigned int index = 0u;
         EMBED_CALL(regexp_read_value_internal.number, RegexpReadValueCtx, .reader = reader, .value = &index);
@@ -562,8 +572,8 @@ EMBED_INLINE unsigned int regexp_atom_escape(const RegexpAtomsCtx *args)
     }
     unsigned int character = 0u;
     RegexpItem item;
-    const int escape = EMBED_CALL(regexp_escape, RegexpAtomsCtx, .reader = reader, .in_class = 0, .item = &item,
-                                  .character = &character);
+    const int escape =
+        EMBED_CALL(regexp_escape, RegexpAtomsCtx, .reader = reader, .item = &item, .character = &character);
     if (escape == REGEXP_ESCAPE_FAILED)
     {
         return REGEXP_NONE;
@@ -577,13 +587,10 @@ EMBED_INLINE unsigned int regexp_atom_escape(const RegexpAtomsCtx *args)
 
 unsigned int regexp_atom(const RegexpReadCtx *args)
 {
+    // the sequence calls this with a character there
     unsigned int character = 0u;
-    if (!EMBED_CALL(regexp_read_character_internal.next, RegexpReadLetterCtx, .reader = args->reader,
-                    .character = &character))
-    {
-        return EMBED_CALL(regexp_read_error_internal.fail, RegexpReadErrorCtx, .reader = args->reader,
-                          .why = "nothing to read");
-    }
+    (void)EMBED_CALL(regexp_read_character_internal.next, RegexpReadLetterCtx, .reader = args->reader,
+                     .character = &character);
     if ((character == '.') || (character == '^') || (character == '$'))
     {
         const unsigned int anchor_type = (character == '^') ? REGEXP_START : REGEXP_END;

@@ -75,6 +75,12 @@ extern void test_a_runaway_pattern_gives_up(void);
 extern void test_a_repeat_has_the_characters_that_its_rest_can_start_with(void);
 extern void test_a_match_that_skips_the_lengths_of_a_repeat_is_the_match_of_a_walk_of_each(void);
 extern void test_a_patterns_first_characters_are_read_at_its_root_and_a_plain_run_takes_the_text_one_way(void);
+extern void test_each_escape_is_its_character(void);
+extern void test_a_brace_that_opens_no_quantifier_is_a_character(void);
+extern void test_a_fold_takes_the_small_and_the_capital_of_each_alphabet(void);
+extern void test_spaces_and_line_ends_past_ascii(void);
+extern void test_a_repeat_over_alternatives_takes_each_kind_of_start(void);
+extern void test_many_passes_take_a_cell_and_a_refusal_is_no_match(void);
 
 
 /*=======Mock Management=====*/
@@ -278,6 +284,18 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
       UNITY_PRINT_EOL();
       UnityPrint("  test_a_patterns_first_characters_are_read_at_its_root_and_a_plain_run_takes_the_text_one_way");
       UNITY_PRINT_EOL();
+      UnityPrint("  test_each_escape_is_its_character");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_brace_that_opens_no_quantifier_is_a_character");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_fold_takes_the_small_and_the_capital_of_each_alphabet");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_spaces_and_line_ends_past_ascii");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_repeat_over_alternatives_takes_each_kind_of_start");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_many_passes_take_a_cell_and_a_refusal_is_no_match");
+      UNITY_PRINT_EOL();
       return 0;
     }
     return parse_status;
@@ -351,6 +369,12 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
   run_test(test_a_repeat_has_the_characters_that_its_rest_can_start_with, "test_a_repeat_has_the_characters_that_its_rest_can_start_with", 569);
   run_test(test_a_match_that_skips_the_lengths_of_a_repeat_is_the_match_of_a_walk_of_each, "test_a_match_that_skips_the_lengths_of_a_repeat_is_the_match_of_a_walk_of_each", 597);
   run_test(test_a_patterns_first_characters_are_read_at_its_root_and_a_plain_run_takes_the_text_one_way, "test_a_patterns_first_characters_are_read_at_its_root_and_a_plain_run_takes_the_text_one_way", 669);
+  run_test(test_each_escape_is_its_character, "test_each_escape_is_its_character", 726);
+  run_test(test_a_brace_that_opens_no_quantifier_is_a_character, "test_a_brace_that_opens_no_quantifier_is_a_character", 760);
+  run_test(test_a_fold_takes_the_small_and_the_capital_of_each_alphabet, "test_a_fold_takes_the_small_and_the_capital_of_each_alphabet", 775);
+  run_test(test_spaces_and_line_ends_past_ascii, "test_spaces_and_line_ends_past_ascii", 801);
+  run_test(test_a_repeat_over_alternatives_takes_each_kind_of_start, "test_a_repeat_over_alternatives_takes_each_kind_of_start", 812);
+  run_test(test_many_passes_take_a_cell_and_a_refusal_is_no_match, "test_many_passes_take_a_cell_and_a_refusal_is_no_match", 874);
 
   return UNITY_END();
 }
