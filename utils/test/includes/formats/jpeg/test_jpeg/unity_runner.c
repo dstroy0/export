@@ -18,6 +18,15 @@ extern void test_the_head_gives_the_size_and_the_density_of_the_file(void);
 extern void test_a_file_that_is_no_jpeg_and_a_form_that_the_call_does_not_read_refuse(void);
 extern void test_a_photograph_gives_the_pixels_that_another_reader_gives(void);
 extern void test_each_cell_of_a_file_that_the_pool_refuses(void);
+extern void test_each_marker_before_the_frame_reads_or_refuses(void);
+extern void test_each_sampling_of_a_component_has_its_range(void);
+extern void test_a_scan_that_the_format_does_not_give_is_refused(void);
+extern void test_bits_that_are_no_code_or_no_value_are_refused(void);
+extern void test_steps_of_two_bytes_and_values_past_a_short_keep_their_bounds(void);
+extern void test_each_space_of_colors_gives_its_color(void);
+extern void test_an_image_past_its_bound_keeps_its_shape(void);
+extern void test_a_restart_that_is_not_there_changes_no_other_block(void);
+extern void test_a_damaged_file_stays_inside_its_room(void);
 
 
 /*=======Mock Management=====*/
@@ -105,6 +114,24 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
       UNITY_PRINT_EOL();
       UnityPrint("  test_each_cell_of_a_file_that_the_pool_refuses");
       UNITY_PRINT_EOL();
+      UnityPrint("  test_each_marker_before_the_frame_reads_or_refuses");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_each_sampling_of_a_component_has_its_range");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_scan_that_the_format_does_not_give_is_refused");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_bits_that_are_no_code_or_no_value_are_refused");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_steps_of_two_bytes_and_values_past_a_short_keep_their_bounds");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_each_space_of_colors_gives_its_color");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_an_image_past_its_bound_keeps_its_shape");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_restart_that_is_not_there_changes_no_other_block");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_damaged_file_stays_inside_its_room");
+      UNITY_PRINT_EOL();
       return 0;
     }
     return parse_status;
@@ -120,6 +147,15 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
   run_test(test_a_file_that_is_no_jpeg_and_a_form_that_the_call_does_not_read_refuse, "test_a_file_that_is_no_jpeg_and_a_form_that_the_call_does_not_read_refuse", 520);
   run_test(test_a_photograph_gives_the_pixels_that_another_reader_gives, "test_a_photograph_gives_the_pixels_that_another_reader_gives", 542);
   run_test(test_each_cell_of_a_file_that_the_pool_refuses, "test_each_cell_of_a_file_that_the_pool_refuses", 587);
+  run_test(test_each_marker_before_the_frame_reads_or_refuses, "test_each_marker_before_the_frame_reads_or_refuses", 628);
+  run_test(test_each_sampling_of_a_component_has_its_range, "test_each_sampling_of_a_component_has_its_range", 698);
+  run_test(test_a_scan_that_the_format_does_not_give_is_refused, "test_a_scan_that_the_format_does_not_give_is_refused", 740);
+  run_test(test_bits_that_are_no_code_or_no_value_are_refused, "test_bits_that_are_no_code_or_no_value_are_refused", 774);
+  run_test(test_steps_of_two_bytes_and_values_past_a_short_keep_their_bounds, "test_steps_of_two_bytes_and_values_past_a_short_keep_their_bounds", 810);
+  run_test(test_each_space_of_colors_gives_its_color, "test_each_space_of_colors_gives_its_color", 897);
+  run_test(test_an_image_past_its_bound_keeps_its_shape, "test_an_image_past_its_bound_keeps_its_shape", 915);
+  run_test(test_a_restart_that_is_not_there_changes_no_other_block, "test_a_restart_that_is_not_there_changes_no_other_block", 933);
+  run_test(test_a_damaged_file_stays_inside_its_room, "test_a_damaged_file_stays_inside_its_room", 976);
 
   return UNITY_END();
 }

@@ -84,8 +84,9 @@ typedef struct
 // transform, and whether there is one. Then the tables, the components, and the most samples across and down a unit.
 // Then the units across and down, and the units between two restarts.
 //
-// Then the bits of the scan now: the place of the next byte, the bits read ahead, and their count. Then the blocks that
-// an end of band still runs over. Then the scan's components, its first and last coefficients, and its two shifts
+// Then the bits of the scan now: the place of the next byte, the bits read ahead, and their count. `past` is 1 once the
+// bits ahead have zeros from past the end of the scan. Then the blocks that an end of band still runs over. Then the
+// scan's components, its first and last coefficients, and its two shifts
 typedef struct
 {
     const unsigned char *bytes;
@@ -107,6 +108,7 @@ typedef struct
     unsigned long long at;
     unsigned long long ahead;
     unsigned int ahead_bits;
+    int past;
     unsigned int band_run;
     JpegPart *scanned[JPEG_PARTS];
     unsigned int scanned_parts;
@@ -344,6 +346,7 @@ static void jpeg_bits_filled(JpegImage *image, unsigned int count)
     while (image->ahead_bits < count)
     {
         unsigned int byte = 0u;
+        int given = 0;
         if (image->at < image->size)
         {
             byte = image->bytes[image->at];
@@ -356,8 +359,10 @@ static void jpeg_bits_filled(JpegImage *image, unsigned int count)
             else
             {
                 image->at += stuffed ? 2ULL : 1ULL;
+                given = 1;
             }
         }
+        image->past = image->past || !given;
         image->ahead = (image->ahead << 8u) | byte;
         image->ahead_bits += 8u;
     }
@@ -566,6 +571,7 @@ static void jpeg_scan_begun(JpegImage *image)
 {
     image->ahead = 0ULL;
     image->ahead_bits = 0u;
+    image->past = 0;
     image->band_run = 0u;
     for (unsigned int part = 0u; part < image->parts; part += 1u)
     {
@@ -597,7 +603,8 @@ static unsigned long long jpeg_marker_next(const JpegImage *image, unsigned long
 }
 
 // The scan at the place now read into the coefficients. A scan of one component goes over the blocks that its samples
-// fill, and any other goes over whole units. 1, or 0 where a code does not read
+// fill, and any other goes over whole units. 1, or 0 where a code does not read. A code that runs past the end of the
+// scan does not read either. The scan then ends there, and the blocks before it stay
 static int jpeg_scan_read(JpegImage *image)
 {
     const int alone = image->scanned_parts == 1u;
@@ -623,7 +630,7 @@ static int jpeg_scan_read(JpegImage *image)
             {
                 if (!jpeg_block_read(image, image->scanned[0], column, row))
                 {
-                    return 0;
+                    return image->past;
                 }
                 continue;
             }
@@ -635,7 +642,7 @@ static int jpeg_scan_read(JpegImage *image)
                     if (!jpeg_block_read(image, part, (column * part->across) + (block % part->across),
                                          (row * part->down) + (block / part->across)))
                     {
-                        return 0;
+                        return image->past;
                     }
                 }
             }

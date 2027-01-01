@@ -595,3 +595,389 @@ void test_each_cell_of_a_file_that_the_pool_refuses(void)
     TEST_IGNORE_MESSAGE("the suites refuse one take on Linux alone");
 #endif
 }
+
+#define COUNT_OF(array_) (sizeof(array_) / sizeof((array_)[0]))
+
+// some bytes that a case puts into a file, and what the read then answers
+typedef struct
+{
+    const char *name;
+    unsigned char bytes[24];
+    unsigned int count;
+    unsigned int want;
+} MarkerRow;
+
+// a gray block at the level of the middle, in a scan of its own
+static void gray_put(void)
+{
+    int before = 0;
+    scan_put(1u, 1u, 0u, 63u, 0u);
+    dc_put(0, &before);
+    bits_put(0u, CODE_BITS);
+    bits_ended();
+    end_put();
+}
+
+static void file_empty(void)
+{
+    s_size = 0ULL;
+    s_bits = 0u;
+    s_bit_count = 0u;
+}
+
+void test_each_marker_before_the_frame_reads_or_refuses(void)
+{
+    static const MarkerRow s_rows[] = {
+        {"steps of three bytes", {0xffu, 0xdbu, 0u, 3u, 0x20u}, 5u, JPEG_UNREAD},
+        {"a fifth table of steps", {0xffu, 0xdbu, 0u, 3u, 0x04u}, 5u, JPEG_UNREAD},
+        {"steps cut short", {0xffu, 0xdbu, 0u, 8u, 0u, 1u, 1u, 1u, 1u, 1u}, 10u, JPEG_UNREAD},
+        {"a third class of codes", {0xffu, 0xc4u, 0u, 3u, 0x20u}, 5u, JPEG_UNREAD},
+        {"a fifth table of codes", {0xffu, 0xc4u, 0u, 3u, 0x04u}, 5u, JPEG_UNREAD},
+        {"codes cut short", {0xffu, 0xc4u, 0u, 8u, 0u, 0u, 0u, 0u, 0u, 0u}, 10u, JPEG_UNREAD},
+        {"three codes of one bit",
+         {0xffu, 0xc4u, 0u, 22u, 1u, 3u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u},
+         24u,
+         JPEG_UNREAD},
+        {"codes with no symbols",
+         {0xffu, 0xc4u, 0u, 20u, 1u, 0u, 3u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 1u},
+         22u,
+         JPEG_UNREAD},
+        {"more codes than symbols",
+         {0xffu, 0xc4u, 0u, 19u, 1u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 255u, 255u},
+         21u,
+         JPEG_UNREAD},
+        {"a restart cut short", {0xffu, 0xddu, 0u, 3u, 0u}, 5u, JPEG_UNREAD},
+        {"a restart after no unit", {0xffu, 0xddu, 0u, 4u, 0u, 0u}, 6u, JPEG_READ},
+        {"another head", {0xffu, 0xe0u, 0u, 14u, 'J', 'F', 'X', 'X', 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u}, 16u, JPEG_READ},
+        {"a short head", {0xffu, 0xe0u, 0u, 4u, 'J', 'F'}, 6u, JPEG_READ},
+        {"another maker", {0xffu, 0xeeu, 0u, 14u, 'A', 'd', 'o', 'b', 'i', 0u, 0u, 0u, 0u, 0u, 0u, 1u}, 16u, JPEG_READ},
+        {"a short maker", {0xffu, 0xeeu, 0u, 4u, 'A', 'd'}, 6u, JPEG_READ},
+        {"a comment", {0xffu, 0xfeu, 0u, 4u, 'h', 'i'}, 6u, JPEG_READ},
+        {"an extension", {0xffu, 0xc8u, 0u, 2u}, 4u, JPEG_READ},
+        {"the arithmetic tables", {0xffu, 0xccu, 0u, 2u}, 4u, JPEG_READ},
+        {"markers with no length", {0xffu, 0x01u, 0xffu, 0xd8u, 0xffu, 0xd3u}, 6u, JPEG_READ},
+        {"bytes between the markers", {0xffu, 0xffu, 0xffu, 0u, 7u}, 5u, JPEG_READ},
+        {"a length of one", {0xffu, 0xfeu, 0u, 1u}, 4u, JPEG_UNREAD},
+        {"a length past the file", {0xffu, 0xfeu, 0xffu, 0xffu}, 4u, JPEG_UNREAD},
+        {"the end", {0xffu, 0xd9u}, 2u, JPEG_UNREAD},
+        {"a lossless frame", {0xffu, 0xc3u, 0u, 2u}, 4u, JPEG_UNREAD},
+        {"the last frame of the format", {0xffu, 0xcfu, 0u, 2u}, 4u, JPEG_UNREAD},
+        {"a frame cut short", {0xffu, 0xc0u, 0u, 7u, 8u, 0u, 8u, 0u, 8u}, 9u, JPEG_UNREAD},
+        {"samples of 12 bits", {0xffu, 0xc1u, 0u, 11u, 12u, 0u, 8u, 0u, 8u, 1u, 1u, 0x11u, 0u}, 13u, JPEG_UNREAD},
+        {"no width", {0xffu, 0xc0u, 0u, 11u, 8u, 0u, 8u, 0u, 0u, 1u, 1u, 0x11u, 0u}, 13u, JPEG_UNREAD},
+        {"no height", {0xffu, 0xc0u, 0u, 11u, 8u, 0u, 0u, 0u, 8u, 1u, 1u, 0x11u, 0u}, 13u, JPEG_UNREAD},
+        {"two components",
+         {0xffu, 0xc0u, 0u, 14u, 8u, 0u, 8u, 0u, 8u, 2u, 1u, 0x11u, 0u, 2u, 0x11u, 0u},
+         16u,
+         JPEG_UNREAD},
+        {"three components in the room of one",
+         {0xffu, 0xc0u, 0u, 11u, 8u, 0u, 8u, 0u, 8u, 3u, 1u, 0x11u, 0u},
+         13u,
+         JPEG_UNREAD},
+        {"a fifth table for a component",
+         {0xffu, 0xc0u, 0u, 11u, 8u, 0u, 8u, 0u, 8u, 1u, 1u, 0x11u, 4u},
+         13u,
+         JPEG_UNREAD},
+        {"a frame before the frame", {0xffu, 0xc0u, 0u, 11u, 8u, 0u, 8u, 0u, 8u, 1u, 1u, 0x11u, 0u}, 13u, JPEG_UNREAD},
+        {"a scan before the frame", {0xffu, 0xdau, 0u, 8u, 1u, 1u, 0u, 0u, 63u, 0u}, 10u, JPEG_UNREAD}};
+    for (unsigned int row = 0u; row < COUNT_OF(s_rows); row += 1u)
+    {
+        file_empty();
+        file_begun(1u);
+        bytes_put(s_rows[row].bytes, s_rows[row].count);
+        frame_put(0xc0u, 8u, 8u, 1u, 0x11u);
+        gray_put();
+        TEST_ASSERT_EQUAL_UINT_MESSAGE(s_rows[row].want, file_read(8u), s_rows[row].name);
+        if (s_rows[row].want == JPEG_READ)
+        {
+            TEST_ASSERT_EQUAL_HEX32_MESSAGE(0xff808080u, s_pixels[63], s_rows[row].name);
+        }
+    }
+}
+
+void test_each_sampling_of_a_component_has_its_range(void)
+{
+    static const unsigned char s_samplings[][2] = {{0x01u, JPEG_UNREAD}, {0x10u, JPEG_UNREAD}, {0x51u, JPEG_UNREAD},
+                                                   {0x15u, JPEG_UNREAD}, {0x44u, JPEG_UNREAD}, {0x41u, JPEG_READ},
+                                                   {0x14u, JPEG_READ},   {0x12u, JPEG_READ},   {0x21u, JPEG_READ}};
+    for (unsigned int row = 0u; row < COUNT_OF(s_samplings); row += 1u)
+    {
+        int before[3] = {0};
+        file_empty();
+        file_begun(1u);
+        frame_put(0xc0u, 32u, 32u, 3u, s_samplings[row][0]);
+        scan_put(1u, 3u, 0u, 63u, 0u);
+        // more units than the image has in each way
+        for (unsigned int unit = 0u; unit < 16u; unit += 1u)
+        {
+            const unsigned int blocks = (unsigned int)(s_samplings[row][0] >> 4u) * (s_samplings[row][0] & 15u);
+            for (unsigned int block = 0u; block < (blocks + 2u); block += 1u)
+            {
+                dc_put(0, &before[(block < blocks) ? 0u : (block - blocks + 1u)]);
+                bits_put(0u, CODE_BITS);
+            }
+        }
+        bits_ended();
+        end_put();
+        TEST_ASSERT_EQUAL_UINT(s_samplings[row][1], file_read(32u));
+        if (s_samplings[row][1] == JPEG_READ)
+        {
+            TEST_ASSERT_EQUAL_HEX32(0xff808080u, pixel_at(31u, 31u));
+        }
+    }
+}
+
+// the head of a scan as its bytes after the length, and whether the frame is progressive and has three components
+typedef struct
+{
+    const char *name;
+    unsigned char bytes[12];
+    unsigned int count;
+    unsigned int marker;
+    unsigned int parts;
+} ScanRow;
+
+void test_a_scan_that_the_format_does_not_give_is_refused(void)
+{
+    static const ScanRow s_rows[] = {
+        {"no byte", {0u}, 0u, 0xc0u, 1u},
+        {"no component", {0u, 0u, 63u, 0u}, 4u, 0xc0u, 1u},
+        {"more components than the frame", {2u, 1u, 0u, 1u, 0u, 0u, 63u, 0u}, 8u, 0xc0u, 1u},
+        {"a head cut short", {1u, 1u, 0u, 0u, 63u}, 5u, 0xc0u, 1u},
+        {"a name of no component", {1u, 9u, 0u, 0u, 63u, 0u}, 6u, 0xc0u, 1u},
+        {"a fifth table of the first class", {1u, 1u, 0x40u, 0u, 63u, 0u}, 6u, 0xc0u, 1u},
+        {"a fifth table of the second class", {1u, 1u, 0x04u, 0u, 63u, 0u}, 6u, 0xc0u, 1u},
+        {"a table of the first class that is not there", {1u, 1u, 0x10u, 0u, 63u, 0u}, 6u, 0xc0u, 1u},
+        {"a table of the second class that is not there", {1u, 1u, 0x01u, 0u, 63u, 0u}, 6u, 0xc0u, 1u},
+        {"a band past the block", {1u, 1u, 0u, 1u, 64u, 0u}, 6u, 0xc2u, 1u},
+        {"a band that goes down", {1u, 1u, 0u, 9u, 8u, 0u}, 6u, 0xc2u, 1u},
+        {"a shift of 14", {1u, 1u, 0u, 0u, 0u, 0x0eu}, 6u, 0xc2u, 1u},
+        {"a band of two components", {2u, 1u, 0u, 2u, 0u, 1u, 5u, 0u}, 8u, 0xc2u, 3u},
+        {"a band with the first value in it", {1u, 1u, 0u, 0u, 5u, 0u}, 6u, 0xc2u, 1u}};
+    for (unsigned int row = 0u; row < COUNT_OF(s_rows); row += 1u)
+    {
+        file_empty();
+        file_begun(1u);
+        frame_put(s_rows[row].marker, 8u, 8u, s_rows[row].parts, 0x11u);
+        byte_put(0xffu);
+        byte_put(0xdau);
+        byte_put(0u);
+        byte_put(2u + s_rows[row].count);
+        bytes_put(s_rows[row].bytes, s_rows[row].count);
+        bits_put(0u, 32u);
+        bits_ended();
+        end_put();
+        TEST_ASSERT_EQUAL_UINT_MESSAGE(JPEG_UNREAD, file_read(8u), s_rows[row].name);
+    }
+}
+
+void test_bits_that_are_no_code_or_no_value_are_refused(void)
+{
+    // each scan: its band and its shifts, then up to three symbols. The symbol 255 is a code that the table does not
+    // have
+    static const struct
+    {
+        const char *name;
+        unsigned int marker;
+        unsigned int from;
+        unsigned int to;
+        unsigned int shifts;
+        unsigned int symbol[6];
+        unsigned int count;
+    } s_rows[] = {{"no first code", 0xc0u, 0u, 63u, 0u, {255u}, 1u},
+                  {"a first value of 16 bits", 0xc0u, 0u, 63u, 0u, {16u}, 1u},
+                  {"no second code", 0xc0u, 0u, 63u, 0u, {0u, 255u}, 2u},
+                  {"values past the block", 0xc0u, 0u, 63u, 0u, {0u, 0xf0u, 0xf0u, 0xf0u, 0xf1u}, 5u},
+                  {"no code in a band", 0xc2u, 1u, 5u, 0u, {255u}, 1u},
+                  {"no code in a band that refines", 0xc2u, 1u, 5u, 0x10u, {255u}, 1u}};
+    for (unsigned int row = 0u; row < COUNT_OF(s_rows); row += 1u)
+    {
+        file_empty();
+        file_begun(1u);
+        frame_put(s_rows[row].marker, 8u, 8u, 1u, 0x11u);
+        scan_put(1u, 1u, s_rows[row].from, s_rows[row].to, s_rows[row].shifts);
+        for (unsigned int at = 0u; at < s_rows[row].count; at += 1u)
+        {
+            bits_put((s_rows[row].symbol[at] == 255u) ? 0x1feu : s_rows[row].symbol[at], CODE_BITS);
+        }
+        bits_put(0u, 24u);
+        bits_ended();
+        end_put();
+        TEST_ASSERT_EQUAL_UINT_MESSAGE(JPEG_UNREAD, file_read(8u), s_rows[row].name);
+    }
+}
+
+void test_steps_of_two_bytes_and_values_past_a_short_keep_their_bounds(void)
+{
+    file_begun(1u);
+    static const unsigned char s_wide[] = {0xffu, 0xdbu, 0u, 131u, 0x10u};
+    bytes_put(s_wide, sizeof(s_wide));
+    for (unsigned int at = 0u; at < BLOCK; at += 1u)
+    {
+        byte_put(0x01u);
+        byte_put(0x00u);
+    }
+    frame_put(0xc0u, 16u, 8u, 1u, 0x11u);
+    scan_put(1u, 1u, 0u, 63u, 0u);
+    // a value of 1 is a level of 32 over the middle with a step of 256
+    int before = 0;
+    dc_put(1, &before);
+    bits_put(0u, CODE_BITS);
+    // two differences of 15 bits go past the values of a short, and the sample stays white
+    bits_put(15u, CODE_BITS);
+    bits_put(0x7fffu, 15u);
+    bits_put(0u, CODE_BITS);
+    bits_ended();
+    end_put();
+    TEST_ASSERT_EQUAL_UINT(JPEG_READ, file_read(16u));
+    TEST_ASSERT_EQUAL_HEX32(0xffa0a0a0u, pixel_at(3u, 3u));
+    TEST_ASSERT_EQUAL_HEX32(0xffffffffu, pixel_at(12u, 3u));
+    for (unsigned int way = 0u; way < 2u; way += 1u)
+    {
+        file_empty();
+        file_begun(1u);
+        frame_put(0xc0u, 24u, 8u, 1u, 0x11u);
+        scan_put(1u, 1u, 0u, 63u, 0u);
+        for (unsigned int block = 0u; block < 3u; block += 1u)
+        {
+            bits_put(15u, CODE_BITS);
+            bits_put((way == 0u) ? 0x7fffu : 0u, 15u);
+            bits_put(0u, CODE_BITS);
+        }
+        bits_ended();
+        end_put();
+        TEST_ASSERT_EQUAL_UINT(JPEG_READ, file_read(24u));
+        TEST_ASSERT_EQUAL_HEX32((way == 0u) ? 0xffffffffu : 0xff000000u, pixel_at(20u, 3u));
+    }
+}
+
+// An image of `parts` components named from `names` at the levels `levels`. Where `transform` is not 9, the marker of
+// Adobe has it
+static Color color_of(unsigned int parts, const char *names, const unsigned int *levels, unsigned int transform)
+{
+    file_empty();
+    file_begun(1u);
+    if (transform != 9u)
+    {
+        static const unsigned char s_maker[] = {0xffu, 0xeeu, 0u,   14u, 'A', 'd', 'o', 'b',
+                                                'e',   0u,    100u, 0u,  0u,  0u,  0u};
+        bytes_put(s_maker, sizeof(s_maker));
+        byte_put(transform);
+    }
+    frame_put(0xc0u, 8u, 8u, parts, 0x11u);
+    for (unsigned int part = 0u; part < parts; part += 1u)
+    {
+        s_file[s_size - (3ULL * (parts - part))] = (unsigned char)names[part];
+    }
+    byte_put(0xffu);
+    byte_put(0xdau);
+    byte_put(0u);
+    byte_put(6u + (2u * parts));
+    byte_put(parts);
+    for (unsigned int part = 0u; part < parts; part += 1u)
+    {
+        byte_put((unsigned char)names[part]);
+        byte_put(0u);
+    }
+    byte_put(0u);
+    byte_put(63u);
+    byte_put(0u);
+    for (unsigned int part = 0u; part < parts; part += 1u)
+    {
+        int before = 0;
+        dc_put(8 * ((int)levels[part] - 128), &before);
+        bits_put(0u, CODE_BITS);
+    }
+    bits_ended();
+    end_put();
+    TEST_ASSERT_EQUAL_UINT(JPEG_READ, file_read(8u));
+    return pixel_at(4u, 4u);
+}
+
+void test_each_space_of_colors_gives_its_color(void)
+{
+    static const unsigned int s_levels[4] = {100u, 200u, 50u, 102u};
+    // red, green and blue as they are: by their names, and by the marker of Adobe
+    TEST_ASSERT_EQUAL_HEX32(FORMATS_RGB(100u, 200u, 50u), color_of(3u, "RGB", s_levels, 9u));
+    TEST_ASSERT_EQUAL_HEX32(FORMATS_RGB(100u, 200u, 50u), color_of(3u, "abc", s_levels, 0u));
+    // the same levels as light and two differences are another color, and a name that differs says so
+    const Color mixed = color_of(3u, "abc", s_levels, 9u);
+    TEST_ASSERT_TRUE(mixed != FORMATS_RGB(100u, 200u, 50u));
+    TEST_ASSERT_EQUAL_HEX32(mixed, color_of(3u, "RGC", s_levels, 9u));
+    TEST_ASSERT_EQUAL_HEX32(mixed, color_of(3u, "RXB", s_levels, 9u));
+    TEST_ASSERT_EQUAL_HEX32(mixed, color_of(3u, "RGB", s_levels, 1u));
+    // four inks: the light that each one and the black leave. Adobe writes the light itself
+    TEST_ASSERT_EQUAL_HEX32(FORMATS_RGB(93u, 33u, 123u), color_of(4u, "CMYK", s_levels, 9u));
+    TEST_ASSERT_EQUAL_HEX32(FORMATS_RGB(40u, 80u, 20u), color_of(4u, "CMYK", s_levels, 0u));
+    TEST_ASSERT_TRUE(color_of(4u, "CMYK", s_levels, 2u) != FORMATS_RGB(40u, 80u, 20u));
+}
+
+void test_an_image_past_its_bound_keeps_its_shape(void)
+{
+    static const unsigned int s_sizes[][4] = {{8u, 64u, 1u, 8u}, {64u, 8u, 8u, 1u},  {1u, 64u, 1u, 8u},
+                                              {64u, 1u, 8u, 1u}, {16u, 32u, 4u, 8u}, {32u, 16u, 8u, 4u}};
+    for (unsigned int row = 0u; row < COUNT_OF(s_sizes); row += 1u)
+    {
+        file_empty();
+        file_begun(1u);
+        frame_put(0xc0u, s_sizes[row][0], s_sizes[row][1], 1u, 0x11u);
+        // a file that ends inside its scan gives the blocks before the end, and the others are the middle
+        gray_put();
+        TEST_ASSERT_EQUAL_UINT(JPEG_READ, file_read(8u));
+        TEST_ASSERT_EQUAL_UINT(s_sizes[row][2], s_raster.width);
+        TEST_ASSERT_EQUAL_UINT(s_sizes[row][3], s_raster.height);
+        TEST_ASSERT_EQUAL_HEX32(0xff808080u, s_pixels[0]);
+    }
+}
+
+void test_a_restart_that_is_not_there_changes_no_other_block(void)
+{
+    file_begun(8u);
+    static const unsigned char s_restart[] = {0xffu, 0xddu, 0u, 4u, 0u, 1u};
+    bytes_put(s_restart, sizeof(s_restart));
+    frame_put(0xc0u, 24u, 8u, 1u, 0x11u);
+    scan_put(1u, 1u, 0u, 63u, 0u);
+    int before = 0;
+    dc_put(64, &before);
+    bits_put(0u, CODE_BITS);
+    bits_ended();
+    end_put();
+    TEST_ASSERT_EQUAL_UINT(JPEG_READ, file_read(24u));
+    TEST_ASSERT_EQUAL_HEX32(0xffc0c0c0u, pixel_at(0u, 0u));
+    TEST_ASSERT_EQUAL_HEX32(0xff808080u, pixel_at(20u, 0u));
+}
+
+// the file at hand cut at each byte and with each bit changed: each read gives an image inside its bound, or refuses
+static void file_damaged(unsigned int side)
+{
+    static unsigned char s_whole[8192];
+    const unsigned long long whole = s_size;
+    TEST_ASSERT_TRUE(whole <= sizeof(s_whole));
+    memor.cpy(&(MemoriaCfg){.dst = s_whole, .src = s_file, .bytes = (embed_word)whole});
+    unsigned int reads = 0u;
+    for (unsigned long long bytes = 0ULL; bytes < whole; bytes += 1ULL)
+    {
+        s_size = bytes;
+        reads += (file_read(side) == JPEG_READ) ? 1u : 0u;
+    }
+    s_size = whole;
+    for (unsigned long long bit = 0ULL; bit < (whole * 8ULL); bit += 1ULL)
+    {
+        s_file[bit >> 3u] ^= (unsigned char)(1u << (bit & 7ULL));
+        const unsigned int answer = file_read(side);
+        TEST_ASSERT_TRUE((answer == JPEG_READ) || (answer == JPEG_UNREAD) || (answer == JPEG_NO_CELL));
+        TEST_ASSERT_TRUE((s_raster.width <= side) && (s_raster.height <= side));
+        reads += (answer == JPEG_READ) ? 1u : 0u;
+        s_file[bit >> 3u] ^= (unsigned char)(1u << (bit & 7ULL));
+    }
+    TEST_ASSERT_TRUE(reads != 0u);
+}
+
+void test_a_damaged_file_stays_inside_its_room(void)
+{
+    test_the_progressive_form_gives_the_pixels_of_the_baseline_form();
+    file_damaged(24u);
+    file_empty();
+    test_a_color_file_with_half_the_chroma_gives_its_colors();
+    file_damaged(16u);
+}
