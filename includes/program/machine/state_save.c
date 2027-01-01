@@ -224,7 +224,9 @@ EMBED_INLINE void backup_file(const StateSaveCtx *args)
     mmgr_line_finish(&line);
 }
 
-// each theme in the list written to a file of its own, and the files of themes no longer in it taken out
+// Each theme in the list written to a file of its own, and the files of themes no longer in it taken out. A text that
+// is no list, or a list with no cell, takes no file out: 0 with why given. No text, or an empty one, is a list of no
+// themes
 EMBED_INLINE int themes_save(const StateSaveCtx *args)
 {
     const char *folder = args->folder;
@@ -236,16 +238,25 @@ EMBED_INLINE int themes_save(const StateSaveCtx *args)
                .nodes_max = 0u, .text_out = EMBED_NULL, .text_max = 0ULL);
     char why[NAME_MAX_LEN];
     VerbaLinea unread = {why, EMBED_SIZEOF(why), 0ULL};
-    const unsigned int themes = (text != EMBED_NULL)
-                                    ? EMBED_CALL(json_tree_text_size_err_msg.json_alloc, JsonTreeTextSizeErrMsgCfg,
-                                                 .json = &json, .text = text, .size = length, .nodes_more = 0u,
-                                                 .text_more = 0ULL, .err_msg = &unread, .owner = g_state_owner)
-                                    : JSON_NONE;
+    const int listed = (text != EMBED_NULL) && (length != 0ULL);
+    const unsigned int themes = listed ? EMBED_CALL(json_tree_text_size_err_msg.json_alloc, JsonTreeTextSizeErrMsgCfg,
+                                                    .json = &json, .text = text, .size = length, .nodes_more = 0u,
+                                                    .text_more = 0ULL, .err_msg = &unread, .owner = g_state_owner)
+                                       : JSON_NONE;
+    const int is_list = EMBED_CALL(json_tree_node_type.json_is, JsonTreeNodeTypeCfg, .json_read = &json, .node = themes,
+                                   .type = CFG_JSON_ARRAY);
+    if (listed && !is_list)
+    {
+        g_platform_guard->buf_release(json.node, mmgr_owner_of_buf(platform_pool_series(), json.node));
+        command_line_message_put(&(MessageCfg){.id = "state-save.cannot-read-all-entries",
+                                               .out = err_msg,
+                                               .names = (const char *const[]){"path"},
+                                               .values = (const char *const[]){folder},
+                                               .count = 1u});
+        return 0;
+    }
     // the files written, one a theme, in a cell of their count
-    const unsigned int count = EMBED_CALL(json_tree_node_type.json_is, JsonTreeNodeTypeCfg, .json_read = &json,
-                                          .node = themes, .type = CFG_JSON_ARRAY)
-                                   ? json.node[themes].count
-                                   : 0u;
+    const unsigned int count = is_list ? json.node[themes].count : 0u;
     char (*const saved_names)[NAME_MAX_LEN] =
         (count != 0u) ? g_platform_guard->temporary_buf_alloc((unsigned long long)count * NAME_MAX_LEN, g_state_owner)
                       : EMBED_NULL;
@@ -253,11 +264,20 @@ EMBED_INLINE int themes_save(const StateSaveCtx *args)
     const unsigned long long capacity = STATE_BYTES + 1ULL;
     char *const written = (count != 0u) ? g_platform_guard->temporary_buf_alloc(capacity, g_state_owner) : EMBED_NULL;
     unsigned int names = 0u;
-    for (unsigned int theme = EMBED_CALL(json_tree_node_type.json_is, JsonTreeNodeTypeCfg, .json_read = &json,
-                                         .node = themes, .type = CFG_JSON_ARRAY)
-                                  ? json.node[themes].first
-                                  : JSON_NONE;
-         theme != JSON_NONE; theme = json.node[theme].next)
+    if ((count != 0u) && ((saved_names == EMBED_NULL) || (written == EMBED_NULL)))
+    {
+        g_platform_guard->buf_release(written, g_state_owner);
+        g_platform_guard->buf_release(saved_names, g_state_owner);
+        g_platform_guard->buf_release(json.node, mmgr_owner_of_buf(platform_pool_series(), json.node));
+        command_line_message_put(&(MessageCfg){.id = "state-save.not-enough-memory-write",
+                                               .out = err_msg,
+                                               .names = (const char *const[]){"path"},
+                                               .values = (const char *const[]){folder},
+                                               .count = 1u});
+        return 0;
+    }
+    for (unsigned int theme = is_list ? json.node[themes].first : JSON_NONE; theme != JSON_NONE;
+         theme = json.node[theme].next)
     {
         const char *const named =
             EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg, .json_read = &json,
@@ -315,13 +335,11 @@ EMBED_INLINE int themes_save(const StateSaveCtx *args)
                        .node_json_node_pointer = EMBED_NULL, .nodes_max = 0u, .text_out = EMBED_NULL, .text_max = 0ULL);
             return 0;
         }
-        if (names < count)
-        {
-            memor.cpy(&(MemoriaCfg){.dst = saved_names[names],
-                                    .src = name,
-                                    .bytes = cellul.len(&(CatenaFinitaCfg){.src = name, .cap = POOL_BYTES}) + 1u});
-            names += 1u;
-        }
+        // the list has one place for each theme
+        memor.cpy(&(MemoriaCfg){.dst = saved_names[names],
+                                .src = name,
+                                .bytes = cellul.len(&(CatenaFinitaCfg){.src = name, .cap = POOL_BYTES}) + 1u});
+        names += 1u;
     }
     g_platform_guard->buf_release(written, g_state_owner);
     JsonFiles files = {EMBED_NULL, 0u};

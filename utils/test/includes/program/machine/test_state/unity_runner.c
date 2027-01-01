@@ -15,6 +15,10 @@ extern void test_a_theme_in_a_file_of_a_long_name_loads(void);
 extern void test_themes_with_one_name_keep_their_files_from_save_to_save(void);
 extern void test_themes_with_one_name_of_no_room_for_a_count_each_get_a_file(void);
 extern void test_the_synced_entries_are_the_settings_and_the_themes_and_a_value_is_read_back_as_the_page_stores_it(void);
+extern void test_a_list_of_themes_that_does_not_read_takes_no_theme_away(void);
+extern void test_a_save_with_no_cell_changes_no_file(void);
+extern void test_a_file_that_does_not_read_whole_is_not_written_over(void);
+extern void test_a_save_says_which_file_it_cannot_write(void);
 
 
 /*=======Mock Management=====*/
@@ -98,6 +102,14 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
       UNITY_PRINT_EOL();
       UnityPrint("  test_the_synced_entries_are_the_settings_and_the_themes_and_a_value_is_read_back_as_the_page_stores_it");
       UNITY_PRINT_EOL();
+      UnityPrint("  test_a_list_of_themes_that_does_not_read_takes_no_theme_away");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_save_with_no_cell_changes_no_file");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_file_that_does_not_read_whole_is_not_written_over");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_save_says_which_file_it_cannot_write");
+      UNITY_PRINT_EOL();
       return 0;
     }
     return parse_status;
@@ -111,6 +123,10 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
   run_test(test_themes_with_one_name_keep_their_files_from_save_to_save, "test_themes_with_one_name_keep_their_files_from_save_to_save", 238);
   run_test(test_themes_with_one_name_of_no_room_for_a_count_each_get_a_file, "test_themes_with_one_name_of_no_room_for_a_count_each_get_a_file", 246);
   run_test(test_the_synced_entries_are_the_settings_and_the_themes_and_a_value_is_read_back_as_the_page_stores_it, "test_the_synced_entries_are_the_settings_and_the_themes_and_a_value_is_read_back_as_the_page_stores_it", 258);
+  run_test(test_a_list_of_themes_that_does_not_read_takes_no_theme_away, "test_a_list_of_themes_that_does_not_read_takes_no_theme_away", 291);
+  run_test(test_a_save_with_no_cell_changes_no_file, "test_a_save_with_no_cell_changes_no_file", 309);
+  run_test(test_a_file_that_does_not_read_whole_is_not_written_over, "test_a_file_that_does_not_read_whole_is_not_written_over", 332);
+  run_test(test_a_save_says_which_file_it_cannot_write, "test_a_save_says_which_file_it_cannot_write", 351);
 
   return UNITY_END();
 }

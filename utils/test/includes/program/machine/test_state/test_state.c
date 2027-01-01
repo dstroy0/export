@@ -277,3 +277,95 @@ void test_the_synced_entries_are_the_settings_and_the_themes_and_a_value_is_read
                .out = &out);
     CLI_TEST_ASSERT_TEXT("[1,2]", text, out.at);
 }
+
+// one change of `key` to `value` saved: the answer, with the reason in s_error
+static int value_saved(const char *key, const char *value)
+{
+    VerbaLinea err_msg = mmgr_line_over(s_error, sizeof(s_error));
+    const int saved =
+        state_value_save(&(StateValueCfg){.folder = s_folder, .key = key, .value = value, .err_msg = &err_msg});
+    (void)mmgr_line_finish(&err_msg);
+    return saved;
+}
+
+void test_a_list_of_themes_that_does_not_read_takes_no_theme_away(void)
+{
+    static const char *const s_lists[] = {"[{\"name\":\"Night\"", "{\"name\":\"Night\"}", "no list"};
+    TEST_ASSERT_EQUAL_INT_MESSAGE(1, value_saved("themes", "[{\"name\":\"Night\"},{\"name\":\"Day\"}]"), s_error);
+    TEST_ASSERT_TRUE(file_exists("themes/Night.json") && file_exists("themes/Day.json"));
+    for (unsigned int at = 0u; at < (sizeof(s_lists) / sizeof(s_lists[0])); at += 1u)
+    {
+        TEST_ASSERT_EQUAL_INT_MESSAGE(0, value_saved("themes", s_lists[at]), s_lists[at]);
+        TEST_ASSERT_TRUE_MESSAGE(s_error[0] != '\0', s_lists[at]);
+        TEST_ASSERT_TRUE_MESSAGE(file_exists("themes/Night.json") && file_exists("themes/Day.json"), s_lists[at]);
+    }
+    // a list with one theme less takes its file out, and no list takes out each
+    TEST_ASSERT_EQUAL_INT_MESSAGE(1, value_saved("themes", "[{\"name\":\"Day\"}]"), s_error);
+    TEST_ASSERT_TRUE(!file_exists("themes/Night.json") && file_exists("themes/Day.json"));
+    TEST_ASSERT_EQUAL_INT_MESSAGE(1, value_saved("themes", EMBED_NULL), s_error);
+    TEST_ASSERT_FALSE(file_exists("themes/Day.json"));
+}
+
+void test_a_save_with_no_cell_changes_no_file(void)
+{
+    static const char *const s_changes[][2] = {{"editor.size", "2"},
+                                               {"zoom", "2"},
+                                               {"panes", "{}"},
+                                               {"themes", "[]"},
+                                               {"backup.D:/tree\nsrc/a.rs", "later text"}};
+    entries_saved();
+    (void)state_read();
+    static char s_before[1u << 16u];
+    TEST_ASSERT_TRUE(cellul.len(&(CatenaFinitaCfg){.src = s_read, .cap = sizeof(s_read)}) < sizeof(s_before));
+    (void)cellul.copy(&(CatenaFinitaCfg){.dst = s_before, .src = s_read, .cap = sizeof(s_before)});
+    for (unsigned int at = 0u; at < (sizeof(s_changes) / sizeof(s_changes[0])); at += 1u)
+    {
+        cli_unity_pool_filled(g_state_owner);
+        const int saved = value_saved(s_changes[at][0], s_changes[at][1]);
+        cli_unity_pool_emptied();
+        TEST_ASSERT_EQUAL_INT_MESSAGE(0, saved, s_changes[at][0]);
+        (void)state_read();
+        TEST_ASSERT_EQUAL_STRING_MESSAGE(s_before, s_read, s_changes[at][0]);
+    }
+}
+
+void test_a_file_that_does_not_read_whole_is_not_written_over(void)
+{
+    TEST_ASSERT_TRUE(EMBED_CALL(state_table.is_synced, StateCfg, .key = "editor.size"));
+    // a file with a fault in it keeps its entries, and the save says why
+    cli_unity_file(s_folder, "settings.json", "{\"auto_report\": true, \"zoom\": ");
+    TEST_ASSERT_EQUAL_INT(0, value_saved("editor.size", "2"));
+    CLI_TEST_ASSERT_CONTAINS("settings.json", s_error);
+    char path[PATH_MAX_LEN];
+    char held[64];
+    unsigned long long size = 0ULL;
+    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = s_folder, .relative = "settings.json", .joined = path);
+    TEST_ASSERT_EQUAL_INT(1, platform_file_read(path, held, sizeof(held), &size));
+    TEST_ASSERT_EQUAL_UINT64(CLI_UNITY_LENGTH("{\"auto_report\": true, \"zoom\": "), size);
+    // a file of zeros alone has no entry, as a loss of power leaves it, and the save goes over it
+    static const char s_zeros[32] = {0};
+    TEST_ASSERT_EQUAL_INT(1, platform_file_written(path, s_zeros, sizeof(s_zeros)));
+    TEST_ASSERT_EQUAL_INT_MESSAGE(1, value_saved("editor.size", "2"), s_error);
+}
+
+void test_a_save_says_which_file_it_cannot_write(void)
+{
+    // the changes are no object, or the folder of the state is a file
+    VerbaLinea err_msg = mmgr_line_over(s_error, sizeof(s_error));
+    TEST_ASSERT_EQUAL_INT(
+        0, state_save(&(StateFolderCfg){.folder = s_folder, .changes = "[]", .length = 2ULL, .err_msg = &err_msg}));
+    char file[PATH_MAX_LEN];
+    cli_unity_file(s_folder, "file", "text");
+    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = s_folder, .relative = "file", .joined = file);
+    static const char *const s_keys[] = {"editor.size", "zoom", "themes", "backup.one"};
+    for (unsigned int at = 0u; at < (sizeof(s_keys) / sizeof(s_keys[0])); at += 1u)
+    {
+        err_msg = mmgr_line_over(s_error, sizeof(s_error));
+        TEST_ASSERT_EQUAL_INT_MESSAGE(
+            0,
+            state_value_save(&(StateValueCfg){
+                .folder = file, .key = s_keys[at], .value = "[{\"name\":\"Night\"}]", .err_msg = &err_msg}),
+            s_keys[at]);
+        TEST_ASSERT_TRUE_MESSAGE(mmgr_line_finish(&err_msg) != 0u, s_keys[at]);
+    }
+}
