@@ -8,6 +8,7 @@
 #include "../../text/messages/messages.h"
 #include "../machine/state.h"
 #include "command_line.h"
+#include "commands.h"
 
 // the setting saved last, new while `saved` is 1
 static struct
@@ -73,19 +74,40 @@ void saved_setting_passed(void)
     s_setting.saved = 0;
 }
 
-int saved_setting_on(const SavedSettingCfg *args)
+// the value of the setting `key` in the program's folder into `text` of NAME_MAX_LEN: 1, or 0 where it has none there
+static int setting_read(const char *key, char *text)
 {
     char folder[PATH_MAX_LEN];
     if (!EMBED_CALL(folder_internal.home_folder, FolderCtx, .folder_out = folder))
     {
         return 0;
     }
-    char text[NAME_MAX_LEN];
     StateEntries entries = state_entries_alloc(&(StateEntriesCfg){.folder = folder, .owner = g_view_owner});
-    const char *const value = state_entry_value(
-        &(StateEntryCfg){.entries = &entries, .key = args->key, .out = text, .capacity = EMBED_SIZEOF(text)});
-    const int on =
-        (value != EMBED_NULL) && cellul.eq(&(CatenaFinitaCfg){.src = value, .other = "true", .cap = NAME_MAX_LEN});
+    const int found =
+        state_entry_value(&(StateEntryCfg){.entries = &entries, .key = key, .out = text, .capacity = NAME_MAX_LEN}) !=
+        EMBED_NULL;
     state_entries_release(&(StateEntriesCfg){.entries = &entries});
-    return on;
+    return found;
+}
+
+int saved_setting_on(const SavedSettingCfg *args)
+{
+    char text[NAME_MAX_LEN];
+    return setting_read(args->key, text) &&
+           cellul.eq(&(CatenaFinitaCfg){.src = text, .other = "true", .cap = NAME_MAX_LEN});
+}
+
+int saved_setting_language(const SavedSettingCfg *args)
+{
+    if (!command_line_commands_read(&(CommandsCfg){.err_msg = args->err_msg}))
+    {
+        return 0;
+    }
+    char text[NAME_MAX_LEN];
+    char why[ERR_MSG_MAX_LEN];
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
+    // a catalog that does not read leaves the messages in English, and the program goes on with them
+    (void)messages_locale(
+        &(MessageCfg){.tag = setting_read("language", text) ? text : EMBED_NULL, .err_msg = &err_msg});
+    return command_line_commands_read(&(CommandsCfg){.err_msg = args->err_msg});
 }

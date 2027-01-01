@@ -224,11 +224,11 @@ void test_the_usage_has_a_line_for_each_word(void)
     char said[1024];
     VerbaLinea sink = mmgr_line_over(said, sizeof(said));
     query_terminal_sink(&(QueryErrorsCtx){.sink = &sink});
-    const unsigned int rows = command_line_usage_written("tab ");
+    const unsigned int rows = command_line_usage_written(line_list());
     query_terminal_sink(&(QueryErrorsCtx){.sink = EMBED_NULL});
     (void)mmgr_line_finish(&sink);
     TEST_ASSERT_EQUAL_UINT(2u, rows);
-    TEST_ASSERT_EQUAL_STRING("tab help [word]\n    Help\ntab version \n    About\n", said);
+    TEST_ASSERT_EQUAL_STRING("help [word]\n    Help\nversion \n    About\n", said);
 }
 
 void test_a_command_and_a_chain_find_their_item(void)

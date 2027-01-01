@@ -6,6 +6,7 @@
 #include "program/command_line/command_line.h"
 #include "program/command_line/saved_setting.h"
 #include "program/program_names.h"
+#include "text/messages/messages.h"
 #include "utils/test/support/suite.h"
 
 /*=======External Functions This Runner Calls=====*/
@@ -13,6 +14,7 @@ extern void setUp(void);
 extern void tearDown(void);
 extern void test_a_setting_is_saved_and_is_new_one_time(void);
 extern void test_a_setting_with_another_value_or_with_none_is_not_on(void);
+extern void test_a_language_with_no_catalog_leaves_english(void);
 extern void test_a_setting_that_another_program_saved_is_new_until_it_is_passed(void);
 extern void test_a_save_that_fails_leaves_no_new_setting(void);
 
@@ -88,6 +90,8 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
       UNITY_PRINT_EOL();
       UnityPrint("  test_a_setting_with_another_value_or_with_none_is_not_on");
       UNITY_PRINT_EOL();
+      UnityPrint("  test_a_language_with_no_catalog_leaves_english");
+      UNITY_PRINT_EOL();
       UnityPrint("  test_a_setting_that_another_program_saved_is_new_until_it_is_passed");
       UNITY_PRINT_EOL();
       UnityPrint("  test_a_save_that_fails_leaves_no_new_setting");
@@ -98,10 +102,11 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
   }
 #endif
   UnityBegin("utils/test/includes/program/command_line/test_saved_setting/test_saved_setting.c");
-  run_test(test_a_setting_is_saved_and_is_new_one_time, "test_a_setting_is_saved_and_is_new_one_time", 34);
-  run_test(test_a_setting_with_another_value_or_with_none_is_not_on, "test_a_setting_with_another_value_or_with_none_is_not_on", 44);
-  run_test(test_a_setting_that_another_program_saved_is_new_until_it_is_passed, "test_a_setting_that_another_program_saved_is_new_until_it_is_passed", 55);
-  run_test(test_a_save_that_fails_leaves_no_new_setting, "test_a_save_that_fails_leaves_no_new_setting", 69);
+  run_test(test_a_setting_is_saved_and_is_new_one_time, "test_a_setting_is_saved_and_is_new_one_time", 35);
+  run_test(test_a_setting_with_another_value_or_with_none_is_not_on, "test_a_setting_with_another_value_or_with_none_is_not_on", 45);
+  run_test(test_a_language_with_no_catalog_leaves_english, "test_a_language_with_no_catalog_leaves_english", 56);
+  run_test(test_a_setting_that_another_program_saved_is_new_until_it_is_passed, "test_a_setting_that_another_program_saved_is_new_until_it_is_passed", 65);
+  run_test(test_a_save_that_fails_leaves_no_new_setting, "test_a_save_that_fails_leaves_no_new_setting", 79);
 
   return UNITY_END();
 }

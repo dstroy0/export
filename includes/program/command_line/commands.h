@@ -283,7 +283,8 @@ unsigned long long bundled_release_notes_size(void);
 
 // The list read: 1, or 0 with why given. `text` is another list of the same form, of `size` bytes, which stands as long
 // as the program reads it. It takes the place of the list that stands, and each open menu closes. The texts of the rows
-// read before it end then. With EMBED_NULL, the list that stands stays, and the first one is commands.json (commands.c)
+// read before it end then. With EMBED_NULL, the list that stands stays, and the first one is commands.json. Where the
+// language of the messages is another one since, the code reads the list again with its texts (commands.c)
 int command_line_commands_read(const CommandsCfg *args);
 // how many menus there are (commands.c)
 unsigned int command_line_menus(void);
@@ -314,10 +315,10 @@ void items_release(const MenusCfg *args);
 // the list of the command line's own words, as `line` in the list names them, which command_line_menu_rows reads.
 // Returns 0 where it has none (commands.c)
 unsigned int line_list(void);
-// The rows of that list written to the output of the terminal, for the usage of a program: `lead`, the command and the
-// words that it takes, and under them its label. Returns the count of the rows, 0 where the list has none or the
-// temporary tier refuses the cell (commands.c)
-unsigned int command_line_usage_written(const char *lead);
+// The rows of the list `list` written to the output of the terminal, for the usage of a program. Each row is the
+// message `commands.usage-row` with its command, the words that it takes and its label. Returns the count of the rows,
+// 0 where the list has none or the temporary tier refuses the cell (commands.c)
+unsigned int command_line_usage_written(unsigned int list);
 // the list of a menu's own rows (commands.c)
 unsigned int command_line_menu_list(const MenusCfg *args);
 // whether a menu takes a title on the window's bar: it has rows, and it is neither the strip's nor a popup

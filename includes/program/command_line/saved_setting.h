@@ -6,6 +6,7 @@
 #ifndef SAVED_SETTING_H
 #define SAVED_SETTING_H
 #include "embed_dispatch_layout.h"
+#include "verba_scribo/verba_linea.h"
 
 typedef struct SavedSettingCfg SavedSettingCfg;
 
@@ -21,6 +22,10 @@ int saved_setting_taken(const SavedSettingCfg *args);
 void saved_setting_passed(void);
 // whether the program's folder holds the setting `key` as `true`
 int saved_setting_on(const SavedSettingCfg *args);
+// The commands read, with their labels in the language of the program. That is the setting `language`, as de or pt-BR, or
+// the language of the system where no setting gives one. The read of a setting needs the list, and the code thus reads
+// the list, then the language, and then the labels again. 1, or 0 with why given in `err_msg`
+int saved_setting_language(const SavedSettingCfg *args);
 
 struct SavedSettingCfg
 {
@@ -28,6 +33,7 @@ struct SavedSettingCfg
     const char *value;
     char *key_out;
     char *value_out;
+    VerbaLinea *err_msg;
 };
 
 typedef struct

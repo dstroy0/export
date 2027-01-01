@@ -8,6 +8,7 @@
     "commands.commands-json-not-enough": "commands.json: not enough memory for its tokens",
     "commands.commands-json-not-enough-2": "commands.json: not enough memory for its texts",
     "commands.commands-json-not-enough-3": "commands.json: not enough memory for its menus",
+    "commands.usage-row": "{command} {args}\n    {label}\n",
     "comms-view.byte": "{count} byte",
     "comms-view.bytes": "{count} bytes",
     "comms-view.bytes-heard": "{bytes}; listeners: {listeners}",

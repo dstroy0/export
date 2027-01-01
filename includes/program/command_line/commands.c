@@ -95,6 +95,9 @@ static char s_commands_row_args[PATH_MAX_LEN];
 // the array of the command line's own words, 0 where the list has none
 static unsigned int s_line;
 
+// the tag of the language that the texts of the list are in, as messages_tag gives it
+static const char *s_commands_tag;
+
 static void menus_close_run(const MenusCfg *args);
 static void commands_menus_put(void);
 
@@ -130,15 +133,24 @@ static void commands_let_go(void)
 static int commands_read_run(const CommandsCfg *args)
 {
     // the list's bytes read as the text they are
-    const char *const asked = (args->text != EMBED_NULL) ? args->text : (const char *)bundled_commands_json();
-    if ((s_commands_count != 0u) && ((args->text == EMBED_NULL) || (asked == s_commands_text)))
+    const char *asked = args->text;
+    unsigned long long asked_size = args->size;
+    if (asked == EMBED_NULL)
+    {
+        const int first = s_commands_count == 0u;
+        asked = first ? (const char *)bundled_commands_json() : s_commands_text;
+        asked_size = first ? bundled_commands_json_size() : s_commands_size;
+    }
+    // the tag of a language is one text for as long as the program runs
+    if ((s_commands_count != 0u) && (asked == s_commands_text) && (s_commands_tag == messages_tag()))
     {
         return 1;
     }
     // a read that failed can leave cells of this list, and they go back before the next read of it
     commands_let_go();
     s_commands_text = asked;
-    s_commands_size = (args->text != EMBED_NULL) ? args->size : bundled_commands_json_size();
+    s_commands_size = asked_size;
+    s_commands_tag = messages_tag();
     const unsigned int tokens = EMBED_CALL(json_tree_text.json_tokens_count, JsonTreeTextCfg, .text = s_commands_text,
                                            .size = s_commands_size) +
                                 1u;
@@ -896,9 +908,8 @@ unsigned int command_line_menu_rows(const MenusCfg *args)
     return job.out;
 }
 
-unsigned int command_line_usage_written(const char *lead)
+unsigned int command_line_usage_written(unsigned int list)
 {
-    const unsigned int list = line_list();
     const unsigned int count = command_line_rows_count(&(MenusCfg){.list = list});
     CommandLineItem *const rows = command_line_items_alloc(&(MenusCfg){.count = count});
     if (rows == EMBED_NULL)
@@ -908,16 +919,15 @@ unsigned int command_line_usage_written(const char *lead)
     const unsigned int read = command_line_menu_rows(&(MenusCfg){.list = list, .items = rows, .capacity = count});
     for (unsigned int at = 0u; at < read; at += 1u)
     {
-        // a row has a lead, a word, its arguments and its label, each below LABEL_MAX_LEN bytes
+        // a row has a command, its arguments and its label, each below LABEL_MAX_LEN bytes, and the text around them
         char out[4u * LABEL_MAX_LEN];
         VerbaLinea line = mmgr_line_over(out, EMBED_SIZEOF(out));
-        mmgr_line_put(&line, lead);
-        mmgr_line_put(&line, rows[at].command);
-        mmgr_line_ch(&line, ' ');
-        mmgr_line_put(&line, rows[at].args);
-        mmgr_line_put(&line, "\n    ");
-        mmgr_line_put(&line, rows[at].label);
-        mmgr_line_ch(&line, '\n');
+        command_line_message_put(
+            &(MessageCfg){.id = "commands.usage-row",
+                          .out = &line,
+                          .names = (const char *const[]){"command", "args", "label"},
+                          .values = (const char *const[]){rows[at].command, rows[at].args, rows[at].label},
+                          .count = 3u});
         const embed_word length = mmgr_line_finish(&line);
         EMBED_CALL(query_errors_internal.terminal_write, QueryErrorsCtx, .errors = 0, .text = out, .length = length);
     }
@@ -2139,7 +2149,10 @@ static int menus_popup_run(const MenusCfg *args)
         for (unsigned int at = 0u; at < rows; at += 1u)
         {
             CommandLineItem item;
-            (void)EMBED_CALL(commands_list_row, CommandsCtx, .list = list, .at = at, .item = &item);
+            if (!EMBED_CALL(commands_list_row, CommandsCtx, .list = list, .at = at, .item = &item))
+            {
+                break;
+            }
             // a row runs with the part's word in place of the pattern the list gives
             item.args = item.line ? "" : args->item_args;
             menus_own_row(&(MenusCfg){.item = &item});

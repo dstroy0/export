@@ -6,6 +6,7 @@
 #include "program/command_line/command_line.h"
 #include "program/command_line/saved_setting.h"
 #include "program/program_names.h"
+#include "text/messages/messages.h"
 #include "utils/test/support/suite.h"
 
 static char s_home[PATH_MAX_LEN];
@@ -50,6 +51,15 @@ void test_a_setting_with_another_value_or_with_none_is_not_on(void)
     TEST_ASSERT_EQUAL_INT(0, saved_setting_on(&(SavedSettingCfg){.key = "suite-on"}));
     TEST_ASSERT_EQUAL_INT(1, taken());
     TEST_ASSERT_EQUAL_STRING("", s_value);
+}
+
+void test_a_language_with_no_catalog_leaves_english(void)
+{
+    saved_setting_save(&(SavedSettingCfg){.key = "language", .value = "xx"});
+    char why[ERR_MSG_MAX_LEN];
+    VerbaLinea err_msg = mmgr_line_over(why, sizeof(why));
+    TEST_ASSERT_EQUAL_INT(1, saved_setting_language(&(SavedSettingCfg){.err_msg = &err_msg}));
+    TEST_ASSERT_EQUAL_STRING("en", messages_tag());
 }
 
 void test_a_setting_that_another_program_saved_is_new_until_it_is_passed(void)
