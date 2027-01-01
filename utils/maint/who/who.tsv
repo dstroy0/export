@@ -590,3 +590,5 @@ number	source
 0x024d	includes/platform/posix/library_calls.c
 0x024e	utils/test/includes/base/system_calls/test_programs/test_programs.c
 0x024f	utils/test/includes/base/system_calls/test_programs/unity_runner.c
+0x0250	utils/test/includes/platform/posix/test_posix_refusals/test_posix_refusals.c
+0x0251	utils/test/includes/platform/posix/test_posix_refusals/unity_runner.c

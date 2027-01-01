@@ -134,20 +134,16 @@ static int commands_read_run(const CommandsCfg *args)
     {
         return 1;
     }
-    if (asked != s_commands_text)
-    {
-        commands_let_go();
-    }
+    // a read that failed can leave cells of this list, and they go back before the next read of it
+    commands_let_go();
     s_commands_text = asked;
     s_commands_size = (args->text != EMBED_NULL) ? args->size : bundled_commands_json_size();
     const unsigned int tokens = EMBED_CALL(json_tree_text.json_tokens_count, JsonTreeTextCfg, .text = s_commands_text,
                                            .size = s_commands_size) +
                                 1u;
     // The process reads the list once and keeps its tokens and its strings to the end: the persistent tier
-    s_commands_tokens = (s_commands_tokens != EMBED_NULL)
-                            ? s_commands_tokens
-                            : g_platform_guard->persistent_buf_alloc(
-                                  (unsigned long long)tokens * EMBED_SIZEOF(*s_commands_tokens), g_command_line_owner);
+    s_commands_tokens = g_platform_guard->persistent_buf_alloc(
+        (unsigned long long)tokens * EMBED_SIZEOF(*s_commands_tokens), g_command_line_owner);
     if (s_commands_tokens == EMBED_NULL)
     {
         mmgr_line_put(args->err_msg, command_line_message("commands.commands-json-not-enough"));
@@ -217,10 +213,10 @@ static int commands_read_run(const CommandsCfg *args)
     const unsigned int line = cfg_json_member(s_commands_text, s_commands_tokens, 0u, "line");
     s_line = ((line != 0u) && (s_commands_tokens[line].type == CFG_JSON_ARRAY)) ? line : 0u;
     s_commands_menu =
-        ((s_commands_menu == EMBED_NULL) && (s_commands_tokens[menus].count != 0u))
+        (s_commands_tokens[menus].count != 0u)
             ? g_platform_guard->movable_buf_alloc(
                   (unsigned long long)s_commands_tokens[menus].count * EMBED_SIZEOF(unsigned int), g_command_line_owner)
-            : s_commands_menu;
+            : EMBED_NULL;
     if ((s_commands_menu == EMBED_NULL) && (s_commands_tokens[menus].count != 0u))
     {
         mmgr_line_put(args->err_msg, command_line_message("commands.commands-json-not-enough-3"));
