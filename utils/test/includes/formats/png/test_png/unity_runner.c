@@ -19,6 +19,7 @@ extern void test_a_head_out_of_the_format_refuses(void);
 extern void test_chunks_out_of_the_format_refuse(void);
 extern void test_a_damaged_file_stays_inside_its_rooms(void);
 extern void test_a_raster_or_a_pool_with_no_room_refuses(void);
+extern void test_an_image_of_the_longest_side_reads_back(void);
 extern void test_a_written_file_reads_back(void);
 extern void test_an_animated_file_has_its_chunks_in_order(void);
 extern void test_an_animated_file_refuses_what_does_not_fit(void);
@@ -103,6 +104,8 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
       UNITY_PRINT_EOL();
       UnityPrint("  test_a_raster_or_a_pool_with_no_room_refuses");
       UNITY_PRINT_EOL();
+      UnityPrint("  test_an_image_of_the_longest_side_reads_back");
+      UNITY_PRINT_EOL();
       UnityPrint("  test_a_written_file_reads_back");
       UNITY_PRINT_EOL();
       UnityPrint("  test_an_animated_file_has_its_chunks_in_order");
@@ -121,9 +124,10 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
   run_test(test_chunks_out_of_the_format_refuse, "test_chunks_out_of_the_format_refuse", 1277);
   run_test(test_a_damaged_file_stays_inside_its_rooms, "test_a_damaged_file_stays_inside_its_rooms", 1317);
   run_test(test_a_raster_or_a_pool_with_no_room_refuses, "test_a_raster_or_a_pool_with_no_room_refuses", 1333);
-  run_test(test_a_written_file_reads_back, "test_a_written_file_reads_back", 1369);
-  run_test(test_an_animated_file_has_its_chunks_in_order, "test_an_animated_file_has_its_chunks_in_order", 1393);
-  run_test(test_an_animated_file_refuses_what_does_not_fit, "test_an_animated_file_refuses_what_does_not_fit", 1457);
+  run_test(test_an_image_of_the_longest_side_reads_back, "test_an_image_of_the_longest_side_reads_back", 1376);
+  run_test(test_a_written_file_reads_back, "test_a_written_file_reads_back", 1412);
+  run_test(test_an_animated_file_has_its_chunks_in_order, "test_an_animated_file_has_its_chunks_in_order", 1436);
+  run_test(test_an_animated_file_refuses_what_does_not_fit, "test_an_animated_file_refuses_what_does_not_fit", 1500);
 
   return UNITY_END();
 }

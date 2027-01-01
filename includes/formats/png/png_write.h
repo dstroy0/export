@@ -13,18 +13,20 @@
 
 typedef struct PngWriteCfg PngWriteCfg;
 
-// the most pixels of a side of an image that the write takes
-#define PNG_WRITE_SIDE 16384u
+// The most pixels of a side of an image that the write takes, the same as the read takes (png.h). Then the most pixels
+// of an image, with which the rows stay below 2^31 bytes, the most of a chunk of the format
+#define PNG_WRITE_SIDE 65536u
+#define PNG_WRITE_PIXELS 268435456ULL
 
 // The answers of a write. The first is a write that put the file. Then a side outside its range, a room below the
-// bound, and no cell for the rows
+// bound, and no cell for the rows. An image past PNG_WRITE_PIXELS has the answer of a side outside its range
 #define PNG_WRITTEN 0u
 #define PNG_WRITE_RANGE 1u
 #define PNG_WRITE_LARGE 2u
 #define PNG_WRITE_NO_CELL 3u
 
 // The bytes that the file of a raster of `width` by `height` takes at most. It is 0 where a side is 0 or past
-// PNG_WRITE_SIDE
+// PNG_WRITE_SIDE, and where the image is past PNG_WRITE_PIXELS
 unsigned long long png_write_bound(const PngWriteCfg *args);
 // The raster `raster` written as a PNG file into `out` of `room` bytes, with the bytes of the file into `size_out`.
 // `level` is the level of the deflate, 0 for its default (deflate.h). The answer is PNG_WRITTEN, or why not, and a

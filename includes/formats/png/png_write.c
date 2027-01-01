@@ -166,7 +166,8 @@ static unsigned char png_write_row_filtered(const PngWriteCtx *args)
 unsigned long long png_write_bound(const PngWriteCfg *args)
 {
     if ((args->width == 0u) || (args->height == 0u) || (args->width > PNG_WRITE_SIDE) ||
-        (args->height > PNG_WRITE_SIDE))
+        (args->height > PNG_WRITE_SIDE) ||
+        (((unsigned long long)args->width * args->height) > PNG_WRITE_PIXELS))
     {
         return 0ULL;
     }
@@ -296,7 +297,7 @@ unsigned int png_written(const PngWriteCfg *args)
     {
         return PNG_WRITE_NO_CELL;
     }
-    // the deflated rows fit the bound, below 2^31 bytes for a side of PNG_WRITE_SIDE
+    // the deflated rows fit the bound, below 2^31 bytes for an image of PNG_WRITE_PIXELS
     const unsigned int length = (unsigned int)packed + 6u;
     (void)EMBED_CALL(magna_extremitas.wr, EndianCfg, .dst = data, .val = length, .width = MMGR_ENDIAN_32);
     (void)EMBED_CALL(magna_extremitas.wr, EndianCfg, .dst = data + 8u + length - 4u, .val = adler,

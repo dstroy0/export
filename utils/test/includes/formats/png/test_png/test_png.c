@@ -1355,8 +1355,14 @@ void test_a_raster_or_a_pool_with_no_room_refuses(void)
     TEST_ASSERT_EQUAL_UINT(PNG_WRITE_NO_CELL, written);
     write.room -= 1ULL;
     TEST_ASSERT_EQUAL_UINT(PNG_WRITE_LARGE, formats_png_write.written(&write));
-    static const unsigned int s_sides[4][2] = {{0u, 1u}, {1u, 0u}, {PNG_WRITE_SIDE + 1u, 1u}, {1u, PNG_WRITE_SIDE + 1u}};
-    for (unsigned int each = 0u; each < 4u; each += 1u)
+    // the last two have sides in the range, and one row or one column too many pixels
+    static const unsigned int s_sides[6][2] = {{0u, 1u},
+                                               {1u, 0u},
+                                               {PNG_WRITE_SIDE + 1u, 1u},
+                                               {1u, PNG_WRITE_SIDE + 1u},
+                                               {PNG_WRITE_SIDE, 4097u},
+                                               {16385u, 16384u}};
+    for (unsigned int each = 0u; each < COUNT_OF(s_sides); each += 1u)
     {
         write.width = s_sides[each][0];
         write.height = s_sides[each][1];
@@ -1364,6 +1370,43 @@ void test_a_raster_or_a_pool_with_no_room_refuses(void)
         TEST_ASSERT_EQUAL_UINT(PNG_WRITE_RANGE, formats_png_write.written(&write));
     }
     TEST_ASSERT_EQUAL_UINT64(77u, bytes);
+}
+
+// a row and a column of the most pixels of a side
+void test_an_image_of_the_longest_side_reads_back(void)
+{
+    static Color s_long[PNG_WRITE_SIDE];
+    static Color s_read[PNG_WRITE_SIDE];
+    static unsigned char s_long_file[(PNG_WRITE_SIDE * 5u) + ROOM];
+    for (unsigned int at = 0u; at < PNG_WRITE_SIDE; at += 1u)
+    {
+        s_long[at] = 0xff000000u | (at * 251u);
+    }
+    for (unsigned int down = 0u; down < 2u; down += 1u)
+    {
+        const unsigned int width = (down != 0u) ? 1u : PNG_WRITE_SIDE;
+        const unsigned int height = (down != 0u) ? PNG_WRITE_SIDE : 1u;
+        const Raster given = {.width = width, .height = height, .pixels = s_long};
+        unsigned long long bytes = 0ULL;
+        PngWriteCfg write = {
+            .width = width, .height = height, .raster = &given, .out = s_long_file, .size_out = &bytes};
+        write.room = formats_png_write.bound(&write);
+        TEST_ASSERT_TRUE((write.room != 0ULL) && (write.room <= sizeof(s_long_file)));
+        TEST_ASSERT_EQUAL_UINT(PNG_WRITTEN, formats_png_write.written(&write));
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = s_read, .val = 0, .bytes = sizeof(s_read));
+        Raster back = {.pixels = s_read};
+        const PngCfg read = {.bytes = s_long_file,
+                             .size = bytes,
+                             .raster = &back,
+                             .capacity = PNG_WRITE_SIDE,
+                             .width_max = PNG_SIDE_MAX,
+                             .height_max = PNG_SIDE_MAX,
+                             .owner = g_checks_owner};
+        TEST_ASSERT_EQUAL_UINT(PNG_READ, formats_png.read(&read));
+        TEST_ASSERT_EQUAL_UINT(width, back.width);
+        TEST_ASSERT_EQUAL_UINT(height, back.height);
+        TEST_ASSERT_EQUAL_MEMORY(s_long, s_read, sizeof(s_long));
+    }
 }
 
 void test_a_written_file_reads_back(void)
