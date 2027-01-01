@@ -33,6 +33,13 @@ extern void test_a_grown_line_begun_over_again_holds_its_cell_at_the_size_it_gre
 extern void test_an_owners_usage_is_the_pools_bytes_its_peak_and_a_zero_and_the_reports_run_outside_a_run(void);
 extern void test_a_span_of_a_text_reads_and_takes_new_bytes_in_its_cell_and_its_stage_with_no_copy_of_the_whole(void);
 extern void test_an_array_grows_on_each_tier_and_reads_back_each_element_with_new_elements_zero(void);
+extern void test_an_array_or_a_cell_past_what_64_bits_count_is_refused(void);
+extern void test_a_place_that_names_no_owner_takes_nothing(void);
+extern void test_the_bytes_of_a_movable_cell_go_in_and_come_out_by_its_handle(void);
+extern void test_a_text_cut_has_its_first_bytes_and_goes_on_after_them(void);
+extern void test_a_text_with_no_room_left_says_so_and_keeps_what_it_has(void);
+extern void test_a_search_of_sorted_elements_finds_each_one_and_no_other(void);
+extern void test_a_cell_keeps_its_bytes_as_idle_pages_go_back(void);
 extern void test_a_pool_told_to_compact_has_its_movable_cells_low_with_their_bytes(void);
 extern void test_a_movable_cell_moves_at_a_quiet_time_with_its_bytes(void);
 
@@ -146,6 +153,20 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
       UNITY_PRINT_EOL();
       UnityPrint("  test_an_array_grows_on_each_tier_and_reads_back_each_element_with_new_elements_zero");
       UNITY_PRINT_EOL();
+      UnityPrint("  test_an_array_or_a_cell_past_what_64_bits_count_is_refused");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_place_that_names_no_owner_takes_nothing");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_the_bytes_of_a_movable_cell_go_in_and_come_out_by_its_handle");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_text_cut_has_its_first_bytes_and_goes_on_after_them");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_text_with_no_room_left_says_so_and_keeps_what_it_has");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_search_of_sorted_elements_finds_each_one_and_no_other");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_cell_keeps_its_bytes_as_idle_pages_go_back");
+      UNITY_PRINT_EOL();
       UnityPrint("  test_a_pool_told_to_compact_has_its_movable_cells_low_with_their_bytes");
       UNITY_PRINT_EOL();
       UnityPrint("  test_a_movable_cell_moves_at_a_quiet_time_with_its_bytes");
@@ -177,8 +198,15 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
   run_test(test_an_owners_usage_is_the_pools_bytes_its_peak_and_a_zero_and_the_reports_run_outside_a_run, "test_an_owners_usage_is_the_pools_bytes_its_peak_and_a_zero_and_the_reports_run_outside_a_run", 281);
   run_test(test_a_span_of_a_text_reads_and_takes_new_bytes_in_its_cell_and_its_stage_with_no_copy_of_the_whole, "test_a_span_of_a_text_reads_and_takes_new_bytes_in_its_cell_and_its_stage_with_no_copy_of_the_whole", 306);
   run_test(test_an_array_grows_on_each_tier_and_reads_back_each_element_with_new_elements_zero, "test_an_array_grows_on_each_tier_and_reads_back_each_element_with_new_elements_zero", 356);
-  run_test(test_a_pool_told_to_compact_has_its_movable_cells_low_with_their_bytes, "test_a_pool_told_to_compact_has_its_movable_cells_low_with_their_bytes", 408);
-  run_test(test_a_movable_cell_moves_at_a_quiet_time_with_its_bytes, "test_a_movable_cell_moves_at_a_quiet_time_with_its_bytes", 476);
+  run_test(test_an_array_or_a_cell_past_what_64_bits_count_is_refused, "test_an_array_or_a_cell_past_what_64_bits_count_is_refused", 399);
+  run_test(test_a_place_that_names_no_owner_takes_nothing, "test_a_place_that_names_no_owner_takes_nothing", 432);
+  run_test(test_the_bytes_of_a_movable_cell_go_in_and_come_out_by_its_handle, "test_the_bytes_of_a_movable_cell_go_in_and_come_out_by_its_handle", 452);
+  run_test(test_a_text_cut_has_its_first_bytes_and_goes_on_after_them, "test_a_text_cut_has_its_first_bytes_and_goes_on_after_them", 473);
+  run_test(test_a_text_with_no_room_left_says_so_and_keeps_what_it_has, "test_a_text_with_no_room_left_says_so_and_keeps_what_it_has", 504);
+  run_test(test_a_search_of_sorted_elements_finds_each_one_and_no_other, "test_a_search_of_sorted_elements_finds_each_one_and_no_other", 555);
+  run_test(test_a_cell_keeps_its_bytes_as_idle_pages_go_back, "test_a_cell_keeps_its_bytes_as_idle_pages_go_back", 569);
+  run_test(test_a_pool_told_to_compact_has_its_movable_cells_low_with_their_bytes, "test_a_pool_told_to_compact_has_its_movable_cells_low_with_their_bytes", 602);
+  run_test(test_a_movable_cell_moves_at_a_quiet_time_with_its_bytes, "test_a_movable_cell_moves_at_a_quiet_time_with_its_bytes", 670);
 
   return UNITY_END();
 }

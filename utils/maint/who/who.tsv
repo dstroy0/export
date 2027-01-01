@@ -550,3 +550,5 @@ number	source
 0x0225	utils/test/includes/platform/posix/linux/test_linux_picker/unity_runner.c
 0x0226	utils/test/includes/platform/posix/linux/test_platform_linux_programs/test_platform_linux_programs.c
 0x0227	utils/test/includes/platform/posix/linux/test_platform_linux_programs/unity_runner.c
+0x0228	utils/test/includes/platform/test_platform_close/test_platform_close.c
+0x0229	utils/test/includes/platform/test_platform_close/unity_runner.c

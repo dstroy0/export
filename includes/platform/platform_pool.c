@@ -562,8 +562,6 @@ unsigned long long platform_line_out_put(const char *bytes, unsigned long long l
     return (unsigned long long)taken;
 }
 
-// a note on the error stream that the pool did not meet a cell. It names the bytes of the cell, its tier, and the bytes
-// of the pool. A program that needs more defines program_pool_bytes
 // MMgr tells the port of each give or growth that names an owner other than the cell's. The cell stays taken. The note
 // names both owners, and a reader then finds the give in the wrong place
 void mmgr_carcer_owner_misnamed(const CellOwner *named, const CellOwner *cell_owner, embed_word bytes)
@@ -1123,6 +1121,12 @@ void platform_array_begun(PlatformArray *array, unsigned long long element, unsi
 int platform_array_counted(PlatformArray *array, unsigned long long count)
 {
     const int movable = (array->tier == PLATFORM_TIER_MOVABLE);
+    // The room is less than two times the count, or 8. Past this bound the bytes of the room pass 64 bits
+    const unsigned long long most = (~0ULL / ((array->element != 0ULL) ? array->element : 1ULL)) / 2ULL;
+    if ((count > most) || (most < 8ULL))
+    {
+        return 0;
+    }
     if (count > array->room)
     {
         unsigned long long room = (array->room == 0ULL) ? 8ULL : array->room;

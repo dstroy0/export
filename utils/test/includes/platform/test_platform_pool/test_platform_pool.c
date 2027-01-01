@@ -396,6 +396,200 @@ void test_an_array_grows_on_each_tier_and_reads_back_each_element_with_new_eleme
     TEST_ASSERT_EQUAL_UINT64(0ULL, mmgr_owner_in_use(g_checks_owner));
 }
 
+void test_an_array_or_a_cell_past_what_64_bits_count_is_refused(void)
+{
+    static const int s_tiers[3] = {PLATFORM_TIER_PERSISTENT, PLATFORM_TIER_TEMPORARY, PLATFORM_TIER_MOVABLE};
+    for (unsigned int tier = 0u; tier < 3u; tier += 1u)
+    {
+        PlatformArray array;
+        platform_array_begun(&array, EMBED_SIZEOF(unsigned long long), platform_place_g_checks_owner, s_tiers[tier]);
+        const unsigned long long value = 9ULL;
+        TEST_ASSERT_TRUE(platform_array_appended(&array, &value));
+        // the bytes of these elements pass 64 bits, and their low 64 bits are a small count
+        TEST_ASSERT_FALSE(platform_array_counted(&array, (1ULL << 61u) + 1ULL));
+        // a count that the pool has no room for
+        TEST_ASSERT_FALSE(platform_array_counted(&array, 1ULL << 50u));
+        // the array is as it was
+        unsigned long long read = 0ULL;
+        TEST_ASSERT_EQUAL_UINT64(1ULL, array.count);
+        TEST_ASSERT_TRUE(platform_array_read(&array, 0ULL, &read));
+        TEST_ASSERT_EQUAL_UINT64(9ULL, read);
+        TEST_ASSERT_FALSE(platform_array_written(&array, 1ULL, &value));
+        TEST_ASSERT_NULL(platform_array_at(&array, 1ULL));
+        platform_array_ended(&array);
+    }
+    PlatformArray wide;
+    platform_array_begun(&wide, 1ULL << 61u, platform_place_g_checks_owner, PLATFORM_TIER_TEMPORARY);
+    TEST_ASSERT_FALSE(platform_array_counted(&wide, 1ULL));
+    TEST_ASSERT_NULL(platform_cell_cleared(1ULL << 61u, 9ULL, platform_place_g_checks_owner, 1));
+    unsigned char *const clear = (unsigned char *)platform_cell_cleared(3ULL, 5ULL, platform_place_g_checks_owner, 1);
+    TEST_ASSERT_NOT_NULL(clear);
+    TEST_ASSERT_EACH_EQUAL_UINT8(0u, clear, 15u);
+    platform_cell_released(clear, platform_place_g_checks_owner);
+    TEST_ASSERT_EQUAL_UINT64(0ULL, mmgr_owner_in_use(g_checks_owner));
+}
+
+void test_a_place_that_names_no_owner_takes_nothing(void)
+{
+    const unsigned int none = (unsigned int)platform_place_count;
+    TEST_ASSERT_NULL(platform_cell_taken(8ULL, none, 0));
+    TEST_ASSERT_NULL(platform_movable_taken(8ULL, none));
+    // a cell that a wrong place gives back stays, and so does a cell of no place
+    void *const cell = platform_cell_taken(8ULL, platform_place_g_checks_owner, 0);
+    const void *const movable = platform_movable_taken(8ULL, platform_place_g_checks_owner);
+    TEST_ASSERT_NOT_NULL(cell);
+    TEST_ASSERT_NOT_NULL(movable);
+    platform_cell_released(cell, none);
+    platform_movable_released(movable, none);
+    platform_cell_released(EMBED_NULL, platform_place_g_checks_owner);
+    platform_movable_released(EMBED_NULL, platform_place_g_checks_owner);
+    TEST_ASSERT_TRUE(mmgr_owner_in_use(g_checks_owner) != 0u);
+    platform_cell_released(cell, platform_place_g_checks_owner);
+    platform_movable_released(movable, platform_place_g_checks_owner);
+    TEST_ASSERT_EQUAL_UINT64(0ULL, mmgr_owner_in_use(g_checks_owner));
+}
+
+void test_the_bytes_of_a_movable_cell_go_in_and_come_out_by_its_handle(void)
+{
+    char read[8] = {0};
+    const void *const cell = platform_movable_taken(8ULL, platform_place_g_checks_owner);
+    TEST_ASSERT_TRUE(platform_movable_written(cell, 2ULL, "words", 6ULL));
+    TEST_ASSERT_TRUE(platform_movable_read(cell, 2ULL, read, 6ULL));
+    TEST_ASSERT_EQUAL_STRING("words", read);
+    TEST_ASSERT_TRUE(platform_movable_same(cell, 2ULL, "words", 6ULL));
+    TEST_ASSERT_FALSE(platform_movable_same(cell, 2ULL, "wordy", 6ULL));
+    // past its end, and with no cell
+    TEST_ASSERT_FALSE(platform_movable_written(cell, 3ULL, "words", 6ULL));
+    TEST_ASSERT_FALSE(platform_movable_read(cell, 3ULL, read, 6ULL));
+    TEST_ASSERT_FALSE(platform_movable_written(EMBED_NULL, 0ULL, "words", 6ULL));
+    TEST_ASSERT_FALSE(platform_movable_read(EMBED_NULL, 0ULL, read, 6ULL));
+    TEST_ASSERT_FALSE(platform_movable_same(EMBED_NULL, 0ULL, "words", 6ULL));
+    platform_movable_released(cell, platform_place_g_checks_owner);
+}
+
+// the bytes of the texts that the cases below cut, past two stages of a movable text
+#define CUT_BYTES ((2u * PLATFORM_TEXT_STAGE_BYTES) + 300u)
+
+void test_a_text_cut_has_its_first_bytes_and_goes_on_after_them(void)
+{
+    static const int s_tiers[3] = {PLATFORM_TIER_PERSISTENT, PLATFORM_TIER_TEMPORARY, PLATFORM_TIER_MOVABLE};
+    // a cut inside the stage, one at the end of a stage, one inside an earlier stage, all of it, and one past the end
+    static const unsigned int s_cuts[] = {CUT_BYTES - 10u, PLATFORM_TEXT_STAGE_BYTES, PLATFORM_TEXT_STAGE_BYTES + 77u,
+                                          0u, CUT_BYTES + 5u};
+    for (unsigned int each = 0u; each < (3u * (sizeof(s_cuts) / sizeof(s_cuts[0]))); each += 1u)
+    {
+        PlatformText text;
+        const unsigned int cut = s_cuts[each / 3u];
+        const unsigned int left = (cut < CUT_BYTES) ? cut : CUT_BYTES;
+        platform_text_begun(&text, 1ULL << 20u, platform_place_g_checks_owner, s_tiers[each % 3u]);
+        mmgr_line_put_n(&text.line, s_bytes, CUT_BYTES);
+        platform_text_cut(&text, cut);
+        TEST_ASSERT_EQUAL_UINT64(left, platform_text_size(&text));
+        mmgr_line_put(&text.line, "0123");
+        const char *const whole = platform_text_bytes(&text);
+        TEST_ASSERT_NOT_NULL(whole);
+        TEST_ASSERT_EQUAL_UINT64(left + 4u, cellul.len(&(CatenaFinitaCfg){.src = whole, .cap = POOL_BYTES}));
+        TEST_ASSERT_EQUAL_MEMORY("0123", whole + left, 5u);
+        if (left != 0u)
+        {
+            TEST_ASSERT_EQUAL_MEMORY(s_bytes, whole, left);
+        }
+        // a second read gives the first one's copy back
+        TEST_ASSERT_EQUAL_MEMORY("0123", platform_text_bytes(&text) + left, 5u);
+        platform_text_ended(&text);
+    }
+    TEST_ASSERT_EQUAL_UINT64(0ULL, mmgr_owner_in_use(g_checks_owner));
+}
+
+void test_a_text_with_no_room_left_says_so_and_keeps_what_it_has(void)
+{
+    // a movable text at its max
+    PlatformText text;
+    platform_text_begun(&text, 2ULL * PLATFORM_TEXT_STAGE_BYTES, platform_place_g_checks_owner, PLATFORM_TIER_MOVABLE);
+    for (unsigned int part = 0u; part < 4u; part += 1u)
+    {
+        mmgr_line_put_n(&text.line, s_bytes, PLATFORM_TEXT_STAGE_BYTES);
+    }
+    TEST_ASSERT_FALSE(mmgr_line_ok(&text.line));
+    platform_text_cut(&text, 100ULL);
+    TEST_ASSERT_TRUE(mmgr_line_ok(&text.line));
+    TEST_ASSERT_EQUAL_MEMORY(s_bytes, platform_text_bytes(&text), 100u);
+    platform_text_ended(&text);
+    // a text whose owner has no place takes no cell, and reads as empty
+    platform_text_begun(&text, 1ULL << 20u, (unsigned int)platform_place_count, PLATFORM_TIER_TEMPORARY);
+    mmgr_line_put(&text.line, "words");
+    TEST_ASSERT_FALSE(mmgr_line_ok(&text.line));
+    TEST_ASSERT_EQUAL_UINT64(0ULL, platform_text_size(&text));
+    TEST_ASSERT_EQUAL_STRING("", platform_text_bytes(&text));
+    platform_text_ended(&text);
+    // a pool with no room: a movable text past its stage, the copy of a movable text, and an array
+    PlatformText full;
+    PlatformArray array;
+    platform_text_begun(&text, 1ULL << 20u, platform_place_g_checks_owner, PLATFORM_TIER_MOVABLE);
+    platform_text_begun(&full, 1ULL << 20u, platform_place_g_checks_owner, PLATFORM_TIER_MOVABLE);
+    platform_array_begun(&array, 4096ULL, platform_place_g_checks_owner, PLATFORM_TIER_MOVABLE);
+    mmgr_line_put_n(&text.line, s_bytes, CUT_BYTES);
+    cli_unity_pool_filled(g_checks_owner);
+    const char *const copy = platform_text_bytes(&text);
+    mmgr_line_put_n(&full.line, s_bytes, CUT_BYTES);
+    const int full_ok = (int)mmgr_line_ok(&full.line);
+    const int counted = platform_array_counted(&array, 1ULL);
+    cli_unity_pool_emptied();
+    TEST_ASSERT_NULL(copy);
+    TEST_ASSERT_EQUAL_INT(0, full_ok);
+    TEST_ASSERT_EQUAL_INT(0, counted);
+    TEST_ASSERT_EQUAL_MEMORY(s_bytes, platform_text_bytes(&text), CUT_BYTES);
+    platform_text_ended(&text);
+    platform_text_ended(&full);
+    platform_array_ended(&array);
+    TEST_ASSERT_EQUAL_UINT64(0ULL, mmgr_owner_in_use(g_checks_owner));
+}
+
+static int number_order(const void *key, const void *element)
+{
+    const unsigned int one = *(const unsigned int *)key;
+    const unsigned int other = *(const unsigned int *)element;
+    return (one > other) - (one < other);
+}
+
+void test_a_search_of_sorted_elements_finds_each_one_and_no_other(void)
+{
+    static const unsigned int s_sorted[] = {2u, 3u, 5u, 8u, 13u, 21u, 34u};
+    const embed_word count = sizeof(s_sorted) / sizeof(s_sorted[0]);
+    for (embed_word at = 0u; at < count; at += 1u)
+    {
+        const unsigned int past = s_sorted[at] + ((at < 2u) ? 30u : 1u);
+        TEST_ASSERT_EQUAL_PTR(&s_sorted[at],
+                              platform_sorted_found(&s_sorted[at], s_sorted, count, sizeof(s_sorted[0]), number_order));
+        TEST_ASSERT_NULL(platform_sorted_found(&past, s_sorted, count, sizeof(s_sorted[0]), number_order));
+    }
+    TEST_ASSERT_NULL(platform_sorted_found(&s_sorted[0], s_sorted, 0u, sizeof(s_sorted[0]), number_order));
+}
+
+void test_a_cell_keeps_its_bytes_as_idle_pages_go_back(void)
+{
+    enum
+    {
+        IDLE = 1 << 20
+    };
+    unsigned char *const first = (unsigned char *)g_platform_guard->persistent_buf_alloc(IDLE, g_checks_owner);
+    unsigned char *const held = (unsigned char *)g_platform_guard->persistent_buf_alloc(IDLE, g_checks_owner);
+    TEST_ASSERT_NOT_NULL(first);
+    TEST_ASSERT_NOT_NULL(held);
+    memor.set(&(MemoriaCfg){.dst = first, .val = 1, .bytes = IDLE});
+    memor.set(&(MemoriaCfg){.dst = held, .val = 2, .bytes = IDLE});
+    // a hole before the cell that stays, and the touched ends of the gap
+    g_platform_guard->buf_release(first, g_checks_owner);
+    platform_pool_idle_released();
+    TEST_ASSERT_EACH_EQUAL_UINT8(2u, held, IDLE);
+    unsigned char *const again = (unsigned char *)g_platform_guard->persistent_buf_alloc(IDLE, g_checks_owner);
+    TEST_ASSERT_NOT_NULL(again);
+    memor.set(&(MemoriaCfg){.dst = again, .val = 3, .bytes = IDLE});
+    TEST_ASSERT_EACH_EQUAL_UINT8(3u, again, IDLE);
+    g_platform_guard->buf_release(again, g_checks_owner);
+    g_platform_guard->buf_release(held, g_checks_owner);
+}
+
 // the cells of the compaction, and the byte that cell `at` holds at each place
 #define COMPACT_CELLS 600u
 static const CarcerMovableEntry *s_compact[COMPACT_CELLS];
