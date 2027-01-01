@@ -16,9 +16,14 @@
 #include "base/callback_cfg/callback_cfg.h"
 #include "base/pool/pool.h"
 #include "embed_types.h"
+#include "platform/platform_internal.h"
 #include "program/plugins/plugins.h"
 #include "text/text.h"
 #include "utils/test/support/suite.h"
+#if defined(__linux__)
+#include "platform/posix/linux/linux_kernel.h"
+#include "platform/posix/posix_kernel.h"
+#endif
 
 #define PAGE 4096ULL
 
@@ -713,4 +718,152 @@ void test_a_movable_cell_moves_at_a_quiet_time_with_its_bytes(void)
     const CarcerMovableEntry *const again = g_platform_guard->movable_buf_alloc(CELL_BYTES, g_checks_owner);
     TEST_ASSERT_NOT_NULL_MESSAGE(again, "a movable cell taken from the pool made anew");
     TEST_ASSERT_TRUE(g_platform_guard->movable_buf_release(again, g_checks_owner));
+}
+
+void test_a_thread_gets_the_place_that_it_gave_back(void)
+{
+    const embed_u32 place = embed_thread_place();
+    TEST_ASSERT_EQUAL_UINT32(place, embed_thread_place());
+    platform_thread_place_released();
+    TEST_ASSERT_EQUAL_UINT32(place, embed_thread_place());
+    platform_thread_place_released();
+    // a thread with no place has none to give back
+    platform_thread_place_released();
+}
+
+void test_an_array_of_empty_elements_counts_them(void)
+{
+    PlatformArray array;
+    platform_array_begun(&array, 0ULL, platform_owner_place(g_checks_owner), PLATFORM_TIER_TEMPORARY);
+    const int counted = platform_array_counted(&array, 3ULL);
+    TEST_ASSERT_EQUAL_UINT64(counted ? 3ULL : 0ULL, array.count);
+    platform_array_ended(&array);
+}
+
+#if defined(__linux__)
+// the file that takes the errors of a child
+static char s_errors[PATH_MAX_LEN];
+
+// whether the errors of this child have `part`
+static int errors_have(const char *part)
+{
+    static char s_there[4096];
+    unsigned long long size = 0ULL;
+    const int read = platform_file_read(s_errors, s_there, sizeof(s_there) - 1u, &size);
+    s_there[read ? size : 0ULL] = '\0';
+    return cellul.find(&(CatenaFinitaCfg){
+               .src = s_there, .cap = sizeof(s_there), .other = part, .other_cap = sizeof(s_there)}) != EMBED_NULL;
+}
+
+// a cell given back as the cell of another owner stays, and the errors name both
+static int child_with_a_wrong_owner(void)
+{
+    (void)kernel_dup2(kernel_open(s_errors, KERNEL_O_WRONLY | KERNEL_O_CREAT | KERNEL_O_TRUNC, 0600), 2);
+    void *const cell = g_platform_guard->persistent_buf_alloc(64u, g_checks_owner);
+    const unsigned long long held = mmgr_owner_in_use(g_checks_owner);
+    g_platform_guard->buf_release(cell, g_text_owner);
+    return ((cell != EMBED_NULL) && (mmgr_owner_in_use(g_checks_owner) == held) &&
+            errors_have("went back as a cell of"))
+               ? 0
+               : 1;
+}
+#endif
+
+void test_a_cell_given_back_by_another_owner_stays_and_is_told(void)
+{
+#if defined(__linux__)
+    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = s_folder, .relative = "errors", .joined = s_errors);
+    TEST_ASSERT_EQUAL_INT(0, cli_unity_refused(EMBED_NULL, 0u, child_with_a_wrong_owner));
+#else
+    TEST_IGNORE_MESSAGE("the suites start a child on Linux alone");
+#endif
+}
+
+static unsigned int s_hooks_ran;
+
+static void hook_ran(void)
+{
+    s_hooks_ran += 1u;
+}
+
+#if defined(__linux__)
+static int child_without_pages(void)
+{
+    return (!platform_open(1ULL) && !platform_pool_placed()) ? 0 : 1;
+}
+
+// a pool with no mover, which opens, empties, compacts and closes as one with a mover
+static int child_without_threads(void)
+{
+    if (!platform_open(1ULL))
+    {
+        return 1;
+    }
+    void *const cell = g_platform_guard->temporary_buf_alloc(64u, g_checks_owner);
+    const int refused = !platform_pool_emptied(1ULL);
+    g_platform_guard->buf_release(cell, g_checks_owner);
+    platform_pool_compacted();
+    platform_pool_idle_released();
+    const int emptied = platform_pool_emptied(1ULL);
+    platform_close();
+    return ((cell != EMBED_NULL) && refused && emptied && !platform_pool_placed()) ? 0 : 2;
+}
+
+// a process that ends with its pool open, its pages kept for a device, and a line on its output
+static int child_that_ends(void)
+{
+    (void)kernel_dup2(kernel_open(s_errors, KERNEL_O_WRONLY | KERNEL_O_CREAT | KERNEL_O_TRUNC, 0600), 1);
+    if (!platform_open(1ULL))
+    {
+        return 1;
+    }
+    platform_line_out_every_write();
+    (void)platform_line_out_put("told\n", 5ULL);
+    if (!errors_have("told"))
+    {
+        return 2;
+    }
+    platform_pool_pages_kept();
+    platform_process_ended(7);
+}
+#endif
+
+// this case is the last one, as the pool closes in it
+void test_a_pool_that_closes_gives_nothing_and_opens_again(void)
+{
+    PlatformPoolPass pass;
+    unsigned int hooks = 0u;
+    TEST_ASSERT_EQUAL_INT(0, platform_at_close(EMBED_NULL));
+    while (platform_at_close(hook_ran) && (hooks < 1000u))
+    {
+        hooks += 1u;
+    }
+    TEST_ASSERT_TRUE((hooks != 0u) && (hooks <= PLATFORM_CLOSE_HOOKS));
+    TEST_ASSERT_EQUAL_INT(1, platform_pool_placed());
+    TEST_ASSERT_EQUAL_INT(1, platform_pool_pass_entered(&pass));
+    platform_pool_pass_left(&pass);
+    platform_close();
+    TEST_ASSERT_EQUAL_UINT(hooks, s_hooks_ran);
+    TEST_ASSERT_EQUAL_INT(0, platform_pool_placed());
+    TEST_ASSERT_EQUAL_INT(0, platform_pool_pass_entered(&pass));
+    TEST_ASSERT_EQUAL_INT(0, platform_pool_emptied(1ULL));
+    platform_pool_compacted();
+    platform_pool_idle_released();
+    // the pool takes back no cell that went with the pages
+    platform_cell_released(s_bytes, 0u);
+    platform_movable_released(s_bytes, 0u);
+    platform_close();
+    TEST_ASSERT_EQUAL_UINT(hooks, s_hooks_ran);
+#if defined(__linux__)
+    const CliUnityRefusal pages = {.call = LINUX_CALL_MMAP, .error = KERNEL_ENOMEM};
+    const CliUnityRefusal threads = {.call = LINUX_CALL_CLONE, .error = KERNEL_EAGAIN};
+    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = s_folder, .relative = "errors", .joined = s_errors);
+    TEST_ASSERT_EQUAL_INT(0, cli_unity_refused(&pages, 1u, child_without_pages));
+    TEST_ASSERT_EQUAL_INT(0, cli_unity_refused(&threads, 1u, child_without_threads));
+    TEST_ASSERT_EQUAL_INT(7, cli_unity_refused(EMBED_NULL, 0u, child_that_ends));
+#endif
+    TEST_ASSERT_EQUAL_INT(1, pool_made(POOL_BYTES));
+    void *const cell = g_platform_guard->temporary_buf_alloc(64u, g_checks_owner);
+    TEST_ASSERT_NOT_NULL(cell);
+    g_platform_guard->buf_release(cell, g_checks_owner);
 }

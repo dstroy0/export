@@ -5,9 +5,12 @@
 #include "base/callback_cfg/callback_cfg.h"
 #include "base/pool/pool.h"
 #include "embed_types.h"
+#include "platform/platform_internal.h"
 #include "program/plugins/plugins.h"
 #include "text/text.h"
 #include "utils/test/support/suite.h"
+#include "platform/posix/linux/linux_kernel.h"
+#include "platform/posix/posix_kernel.h"
 
 /*=======External Functions This Runner Calls=====*/
 extern void setUp(void);
@@ -42,6 +45,10 @@ extern void test_a_search_of_sorted_elements_finds_each_one_and_no_other(void);
 extern void test_a_cell_keeps_its_bytes_as_idle_pages_go_back(void);
 extern void test_a_pool_told_to_compact_has_its_movable_cells_low_with_their_bytes(void);
 extern void test_a_movable_cell_moves_at_a_quiet_time_with_its_bytes(void);
+extern void test_a_thread_gets_the_place_that_it_gave_back(void);
+extern void test_an_array_of_empty_elements_counts_them(void);
+extern void test_a_cell_given_back_by_another_owner_stays_and_is_told(void);
+extern void test_a_pool_that_closes_gives_nothing_and_opens_again(void);
 
 
 /*=======Mock Management=====*/
@@ -171,42 +178,54 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
       UNITY_PRINT_EOL();
       UnityPrint("  test_a_movable_cell_moves_at_a_quiet_time_with_its_bytes");
       UNITY_PRINT_EOL();
+      UnityPrint("  test_a_thread_gets_the_place_that_it_gave_back");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_an_array_of_empty_elements_counts_them");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_cell_given_back_by_another_owner_stays_and_is_told");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_pool_that_closes_gives_nothing_and_opens_again");
+      UNITY_PRINT_EOL();
       return 0;
     }
     return parse_status;
   }
 #endif
   UnityBegin("utils/test/includes/platform/test_platform_pool/test_platform_pool.c");
-  run_test(test_a_pool_emptied_for_a_request_is_idle_with_no_cell_allocated, "test_a_pool_emptied_for_a_request_is_idle_with_no_cell_allocated", 64);
-  run_test(test_a_request_past_the_pool_declared_is_refused, "test_a_request_past_the_pool_declared_is_refused", 70);
-  run_test(test_a_cell_is_allocated_from_a_pool_emptied_for_a_request, "test_a_cell_is_allocated_from_a_pool_emptied_for_a_request", 75);
-  run_test(test_the_pool_is_not_emptied_while_a_cell_is_allocated, "test_the_pool_is_not_emptied_while_a_cell_is_allocated", 83);
-  run_test(test_the_pool_is_emptied_once_the_cell_is_released, "test_the_pool_is_emptied_once_the_cell_is_released", 91);
-  run_test(test_the_owner_table_holds_every_owner_declared_at_its_place, "test_the_owner_table_holds_every_owner_declared_at_its_place", 98);
-  run_test(test_a_cell_takes_from_the_pool_the_bytes_that_platform_cell_bytes_counts, "test_a_cell_takes_from_the_pool_the_bytes_that_platform_cell_bytes_counts", 107);
-  run_test(test_a_take_is_counted_to_its_owner, "test_a_take_is_counted_to_its_owner", 123);
-  run_test(test_a_text_is_counted_to_the_owner_at_its_place, "test_a_text_is_counted_to_the_owner_at_its_place", 132);
-  run_test(test_a_text_begun_in_a_cell_that_was_in_use_is_empty, "test_a_text_begun_in_a_cell_that_was_in_use_is_empty", 150);
-  run_test(test_the_last_owner_of_the_table_takes_a_movable_cell, "test_the_last_owner_of_the_table_takes_a_movable_cell", 170);
-  run_test(test_the_audit_lists_the_owner_with_its_bytes, "test_the_audit_lists_the_owner_with_its_bytes", 179);
-  run_test(test_a_released_cell_comes_off_its_owner, "test_a_released_cell_comes_off_its_owner", 192);
-  run_test(test_a_cell_answers_the_owner_it_counts_to, "test_a_cell_answers_the_owner_it_counts_to", 199);
-  run_test(test_a_take_past_the_pool_is_refused_and_counts_nothing, "test_a_take_past_the_pool_is_refused_and_counts_nothing", 207);
-  run_test(test_a_grown_line_holds_a_long_text_whole, "test_a_grown_line_holds_a_long_text_whole", 214);
-  run_test(test_a_grown_line_fills_at_the_max_it_is_given, "test_a_grown_line_fills_at_the_max_it_is_given", 245);
-  run_test(test_a_grown_line_begun_over_again_holds_its_cell_at_the_size_it_grew_to, "test_a_grown_line_begun_over_again_holds_its_cell_at_the_size_it_grew_to", 265);
-  run_test(test_an_owners_usage_is_the_pools_bytes_its_peak_and_a_zero_and_the_reports_run_outside_a_run, "test_an_owners_usage_is_the_pools_bytes_its_peak_and_a_zero_and_the_reports_run_outside_a_run", 281);
-  run_test(test_a_span_of_a_text_reads_and_takes_new_bytes_in_its_cell_and_its_stage_with_no_copy_of_the_whole, "test_a_span_of_a_text_reads_and_takes_new_bytes_in_its_cell_and_its_stage_with_no_copy_of_the_whole", 306);
-  run_test(test_an_array_grows_on_each_tier_and_reads_back_each_element_with_new_elements_zero, "test_an_array_grows_on_each_tier_and_reads_back_each_element_with_new_elements_zero", 356);
-  run_test(test_an_array_or_a_cell_past_what_64_bits_count_is_refused, "test_an_array_or_a_cell_past_what_64_bits_count_is_refused", 399);
-  run_test(test_a_place_that_names_no_owner_takes_nothing, "test_a_place_that_names_no_owner_takes_nothing", 432);
-  run_test(test_the_bytes_of_a_movable_cell_go_in_and_come_out_by_its_handle, "test_the_bytes_of_a_movable_cell_go_in_and_come_out_by_its_handle", 452);
-  run_test(test_a_text_cut_has_its_first_bytes_and_goes_on_after_them, "test_a_text_cut_has_its_first_bytes_and_goes_on_after_them", 473);
-  run_test(test_a_text_with_no_room_left_says_so_and_keeps_what_it_has, "test_a_text_with_no_room_left_says_so_and_keeps_what_it_has", 504);
-  run_test(test_a_search_of_sorted_elements_finds_each_one_and_no_other, "test_a_search_of_sorted_elements_finds_each_one_and_no_other", 555);
-  run_test(test_a_cell_keeps_its_bytes_as_idle_pages_go_back, "test_a_cell_keeps_its_bytes_as_idle_pages_go_back", 569);
-  run_test(test_a_pool_told_to_compact_has_its_movable_cells_low_with_their_bytes, "test_a_pool_told_to_compact_has_its_movable_cells_low_with_their_bytes", 602);
-  run_test(test_a_movable_cell_moves_at_a_quiet_time_with_its_bytes, "test_a_movable_cell_moves_at_a_quiet_time_with_its_bytes", 670);
+  run_test(test_a_pool_emptied_for_a_request_is_idle_with_no_cell_allocated, "test_a_pool_emptied_for_a_request_is_idle_with_no_cell_allocated", 69);
+  run_test(test_a_request_past_the_pool_declared_is_refused, "test_a_request_past_the_pool_declared_is_refused", 75);
+  run_test(test_a_cell_is_allocated_from_a_pool_emptied_for_a_request, "test_a_cell_is_allocated_from_a_pool_emptied_for_a_request", 80);
+  run_test(test_the_pool_is_not_emptied_while_a_cell_is_allocated, "test_the_pool_is_not_emptied_while_a_cell_is_allocated", 88);
+  run_test(test_the_pool_is_emptied_once_the_cell_is_released, "test_the_pool_is_emptied_once_the_cell_is_released", 96);
+  run_test(test_the_owner_table_holds_every_owner_declared_at_its_place, "test_the_owner_table_holds_every_owner_declared_at_its_place", 103);
+  run_test(test_a_cell_takes_from_the_pool_the_bytes_that_platform_cell_bytes_counts, "test_a_cell_takes_from_the_pool_the_bytes_that_platform_cell_bytes_counts", 112);
+  run_test(test_a_take_is_counted_to_its_owner, "test_a_take_is_counted_to_its_owner", 128);
+  run_test(test_a_text_is_counted_to_the_owner_at_its_place, "test_a_text_is_counted_to_the_owner_at_its_place", 137);
+  run_test(test_a_text_begun_in_a_cell_that_was_in_use_is_empty, "test_a_text_begun_in_a_cell_that_was_in_use_is_empty", 155);
+  run_test(test_the_last_owner_of_the_table_takes_a_movable_cell, "test_the_last_owner_of_the_table_takes_a_movable_cell", 175);
+  run_test(test_the_audit_lists_the_owner_with_its_bytes, "test_the_audit_lists_the_owner_with_its_bytes", 184);
+  run_test(test_a_released_cell_comes_off_its_owner, "test_a_released_cell_comes_off_its_owner", 197);
+  run_test(test_a_cell_answers_the_owner_it_counts_to, "test_a_cell_answers_the_owner_it_counts_to", 204);
+  run_test(test_a_take_past_the_pool_is_refused_and_counts_nothing, "test_a_take_past_the_pool_is_refused_and_counts_nothing", 212);
+  run_test(test_a_grown_line_holds_a_long_text_whole, "test_a_grown_line_holds_a_long_text_whole", 219);
+  run_test(test_a_grown_line_fills_at_the_max_it_is_given, "test_a_grown_line_fills_at_the_max_it_is_given", 250);
+  run_test(test_a_grown_line_begun_over_again_holds_its_cell_at_the_size_it_grew_to, "test_a_grown_line_begun_over_again_holds_its_cell_at_the_size_it_grew_to", 270);
+  run_test(test_an_owners_usage_is_the_pools_bytes_its_peak_and_a_zero_and_the_reports_run_outside_a_run, "test_an_owners_usage_is_the_pools_bytes_its_peak_and_a_zero_and_the_reports_run_outside_a_run", 286);
+  run_test(test_a_span_of_a_text_reads_and_takes_new_bytes_in_its_cell_and_its_stage_with_no_copy_of_the_whole, "test_a_span_of_a_text_reads_and_takes_new_bytes_in_its_cell_and_its_stage_with_no_copy_of_the_whole", 311);
+  run_test(test_an_array_grows_on_each_tier_and_reads_back_each_element_with_new_elements_zero, "test_an_array_grows_on_each_tier_and_reads_back_each_element_with_new_elements_zero", 361);
+  run_test(test_an_array_or_a_cell_past_what_64_bits_count_is_refused, "test_an_array_or_a_cell_past_what_64_bits_count_is_refused", 404);
+  run_test(test_a_place_that_names_no_owner_takes_nothing, "test_a_place_that_names_no_owner_takes_nothing", 437);
+  run_test(test_the_bytes_of_a_movable_cell_go_in_and_come_out_by_its_handle, "test_the_bytes_of_a_movable_cell_go_in_and_come_out_by_its_handle", 457);
+  run_test(test_a_text_cut_has_its_first_bytes_and_goes_on_after_them, "test_a_text_cut_has_its_first_bytes_and_goes_on_after_them", 478);
+  run_test(test_a_text_with_no_room_left_says_so_and_keeps_what_it_has, "test_a_text_with_no_room_left_says_so_and_keeps_what_it_has", 509);
+  run_test(test_a_search_of_sorted_elements_finds_each_one_and_no_other, "test_a_search_of_sorted_elements_finds_each_one_and_no_other", 560);
+  run_test(test_a_cell_keeps_its_bytes_as_idle_pages_go_back, "test_a_cell_keeps_its_bytes_as_idle_pages_go_back", 574);
+  run_test(test_a_pool_told_to_compact_has_its_movable_cells_low_with_their_bytes, "test_a_pool_told_to_compact_has_its_movable_cells_low_with_their_bytes", 607);
+  run_test(test_a_movable_cell_moves_at_a_quiet_time_with_its_bytes, "test_a_movable_cell_moves_at_a_quiet_time_with_its_bytes", 675);
+  run_test(test_a_thread_gets_the_place_that_it_gave_back, "test_a_thread_gets_the_place_that_it_gave_back", 723);
+  run_test(test_an_array_of_empty_elements_counts_them, "test_an_array_of_empty_elements_counts_them", 734);
+  run_test(test_a_cell_given_back_by_another_owner_stays_and_is_told, "test_a_cell_given_back_by_another_owner_stays_and_is_told", 772);
+  run_test(test_a_pool_that_closes_gives_nothing_and_opens_again, "test_a_pool_that_closes_gives_nothing_and_opens_again", 832);
 
   return UNITY_END();
 }

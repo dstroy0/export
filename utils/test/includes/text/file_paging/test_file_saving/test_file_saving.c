@@ -11,6 +11,9 @@
 #include "platform/owners.h"
 #include "text/file_paging/file_saving.h"
 #include "utils/test/support/suite.h"
+#if defined(__linux__)
+#include "platform/posix/posix_kernel.h"
+#endif
 
 // the longest wait for the end of a save or of a copy
 #define SAVING_WAIT_MS 20000ULL
@@ -142,6 +145,88 @@ void test_a_path_beside_a_file_is_in_its_folder_and_fits_or_is_refused(void)
     TEST_ASSERT_EQUAL_STRING(".c.txt.~", beside);
     TEST_ASSERT_FALSE(file_saving_adjacent(&(FileSavingPathCfg){
         .path = "a/b/longer.txt", .ending = ".before", .adjacent = beside, .capacity = EMBED_SIZEOF(beside)}));
+}
+
+#if defined(__linux__)
+// the text that the file of a swept save has before it, and the text that it has after it
+static const char *s_swept_before;
+static const char *s_swept_after;
+
+// A text opened, changed and saved two times. The file has the text from before or the text from after at each moment,
+// and a save that succeeds leaves the text from after. 0, or the number of the step that is wrong
+static int swept_run(void)
+{
+    static FilePaged s_text;
+    static FileSaving s_record;
+    char shadow[PLATFORM_PATH_BYTES];
+    unsigned long long size = 0ULL;
+    if (!platform_file_written(s_path, s_swept_before, CLI_UNITY_LENGTH(s_swept_before)) ||
+        !file_saving_adjacent(&(FileSavingPathCfg){
+            .path = s_path, .ending = s_ending[0][0], .adjacent = shadow, .capacity = sizeof(shadow)}) ||
+        !file_saving_opened(&(FileSavingOpenCfg){.saving = &s_record,
+                                                 .paged = &s_text,
+                                                 .path = s_path,
+                                                 .ending_before = s_ending[0][1],
+                                                 .ending_next = s_ending[0][2],
+                                                 .shared = 1}) ||
+        (EMBED_CALL(file_paging_open, FilePagingOpenCfg, .paged = &s_text, .path = s_path, .shadow = shadow,
+                    .owner = g_checks_owner) != FILE_PAGE_DONE))
+    {
+        return 0;
+    }
+    int wrong = 0;
+    EMBED_CALL(file_paging_index_read, FilePagingCfg, .paged = &s_text);
+    if ((file_saving_edit(&(FileSavingCfg){.saving = &s_record}) == FILE_PAGE_DONE) &&
+        (EMBED_CALL(file_paging_put, FilePagingPutCfg, .paged = &s_text, .from = 0ULL, .to = 1ULL, .text = "ONE\n",
+                    .size = 4ULL) == FILE_PAGE_DONE))
+    {
+        int saved = file_saving_run(&(FileSavingCfg){.saving = &s_record}) == FILE_PAGE_DONE;
+        // a save after one that failed can succeed, and a save after one that succeeded writes the same text
+        saved = (file_saving_run(&(FileSavingCfg){.saving = &s_record}) == FILE_PAGE_DONE) || saved;
+        const int read = platform_file_read(s_path, s_read, sizeof(s_read) - 1u, &size);
+        s_read[read ? size : 0ULL] = '\0';
+        const int is_after =
+            cellul.eq(&(CatenaFinitaCfg){.src = s_read, .other = s_swept_after, .cap = sizeof(s_read)});
+        const int is_before =
+            cellul.eq(&(CatenaFinitaCfg){.src = s_read, .other = s_swept_before, .cap = sizeof(s_read)});
+        // a file that is there and does not read at this moment does not tell
+        wrong = (!read && platform_file_size(s_path, &size)) ? 0 : (is_after ? 0 : ((is_before && !saved) ? 0 : 1));
+    }
+    file_saving_close(&(FileSavingCfg){.saving = &s_record});
+    return wrong;
+}
+
+static const char *const s_swept_texts[2][2] = {{"one\ntwo\n", "ONE\ntwo\n"}, {"one\ntwo\r\n", "ONE\ntwo\n"}};
+#endif
+
+void test_a_cell_that_the_pool_refuses_loses_no_file(void)
+{
+#if defined(__linux__)
+    file_put("");
+    for (unsigned int each = 0u; each < 2u; each += 1u)
+    {
+        s_swept_before = s_swept_texts[each][0];
+        s_swept_after = s_swept_texts[each][1];
+        cli_unity_takes_swept_apart(swept_run);
+    }
+#else
+    TEST_IGNORE_MESSAGE("the suites refuse one take on Linux alone");
+#endif
+}
+
+void test_a_call_that_the_kernel_refuses_loses_no_file(void)
+{
+#if CLI_UNITY_CALLS_SWEPT
+    file_put("");
+    for (unsigned int each = 0u; each < 2u; each += 1u)
+    {
+        s_swept_before = s_swept_texts[each][0];
+        s_swept_after = s_swept_texts[each][1];
+        cli_unity_calls_swept(KERNEL_EIO, swept_run);
+    }
+#else
+    TEST_IGNORE_MESSAGE("the suites refuse one call on Linux on x86-64 alone");
+#endif
 }
 
 void test_a_save_run_puts_the_text_into_its_file(void)

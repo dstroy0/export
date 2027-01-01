@@ -5,6 +5,8 @@
 #include "platform/owners.h"
 #include "platform/platform.h"
 #include "utils/test/support/suite.h"
+#include "platform/posix/linux/linux_kernel.h"
+#include "platform/posix/posix_kernel.h"
 #include "platform/posix/posix_kernel.h"
 
 /*=======External Functions This Runner Calls=====*/
@@ -26,6 +28,11 @@ extern void test_a_read_past_the_cache_gives_the_bytes_of_any_place(void);
 extern void test_a_read_past_the_cache_leaves_no_page_of_an_earlier_read(void);
 extern void test_a_listing_gives_a_long_name_whole(void);
 extern void test_a_sync_takes_a_file_that_is_there(void);
+extern void test_a_read_that_the_system_refuses_is_no_end_of_a_file(void);
+extern void test_a_file_read_whole_gives_its_count(void);
+extern void test_a_text_or_a_number_that_does_not_match_is_refused(void);
+extern void test_each_call_of_a_file_that_the_kernel_refuses(void);
+extern void test_a_read_past_the_cache_of_no_byte_and_with_no_page(void);
 
 
 /*=======Mock Management=====*/
@@ -127,28 +134,43 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
       UNITY_PRINT_EOL();
       UnityPrint("  test_a_sync_takes_a_file_that_is_there");
       UNITY_PRINT_EOL();
+      UnityPrint("  test_a_read_that_the_system_refuses_is_no_end_of_a_file");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_file_read_whole_gives_its_count");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_text_or_a_number_that_does_not_match_is_refused");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_each_call_of_a_file_that_the_kernel_refuses");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_read_past_the_cache_of_no_byte_and_with_no_page");
+      UNITY_PRINT_EOL();
       return 0;
     }
     return parse_status;
   }
 #endif
   UnityBegin("utils/test/includes/platform/test_platform_file/test_platform_file.c");
-  run_test(test_a_mode_that_is_no_mode_opens_nothing, "test_a_mode_that_is_no_mode_opens_nothing", 61);
-  run_test(test_a_pool_with_no_cell_opens_nothing, "test_a_pool_with_no_cell_opens_nothing", 80);
-  run_test(test_items_past_the_buffer_come_back, "test_items_past_the_buffer_come_back", 89);
-  run_test(test_a_file_reads_by_the_line_and_by_the_byte, "test_a_file_reads_by_the_line_and_by_the_byte", 121);
-  run_test(test_a_move_of_the_place_counts_from_each_of_the_three, "test_a_move_of_the_place_counts_from_each_of_the_three", 144);
-  run_test(test_a_file_for_update_turns_between_reads_and_writes, "test_a_file_for_update_turns_between_reads_and_writes", 169);
-  run_test(test_a_text_file_has_the_line_ends_of_the_system, "test_a_text_file_has_the_line_ends_of_the_system", 186);
-  run_test(test_the_output_stream_is_one_file, "test_the_output_stream_is_one_file", 209);
-  run_test(test_the_fields_of_a_text_and_of_a_file_are_the_same, "test_the_fields_of_a_text_and_of_a_file_are_the_same", 279);
-  run_test(test_a_field_out_of_its_type_refuses, "test_a_field_out_of_its_type_refuses", 293);
-  run_test(test_a_lock_has_one_holder, "test_a_lock_has_one_holder", 341);
-  run_test(test_a_cut_takes_the_end_of_a_file_alone, "test_a_cut_takes_the_end_of_a_file_alone", 371);
-  run_test(test_a_read_past_the_cache_gives_the_bytes_of_any_place, "test_a_read_past_the_cache_gives_the_bytes_of_any_place", 387);
-  run_test(test_a_read_past_the_cache_leaves_no_page_of_an_earlier_read, "test_a_read_past_the_cache_leaves_no_page_of_an_earlier_read", 439);
-  run_test(test_a_listing_gives_a_long_name_whole, "test_a_listing_gives_a_long_name_whole", 469);
-  run_test(test_a_sync_takes_a_file_that_is_there, "test_a_sync_takes_a_file_that_is_there", 497);
+  run_test(test_a_mode_that_is_no_mode_opens_nothing, "test_a_mode_that_is_no_mode_opens_nothing", 65);
+  run_test(test_a_pool_with_no_cell_opens_nothing, "test_a_pool_with_no_cell_opens_nothing", 84);
+  run_test(test_items_past_the_buffer_come_back, "test_items_past_the_buffer_come_back", 93);
+  run_test(test_a_file_reads_by_the_line_and_by_the_byte, "test_a_file_reads_by_the_line_and_by_the_byte", 125);
+  run_test(test_a_move_of_the_place_counts_from_each_of_the_three, "test_a_move_of_the_place_counts_from_each_of_the_three", 148);
+  run_test(test_a_file_for_update_turns_between_reads_and_writes, "test_a_file_for_update_turns_between_reads_and_writes", 173);
+  run_test(test_a_text_file_has_the_line_ends_of_the_system, "test_a_text_file_has_the_line_ends_of_the_system", 190);
+  run_test(test_the_output_stream_is_one_file, "test_the_output_stream_is_one_file", 213);
+  run_test(test_the_fields_of_a_text_and_of_a_file_are_the_same, "test_the_fields_of_a_text_and_of_a_file_are_the_same", 283);
+  run_test(test_a_field_out_of_its_type_refuses, "test_a_field_out_of_its_type_refuses", 297);
+  run_test(test_a_lock_has_one_holder, "test_a_lock_has_one_holder", 345);
+  run_test(test_a_cut_takes_the_end_of_a_file_alone, "test_a_cut_takes_the_end_of_a_file_alone", 375);
+  run_test(test_a_read_past_the_cache_gives_the_bytes_of_any_place, "test_a_read_past_the_cache_gives_the_bytes_of_any_place", 391);
+  run_test(test_a_read_past_the_cache_leaves_no_page_of_an_earlier_read, "test_a_read_past_the_cache_leaves_no_page_of_an_earlier_read", 443);
+  run_test(test_a_listing_gives_a_long_name_whole, "test_a_listing_gives_a_long_name_whole", 473);
+  run_test(test_a_sync_takes_a_file_that_is_there, "test_a_sync_takes_a_file_that_is_there", 501);
+  run_test(test_a_read_that_the_system_refuses_is_no_end_of_a_file, "test_a_read_that_the_system_refuses_is_no_end_of_a_file", 511);
+  run_test(test_a_file_read_whole_gives_its_count, "test_a_file_read_whole_gives_its_count", 539);
+  run_test(test_a_text_or_a_number_that_does_not_match_is_refused, "test_a_text_or_a_number_that_does_not_match_is_refused", 546);
+  run_test(test_each_call_of_a_file_that_the_kernel_refuses, "test_each_call_of_a_file_that_the_kernel_refuses", 630);
+  run_test(test_a_read_past_the_cache_of_no_byte_and_with_no_page, "test_a_read_past_the_cache_of_no_byte_and_with_no_page", 654);
 
   return UNITY_END();
 }

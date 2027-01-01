@@ -731,10 +731,14 @@ unsigned long long platform_stream_input(void)
 
 unsigned long long platform_stream_got(unsigned long long handle, void *out, unsigned long long capacity)
 {
+    kernel_ssize read_count = 0;
     // Explicit cast reads the handle back as the descriptor
-    const kernel_ssize read_count = kernel_read((int)(handle - 1ULL), out, (embed_word)capacity);
-    // a read that took bytes answers a positive count
-    return (read_count > 0) ? (unsigned long long)read_count : 0ULL;
+    do
+    {
+        read_count = kernel_read((int)(handle - 1ULL), out, (embed_word)capacity);
+    } while (platform_read_broken(read_count));
+    // a read that the system did not refuse answers a count of 0 or more
+    return (read_count >= 0) ? (unsigned long long)read_count : PLATFORM_UNREAD;
 }
 
 long long platform_stream_placed(unsigned long long handle, long long offset, int whence)

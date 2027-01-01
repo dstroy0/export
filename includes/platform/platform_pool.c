@@ -591,7 +591,7 @@ static void platform_cell_refused(unsigned long long bytes, int tier, const Cell
     mmgr_line_decimal(&line, s_pool_bytes, 1u);
     mmgr_line_put(&line, " bytes cannot meet a cell of ");
     mmgr_line_decimal(&line, bytes, 1u);
-    mmgr_line_put(&line, s_tier_names[((tier >= 0) && (tier <= PLATFORM_TIER_MOVABLE)) ? tier : 0]);
+    mmgr_line_put(&line, s_tier_names[tier]);
     mmgr_line_put(&line, " for ");
     mmgr_line_put(&line, owner->name);
     mmgr_line_put(&line, ", with ");
@@ -763,6 +763,22 @@ static const CarcerMovableEntry *platform_text_movable(const PlatformText *text)
     return (const CarcerMovableEntry *)text->movable;
 }
 
+// the first `held` bytes of the movable cell `from` copied into `to`, a stage at a time. Both cells have that many
+static void platform_movable_copied(const CarcerMovableEntry *from, const CarcerMovableEntry *to,
+                                    unsigned long long held)
+{
+    for (unsigned long long at = 0ULL; at < held; at += PLATFORM_TEXT_STAGE_BYTES)
+    {
+        char page[PLATFORM_TEXT_STAGE_BYTES];
+        const unsigned long long piece =
+            ((held - at) < PLATFORM_TEXT_STAGE_BYTES) ? (held - at) : PLATFORM_TEXT_STAGE_BYTES;
+        (void)g_platform_guard->movable_buf_read(
+            &(CarcerMovableCfg){.cell = from, .offset = (embed_word)at, .dst = page, .bytes = (embed_word)piece});
+        (void)g_platform_guard->movable_buf_write(
+            &(CarcerMovableCfg){.cell = to, .offset = (embed_word)at, .src = page, .bytes = (embed_word)piece});
+    }
+}
+
 // The movable cell of a text grown to hold `needed` bytes, doubled toward its max. A new movable cell takes the bytes
 // so far, copied over a stage at a time, and the old cell goes back. 1, or 0 where the pool cannot meet the cell or it
 // passes the max
@@ -789,25 +805,7 @@ static int platform_text_moved(PlatformText *text, unsigned long long needed)
     {
         return 0;
     }
-    const unsigned long long held = (unsigned long long)text->line.flushed;
-    int moved = 1;
-    for (unsigned long long at = 0ULL; (moved != 0) && (at < held); at += PLATFORM_TEXT_STAGE_BYTES)
-    {
-        char page[PLATFORM_TEXT_STAGE_BYTES];
-        const unsigned long long piece =
-            ((held - at) < PLATFORM_TEXT_STAGE_BYTES) ? (held - at) : PLATFORM_TEXT_STAGE_BYTES;
-        moved = g_platform_guard->movable_buf_read(&(CarcerMovableCfg){.cell = platform_text_movable(text),
-                                                                       .offset = (embed_word)at,
-                                                                       .dst = page,
-                                                                       .bytes = (embed_word)piece}) &&
-                g_platform_guard->movable_buf_write(&(CarcerMovableCfg){
-                    .cell = cell, .offset = (embed_word)at, .src = page, .bytes = (embed_word)piece});
-    }
-    if (moved == 0)
-    {
-        platform_movable_released(cell, text->place);
-        return 0;
-    }
+    platform_movable_copied(platform_text_movable(text), cell, (unsigned long long)text->line.flushed);
     platform_movable_released(text->movable, text->place);
     text->movable = cell;
     text->capacity = capacity;
@@ -911,15 +909,14 @@ const char *platform_text_bytes(PlatformText *text)
     const unsigned long long size = platform_text_size(text);
     const unsigned long long flushed = (unsigned long long)text->line.flushed;
     char *const view = (char *)platform_cell_taken(size + 1ULL, text->place, PLATFORM_TIER_TEMPORARY);
-    const int read =
-        (view != EMBED_NULL) &&
-        ((flushed == 0ULL) ||
-         g_platform_guard->movable_buf_read(&(CarcerMovableCfg){
-             .cell = platform_text_movable(text), .offset = 0u, .dst = view, .bytes = (embed_word)flushed}));
-    if (read == 0)
+    if (view == EMBED_NULL)
     {
-        platform_cell_released(view, text->place);
         return EMBED_NULL;
+    }
+    if (flushed != 0ULL)
+    {
+        (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){
+            .cell = platform_text_movable(text), .offset = 0u, .dst = view, .bytes = (embed_word)flushed});
     }
     memor.cpy(&(MemoriaCfg){.dst = view + flushed, .src = text->stage, .bytes = (embed_word)(size - flushed)});
     view[size] = '\0';
@@ -944,14 +941,12 @@ int platform_text_read(const PlatformText *text, unsigned long long offset, void
     const unsigned long long flushed = (unsigned long long)text->line.flushed;
     const unsigned long long in_cell =
         (offset >= flushed) ? 0ULL : (((flushed - offset) < count) ? (flushed - offset) : count);
-    const int read =
-        (in_cell == 0ULL) || g_platform_guard->movable_buf_read(&(CarcerMovableCfg){.cell = platform_text_movable(text),
-                                                                                    .offset = (embed_word)offset,
-                                                                                    .dst = bytes,
-                                                                                    .bytes = (embed_word)in_cell});
-    if (read == 0)
+    if (in_cell != 0ULL)
     {
-        return 0;
+        (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){.cell = platform_text_movable(text),
+                                                                     .offset = (embed_word)offset,
+                                                                     .dst = bytes,
+                                                                     .bytes = (embed_word)in_cell});
     }
     const unsigned long long staged = count - in_cell;
     if (staged != 0ULL)
@@ -980,14 +975,12 @@ int platform_text_rewritten(PlatformText *text, unsigned long long offset, const
     const unsigned long long flushed = (unsigned long long)text->line.flushed;
     const unsigned long long in_cell =
         (offset >= flushed) ? 0ULL : (((flushed - offset) < count) ? (flushed - offset) : count);
-    const int written = (in_cell == 0ULL) ||
-                        g_platform_guard->movable_buf_write(&(CarcerMovableCfg){.cell = platform_text_movable(text),
-                                                                                .offset = (embed_word)offset,
-                                                                                .src = bytes,
-                                                                                .bytes = (embed_word)in_cell});
-    if (written == 0)
+    if (in_cell != 0ULL)
     {
-        return 0;
+        (void)g_platform_guard->movable_buf_write(&(CarcerMovableCfg){.cell = platform_text_movable(text),
+                                                                      .offset = (embed_word)offset,
+                                                                      .src = bytes,
+                                                                      .bytes = (embed_word)in_cell});
     }
     const unsigned long long staged = count - in_cell;
     if (staged != 0ULL)
@@ -1025,13 +1018,15 @@ void platform_text_cut(PlatformText *text, unsigned long long size)
     }
     // the last part of a stage before the cut goes back into the stage, and the cell keeps the bytes before it
     const unsigned long long base = retained - (retained % PLATFORM_TEXT_STAGE_BYTES);
-    const int read = (retained == base) ||
-                     g_platform_guard->movable_buf_read(&(CarcerMovableCfg){.cell = platform_text_movable(text),
-                                                                            .offset = (embed_word)base,
-                                                                            .dst = text->stage,
-                                                                            .bytes = (embed_word)(retained - base)});
-    text->line.flushed = (embed_word)((read != 0) ? base : 0ULL);
-    text->line.at = (embed_word)((read != 0) ? (retained - base) : 0ULL);
+    if (retained != base)
+    {
+        (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){.cell = platform_text_movable(text),
+                                                                     .offset = (embed_word)base,
+                                                                     .dst = text->stage,
+                                                                     .bytes = (embed_word)(retained - base)});
+    }
+    text->line.flushed = (embed_word)base;
+    text->line.at = (embed_word)(retained - base);
 }
 
 void platform_text_ended(PlatformText *text)
@@ -1064,47 +1059,26 @@ static int platform_array_moved(PlatformArray *array, unsigned long long room)
     {
         return 0;
     }
-    const unsigned long long held = array->count * array->element;
-    int moved = 1;
-    for (unsigned long long at = 0ULL; (moved != 0) && (at < held); at += PLATFORM_TEXT_STAGE_BYTES)
-    {
-        char page[PLATFORM_TEXT_STAGE_BYTES];
-        const unsigned long long piece =
-            ((held - at) < PLATFORM_TEXT_STAGE_BYTES) ? (held - at) : PLATFORM_TEXT_STAGE_BYTES;
-        moved = g_platform_guard->movable_buf_read(&(CarcerMovableCfg){.cell = platform_array_movable(array),
-                                                                       .offset = (embed_word)at,
-                                                                       .dst = page,
-                                                                       .bytes = (embed_word)piece}) &&
-                g_platform_guard->movable_buf_write(&(CarcerMovableCfg){
-                    .cell = cell, .offset = (embed_word)at, .src = page, .bytes = (embed_word)piece});
-    }
-    if (moved == 0)
-    {
-        platform_movable_released(cell, array->place);
-        return 0;
-    }
+    platform_movable_copied(platform_array_movable(array), cell, array->count * array->element);
     platform_movable_released(array->movable, array->place);
     array->movable = cell;
     return 1;
 }
 
-// The bytes of a movable array from `at` up to `end` made zero, a page at a time. 1, or 0 where the pool cannot write
-// the cell
-static int platform_array_movable_cleared(const PlatformArray *array, unsigned long long at, unsigned long long end)
+// The bytes of a movable array from `at` up to `end` made zero, a page at a time. The cell has them all
+static void platform_array_movable_cleared(const PlatformArray *array, unsigned long long at, unsigned long long end)
 {
     char page[PLATFORM_TEXT_STAGE_BYTES];
     memor.set(&(MemoriaCfg){.dst = page, .bytes = EMBED_SIZEOF(page), .val = 0u});
-    int cleared = 1;
-    for (unsigned long long from = at; (cleared != 0) && (from < end); from += PLATFORM_TEXT_STAGE_BYTES)
+    for (unsigned long long from = at; from < end; from += PLATFORM_TEXT_STAGE_BYTES)
     {
         const unsigned long long piece =
             ((end - from) < PLATFORM_TEXT_STAGE_BYTES) ? (end - from) : PLATFORM_TEXT_STAGE_BYTES;
-        cleared = g_platform_guard->movable_buf_write(&(CarcerMovableCfg){.cell = platform_array_movable(array),
-                                                                          .offset = (embed_word)from,
-                                                                          .src = page,
-                                                                          .bytes = (embed_word)piece});
+        (void)g_platform_guard->movable_buf_write(&(CarcerMovableCfg){.cell = platform_array_movable(array),
+                                                                      .offset = (embed_word)from,
+                                                                      .src = page,
+                                                                      .bytes = (embed_word)piece});
     }
-    return cleared;
 }
 
 void platform_array_begun(PlatformArray *array, unsigned long long element, unsigned int place, int tier)
@@ -1159,10 +1133,7 @@ int platform_array_counted(PlatformArray *array, unsigned long long count)
         const unsigned long long to = count * array->element;
         if (movable)
         {
-            if (!platform_array_movable_cleared(array, from, to))
-            {
-                return 0;
-            }
+            platform_array_movable_cleared(array, from, to);
         }
         else
         {

@@ -326,7 +326,7 @@ static const long s_swept_calls[] = {
 // the number of the call to refuse, its error, and the calls so far
 static unsigned int s_swept_at;
 static int s_swept_error;
-static volatile unsigned int s_swept_made;
+static embed_atomic_u32 s_swept_made = EMBED_ATOMIC_INIT(0u);
 
 // One call that the filter stopped. The handler gives the error, or it makes the call itself with the mark
 static void swept_call(int number, void *info, void *context)
@@ -334,8 +334,9 @@ static void swept_call(int number, void *info, void *context)
     SweptRegisters *const at = (SweptRegisters *)context;
     (void)number;
     (void)info;
-    s_swept_made += 1u;
-    at->rax = (s_swept_made == s_swept_at)
+    const embed_u32 before =
+        EMBED_CALL(embed_atomic_u32_table.fetch_add, EmbedAtomicU32FetchAddCfg, .word = &s_swept_made, .value = 1u);
+    at->rax = ((before + 1u) == s_swept_at)
                   ? -(long)s_swept_error
                   : linux_call6(at->rax, at->rdi, at->rsi, at->rdx, at->r10, at->r8, SWEPT_MARK);
 }
@@ -374,9 +375,8 @@ void cli_unity_calls_swept(int error, int (*run)(void))
         {
             s_swept_at = at;
             s_swept_error = error;
-            s_swept_made = 0u;
             const int answer = swept_taken() ? run() : 1;
-            kernel_exit(answer + ((s_swept_made < at) ? SWEPT_ENDED : 0));
+            kernel_exit(answer + ((EMBED_ATOMIC_LOAD(&s_swept_made) < at) ? SWEPT_ENDED : 0));
         }
         int status = 0;
         const int ended = (child > 0) && (kernel_waitpid(child, &status, 0) == child) && KERNEL_WIFEXITED(status);

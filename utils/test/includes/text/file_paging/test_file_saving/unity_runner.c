@@ -6,11 +6,14 @@
 #include "platform/owners.h"
 #include "text/file_paging/file_saving.h"
 #include "utils/test/support/suite.h"
+#include "platform/posix/posix_kernel.h"
 
 /*=======External Functions This Runner Calls=====*/
 extern void setUp(void);
 extern void tearDown(void);
 extern void test_a_path_beside_a_file_is_in_its_folder_and_fits_or_is_refused(void);
+extern void test_a_cell_that_the_pool_refuses_loses_no_file(void);
+extern void test_a_call_that_the_kernel_refuses_loses_no_file(void);
 extern void test_a_save_run_puts_the_text_into_its_file(void);
 extern void test_the_shadow_has_the_texts_of_undo_after_a_save(void);
 extern void test_an_edit_in_the_time_of_a_save_stays_in_the_text_and_out_of_the_file(void);
@@ -92,6 +95,10 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
       UNITY_PRINT_EOL();
       UnityPrint("  test_a_path_beside_a_file_is_in_its_folder_and_fits_or_is_refused");
       UNITY_PRINT_EOL();
+      UnityPrint("  test_a_cell_that_the_pool_refuses_loses_no_file");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_call_that_the_kernel_refuses_loses_no_file");
+      UNITY_PRINT_EOL();
       UnityPrint("  test_a_save_run_puts_the_text_into_its_file");
       UNITY_PRINT_EOL();
       UnityPrint("  test_the_shadow_has_the_texts_of_undo_after_a_save");
@@ -118,17 +125,19 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
   }
 #endif
   UnityBegin("utils/test/includes/text/file_paging/test_file_saving/test_file_saving.c");
-  run_test(test_a_path_beside_a_file_is_in_its_folder_and_fits_or_is_refused, "test_a_path_beside_a_file_is_in_its_folder_and_fits_or_is_refused", 134);
-  run_test(test_a_save_run_puts_the_text_into_its_file, "test_a_save_run_puts_the_text_into_its_file", 147);
-  run_test(test_the_shadow_has_the_texts_of_undo_after_a_save, "test_the_shadow_has_the_texts_of_undo_after_a_save", 163);
-  run_test(test_an_edit_in_the_time_of_a_save_stays_in_the_text_and_out_of_the_file, "test_an_edit_in_the_time_of_a_save_stays_in_the_text_and_out_of_the_file", 209);
-  run_test(test_a_change_of_the_file_changes_no_line_of_a_text_with_an_edit, "test_a_change_of_the_file_changes_no_line_of_a_text_with_an_edit", 234);
-  run_test(test_an_edit_of_a_file_that_changed_is_refused, "test_an_edit_of_a_file_that_changed_is_refused", 248);
-  run_test(test_a_save_that_cannot_write_or_move_leaves_the_file_and_the_text, "test_a_save_that_cannot_write_or_move_leaves_the_file_and_the_text", 257);
-  run_test(test_two_texts_of_one_file_write_no_file_of_each_other, "test_two_texts_of_one_file_write_no_file_of_each_other", 289);
-  run_test(test_a_save_gives_each_range_that_it_takes, "test_a_save_gives_each_range_that_it_takes", 423);
-  run_test(test_a_save_gives_the_ranges_of_a_text_with_carriage_returns, "test_a_save_gives_the_ranges_of_a_text_with_carriage_returns", 428);
-  run_test(test_the_ranges_of_a_save_have_each_line_but_that_of_its_edit, "test_the_ranges_of_a_save_have_each_line_but_that_of_its_edit", 433);
+  run_test(test_a_path_beside_a_file_is_in_its_folder_and_fits_or_is_refused, "test_a_path_beside_a_file_is_in_its_folder_and_fits_or_is_refused", 137);
+  run_test(test_a_cell_that_the_pool_refuses_loses_no_file, "test_a_cell_that_the_pool_refuses_loses_no_file", 202);
+  run_test(test_a_call_that_the_kernel_refuses_loses_no_file, "test_a_call_that_the_kernel_refuses_loses_no_file", 217);
+  run_test(test_a_save_run_puts_the_text_into_its_file, "test_a_save_run_puts_the_text_into_its_file", 232);
+  run_test(test_the_shadow_has_the_texts_of_undo_after_a_save, "test_the_shadow_has_the_texts_of_undo_after_a_save", 248);
+  run_test(test_an_edit_in_the_time_of_a_save_stays_in_the_text_and_out_of_the_file, "test_an_edit_in_the_time_of_a_save_stays_in_the_text_and_out_of_the_file", 294);
+  run_test(test_a_change_of_the_file_changes_no_line_of_a_text_with_an_edit, "test_a_change_of_the_file_changes_no_line_of_a_text_with_an_edit", 319);
+  run_test(test_an_edit_of_a_file_that_changed_is_refused, "test_an_edit_of_a_file_that_changed_is_refused", 333);
+  run_test(test_a_save_that_cannot_write_or_move_leaves_the_file_and_the_text, "test_a_save_that_cannot_write_or_move_leaves_the_file_and_the_text", 342);
+  run_test(test_two_texts_of_one_file_write_no_file_of_each_other, "test_two_texts_of_one_file_write_no_file_of_each_other", 374);
+  run_test(test_a_save_gives_each_range_that_it_takes, "test_a_save_gives_each_range_that_it_takes", 508);
+  run_test(test_a_save_gives_the_ranges_of_a_text_with_carriage_returns, "test_a_save_gives_the_ranges_of_a_text_with_carriage_returns", 513);
+  run_test(test_the_ranges_of_a_save_have_each_line_but_that_of_its_edit, "test_the_ranges_of_a_save_have_each_line_but_that_of_its_edit", 518);
 
   return UNITY_END();
 }

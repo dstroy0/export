@@ -1029,7 +1029,11 @@ unsigned long long platform_stream_got(unsigned long long handle, void *out, uns
     // a piece is a gibibyte at max, which a DWORD counts
     const DWORD piece = (DWORD)((capacity < (1ULL << 30u)) ? capacity : (1ULL << 30u));
     DWORD read = 0u;
-    return (ReadFile(file, out, piece, &read, EMBED_NULL) != 0) ? (unsigned long long)read : 0ULL;
+    const BOOL done = ReadFile(file, out, piece, &read, EMBED_NULL);
+    // the end of a file, and a pipe whose other end closed, are ends of the input
+    const DWORD error = done ? ERROR_SUCCESS : GetLastError();
+    return (done || (error == ERROR_HANDLE_EOF) || (error == ERROR_BROKEN_PIPE)) ? (unsigned long long)read
+                                                                                 : PLATFORM_UNREAD;
 }
 
 long long platform_stream_placed(unsigned long long handle, long long offset, int whence)

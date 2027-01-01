@@ -5,6 +5,10 @@
 #include "platform/owners.h"
 #include "platform/platform.h"
 #include "utils/test/support/suite.h"
+#if defined(__linux__)
+#include "platform/posix/linux/linux_kernel.h"
+#include "platform/posix/posix_kernel.h"
+#endif
 #if defined(__APPLE__)
 #include "platform/posix/posix_kernel.h"
 
@@ -502,4 +506,158 @@ void test_a_sync_takes_a_file_that_is_there(void)
     TEST_ASSERT_EQUAL_INT(1, platform_folder_synced(s_folder));
     TEST_ASSERT_EQUAL_INT(0, platform_folder_synced(path_of("absent")));
     TEST_ASSERT_EQUAL_INT(0, platform_folder_synced(path_of("sync.txt")));
+}
+
+void test_a_read_that_the_system_refuses_is_no_end_of_a_file(void)
+{
+    // POSIX opens a folder for a read and refuses the read itself. Windows refuses the open
+    PlatformFile *const folder = platform_file_open(s_folder, "rb");
+    if (folder != EMBED_NULL)
+    {
+        TEST_ASSERT_EQUAL_INT(PLATFORM_FILE_END, platform_file_char_get(folder));
+        TEST_ASSERT_EQUAL_INT(1, platform_file_failed(folder));
+        TEST_ASSERT_EQUAL_INT(0, platform_file_ended(folder));
+        TEST_ASSERT_EQUAL_INT(PLATFORM_FILE_END, platform_file_char_get(folder));
+        (void)platform_file_close(folder);
+    }
+    PlatformFile *const file = platform_file_open(file_with("end.txt", "x"), "rb");
+    TEST_ASSERT_NOT_NULL(file);
+    TEST_ASSERT_EQUAL_INT('x', platform_file_char_get(file));
+    TEST_ASSERT_EQUAL_INT(PLATFORM_FILE_END, platform_file_char_get(file));
+    TEST_ASSERT_EQUAL_INT(1, platform_file_ended(file));
+    TEST_ASSERT_EQUAL_INT(0, platform_file_failed(file));
+    TEST_ASSERT_EQUAL_INT(PLATFORM_FILE_END, platform_file_char_get(file));
+    TEST_ASSERT_EQUAL_INT(0, platform_file_flush(file));
+    TEST_ASSERT_EQUAL_INT(0, platform_file_close(file));
+    // a file written gives no byte to read
+    PlatformFile *const written = platform_file_open(path_of("end.txt"), "wb");
+    TEST_ASSERT_NOT_NULL(written);
+    TEST_ASSERT_EQUAL_INT(PLATFORM_FILE_END, platform_file_char_get(written));
+    TEST_ASSERT_EQUAL_INT(0, platform_file_close(written));
+}
+
+void test_a_file_read_whole_gives_its_count(void)
+{
+    char held[8];
+    TEST_ASSERT_EQUAL_UINT64(3ULL, platform_file_sized_read(file_with("sized.txt", "abc"), held, sizeof(held)));
+    TEST_ASSERT_EQUAL_UINT64(PLATFORM_UNREAD, platform_file_sized_read(path_of("none.txt"), held, sizeof(held)));
+}
+
+void test_a_text_or_a_number_that_does_not_match_is_refused(void)
+{
+    PlatformFields fields;
+    long long wide = 0LL;
+    unsigned long long most = 0ULL;
+    int narrow = 0;
+    TEST_ASSERT_EQUAL_INT(1, platform_fields_text(&fields, "-3000000000"));
+    TEST_ASSERT_EQUAL_INT(0, platform_field_i32(&fields, &narrow));
+    TEST_ASSERT_EQUAL_INT(1, platform_fields_text(&fields, "word"));
+    TEST_ASSERT_EQUAL_INT(0, platform_field_i64(&fields, &wide));
+    TEST_ASSERT_EQUAL_INT(0, platform_field_u64(&fields, &most));
+    TEST_ASSERT_EQUAL_INT(0, platform_field_text(&fields, "ward"));
+    TEST_ASSERT_EQUAL_INT(0, platform_field_text(&fields, "words"));
+    TEST_ASSERT_EQUAL_INT(1, platform_field_text(&fields, "wo"));
+    static const char *const s_wrong[3] = {"abd", "abcd", "abc more"};
+    for (unsigned int at = 0u; at < COUNT_OF(s_wrong); at += 1u)
+    {
+        PlatformFile *const file = platform_file_open(file_with("match.txt", "abc"), "rb");
+        TEST_ASSERT_NOT_NULL(file);
+        TEST_ASSERT_EQUAL_INT(1, platform_fields_file(&fields, file));
+        TEST_ASSERT_EQUAL_INT(0, platform_fields_ended(&fields));
+        TEST_ASSERT_EQUAL_INT_MESSAGE(0, platform_field_text(&fields, s_wrong[at]), s_wrong[at]);
+        TEST_ASSERT_EQUAL_INT(0, platform_file_close(file));
+    }
+}
+
+#if CLI_UNITY_CALLS_SWEPT
+// A file written past its buffer, changed in place, added to, and read back in two ways. A close that gives 0 leaves
+// every byte in the file. 0, or the number of the step that is wrong
+static int swept_run(void)
+{
+    const embed_word size = (embed_word)sizeof(s_bytes);
+    int wrong = 0;
+    PlatformFile *file = platform_file_open(s_path, "wb");
+    if (file == EMBED_NULL)
+    {
+        return 0;
+    }
+    (void)platform_file_write_items(s_bytes, 1u, size, file);
+    (void)platform_file_tell(file);
+    if (platform_file_close(file) != 0)
+    {
+        return 0;
+    }
+    file = platform_file_open(s_path, "r+b");
+    if (file != EMBED_NULL)
+    {
+        const int first = platform_file_char_get(file);
+        wrong = ((first == PLATFORM_FILE_END) || (first == (int)(unsigned char)s_bytes[0])) ? wrong : 1;
+        // the write goes to the second byte, the one after the read
+        (void)platform_file_char_put(s_bytes[1], file);
+        (void)platform_file_char_put(s_bytes[2], file);
+        (void)platform_file_char_get(file);
+        (void)platform_file_seek(file, 0LL, 0);
+        (void)platform_file_tell(file);
+        (void)platform_file_close(file);
+    }
+    file = platform_file_open(s_path, "ab");
+    if (file != EMBED_NULL)
+    {
+        (void)platform_file_text_put("tail", file);
+        (void)platform_file_close(file);
+    }
+    file = platform_file_open(s_path, "rb");
+    if (file != EMBED_NULL)
+    {
+        const embed_word got = platform_file_read_items(s_back, 1u, size, file);
+        // fewer bytes with no failure told is a file that lost some
+        wrong = ((got == size) || platform_file_failed(file)) ? wrong : 2;
+        wrong = (memor.cmp(&(MemoriaCfg){.src = s_bytes, .other = s_back, .bytes = got}) == 0) ? wrong : 3;
+        (void)platform_file_close(file);
+    }
+    unsigned long long uncached = 0ULL;
+    if (platform_file_read_uncached(s_path, 3ULL, s_back, 9000ULL, &uncached))
+    {
+        wrong = ((uncached == 9000ULL) &&
+                 (memor.cmp(&(MemoriaCfg){.src = s_bytes + 3, .other = s_back, .bytes = 9000u}) == 0))
+                    ? wrong
+                    : 4;
+    }
+    return wrong;
+}
+#endif
+
+void test_each_call_of_a_file_that_the_kernel_refuses(void)
+{
+#if CLI_UNITY_CALLS_SWEPT
+    for (unsigned int at = 0u; at < sizeof(s_bytes); at += 1u)
+    {
+        // a letter fits a char
+        s_bytes[at] = (char)('a' + (char)(at % 23u));
+    }
+    (void)path_of("swept.bin");
+    cli_unity_calls_swept(KERNEL_EIO, swept_run);
+    cli_unity_calls_swept(KERNEL_EINTR, swept_run);
+#else
+    TEST_IGNORE_MESSAGE("the suites refuse one call on Linux on x86-64 alone");
+#endif
+}
+
+#if defined(__linux__)
+static int child_without_pages(void)
+{
+    unsigned long long got = 7ULL;
+    return (!platform_file_read_uncached(s_path, 0ULL, s_back, 4ULL, &got) && (got == 0ULL)) ? 0 : 1;
+}
+#endif
+
+void test_a_read_past_the_cache_of_no_byte_and_with_no_page(void)
+{
+    unsigned long long got = 7ULL;
+    TEST_ASSERT_EQUAL_INT(1, platform_file_read_uncached(file_with("none.bin", "abcd"), 0ULL, s_back, 0ULL, &got));
+    TEST_ASSERT_EQUAL_UINT64(0ULL, got);
+#if defined(__linux__)
+    const CliUnityRefusal refused = {.call = LINUX_CALL_MMAP, .error = KERNEL_ENOMEM};
+    TEST_ASSERT_EQUAL_INT(0, cli_unity_refused(&refused, 1u, child_without_pages));
+#endif
 }

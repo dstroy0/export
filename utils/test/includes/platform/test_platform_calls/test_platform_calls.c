@@ -316,7 +316,8 @@ void test_a_stream_has_the_type_that_opened_it(void)
     unsigned long long stream = platform_stream_opened(s_path, 1);
     TEST_ASSERT_TRUE(stream != 0ULL);
     TEST_ASSERT_EQUAL_UINT64(3ULL, platform_stream_put(stream, "abc", 3ULL));
-    TEST_ASSERT_EQUAL_UINT64(0ULL, platform_stream_got(stream, held, 3ULL));
+    TEST_ASSERT_EQUAL_UINT64_MESSAGE(PLATFORM_UNREAD, platform_stream_got(stream, held, 3ULL),
+                                     "a stream that writes alone");
     TEST_ASSERT_EQUAL_INT(1, platform_stream_shut(stream));
     stream = platform_stream_opened(s_path, 2);
     TEST_ASSERT_EQUAL_UINT64(1ULL, platform_stream_put(stream, "d", 1ULL));

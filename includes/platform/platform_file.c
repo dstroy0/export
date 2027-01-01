@@ -59,21 +59,29 @@ static int platform_file_passed(void *context, const char *bytes, embed_word siz
 {
     PlatformFile *const file = (PlatformFile *)context;
     embed_word from = 0u;
-    int went = 1;
-    for (embed_word at = 0u; went && (file->text != 0) && (at < size); at += 1u)
+#if PLATFORM_FILE_TEXT_ENDS
+    for (embed_word at = 0u; (file->text != 0) && (at < size); at += 1u)
     {
         if (bytes[at] == '\n')
         {
             const unsigned long long piece = (unsigned long long)(at - from);
-            went = (platform_stream_put(file->handle, bytes + from, piece) == piece) &&
-                   (platform_stream_put(file->handle, "\r\n", 2ULL) == 2ULL);
+            if ((platform_stream_put(file->handle, bytes + from, piece) != piece) ||
+                (platform_stream_put(file->handle, "\r\n", 2ULL) != 2ULL))
+            {
+                file->failed = 1;
+                return 0;
+            }
             from = at + 1u;
         }
     }
+#endif
     const unsigned long long rest = (unsigned long long)(size - from);
-    went = went && (platform_stream_put(file->handle, bytes + from, rest) == rest);
-    file->failed = file->failed || !went;
-    return went;
+    if (platform_stream_put(file->handle, bytes + from, rest) != rest)
+    {
+        file->failed = 1;
+        return 0;
+    }
+    return 1;
 }
 
 // the line of a file written, over its buffer
@@ -112,10 +120,12 @@ static PlatformFile *platform_file_over(unsigned long long handle, int type, int
 }
 
 // A file for update turned to a file written. The bytes of its buffer that the program has not taken go back to the
-// system's place. The line then writes over the buffer
+// system's place. The line then writes over the buffer. Where the system refuses the place, the file stays a file read,
+// as a write would go over other bytes. Its line then takes no write, and the file tells of a failure
 static void platform_file_turned_to_write(PlatformFile *file)
 {
-    if ((file->update == 0) || (file->writing != 0))
+    // after a write that did not go, a later one would take its place in the file
+    if ((file->update == 0) || (file->writing != 0) || (file->failed != 0))
     {
         return;
     }
@@ -124,6 +134,7 @@ static void platform_file_turned_to_write(PlatformFile *file)
     if ((unread != 0LL) && (platform_stream_placed(file->handle, -unread, 1) < 0))
     {
         file->failed = 1;
+        return;
     }
     file->held = 0u;
     file->taken = 0u;
@@ -295,12 +306,19 @@ static int platform_file_refilled(PlatformFile *file)
     {
         return 0;
     }
-    // Explicit cast takes a count of at max the buffer's bytes
-    const embed_word got = (embed_word)platform_stream_got(file->handle, file->buffer, EMBED_SIZEOF(file->buffer));
-    file->held = got;
+    const unsigned long long got = platform_stream_got(file->handle, file->buffer, EMBED_SIZEOF(file->buffer));
     file->taken = 0u;
-    file->ended = (got == 0u) ? 1 : 0;
-    return got != 0u;
+    if (got == PLATFORM_UNREAD)
+    {
+        // a refusal is no end of the file, as ferror tells it from feof
+        file->held = 0u;
+        file->failed = 1;
+        return 0;
+    }
+    // Explicit cast takes a count of at max the buffer's bytes
+    file->held = (embed_word)got;
+    file->ended = (got == 0ULL) ? 1 : 0;
+    return got != 0ULL;
 }
 
 // the next byte of a file read, a line's end of a text file as one byte, or PLATFORM_FILE_END at the end of the file
@@ -313,11 +331,13 @@ static int platform_file_byte(PlatformFile *file)
     // Explicit cast reads the byte as unsigned, as fgetc answers it
     const int byte = (int)(unsigned char)file->buffer[file->taken];
     file->taken += 1u;
+#if PLATFORM_FILE_TEXT_ENDS
     if ((file->text != 0) && (byte == '\r') && platform_file_refilled(file) && (file->buffer[file->taken] == '\n'))
     {
         file->taken += 1u;
         return '\n';
     }
+#endif
     return byte;
 }
 
@@ -350,14 +370,7 @@ embed_word platform_file_read_items(void *out, embed_word size, embed_word count
     // Explicit cast writes the destination as its bytes
     char *const into = (char *)out;
     embed_word got = 0u;
-    while ((got < total) && (file->text == 0) && platform_file_refilled(file))
-    {
-        const embed_word left = file->held - file->taken;
-        const embed_word piece = ((total - got) < left) ? (total - got) : left;
-        (void)EMBED_CALL(memor.cpy, MemoriaCfg, .dst = into + got, .src = file->buffer + file->taken, .bytes = piece);
-        file->taken += piece;
-        got += piece;
-    }
+#if PLATFORM_FILE_TEXT_ENDS
     while ((got < total) && (file->text != 0))
     {
         const int byte = platform_file_byte(file);
@@ -368,6 +381,15 @@ embed_word platform_file_read_items(void *out, embed_word size, embed_word count
         // Explicit cast stores the byte that platform_file_byte read as unsigned
         into[got] = (char)byte;
         got += 1u;
+    }
+#endif
+    while ((got < total) && platform_file_refilled(file))
+    {
+        const embed_word left = file->held - file->taken;
+        const embed_word piece = ((total - got) < left) ? (total - got) : left;
+        (void)EMBED_CALL(memor.cpy, MemoriaCfg, .dst = into + got, .src = file->buffer + file->taken, .bytes = piece);
+        file->taken += piece;
+        got += piece;
     }
     return got / size;
 }
@@ -429,19 +451,22 @@ long long platform_file_tell(const PlatformFile *file)
         // Explicit cast takes a count of at max the buffer's bytes
         return place - (long long)(file->held - file->taken);
     }
-    // what the line holds and has not passed to the system, each line's end of a text file as two bytes
-    long long pending = 0LL;
+    // The bytes that the line holds and has not passed to the system. Each line end of a text file counts as two
+    // bytes. Explicit cast takes a count of at max the bytes of the buffer
+    long long pending = (long long)file->line.at;
+#if PLATFORM_FILE_TEXT_ENDS
     for (embed_word at = 0u; at < file->line.at; at += 1u)
     {
-        pending += ((file->text != 0) && (file->buffer[at] == '\n')) ? 2LL : 1LL;
+        pending += ((file->text != 0) && (file->buffer[at] == '\n')) ? 1LL : 0LL;
     }
+#endif
     return place + pending;
 }
 
 int platform_file_failed(const PlatformFile *file)
 {
     // a write to a file read fills its line of one byte, and the line then holds its one byte
-    const int refused = (file->writing == 0) && (file->through == EMBED_NULL) && (file->line.at != 0u);
+    const int refused = (file->writing == 0) && (file->line.at != 0u);
     return ((file->failed != 0) || refused) ? 1 : 0;
 }
 

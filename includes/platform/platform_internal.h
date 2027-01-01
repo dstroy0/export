@@ -106,7 +106,8 @@ unsigned long long platform_stream_input(void);
 // `count` bytes of `bytes` written to the file: the count that went, `count` where every byte went
 unsigned long long platform_stream_put(unsigned long long handle, const void *bytes, unsigned long long count);
 
-// at max `capacity` bytes of the file into `out`: the count read, and 0 at the end of the file or where the read failed
+// at max `capacity` bytes of the file into `out`: the count read, 0 at the end of the file, and PLATFORM_UNREAD where
+// the system refused the read
 unsigned long long platform_stream_got(unsigned long long handle, void *out, unsigned long long capacity);
 
 // The place of the file moved to `offset`. A `whence` of 0 counts from the start, 1 from the place now and 2 from the
