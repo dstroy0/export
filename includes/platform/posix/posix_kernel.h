@@ -4,13 +4,20 @@
 // the arguments and the answer of the call of POSIX of the same name past its prefix. A call that fails answers -1, or
 // EMBED_NULL for a pointer, and leaves the number of its error for kernel_error_last. Linux makes each call through the
 // instruction of the system call (linux_calls.c). macOS makes it through the wrapper of the system call in libSystem
-// (macos_calls.c). The constants and the structures are those of the kernel of each system
+// (macos_calls.c). PlayStation 4 and 5 make it through the name of the call in libkernel (playstation_calls.c). The
+// constants and the structures are those of the kernel of each system
 #ifndef POSIX_KERNEL_H
 #define POSIX_KERNEL_H
 
 #if !defined(_WIN32)
 
 #include "embed_types.h"
+
+// PlayStation 4, whose system comes from FreeBSD 9, and PlayStation 5, whose system comes from FreeBSD 11. The numbers
+// that the platform reads are the same in both
+#if defined(__ORBIS__) || defined(__PROSPERO__)
+#define KERNEL_PLAYSTATION 1
+#endif
 
 EMBED_BEGIN_DECLS
 
@@ -83,7 +90,7 @@ void kernel_error_set(int number);
 #define KERNEL_ECONNREFUSED 111
 #define KERNEL_EALREADY 114
 #define KERNEL_EINPROGRESS 115
-#elif defined(__APPLE__)
+#elif defined(__APPLE__) || defined(KERNEL_PLAYSTATION)
 #define KERNEL_EPERM 1
 #define KERNEL_ENOENT 2
 #define KERNEL_ESRCH 3
@@ -188,6 +195,24 @@ void kernel_error_set(int number);
 #define KERNEL_AT_FDCWD (-2)
 #define KERNEL_AT_SYMLINK_NOFOLLOW 0x20
 #define KERNEL_AT_REMOVEDIR 0x80
+#elif defined(KERNEL_PLAYSTATION)
+#define KERNEL_O_RDONLY 0
+#define KERNEL_O_WRONLY 1
+#define KERNEL_O_RDWR 2
+#define KERNEL_O_NONBLOCK 0x4
+#define KERNEL_O_APPEND 0x8
+#define KERNEL_O_NOFOLLOW 0x100
+#define KERNEL_O_CREAT 0x200
+#define KERNEL_O_TRUNC 0x400
+#define KERNEL_O_EXCL 0x800
+#define KERNEL_O_NOCTTY 0x8000
+#define KERNEL_O_DIRECT 0x10000
+#define KERNEL_O_DIRECTORY 0x20000
+#define KERNEL_O_CLOEXEC 0x100000
+#define KERNEL_FADV_DONTNEED 4
+#define KERNEL_AT_FDCWD (-100)
+#define KERNEL_AT_SYMLINK_NOFOLLOW 0x200
+#define KERNEL_AT_REMOVEDIR 0x800
 #endif
 
 // the kinds of a file in the mode of its facts
@@ -227,7 +252,7 @@ typedef struct
 #if defined(__linux__)
 #define KERNEL_UTIME_OMIT ((1L << 30) - 2L)
 #define KERNEL_UTIME_NOW ((1L << 30) - 1L)
-#elif defined(__APPLE__)
+#elif defined(__APPLE__) || defined(KERNEL_PLAYSTATION)
 #define KERNEL_UTIME_OMIT (-2L)
 #define KERNEL_UTIME_NOW (-1L)
 #endif
@@ -331,7 +356,7 @@ void kernel_folder_closed(KernelFolder *folder);
 #define KERNEL_MADV_DONTNEED 4
 #define KERNEL_MFD_CLOEXEC 1U
 #define KERNEL_MFD_ALLOW_SEALING 2U
-#elif defined(__APPLE__)
+#elif defined(__APPLE__) || defined(KERNEL_PLAYSTATION)
 #define KERNEL_MAP_ANONYMOUS 0x1000
 #define KERNEL_MADV_DONTNEED 4
 #endif
@@ -348,6 +373,8 @@ int kernel_madvise(void *address, embed_word bytes, int advice);
 #define KERNEL_CLOCK_MONOTONIC 1
 #elif defined(__APPLE__)
 #define KERNEL_CLOCK_MONOTONIC 6
+#elif defined(KERNEL_PLAYSTATION)
+#define KERNEL_CLOCK_MONOTONIC 4
 #endif
 
 int kernel_clock_gettime(int clock, KernelTime *now);
@@ -371,6 +398,12 @@ int kernel_local_time(embed_i64 seconds, unsigned int calendar[6]);
 #define KERNEL_WEXITED 4
 #define KERNEL_WNOWAIT 0x20
 #define KERNEL_P_PID 1
+#elif defined(KERNEL_PLAYSTATION)
+#define KERNEL_WNOHANG 1
+#define KERNEL_WUNTRACED 2
+#define KERNEL_WEXITED 16
+#define KERNEL_WNOWAIT 8
+#define KERNEL_P_PID 0
 #endif
 #define KERNEL_WIFEXITED(status_) (((status_) & 0x7F) == 0)
 #define KERNEL_WEXITSTATUS(status_) (((status_) >> 8) & 0xFF)
@@ -454,7 +487,7 @@ int kernel_setenv(const char *name, const char *value);
 #define KERNEL_SIGSEGV 11
 #if defined(__linux__)
 #define KERNEL_SIGBUS 7
-#elif defined(__APPLE__)
+#elif defined(__APPLE__) || defined(KERNEL_PLAYSTATION)
 #define KERNEL_SIGBUS 10
 #endif
 #define KERNEL_SIGALRM 14
@@ -465,7 +498,7 @@ int kernel_setenv(const char *name, const char *value);
 #define KERNEL_SIGSTOP 19
 #define KERNEL_SIGPIPE 13
 #define KERNEL_SIGWINCH 28
-#elif defined(__APPLE__)
+#elif defined(__APPLE__) || defined(KERNEL_PLAYSTATION)
 #define KERNEL_SIGCHLD 20
 #define KERNEL_SIGCONT 19
 #define KERNEL_SIGSTOP 17
@@ -528,12 +561,24 @@ KernelHandler kernel_signal(int number, KernelHandler handler);
 #define KERNEL_SO_NOSIGPIPE 0x1022
 #define KERNEL_SCM_RIGHTS 1
 #define KERNEL_MSG_NOSIGNAL 0
+#elif defined(KERNEL_PLAYSTATION)
+#define KERNEL_AF_INET6 28
+#define KERNEL_SOL_SOCKET 0xFFFF
+#define KERNEL_SO_REUSEADDR 0x0004
+#define KERNEL_SO_KEEPALIVE 0x0008
+#define KERNEL_SO_NOSIGPIPE 0x0800
+#define KERNEL_SO_SNDBUF 0x1001
+#define KERNEL_SO_SNDTIMEO 0x1005
+#define KERNEL_SO_RCVTIMEO 0x1006
+#define KERNEL_SO_ERROR 0x1007
+#define KERNEL_SCM_RIGHTS 1
+#define KERNEL_MSG_NOSIGNAL 0x20000
 #endif
 
 // the address of a socket of the internet, in the order of the bytes of the network, as sockaddr_in lays it
 typedef struct
 {
-#if defined(__APPLE__)
+#if defined(__APPLE__) || defined(KERNEL_PLAYSTATION)
     unsigned char sin_len;
     unsigned char sin_family;
 #else
@@ -550,7 +595,7 @@ typedef struct
 // the address of a socket of IPv6, its port and its 16 bytes in the order of the network, as sockaddr_in6 lays it
 typedef struct
 {
-#if defined(__APPLE__)
+#if defined(__APPLE__) || defined(KERNEL_PLAYSTATION)
     unsigned char sin6_len;
     unsigned char sin6_family;
 #else
@@ -565,7 +610,7 @@ typedef struct
 // the address of a local socket, its path terminated, as sockaddr_un lays it
 typedef struct
 {
-#if defined(__APPLE__)
+#if defined(__APPLE__) || defined(KERNEL_PLAYSTATION)
     unsigned char sun_len;
     unsigned char sun_family;
     char sun_path[104];
@@ -628,7 +673,7 @@ int kernel_listen(int socket, int backlog);
 // the longest backlog of a listen that the kernel keeps
 #if defined(__linux__)
 #define KERNEL_SOMAXCONN 4096
-#elif defined(__APPLE__)
+#elif defined(__APPLE__) || defined(KERNEL_PLAYSTATION)
 #define KERNEL_SOMAXCONN 128
 #endif
 int kernel_accept(int socket, void *address, kernel_socklen *length);
