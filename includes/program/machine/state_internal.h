@@ -43,6 +43,10 @@ unsigned int state_map_read(const StateJsonCtx *args);
 // the JSON files of `folder` into `files`, by name, in order, with the cell that holds them given back
 void state_json_files(const StateFolderCtx *args);
 
+// The theme in the file at `path` read into `json`, a tree of its own: its node. JSON_NONE where the file passes
+// STATE_BYTES, where it does not read as JSON, and where the pool has no cell. The caller gives the tree back (state.c)
+unsigned int state_theme_read(Json *json, const char *path);
+
 // one entry of the file `name` in `folder`: its key, and its value as the text of JSON
 typedef struct
 {

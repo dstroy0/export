@@ -175,10 +175,10 @@ void state_json_files(const StateFolderCtx *args)
     JsonFilesWalk walk = {args->files, 0u};
     EMBED_CALL(query_folder_each_internal.folder_each, QueryFolderEachCtx, .folder = args->folder,
                .each = json_file_count, .context_bytess = &walk);
-    args->files->name =
-        (walk.capacity != 0u)
-            ? g_platform_guard->temporary_buf_alloc((unsigned long long)walk.capacity * ENTRY_NAME_MAX_LEN, g_state_owner)
-            : EMBED_NULL;
+    args->files->name = (walk.capacity != 0u)
+                            ? g_platform_guard->temporary_buf_alloc(
+                                  (unsigned long long)walk.capacity * ENTRY_NAME_MAX_LEN, g_state_owner)
+                            : EMBED_NULL;
     walk.capacity = (args->files->name != EMBED_NULL) ? walk.capacity : 0u;
     EMBED_CALL(query_folder_each_internal.folder_each, QueryFolderEachCtx, .folder = args->folder,
                .each = json_file_each, .context_bytess = &walk);
@@ -225,6 +225,18 @@ EMBED_INLINE unsigned long long state_files_size(const StateCtx *args)
         size += EMBED_CALL(machine_state_size, StateCtx, .path = path);
     }
     return size;
+}
+
+unsigned int state_theme_read(Json *json, const char *path)
+{
+    char why[NAME_MAX_LEN];
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
+    EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = json, .node_json_node_pointer = EMBED_NULL,
+               .nodes_max = 0u, .text_out = EMBED_NULL, .text_max = 0ULL);
+    return (EMBED_CALL(machine_state_size, StateCtx, .path = path) <= STATE_BYTES)
+               ? EMBED_CALL(json_tree_err_msg.json_file_alloc, JsonTreeErrMsgCfg, .json = json, .path = path,
+                            .nodes_more = 0u, .text_more = 0ULL, .err_msg = &err_msg, .owner = g_state_owner)
+               : JSON_NONE;
 }
 
 int machine_state_read(const StateOutCfg *args)
@@ -288,9 +300,12 @@ int machine_state_read(const StateOutCfg *args)
             }
             VerbaLinea value = mmgr_line_over(value_text, capacity);
             EMBED_CALL(state_json.read_back, StateJsonCfg, .json = &map, .value = member, .out = &value);
-            const int whole = mmgr_line_ok(&value);
-            EMBED_CALL(entry_append, StateCtx, .entries = &entries, .object = object, .key = key,
-                       .text = whole ? value.out : "", .length = whole ? value.at : 0ULL);
+            // an entry with no cell for its text stays out, as an empty text reads as one that the reader cleared
+            if (mmgr_line_ok(&value))
+            {
+                EMBED_CALL(entry_append, StateCtx, .entries = &entries, .object = object, .key = key, .text = value.out,
+                           .length = value.at);
+            }
         }
         g_platform_guard->buf_release(value_text, g_state_owner);
         g_platform_guard->buf_release(map.node, mmgr_owner_of_buf(platform_pool_series(), map.node));
@@ -309,15 +324,7 @@ int machine_state_read(const StateOutCfg *args)
     {
         Json map;
         EMBED_CALL(executables_in, StateCtx, .folder = themes_folder, .name = themes_files.name[at], .out = path);
-        char why[NAME_MAX_LEN];
-        VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
-        EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = &map,
-                   .node_json_node_pointer = EMBED_NULL, .nodes_max = 0u, .text_out = EMBED_NULL, .text_max = 0ULL);
-        const unsigned int theme =
-            (EMBED_CALL(machine_state_size, StateCtx, .path = path) <= STATE_BYTES)
-                ? EMBED_CALL(json_tree_err_msg.json_file_alloc, JsonTreeErrMsgCfg, .json = &map, .path = path,
-                             .nodes_more = 0u, .text_more = 0ULL, .err_msg = &err_msg, .owner = g_state_owner)
-                : JSON_NONE;
+        const unsigned int theme = state_theme_read(&map, path);
         if (theme != JSON_NONE)
         {
             mmgr_line_ch(&themes, (themed == 0u) ? '[' : ',');
@@ -330,11 +337,10 @@ int machine_state_read(const StateOutCfg *args)
                    .node_json_node_pointer = EMBED_NULL, .nodes_max = 0u, .text_out = EMBED_NULL, .text_max = 0ULL);
     }
     mmgr_line_ch(&themes, ']');
-    if (themed != 0u)
+    if ((themed != 0u) && mmgr_line_ok(&themes))
     {
-        const int whole = mmgr_line_ok(&themes);
-        EMBED_CALL(entry_append, StateCtx, .entries = &entries, .object = object, .key = s_themes,
-                   .text = whole ? themes.out : "", .length = whole ? themes.at : 0ULL);
+        EMBED_CALL(entry_append, StateCtx, .entries = &entries, .object = object, .key = s_themes, .text = themes.out,
+                   .length = themes.at);
     }
     g_platform_guard->buf_release(themes_text, g_state_owner);
     // each change not saved: its key and its text

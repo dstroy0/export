@@ -587,3 +587,26 @@ void test_a_value_outside_its_range_a_small_room_and_a_full_pool_refuse(void)
     cli_unity_pool_emptied();
     TEST_ASSERT_TRUE(size == 7ULL);
 }
+
+#if defined(__linux__)
+static int swept_run(void)
+{
+    unsigned long long size = 0ULL;
+    GifCfg call = frame_call(32u, 32u, &size);
+    call.colors = 16u;
+    call.quality = GIF_QUALITY_MOST;
+    call.color_dither = GIF_DITHER_FULL;
+    const unsigned int made = formats_gif.frame(&call);
+    return ((made == GIF_NO_CELL) || ((size != 0ULL) && (size <= call.room))) ? 0 : 1;
+}
+#endif
+
+void test_each_cell_of_a_frame_that_the_pool_refuses(void)
+{
+#if defined(__linux__)
+    noise_put(1024u, 200u);
+    cli_unity_takes_swept(g_checks_owner, swept_run);
+#else
+    TEST_IGNORE_MESSAGE("the suites refuse one take on Linux alone");
+#endif
+}

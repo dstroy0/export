@@ -17,6 +17,7 @@ extern void test_a_coefficient_has_one_scan_for_each_of_its_bits_at_most(void);
 extern void test_the_head_gives_the_size_and_the_density_of_the_file(void);
 extern void test_a_file_that_is_no_jpeg_and_a_form_that_the_call_does_not_read_refuse(void);
 extern void test_a_photograph_gives_the_pixels_that_another_reader_gives(void);
+extern void test_each_cell_of_a_file_that_the_pool_refuses(void);
 
 
 /*=======Mock Management=====*/
@@ -102,6 +103,8 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
       UNITY_PRINT_EOL();
       UnityPrint("  test_a_photograph_gives_the_pixels_that_another_reader_gives");
       UNITY_PRINT_EOL();
+      UnityPrint("  test_each_cell_of_a_file_that_the_pool_refuses");
+      UNITY_PRINT_EOL();
       return 0;
     }
     return parse_status;
@@ -116,6 +119,7 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
   run_test(test_the_head_gives_the_size_and_the_density_of_the_file, "test_the_head_gives_the_size_and_the_density_of_the_file", 504);
   run_test(test_a_file_that_is_no_jpeg_and_a_form_that_the_call_does_not_read_refuse, "test_a_file_that_is_no_jpeg_and_a_form_that_the_call_does_not_read_refuse", 520);
   run_test(test_a_photograph_gives_the_pixels_that_another_reader_gives, "test_a_photograph_gives_the_pixels_that_another_reader_gives", 542);
+  run_test(test_each_cell_of_a_file_that_the_pool_refuses, "test_each_cell_of_a_file_that_the_pool_refuses", 587);
 
   return UNITY_END();
 }

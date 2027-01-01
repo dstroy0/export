@@ -53,130 +53,70 @@ typedef struct
 } LibdeflateRow;
 
 static const ZlibRow s_zlib_rows[] = {
-    {0u, 150000u, 1u, 8u, 15u, 0u, 15636u, 4291230089u},
-    {0u, 150000u, 1u, 8u, 15u, 1u, 15636u, 4291230089u},
-    {0u, 150000u, 1u, 8u, 15u, 4u, 18958u, 4790238u},
-    {0u, 150000u, 2u, 8u, 15u, 0u, 14846u, 986239616u},
-    {0u, 150000u, 2u, 8u, 15u, 1u, 14846u, 986239616u},
-    {0u, 150000u, 2u, 8u, 15u, 4u, 18170u, 4138388594u},
-    {0u, 150000u, 3u, 8u, 15u, 0u, 14302u, 3280123432u},
-    {0u, 150000u, 3u, 8u, 15u, 1u, 14302u, 3280123432u},
-    {0u, 150000u, 3u, 8u, 15u, 4u, 17635u, 558162774u},
-    {0u, 150000u, 4u, 8u, 15u, 0u, 12231u, 962029242u},
-    {0u, 150000u, 4u, 8u, 15u, 1u, 11953u, 2715849218u},
-    {0u, 150000u, 4u, 8u, 15u, 4u, 14794u, 1049849396u},
-    {0u, 150000u, 5u, 8u, 15u, 0u, 10922u, 1571763180u},
-    {0u, 150000u, 5u, 8u, 15u, 1u, 10664u, 2341776048u},
-    {0u, 150000u, 5u, 8u, 15u, 4u, 13453u, 1665961719u},
-    {0u, 150000u, 6u, 8u, 15u, 0u, 8985u, 521566672u},
-    {0u, 150000u, 6u, 8u, 15u, 1u, 8755u, 3357713837u},
-    {0u, 150000u, 6u, 8u, 15u, 4u, 11509u, 3583857032u},
-    {0u, 150000u, 7u, 8u, 15u, 0u, 8589u, 2586140166u},
-    {0u, 150000u, 7u, 8u, 15u, 1u, 8375u, 3975871933u},
-    {0u, 150000u, 7u, 8u, 15u, 4u, 11130u, 2251713573u},
-    {0u, 150000u, 8u, 8u, 15u, 0u, 8037u, 2560290690u},
-    {0u, 150000u, 8u, 8u, 15u, 1u, 7816u, 3991702900u},
-    {0u, 150000u, 8u, 8u, 15u, 4u, 10591u, 1962480753u},
-    {0u, 150000u, 9u, 8u, 15u, 0u, 8037u, 2560290690u},
-    {0u, 150000u, 9u, 8u, 15u, 1u, 7816u, 3991702900u},
-    {0u, 150000u, 9u, 8u, 15u, 4u, 10591u, 1962480753u},
-    {0u, 150000u, 6u, 8u, 15u, 2u, 86128u, 1856258084u},
-    {0u, 150000u, 6u, 8u, 15u, 3u, 86128u, 1856258084u},
-    {0u, 150000u, 1u, 1u, 15u, 0u, 26467u, 1374167197u},
-    {0u, 150000u, 1u, 4u, 15u, 0u, 16004u, 1293266321u},
-    {0u, 150000u, 1u, 9u, 15u, 0u, 15644u, 1791140319u},
-    {0u, 150000u, 6u, 1u, 15u, 0u, 11090u, 3751465372u},
-    {0u, 150000u, 6u, 4u, 15u, 0u, 9235u, 3851001262u},
-    {0u, 150000u, 6u, 9u, 15u, 0u, 8988u, 2466692866u},
-    {0u, 150000u, 1u, 8u, 8u, 0u, 53631u, 4117003908u},
-    {0u, 150000u, 1u, 8u, 9u, 0u, 53631u, 4117003908u},
-    {0u, 150000u, 1u, 8u, 12u, 0u, 32330u, 3214469046u},
-    {0u, 150000u, 6u, 8u, 8u, 0u, 46325u, 731354556u},
-    {0u, 150000u, 6u, 8u, 9u, 0u, 46325u, 731354556u},
-    {0u, 150000u, 6u, 8u, 12u, 0u, 24782u, 1087650572u},
-    {1u, 70000u, 1u, 8u, 15u, 0u, 70031u, 1143207690u},
-    {1u, 70000u, 6u, 8u, 15u, 0u, 70031u, 2372930399u},
-    {1u, 70000u, 9u, 8u, 15u, 0u, 70031u, 586960948u},
-    {2u, 100000u, 1u, 8u, 15u, 0u, 2139u, 1571865648u},
-    {2u, 100000u, 6u, 8u, 15u, 0u, 1550u, 356801587u},
-    {2u, 100000u, 9u, 8u, 15u, 0u, 991u, 2005372674u},
-    {3u, 70000u, 1u, 8u, 15u, 0u, 329u, 790150020u},
-    {3u, 70000u, 6u, 8u, 15u, 0u, 91u, 1112251363u},
-    {3u, 70000u, 9u, 8u, 15u, 0u, 91u, 2093300032u},
-    {1u, 70000u, 6u, 8u, 15u, 2u, 70031u, 1143207690u},
-    {1u, 70000u, 6u, 8u, 15u, 3u, 70031u, 1143207690u},
-    {1u, 70000u, 6u, 8u, 15u, 4u, 70031u, 1143207690u},
-    {2u, 100000u, 6u, 8u, 15u, 2u, 27746u, 997851485u},
-    {2u, 100000u, 6u, 8u, 15u, 3u, 972u, 1707144800u},
-    {2u, 100000u, 6u, 8u, 15u, 4u, 2164u, 1900425085u},
-    {3u, 70000u, 6u, 8u, 15u, 2u, 8814u, 1267004932u},
-    {3u, 70000u, 6u, 8u, 15u, 3u, 90u, 133027619u},
-    {3u, 70000u, 6u, 8u, 15u, 4u, 452u, 3111669606u},
-    {0u, 0u, 1u, 8u, 15u, 0u, 8u, 1299389632u},
-    {0u, 0u, 6u, 8u, 15u, 0u, 8u, 3278637884u},
-    {0u, 1u, 1u, 8u, 15u, 0u, 9u, 395454655u},
-    {0u, 1u, 6u, 8u, 15u, 0u, 9u, 2736228767u},
-    {0u, 20u, 1u, 8u, 15u, 0u, 28u, 585182720u},
-    {0u, 20u, 6u, 8u, 15u, 0u, 28u, 804025264u},
-    {0u, 60u, 1u, 8u, 15u, 0u, 60u, 3669515419u},
-    {0u, 60u, 6u, 8u, 15u, 0u, 60u, 3684249433u},
-    {0u, 400u, 1u, 8u, 15u, 0u, 212u, 2447184720u},
+    {0u, 150000u, 1u, 8u, 15u, 0u, 15636u, 4291230089u}, {0u, 150000u, 1u, 8u, 15u, 1u, 15636u, 4291230089u},
+    {0u, 150000u, 1u, 8u, 15u, 4u, 18958u, 4790238u},    {0u, 150000u, 2u, 8u, 15u, 0u, 14846u, 986239616u},
+    {0u, 150000u, 2u, 8u, 15u, 1u, 14846u, 986239616u},  {0u, 150000u, 2u, 8u, 15u, 4u, 18170u, 4138388594u},
+    {0u, 150000u, 3u, 8u, 15u, 0u, 14302u, 3280123432u}, {0u, 150000u, 3u, 8u, 15u, 1u, 14302u, 3280123432u},
+    {0u, 150000u, 3u, 8u, 15u, 4u, 17635u, 558162774u},  {0u, 150000u, 4u, 8u, 15u, 0u, 12231u, 962029242u},
+    {0u, 150000u, 4u, 8u, 15u, 1u, 11953u, 2715849218u}, {0u, 150000u, 4u, 8u, 15u, 4u, 14794u, 1049849396u},
+    {0u, 150000u, 5u, 8u, 15u, 0u, 10922u, 1571763180u}, {0u, 150000u, 5u, 8u, 15u, 1u, 10664u, 2341776048u},
+    {0u, 150000u, 5u, 8u, 15u, 4u, 13453u, 1665961719u}, {0u, 150000u, 6u, 8u, 15u, 0u, 8985u, 521566672u},
+    {0u, 150000u, 6u, 8u, 15u, 1u, 8755u, 3357713837u},  {0u, 150000u, 6u, 8u, 15u, 4u, 11509u, 3583857032u},
+    {0u, 150000u, 7u, 8u, 15u, 0u, 8589u, 2586140166u},  {0u, 150000u, 7u, 8u, 15u, 1u, 8375u, 3975871933u},
+    {0u, 150000u, 7u, 8u, 15u, 4u, 11130u, 2251713573u}, {0u, 150000u, 8u, 8u, 15u, 0u, 8037u, 2560290690u},
+    {0u, 150000u, 8u, 8u, 15u, 1u, 7816u, 3991702900u},  {0u, 150000u, 8u, 8u, 15u, 4u, 10591u, 1962480753u},
+    {0u, 150000u, 9u, 8u, 15u, 0u, 8037u, 2560290690u},  {0u, 150000u, 9u, 8u, 15u, 1u, 7816u, 3991702900u},
+    {0u, 150000u, 9u, 8u, 15u, 4u, 10591u, 1962480753u}, {0u, 150000u, 6u, 8u, 15u, 2u, 86128u, 1856258084u},
+    {0u, 150000u, 6u, 8u, 15u, 3u, 86128u, 1856258084u}, {0u, 150000u, 1u, 1u, 15u, 0u, 26467u, 1374167197u},
+    {0u, 150000u, 1u, 4u, 15u, 0u, 16004u, 1293266321u}, {0u, 150000u, 1u, 9u, 15u, 0u, 15644u, 1791140319u},
+    {0u, 150000u, 6u, 1u, 15u, 0u, 11090u, 3751465372u}, {0u, 150000u, 6u, 4u, 15u, 0u, 9235u, 3851001262u},
+    {0u, 150000u, 6u, 9u, 15u, 0u, 8988u, 2466692866u},  {0u, 150000u, 1u, 8u, 8u, 0u, 53631u, 4117003908u},
+    {0u, 150000u, 1u, 8u, 9u, 0u, 53631u, 4117003908u},  {0u, 150000u, 1u, 8u, 12u, 0u, 32330u, 3214469046u},
+    {0u, 150000u, 6u, 8u, 8u, 0u, 46325u, 731354556u},   {0u, 150000u, 6u, 8u, 9u, 0u, 46325u, 731354556u},
+    {0u, 150000u, 6u, 8u, 12u, 0u, 24782u, 1087650572u}, {1u, 70000u, 1u, 8u, 15u, 0u, 70031u, 1143207690u},
+    {1u, 70000u, 6u, 8u, 15u, 0u, 70031u, 2372930399u},  {1u, 70000u, 9u, 8u, 15u, 0u, 70031u, 586960948u},
+    {2u, 100000u, 1u, 8u, 15u, 0u, 2139u, 1571865648u},  {2u, 100000u, 6u, 8u, 15u, 0u, 1550u, 356801587u},
+    {2u, 100000u, 9u, 8u, 15u, 0u, 991u, 2005372674u},   {3u, 70000u, 1u, 8u, 15u, 0u, 329u, 790150020u},
+    {3u, 70000u, 6u, 8u, 15u, 0u, 91u, 1112251363u},     {3u, 70000u, 9u, 8u, 15u, 0u, 91u, 2093300032u},
+    {1u, 70000u, 6u, 8u, 15u, 2u, 70031u, 1143207690u},  {1u, 70000u, 6u, 8u, 15u, 3u, 70031u, 1143207690u},
+    {1u, 70000u, 6u, 8u, 15u, 4u, 70031u, 1143207690u},  {2u, 100000u, 6u, 8u, 15u, 2u, 27746u, 997851485u},
+    {2u, 100000u, 6u, 8u, 15u, 3u, 972u, 1707144800u},   {2u, 100000u, 6u, 8u, 15u, 4u, 2164u, 1900425085u},
+    {3u, 70000u, 6u, 8u, 15u, 2u, 8814u, 1267004932u},   {3u, 70000u, 6u, 8u, 15u, 3u, 90u, 133027619u},
+    {3u, 70000u, 6u, 8u, 15u, 4u, 452u, 3111669606u},    {0u, 0u, 1u, 8u, 15u, 0u, 8u, 1299389632u},
+    {0u, 0u, 6u, 8u, 15u, 0u, 8u, 3278637884u},          {0u, 1u, 1u, 8u, 15u, 0u, 9u, 395454655u},
+    {0u, 1u, 6u, 8u, 15u, 0u, 9u, 2736228767u},          {0u, 20u, 1u, 8u, 15u, 0u, 28u, 585182720u},
+    {0u, 20u, 6u, 8u, 15u, 0u, 28u, 804025264u},         {0u, 60u, 1u, 8u, 15u, 0u, 60u, 3669515419u},
+    {0u, 60u, 6u, 8u, 15u, 0u, 60u, 3684249433u},        {0u, 400u, 1u, 8u, 15u, 0u, 212u, 2447184720u},
     {0u, 400u, 6u, 8u, 15u, 0u, 212u, 2604701897u},
 };
 
 static const LibdeflateRow s_libdeflate_rows[] = {
-    {0u, 150000u, 1u, 12657u, 1372330616u},
-    {0u, 150000u, 2u, 12835u, 3093028961u},
-    {0u, 150000u, 3u, 12110u, 3273815767u},
-    {0u, 150000u, 4u, 10915u, 520299975u},
-    {0u, 150000u, 5u, 10875u, 4231261814u},
-    {0u, 150000u, 6u, 9551u, 3006246294u},
-    {0u, 150000u, 7u, 8755u, 1113782971u},
-    {0u, 150000u, 8u, 7970u, 1386754054u},
-    {0u, 150000u, 9u, 7799u, 811265523u},
-    {0u, 150000u, 10u, 8440u, 2310249522u},
-    {0u, 150000u, 11u, 7865u, 323474331u},
-    {0u, 150000u, 12u, 7777u, 714866723u},
-    {1u, 70000u, 1u, 70016u, 1999153015u},
-    {1u, 70000u, 2u, 70016u, 1336108805u},
-    {1u, 70000u, 6u, 70016u, 3472870438u},
-    {1u, 70000u, 9u, 70016u, 2215582989u},
-    {1u, 70000u, 12u, 70016u, 2215582989u},
-    {2u, 100000u, 1u, 1609u, 3475431631u},
-    {2u, 100000u, 2u, 1581u, 1389566840u},
-    {2u, 100000u, 6u, 1043u, 1701834900u},
-    {2u, 100000u, 9u, 1100u, 844260469u},
-    {2u, 100000u, 12u, 997u, 3051752035u},
-    {3u, 70000u, 1u, 90u, 2713354682u},
-    {3u, 70000u, 2u, 90u, 1193358290u},
-    {3u, 70000u, 6u, 90u, 707714168u},
-    {3u, 70000u, 9u, 90u, 3405489311u},
-    {3u, 70000u, 12u, 90u, 3405489311u},
-    {0u, 0u, 1u, 11u, 2390237681u},
-    {0u, 0u, 2u, 11u, 3328703540u},
-    {0u, 0u, 6u, 11u, 3123520168u},
-    {0u, 0u, 9u, 11u, 696866127u},
-    {0u, 0u, 12u, 11u, 696866127u},
-    {0u, 1u, 1u, 12u, 2683282506u},
-    {0u, 1u, 2u, 12u, 1957268904u},
-    {0u, 1u, 6u, 12u, 2372671513u},
-    {0u, 1u, 9u, 12u, 3012676533u},
-    {0u, 1u, 12u, 12u, 3012676533u},
-    {0u, 20u, 1u, 31u, 2450684570u},
-    {0u, 20u, 2u, 31u, 2003503080u},
-    {0u, 20u, 6u, 31u, 652794659u},
-    {0u, 20u, 9u, 28u, 823559522u},
-    {0u, 20u, 12u, 28u, 823559522u},
-    {0u, 60u, 1u, 60u, 602654159u},
-    {0u, 60u, 2u, 60u, 2975643730u},
-    {0u, 60u, 6u, 60u, 583710221u},
-    {0u, 60u, 9u, 60u, 130460990u},
-    {0u, 60u, 12u, 60u, 130460990u},
-    {0u, 400u, 1u, 210u, 3234598116u},
-    {0u, 400u, 2u, 212u, 2260683987u},
-    {0u, 400u, 6u, 212u, 4264981562u},
-    {0u, 400u, 9u, 212u, 4163807369u},
-    {0u, 400u, 12u, 212u, 4163807369u},
+    {0u, 150000u, 1u, 12657u, 1372330616u}, {0u, 150000u, 2u, 12835u, 3093028961u},
+    {0u, 150000u, 3u, 12110u, 3273815767u}, {0u, 150000u, 4u, 10915u, 520299975u},
+    {0u, 150000u, 5u, 10875u, 4231261814u}, {0u, 150000u, 6u, 9551u, 3006246294u},
+    {0u, 150000u, 7u, 8755u, 1113782971u},  {0u, 150000u, 8u, 7970u, 1386754054u},
+    {0u, 150000u, 9u, 7799u, 811265523u},   {0u, 150000u, 10u, 8440u, 2310249522u},
+    {0u, 150000u, 11u, 7865u, 323474331u},  {0u, 150000u, 12u, 7777u, 714866723u},
+    {1u, 70000u, 1u, 70016u, 1999153015u},  {1u, 70000u, 2u, 70016u, 1336108805u},
+    {1u, 70000u, 6u, 70016u, 3472870438u},  {1u, 70000u, 9u, 70016u, 2215582989u},
+    {1u, 70000u, 12u, 70016u, 2215582989u}, {2u, 100000u, 1u, 1609u, 3475431631u},
+    {2u, 100000u, 2u, 1581u, 1389566840u},  {2u, 100000u, 6u, 1043u, 1701834900u},
+    {2u, 100000u, 9u, 1100u, 844260469u},   {2u, 100000u, 12u, 997u, 3051752035u},
+    {3u, 70000u, 1u, 90u, 2713354682u},     {3u, 70000u, 2u, 90u, 1193358290u},
+    {3u, 70000u, 6u, 90u, 707714168u},      {3u, 70000u, 9u, 90u, 3405489311u},
+    {3u, 70000u, 12u, 90u, 3405489311u},    {0u, 0u, 1u, 11u, 2390237681u},
+    {0u, 0u, 2u, 11u, 3328703540u},         {0u, 0u, 6u, 11u, 3123520168u},
+    {0u, 0u, 9u, 11u, 696866127u},          {0u, 0u, 12u, 11u, 696866127u},
+    {0u, 1u, 1u, 12u, 2683282506u},         {0u, 1u, 2u, 12u, 1957268904u},
+    {0u, 1u, 6u, 12u, 2372671513u},         {0u, 1u, 9u, 12u, 3012676533u},
+    {0u, 1u, 12u, 12u, 3012676533u},        {0u, 20u, 1u, 31u, 2450684570u},
+    {0u, 20u, 2u, 31u, 2003503080u},        {0u, 20u, 6u, 31u, 652794659u},
+    {0u, 20u, 9u, 28u, 823559522u},         {0u, 20u, 12u, 28u, 823559522u},
+    {0u, 60u, 1u, 60u, 602654159u},         {0u, 60u, 2u, 60u, 2975643730u},
+    {0u, 60u, 6u, 60u, 583710221u},         {0u, 60u, 9u, 60u, 130460990u},
+    {0u, 60u, 12u, 60u, 130460990u},        {0u, 400u, 1u, 210u, 3234598116u},
+    {0u, 400u, 2u, 212u, 2260683987u},      {0u, 400u, 6u, 212u, 4264981562u},
+    {0u, 400u, 9u, 212u, 4163807369u},      {0u, 400u, 12u, 212u, 4163807369u},
 };
 
 void setUp(void)
@@ -247,8 +187,8 @@ static void input_filled(unsigned int kind, unsigned int size)
 
 static long long zlib_written(unsigned int size, DeflateZlibRecipe recipe)
 {
-    return deflate_zlib_encode(&(DeflateZlibRequest){
-        .in = s_in, .in_bytes = size, .out = s_stream, .out_capacity = ROOM, .recipe = recipe});
+    return deflate_zlib_encode(
+        &(DeflateZlibRequest){.in = s_in, .in_bytes = size, .out = s_stream, .out_capacity = ROOM, .recipe = recipe});
 }
 
 static long long libdeflate_made(unsigned int size, DeflateLibdeflateRecipe recipe)
@@ -342,17 +282,18 @@ void test_each_release_of_libdeflate_reads_back(void)
 
 void test_a_stream_gives_the_settings_that_wrote_it(void)
 {
-    static const DeflateZlibRecipe s_recipes[] = {
-        {6u, 8u, 15u, DEFLATE_ZLIB_DEFAULT}, {9u, 9u, 12u, DEFLATE_ZLIB_FILTERED}, {1u, 8u, 15u, DEFLATE_ZLIB_FIXED},
-        {6u, 1u, 9u, DEFLATE_ZLIB_RLE},      {6u, 8u, 15u, DEFLATE_ZLIB_HUFFMAN_ONLY}};
+    static const DeflateZlibRecipe s_recipes[] = {{6u, 8u, 15u, DEFLATE_ZLIB_DEFAULT},
+                                                  {9u, 9u, 12u, DEFLATE_ZLIB_FILTERED},
+                                                  {1u, 8u, 15u, DEFLATE_ZLIB_FIXED},
+                                                  {6u, 1u, 9u, DEFLATE_ZLIB_RLE},
+                                                  {6u, 8u, 15u, DEFLATE_ZLIB_HUFFMAN_ONLY}};
     input_filled(KIND_MIXED, 6000u);
     for (unsigned int at = 0u; at < COUNT_OF(s_recipes); at += 1u)
     {
         const long long bytes = zlib_written(6000u, s_recipes[at]);
         TEST_ASSERT_TRUE(bytes > 0LL);
         DeflateZlibRecipe found = {0};
-        TEST_ASSERT_EQUAL_INT(
-            1, deflate_zlib_found(s_in, 6000ULL, s_stream, (unsigned long long)bytes, &found));
+        TEST_ASSERT_EQUAL_INT(1, deflate_zlib_found(s_in, 6000ULL, s_stream, (unsigned long long)bytes, &found));
         // more than one group of settings can write a stream, and what counts is that the bytes are the same
         const long long again = deflate_zlib_encode(&(DeflateZlibRequest){
             .in = s_in, .in_bytes = 6000ULL, .out = s_other, .out_capacity = ROOM, .recipe = found});
@@ -397,8 +338,8 @@ void test_a_stream_of_libdeflate_gives_its_level_and_release(void)
             const long long bytes = libdeflate_made(s_sizes[each], s_recipes[at]);
             TEST_ASSERT_TRUE(bytes > 0LL);
             DeflateLibdeflateRecipe found = {0};
-            TEST_ASSERT_EQUAL_INT(1, deflate_libdeflate_found(s_in, s_sizes[each], s_stream,
-                                                              (unsigned long long)bytes, &found));
+            TEST_ASSERT_EQUAL_INT(
+                1, deflate_libdeflate_found(s_in, s_sizes[each], s_stream, (unsigned long long)bytes, &found));
             const long long again = deflate_libdeflate_encode(&(DeflateLibdeflateRequest){
                 .in = s_in, .in_bytes = s_sizes[each], .out = s_other, .out_capacity = ROOM, .recipe = found});
             TEST_ASSERT_EQUAL_INT64(bytes, again);
@@ -492,7 +433,7 @@ void test_a_writer_stops_where_the_stream_differs_or_the_room_ends(void)
 
 void test_settings_out_of_range_refuse(void)
 {
-    static const DeflateZlibRecipe s_wrong[] = {{0u, 8u, 15u, 0u}, {10u, 8u, 15u, 0u}, {6u, 0u, 15u, 0u},
+    static const DeflateZlibRecipe s_wrong[] = {{0u, 8u, 15u, 0u},  {10u, 8u, 15u, 0u}, {6u, 0u, 15u, 0u},
                                                 {6u, 10u, 15u, 0u}, {6u, 8u, 7u, 0u},   {6u, 8u, 16u, 0u},
                                                 {6u, 8u, 15u, 5u}};
     static const DeflateLibdeflateRecipe s_other_wrong[] = {
@@ -507,8 +448,7 @@ void test_settings_out_of_range_refuse(void)
         TEST_ASSERT_EQUAL_INT64(ENGINE_BYTES_ERROR, libdeflate_made(100u, s_other_wrong[at]));
     }
     DeflateZlibRequest zlib = {.in_bytes = 1ULL, .out = s_stream, .out_capacity = ROOM, .recipe = {6u, 8u, 15u, 0u}};
-    DeflateLibdeflateRequest libdeflate = {
-        .in_bytes = 1ULL, .out = s_stream, .out_capacity = ROOM, .recipe = {6u, 0u}};
+    DeflateLibdeflateRequest libdeflate = {.in_bytes = 1ULL, .out = s_stream, .out_capacity = ROOM, .recipe = {6u, 0u}};
     TEST_ASSERT_EQUAL_INT64(ENGINE_BYTES_ERROR, deflate_zlib_encode(EMBED_NULL));
     TEST_ASSERT_EQUAL_INT64(ENGINE_BYTES_ERROR, deflate_libdeflate_encode(EMBED_NULL));
     TEST_ASSERT_EQUAL_INT64(ENGINE_BYTES_ERROR, deflate_zlib_encode(&zlib));
@@ -664,8 +604,7 @@ void test_a_damaged_stream_stays_inside_its_room(void)
             TEST_ASSERT_TRUE(inflate_zlib_decode(&request) <= 5000LL);
             const long long part = inflate_zlib_part(&request);
             TEST_ASSERT_TRUE((part >= 0LL) && (part <= 5000LL));
-            TEST_ASSERT_EQUAL_UINT64(64u,
-                                     memor.run(&(MemoriaCfg){.src = s_out + 5000u, .bytes = 64u, .val = 0xa5u}));
+            TEST_ASSERT_EQUAL_UINT64(64u, memor.run(&(MemoriaCfg){.src = s_out + 5000u, .bytes = 64u, .val = 0xa5u}));
             s_stream[at] = was;
         }
     }
@@ -689,4 +628,52 @@ void test_a_block_that_is_not_valid_refuses(void)
     request = reading(s_stored, sizeof(s_stored), 3ULL);
     TEST_ASSERT_EQUAL_INT64(3LL, inflate_raw_decode(&request));
     TEST_ASSERT_EQUAL_MEMORY(s_stored + 5, s_out, 3u);
+}
+
+#if defined(__linux__)
+// each writer over an input, its stream read back, and the search for its settings. Each stream must read back whole
+static int swept_run(void)
+{
+    static const DeflateLibdeflateRecipe s_recipes[3] = {{1u, 2u}, {6u, 2u}, {12u, 2u}};
+    int wrong = 0;
+    input_filled(KIND_MIXED, 6000u);
+    const long long of_zlib = zlib_written(6000u, (DeflateZlibRecipe){6u, 8u, 15u, DEFLATE_ZLIB_DEFAULT});
+    if (of_zlib > 0LL)
+    {
+        const EngineBytesRequest back = reading(s_stream, (unsigned long long)of_zlib, ROOM);
+        wrong = (inflate_zlib_decode(&back) == 6000LL) ? wrong : 1;
+        DeflateZlibRecipe found = {0};
+        (void)deflate_zlib_found(s_in, 6000ULL, s_stream, (unsigned long long)of_zlib, &found);
+    }
+    const DeflateZlibRequest raw = {
+        .in = s_in, .in_bytes = 6000ULL, .out = s_stream, .out_capacity = ROOM, .recipe = {1u, 8u, 15u, 0u}};
+    const long long of_raw = deflate_zlib_raw_encode(&raw);
+    if (of_raw > 0LL)
+    {
+        DeflateZlibRecipe found = {0};
+        (void)deflate_zlib_raw_found(s_in, 6000ULL, s_stream, (unsigned long long)of_raw, &found);
+    }
+    for (unsigned int at = 0u; at < 3u; at += 1u)
+    {
+        const long long bytes = libdeflate_made(6000u, s_recipes[at]);
+        if (bytes > 0LL)
+        {
+            const EngineBytesRequest back = reading(s_stream, (unsigned long long)bytes, ROOM);
+            wrong = (inflate_zlib_decode(&back) == 6000LL) ? wrong : 2;
+            DeflateLibdeflateRecipe found = {0};
+            (void)deflate_libdeflate_found(s_in, 6000ULL, s_stream, (unsigned long long)bytes, &found);
+        }
+    }
+    return wrong;
+}
+#endif
+
+void test_each_cell_of_the_writers_that_the_pool_refuses(void)
+{
+#if defined(__linux__)
+    (void)swept_run();
+    cli_unity_takes_swept(g_checks_owner, swept_run);
+#else
+    TEST_IGNORE_MESSAGE("the suites refuse one take on Linux alone");
+#endif
 }

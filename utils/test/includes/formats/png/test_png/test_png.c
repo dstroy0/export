@@ -6,11 +6,11 @@
 // includes/formats/png/png.c
 // includes/formats/png/png_write.c
 //
-// The files at the top have each color type and depth of the format, with Adam7 and without it. Each row has the next of
-// the five filters. Gray and RGB come with a clear value and without one.
+// The files at the top have each color type and depth of the format, with Adam7 and without it. Each row has the next
+// of the five filters. Gray and RGB come with a clear value and without one.
 //
-// The library Pillow of Python gives the same pixels for each file but two kinds. The first has a clear value at a depth
-// other than 8. The second has an index past its palette. The text of the format gives the pixels of those
+// The library Pillow of Python gives the same pixels for each file but two kinds. The first has a clear value at a
+// depth other than 8. The second has an index past its palette. The text of the format gives the pixels of those
 #include "codecs/zip/zip.h"
 #include "endian/endian.h"
 #include "formats/png/apng.h"
@@ -1047,50 +1047,17 @@ static const unsigned char s_files[] = {
 };
 
 static const PngRow s_rows[] = {
-    {0u, 126u, 0xdbe6061cu},
-    {126u, 140u, 0x0a2db5dfu},
-    {266u, 139u, 0x52d33e31u},
-    {405u, 155u, 0xb38d23a3u},
-    {560u, 135u, 0x99461f38u},
-    {695u, 151u, 0x19a4c1eeu},
-    {846u, 152u, 0x13686e3cu},
-    {998u, 166u, 0xe7329533u},
-    {1164u, 164u, 0x13a3a413u},
-    {1328u, 178u, 0x41f6e057u},
-    {1506u, 177u, 0xb7350b03u},
-    {1683u, 191u, 0xdfee79d9u},
-    {1874u, 209u, 0xc9e8c736u},
-    {2083u, 223u, 0xb04e3c6fu},
-    {2306u, 219u, 0x059e4c9eu},
-    {2525u, 233u, 0xda108fd8u},
-    {2758u, 308u, 0xfb1afd00u},
-    {3066u, 322u, 0xc5f90f3du},
-    {3388u, 318u, 0x8fd536b1u},
-    {3706u, 332u, 0xbcf42a95u},
-    {4038u, 407u, 0xc709e4f4u},
-    {4445u, 425u, 0x2cb4cabau},
-    {4870u, 417u, 0xa723ddafu},
-    {5287u, 435u, 0x980eef50u},
-    {5722u, 704u, 0x9fbd7fedu},
-    {6426u, 722u, 0xafff799fu},
-    {7148u, 714u, 0x383ef8b9u},
-    {7862u, 732u, 0xd9645ae9u},
-    {8594u, 158u, 0x45634ebbu},
-    {8752u, 172u, 0xc1e4392bu},
-    {8924u, 174u, 0x984ea07cu},
-    {9098u, 193u, 0xc2542e61u},
-    {9291u, 245u, 0x828e7e46u},
-    {9536u, 258u, 0x2211ba1cu},
-    {9794u, 934u, 0x78f87fd7u},
-    {10728u, 944u, 0x1fca8a7fu},
-    {11672u, 308u, 0xc024a203u},
-    {11980u, 318u, 0x300b383cu},
-    {12298u, 506u, 0xd9da3c82u},
-    {12804u, 516u, 0xd65a7c67u},
-    {13320u, 506u, 0xc1fb136bu},
-    {13826u, 516u, 0x288b99aeu},
-    {14342u, 902u, 0xb2065f70u},
-    {15244u, 912u, 0x93e950ffu},
+    {0u, 126u, 0xdbe6061cu},     {126u, 140u, 0x0a2db5dfu},   {266u, 139u, 0x52d33e31u},   {405u, 155u, 0xb38d23a3u},
+    {560u, 135u, 0x99461f38u},   {695u, 151u, 0x19a4c1eeu},   {846u, 152u, 0x13686e3cu},   {998u, 166u, 0xe7329533u},
+    {1164u, 164u, 0x13a3a413u},  {1328u, 178u, 0x41f6e057u},  {1506u, 177u, 0xb7350b03u},  {1683u, 191u, 0xdfee79d9u},
+    {1874u, 209u, 0xc9e8c736u},  {2083u, 223u, 0xb04e3c6fu},  {2306u, 219u, 0x059e4c9eu},  {2525u, 233u, 0xda108fd8u},
+    {2758u, 308u, 0xfb1afd00u},  {3066u, 322u, 0xc5f90f3du},  {3388u, 318u, 0x8fd536b1u},  {3706u, 332u, 0xbcf42a95u},
+    {4038u, 407u, 0xc709e4f4u},  {4445u, 425u, 0x2cb4cabau},  {4870u, 417u, 0xa723ddafu},  {5287u, 435u, 0x980eef50u},
+    {5722u, 704u, 0x9fbd7fedu},  {6426u, 722u, 0xafff799fu},  {7148u, 714u, 0x383ef8b9u},  {7862u, 732u, 0xd9645ae9u},
+    {8594u, 158u, 0x45634ebbu},  {8752u, 172u, 0xc1e4392bu},  {8924u, 174u, 0x984ea07cu},  {9098u, 193u, 0xc2542e61u},
+    {9291u, 245u, 0x828e7e46u},  {9536u, 258u, 0x2211ba1cu},  {9794u, 934u, 0x78f87fd7u},  {10728u, 944u, 0x1fca8a7fu},
+    {11672u, 308u, 0xc024a203u}, {11980u, 318u, 0x300b383cu}, {12298u, 506u, 0xd9da3c82u}, {12804u, 516u, 0xd65a7c67u},
+    {13320u, 506u, 0xc1fb136bu}, {13826u, 516u, 0x288b99aeu}, {14342u, 902u, 0xb2065f70u}, {15244u, 912u, 0x93e950ffu},
 };
 
 static const unsigned char s_signature[8] = {0x89u, 0x50u, 0x4eu, 0x47u, 0x0du, 0x0au, 0x1au, 0x0au};
@@ -1180,12 +1147,8 @@ static unsigned long long file_written(const Raster *raster, unsigned int width,
                                        unsigned int level)
 {
     unsigned long long bytes = 0ULL;
-    PngWriteCfg call = {.width = width,
-                        .height = height,
-                        .raster = raster,
-                        .out = s_other,
-                        .size_out = &bytes,
-                        .level = level};
+    PngWriteCfg call = {
+        .width = width, .height = height, .raster = raster, .out = s_other, .size_out = &bytes, .level = level};
     call.room = formats_png_write.bound(&call);
     TEST_ASSERT_TRUE((call.room != 0ULL) && (call.room <= ROOM));
     TEST_ASSERT_EQUAL_UINT(PNG_WRITTEN, formats_png_write.written(&call));
@@ -1282,19 +1245,24 @@ void test_chunks_out_of_the_format_refuse(void)
     static const unsigned char s_data[800] = {0u};
     Raster raster = {0};
     // a palette of a count that 3 does not divide, or past 256 colors
-    TEST_ASSERT_EQUAL_UINT(PNG_UNREAD, file_read(s_file, chunk_put(file_begun(s_indexed), "PLTE", s_data, 4u), 9u, &raster));
+    TEST_ASSERT_EQUAL_UINT(PNG_UNREAD,
+                           file_read(s_file, chunk_put(file_begun(s_indexed), "PLTE", s_data, 4u), 9u, &raster));
     TEST_ASSERT_EQUAL_UINT(PNG_UNREAD,
                            file_read(s_file, chunk_put(file_begun(s_indexed), "PLTE", s_data, 771u), 9u, &raster));
     // alpha past the palette, of another length than the clear value, and for a type with alpha of its own
     TEST_ASSERT_EQUAL_UINT(PNG_UNREAD,
                            file_read(s_file, chunk_put(file_begun(s_indexed), "tRNS", s_data, 257u), 9u, &raster));
-    TEST_ASSERT_EQUAL_UINT(PNG_UNREAD, file_read(s_file, chunk_put(file_begun(s_gray), "tRNS", s_data, 3u), 9u, &raster));
-    TEST_ASSERT_EQUAL_UINT(PNG_UNREAD, file_read(s_file, chunk_put(file_begun(s_alpha), "tRNS", s_data, 2u), 9u, &raster));
+    TEST_ASSERT_EQUAL_UINT(PNG_UNREAD,
+                           file_read(s_file, chunk_put(file_begun(s_gray), "tRNS", s_data, 3u), 9u, &raster));
+    TEST_ASSERT_EQUAL_UINT(PNG_UNREAD,
+                           file_read(s_file, chunk_put(file_begun(s_alpha), "tRNS", s_data, 2u), 9u, &raster));
     // a critical chunk that the reader does not know, a second head, a file with no data, and one with no end
-    TEST_ASSERT_EQUAL_UINT(PNG_UNREAD, file_read(s_file, chunk_put(file_begun(s_gray), "ABCD", s_data, 1u), 9u, &raster));
+    TEST_ASSERT_EQUAL_UINT(PNG_UNREAD,
+                           file_read(s_file, chunk_put(file_begun(s_gray), "ABCD", s_data, 1u), 9u, &raster));
     TEST_ASSERT_EQUAL_UINT(PNG_UNREAD,
                            file_read(s_file, chunk_put(file_begun(s_gray), "IHDR", s_gray, 13u), 9u, &raster));
-    TEST_ASSERT_EQUAL_UINT(PNG_UNREAD, file_read(s_file, chunk_put(file_begun(s_gray), "IEND", s_data, 0u), 9u, &raster));
+    TEST_ASSERT_EQUAL_UINT(PNG_UNREAD,
+                           file_read(s_file, chunk_put(file_begun(s_gray), "IEND", s_data, 0u), 9u, &raster));
     TEST_ASSERT_EQUAL_UINT(PNG_UNREAD, file_read(s_file, file_begun(s_gray), 9u, &raster));
     // a first chunk that is no head, and a head of another length
     memor.cpy(&(MemoriaCfg){.dst = s_file, .src = s_signature, .bytes = sizeof(s_signature)});
@@ -1356,12 +1324,9 @@ void test_a_raster_or_a_pool_with_no_room_refuses(void)
     write.room -= 1ULL;
     TEST_ASSERT_EQUAL_UINT(PNG_WRITE_LARGE, formats_png_write.written(&write));
     // the last two have sides in the range, and one row or one column too many pixels
-    static const unsigned int s_sides[6][2] = {{0u, 1u},
-                                               {1u, 0u},
-                                               {PNG_WRITE_SIDE + 1u, 1u},
-                                               {1u, PNG_WRITE_SIDE + 1u},
-                                               {PNG_WRITE_SIDE, 4097u},
-                                               {16385u, 16384u}};
+    static const unsigned int s_sides[6][2] = {
+        {0u, 1u},        {1u, 0u}, {PNG_WRITE_SIDE + 1u, 1u}, {1u, PNG_WRITE_SIDE + 1u}, {PNG_WRITE_SIDE, 4097u},
+        {16385u, 16384u}};
     for (unsigned int each = 0u; each < COUNT_OF(s_sides); each += 1u)
     {
         write.width = s_sides[each][0];
@@ -1428,8 +1393,9 @@ static unsigned long long chunk_holds(unsigned long long at, const char *name, u
     const unsigned char *const chunk = s_file + at;
     TEST_ASSERT_EQUAL_UINT(length, EMBED_CALL(magna_extremitas.rd, EndianCfg, .src = chunk, .width = MMGR_ENDIAN_32));
     TEST_ASSERT_EQUAL_MEMORY(name, chunk + 4u, 4u);
-    TEST_ASSERT_EQUAL_HEX(zip_crc32(chunk + 4u, 4ULL + length),
-                          EMBED_CALL(magna_extremitas.rd, EndianCfg, .src = chunk + 8u + length, .width = MMGR_ENDIAN_32));
+    TEST_ASSERT_EQUAL_HEX(
+        zip_crc32(chunk + 4u, 4ULL + length),
+        EMBED_CALL(magna_extremitas.rd, EndianCfg, .src = chunk + 8u + length, .width = MMGR_ENDIAN_32));
     return at + 12ULL + length;
 }
 
@@ -1533,4 +1499,34 @@ void test_an_animated_file_refuses_what_does_not_fit(void)
     call.png_bytes = 32ULL;
     TEST_ASSERT_EQUAL_UINT(APNG_RANGE, formats_apng.head(&call));
     TEST_ASSERT_EQUAL_UINT64(77u, size);
+}
+
+#if defined(__linux__)
+static int swept_run(void)
+{
+    const Raster filled = {.width = WRITE_SIDE, .height = WRITE_SIDE, .pixels = s_pixels};
+    Raster raster = {.pixels = s_back};
+    unsigned long long bytes = 0ULL;
+    PngWriteCfg write = {
+        .width = WRITE_SIDE, .height = WRITE_SIDE, .raster = &filled, .out = s_other, .size_out = &bytes};
+    write.room = formats_png_write.bound(&write);
+    const unsigned int written = formats_png_write.written(&write);
+    if (written != PNG_WRITTEN)
+    {
+        return (written == PNG_WRITE_NO_CELL) ? 0 : 1;
+    }
+    const unsigned int back = file_read(s_other, bytes, WRITE_SIDE, &raster);
+    const unsigned int small = file_read(s_other, bytes, WRITE_SIDE / 3u, &raster);
+    return (((back == PNG_READ) || (back == PNG_NO_CELL)) && ((small == PNG_READ) || (small == PNG_NO_CELL))) ? 0 : 2;
+}
+#endif
+
+void test_each_cell_of_a_file_that_the_pool_refuses(void)
+{
+#if defined(__linux__)
+    (void)raster_filled();
+    cli_unity_takes_swept(g_checks_owner, swept_run);
+#else
+    TEST_IGNORE_MESSAGE("the suites refuse one take on Linux alone");
+#endif
 }

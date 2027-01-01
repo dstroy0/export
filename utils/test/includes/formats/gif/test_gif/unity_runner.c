@@ -22,6 +22,7 @@ extern void test_each_way_and_range_of_the_alpha_dither(void);
 extern void test_a_higher_quality_gives_nearer_colors(void);
 extern void test_a_head_three_frames_and_an_end_are_a_whole_file(void);
 extern void test_a_value_outside_its_range_a_small_room_and_a_full_pool_refuse(void);
+extern void test_each_cell_of_a_frame_that_the_pool_refuses(void);
 
 
 /*=======Mock Management=====*/
@@ -117,6 +118,8 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
       UNITY_PRINT_EOL();
       UnityPrint("  test_a_value_outside_its_range_a_small_room_and_a_full_pool_refuse");
       UNITY_PRINT_EOL();
+      UnityPrint("  test_each_cell_of_a_frame_that_the_pool_refuses");
+      UNITY_PRINT_EOL();
       return 0;
     }
     return parse_status;
@@ -136,6 +139,7 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
   run_test(test_a_higher_quality_gives_nearer_colors, "test_a_higher_quality_gives_nearer_colors", 472);
   run_test(test_a_head_three_frames_and_an_end_are_a_whole_file, "test_a_head_three_frames_and_an_end_are_a_whole_file", 512);
   run_test(test_a_value_outside_its_range_a_small_room_and_a_full_pool_refuse, "test_a_value_outside_its_range_a_small_room_and_a_full_pool_refuse", 539);
+  run_test(test_each_cell_of_a_frame_that_the_pool_refuses, "test_each_cell_of_a_frame_that_the_pool_refuses", 604);
 
   return UNITY_END();
 }

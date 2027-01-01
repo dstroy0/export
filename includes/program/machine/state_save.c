@@ -130,7 +130,8 @@ EMBED_INLINE int machine_map_write(const StateSaveCtx *args)
 }
 
 // an entry's text as the code writes it into `json`. That is its JSON where it is JSON other than a string that writes
-// back the same, else the text itself as a string
+// back the same, else the text itself as a string. JSON_NONE where the pool has no cell for the read, as a number would
+// then go in as a string
 EMBED_INLINE unsigned int json_tree_write(const StateSaveCtx *args)
 {
     Json *json = args->json;
@@ -147,11 +148,15 @@ EMBED_INLINE unsigned int json_tree_write(const StateSaveCtx *args)
     CfgJsonToken *const tokens = g_platform_guard->temporary_buf_alloc(
         (unsigned long long)tokens_max * EMBED_SIZEOF(CfgJsonToken), g_state_owner);
     char *const back_text = g_platform_guard->temporary_buf_alloc(length + 2ULL, g_state_owner);
+    if ((tokens == EMBED_NULL) || (back_text == EMBED_NULL))
+    {
+        g_platform_guard->buf_release(back_text, g_state_owner);
+        g_platform_guard->buf_release(tokens, g_state_owner);
+        return JSON_NONE;
+    }
     const unsigned int value =
-        ((tokens != EMBED_NULL) && (back_text != EMBED_NULL))
-            ? EMBED_CALL(json_tree_text_size_tokens.json_read, JsonTreeTextSizeTokensCfg, .json = json, .text = text,
-                         .size = length, .tokens = tokens, .tokens_max = tokens_max, .err_msg = &err_msg)
-            : JSON_NONE;
+        EMBED_CALL(json_tree_text_size_tokens.json_read, JsonTreeTextSizeTokensCfg, .json = json, .text = text,
+                   .size = length, .tokens = tokens, .tokens_max = tokens_max, .err_msg = &err_msg);
     int same = 0;
     if ((value != JSON_NONE) && !EMBED_CALL(json_tree_node_type.json_is, JsonTreeNodeTypeCfg, .json_read = json,
                                             .node = value, .type = CFG_JSON_STRING))
@@ -226,7 +231,9 @@ EMBED_INLINE void backup_file(const StateSaveCtx *args)
 
 // Each theme in the list written to a file of its own, and the files of themes no longer in it taken out. A text that
 // is no list, or a list with no cell, takes no file out: 0 with why given. No text, or an empty one, is a list of no
-// themes
+// themes.
+//
+// A file that does not read as a theme was in no list, and it stays. The reader can then correct its fault
 EMBED_INLINE int themes_save(const StateSaveCtx *args)
 {
     const char *folder = args->folder;
@@ -357,8 +364,14 @@ EMBED_INLINE int themes_save(const StateSaveCtx *args)
         if (!saved_count)
         {
             char path[PATH_MAX_LEN];
+            Json there;
             EMBED_CALL(executables_in, StateSaveCtx, .folder = folder, .name = files.name[at], .out = path);
-            EMBED_CALL(query_path_seconds_internal.remove, QueryPathSecondsCtx, .path = path);
+            const int listed_before = state_theme_read(&there, path) != JSON_NONE;
+            g_platform_guard->buf_release(there.node, mmgr_owner_of_buf(platform_pool_series(), there.node));
+            if (listed_before)
+            {
+                EMBED_CALL(query_path_seconds_internal.remove, QueryPathSecondsCtx, .path = path);
+            }
         }
     }
     g_platform_guard->buf_release(files.name, g_state_owner);
@@ -426,10 +439,19 @@ EMBED_INLINE int map_changed(const StateSaveCtx *args)
     }
     if (args->text != EMBED_NULL)
     {
+        const unsigned int value =
+            EMBED_CALL(json_tree_write, StateSaveCtx, .json = json, .text = args->text, .length = args->length);
+        if (value == JSON_NONE)
+        {
+            command_line_message_put(&(MessageCfg){.id = "state-save.not-enough-memory-write",
+                                                   .out = args->err_msg,
+                                                   .names = (const char *const[]){"path"},
+                                                   .values = (const char *const[]){path},
+                                                   .count = 1u});
+            return 0;
+        }
         EMBED_CALL(json_tree_object_name.json_set, JsonTreeObjectNameCfg, .json = json, .object = *map,
-                   .name = args->key,
-                   .value = EMBED_CALL(json_tree_write, StateSaveCtx, .json = json, .text = args->text,
-                                       .length = args->length));
+                   .name = args->key, .value = value);
     }
     else
     {

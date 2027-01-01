@@ -10,6 +10,7 @@
 /*=======External Functions This Runner Calls=====*/
 extern void setUp(void);
 extern void tearDown(void);
+extern void test_a_first_read_that_the_pool_refuses_says_why(void);
 extern void test_a_read_with_no_memory_says_so_and_a_later_one_reads(void);
 extern void test_the_file_beside_the_program_changes_the_english_texts(void);
 extern void test_a_locale_takes_its_texts_and_english_for_the_rest(void);
@@ -85,6 +86,8 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
     {
       UnityPrint("utils/test/includes/text/messages/test_messages/test_messages.");
       UNITY_PRINT_EOL();
+      UnityPrint("  test_a_first_read_that_the_pool_refuses_says_why");
+      UNITY_PRINT_EOL();
       UnityPrint("  test_a_read_with_no_memory_says_so_and_a_later_one_reads");
       UNITY_PRINT_EOL();
       UnityPrint("  test_the_file_beside_the_program_changes_the_english_texts");
@@ -103,12 +106,13 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
   }
 #endif
   UnityBegin("utils/test/includes/text/messages/test_messages/test_messages.c");
-  run_test(test_a_read_with_no_memory_says_so_and_a_later_one_reads, "test_a_read_with_no_memory_says_so_and_a_later_one_reads", 73);
-  run_test(test_the_file_beside_the_program_changes_the_english_texts, "test_the_file_beside_the_program_changes_the_english_texts", 94);
-  run_test(test_a_locale_takes_its_texts_and_english_for_the_rest, "test_a_locale_takes_its_texts_and_english_for_the_rest", 102);
-  run_test(test_a_tag_with_no_catalog_is_english_and_the_system_gives_one, "test_a_tag_with_no_catalog_is_english_and_the_system_gives_one", 118);
-  run_test(test_a_catalog_that_does_not_read_says_why_and_leaves_english, "test_a_catalog_that_does_not_read_says_why_and_leaves_english", 129);
-  run_test(test_each_name_in_braces_takes_its_value_and_others_stay, "test_each_name_in_braces_takes_its_value_and_others_stay", 139);
+  run_test(test_a_first_read_that_the_pool_refuses_says_why, "test_a_first_read_that_the_pool_refuses_says_why", 86);
+  run_test(test_a_read_with_no_memory_says_so_and_a_later_one_reads, "test_a_read_with_no_memory_says_so_and_a_later_one_reads", 101);
+  run_test(test_the_file_beside_the_program_changes_the_english_texts, "test_the_file_beside_the_program_changes_the_english_texts", 122);
+  run_test(test_a_locale_takes_its_texts_and_english_for_the_rest, "test_a_locale_takes_its_texts_and_english_for_the_rest", 130);
+  run_test(test_a_tag_with_no_catalog_is_english_and_the_system_gives_one, "test_a_tag_with_no_catalog_is_english_and_the_system_gives_one", 146);
+  run_test(test_a_catalog_that_does_not_read_says_why_and_leaves_english, "test_a_catalog_that_does_not_read_says_why_and_leaves_english", 157);
+  run_test(test_each_name_in_braces_takes_its_value_and_others_stay, "test_each_name_in_braces_takes_its_value_and_others_stay", 167);
 
   return UNITY_END();
 }

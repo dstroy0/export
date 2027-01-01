@@ -334,3 +334,51 @@ void test_a_damaged_file_stays_inside_its_room(void)
         }
     }
 }
+
+#if defined(__linux__)
+// the quality of the file that the swept run writes, one past the most for no loss
+static unsigned int s_swept_quality;
+
+static int swept_run(void)
+{
+    const Raster source = {.width = 40u, .height = 30u, .pixels = s_pixels};
+    const int lossy = s_swept_quality <= WEBP_QUALITY_MOST;
+    unsigned long long size = 0ULL;
+    WebpCfg webp = {.width = 40u,
+                    .height = 30u,
+                    .raster = &source,
+                    .effort = 4u,
+                    .lossy = lossy,
+                    .quality = lossy ? s_swept_quality : 0u,
+                    .out = s_file,
+                    .size_out = &size,
+                    .owner = g_checks_owner};
+    webp.room = webp_bound(&webp);
+    const unsigned int written = webp_written(&webp);
+    if (written != WEBP_WRITTEN)
+    {
+        return (written == WEBP_NO_CELL) ? 0 : 1;
+    }
+    const unsigned int back = file_read(s_file, size, PIXELS);
+    if (back != WEBP_READ)
+    {
+        return (back == WEBP_NO_CELL) ? 0 : 2;
+    }
+    return (lossy || pixels_same(1200u)) ? 0 : 3;
+}
+#endif
+
+void test_each_cell_of_a_file_that_the_pool_refuses(void)
+{
+#if defined(__linux__)
+    static const unsigned int s_qualities[3] = {WEBP_QUALITY_MOST + 1u, 90u, 10u};
+    slope_made(40u, 30u);
+    for (unsigned int at = 0u; at < 3u; at += 1u)
+    {
+        s_swept_quality = s_qualities[at];
+        cli_unity_takes_swept(g_checks_owner, swept_run);
+    }
+#else
+    TEST_IGNORE_MESSAGE("the suites refuse one take on Linux alone");
+#endif
+}

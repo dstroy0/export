@@ -23,6 +23,7 @@ extern void test_an_image_of_the_longest_side_reads_back(void);
 extern void test_a_written_file_reads_back(void);
 extern void test_an_animated_file_has_its_chunks_in_order(void);
 extern void test_an_animated_file_refuses_what_does_not_fit(void);
+extern void test_each_cell_of_a_file_that_the_pool_refuses(void);
 
 
 /*=======Mock Management=====*/
@@ -112,22 +113,25 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
       UNITY_PRINT_EOL();
       UnityPrint("  test_an_animated_file_refuses_what_does_not_fit");
       UNITY_PRINT_EOL();
+      UnityPrint("  test_each_cell_of_a_file_that_the_pool_refuses");
+      UNITY_PRINT_EOL();
       return 0;
     }
     return parse_status;
   }
 #endif
   UnityBegin("utils/test/includes/formats/png/test_png/test_png.c");
-  run_test(test_each_color_type_and_depth_reads, "test_each_color_type_and_depth_reads", 1196);
-  run_test(test_an_image_past_its_bound_takes_the_mean_of_each_box, "test_an_image_past_its_bound_takes_the_mean_of_each_box", 1209);
-  run_test(test_a_head_out_of_the_format_refuses, "test_a_head_out_of_the_format_refuses", 1247);
-  run_test(test_chunks_out_of_the_format_refuse, "test_chunks_out_of_the_format_refuse", 1277);
-  run_test(test_a_damaged_file_stays_inside_its_rooms, "test_a_damaged_file_stays_inside_its_rooms", 1317);
-  run_test(test_a_raster_or_a_pool_with_no_room_refuses, "test_a_raster_or_a_pool_with_no_room_refuses", 1333);
-  run_test(test_an_image_of_the_longest_side_reads_back, "test_an_image_of_the_longest_side_reads_back", 1376);
-  run_test(test_a_written_file_reads_back, "test_a_written_file_reads_back", 1412);
-  run_test(test_an_animated_file_has_its_chunks_in_order, "test_an_animated_file_has_its_chunks_in_order", 1436);
-  run_test(test_an_animated_file_refuses_what_does_not_fit, "test_an_animated_file_refuses_what_does_not_fit", 1500);
+  run_test(test_each_color_type_and_depth_reads, "test_each_color_type_and_depth_reads", 1159);
+  run_test(test_an_image_past_its_bound_takes_the_mean_of_each_box, "test_an_image_past_its_bound_takes_the_mean_of_each_box", 1172);
+  run_test(test_a_head_out_of_the_format_refuses, "test_a_head_out_of_the_format_refuses", 1210);
+  run_test(test_chunks_out_of_the_format_refuse, "test_chunks_out_of_the_format_refuse", 1240);
+  run_test(test_a_damaged_file_stays_inside_its_rooms, "test_a_damaged_file_stays_inside_its_rooms", 1285);
+  run_test(test_a_raster_or_a_pool_with_no_room_refuses, "test_a_raster_or_a_pool_with_no_room_refuses", 1301);
+  run_test(test_an_image_of_the_longest_side_reads_back, "test_an_image_of_the_longest_side_reads_back", 1341);
+  run_test(test_a_written_file_reads_back, "test_a_written_file_reads_back", 1377);
+  run_test(test_an_animated_file_has_its_chunks_in_order, "test_an_animated_file_has_its_chunks_in_order", 1402);
+  run_test(test_an_animated_file_refuses_what_does_not_fit, "test_an_animated_file_refuses_what_does_not_fit", 1466);
+  run_test(test_each_cell_of_a_file_that_the_pool_refuses, "test_each_cell_of_a_file_that_the_pool_refuses", 1524);
 
   return UNITY_END();
 }

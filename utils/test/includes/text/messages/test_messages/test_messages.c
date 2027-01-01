@@ -70,6 +70,34 @@ void tearDown(void)
 {
 }
 
+#if defined(__linux__)
+// a locale with a file beside the program read for the first time. Each read shows a text, its English one or its ID
+static int swept_run(void)
+{
+    const int read = taken("xx");
+    const char *const text = command_line_message("settings.file-unreadable");
+    const int english = cellul.eq(&(CatenaFinitaCfg){.src = text, .other = "{file}: cannot read the file", .cap = 64u});
+    const int shown =
+        english || cellul.eq(&(CatenaFinitaCfg){.src = text, .other = "settings.file-unreadable", .cap = 64u});
+    return !shown ? 1 : ((read && !english) ? 2 : ((!read && (s_why[0] == '\0')) ? 3 : 0));
+}
+#endif
+
+void test_a_first_read_that_the_pool_refuses_says_why(void)
+{
+#if defined(__linux__)
+    cli_unity_begun();
+    beside_found();
+    (void)platform_folder_made(s_beside);
+    char path[PATH_MAX_LEN];
+    path_beside(s_files[1][0], path);
+    TEST_ASSERT_EQUAL_INT(1, platform_file_written(path, s_files[1][1], CLI_UNITY_LENGTH(s_files[1][1])));
+    cli_unity_takes_swept_apart(swept_run);
+#else
+    TEST_IGNORE_MESSAGE("the suites refuse one take on Linux alone");
+#endif
+}
+
 void test_a_read_with_no_memory_says_so_and_a_later_one_reads(void)
 {
     beside_found();

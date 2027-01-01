@@ -575,3 +575,23 @@ void test_a_photograph_gives_the_pixels_that_another_reader_gives(void)
     TEST_ASSERT_UINT64_WITHIN(69204ULL, 7716897ULL, sum[1]);
     TEST_ASSERT_UINT64_WITHIN(69204ULL, 10222208ULL, sum[2]);
 }
+
+#if defined(__linux__)
+static int swept_run(void)
+{
+    const unsigned int back = file_read(24u);
+    return ((back == JPEG_READ) || (back == JPEG_NO_CELL)) ? 0 : 1;
+}
+#endif
+
+void test_each_cell_of_a_file_that_the_pool_refuses(void)
+{
+#if defined(__linux__)
+    // the file of the progressive form, which reads through the most cells
+    s_size = 0ULL;
+    test_the_progressive_form_gives_the_pixels_of_the_baseline_form();
+    cli_unity_takes_swept(g_checks_owner, swept_run);
+#else
+    TEST_IGNORE_MESSAGE("the suites refuse one take on Linux alone");
+#endif
+}

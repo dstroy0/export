@@ -4,6 +4,7 @@
 #include "unity.h"
 #include "program/machine/state.h"
 #include "utils/test/support/suite.h"
+#include "platform/posix/posix_kernel.h"
 
 /*=======External Functions This Runner Calls=====*/
 extern void setUp(void);
@@ -19,6 +20,10 @@ extern void test_a_list_of_themes_that_does_not_read_takes_no_theme_away(void);
 extern void test_a_save_with_no_cell_changes_no_file(void);
 extern void test_a_file_that_does_not_read_whole_is_not_written_over(void);
 extern void test_a_save_says_which_file_it_cannot_write(void);
+extern void test_a_theme_file_with_a_fault_stays(void);
+extern void test_a_cell_that_the_pool_refuses_loses_no_entry(void);
+extern void test_a_call_that_the_kernel_refuses_loses_no_entry(void);
+extern void test_the_entries_of_no_folder_have_nothing(void);
 
 
 /*=======Mock Management=====*/
@@ -110,23 +115,35 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
       UNITY_PRINT_EOL();
       UnityPrint("  test_a_save_says_which_file_it_cannot_write");
       UNITY_PRINT_EOL();
+      UnityPrint("  test_a_theme_file_with_a_fault_stays");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_cell_that_the_pool_refuses_loses_no_entry");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_call_that_the_kernel_refuses_loses_no_entry");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_the_entries_of_no_folder_have_nothing");
+      UNITY_PRINT_EOL();
       return 0;
     }
     return parse_status;
   }
 #endif
   UnityBegin("utils/test/includes/program/machine/test_state/test_state.c");
-  run_test(test_nothing_reads_before_anything_is_saved, "test_nothing_reads_before_anything_is_saved", 89);
-  run_test(test_a_value_saved_as_null_takes_its_entry_out, "test_a_value_saved_as_null_takes_its_entry_out", 96);
-  run_test(test_an_entry_is_read_by_its_place_and_its_size_by_its_key, "test_an_entry_is_read_by_its_place_and_its_size_by_its_key", 107);
-  run_test(test_a_theme_in_a_file_of_a_long_name_loads, "test_a_theme_in_a_file_of_a_long_name_loads", 214);
-  run_test(test_themes_with_one_name_keep_their_files_from_save_to_save, "test_themes_with_one_name_keep_their_files_from_save_to_save", 238);
-  run_test(test_themes_with_one_name_of_no_room_for_a_count_each_get_a_file, "test_themes_with_one_name_of_no_room_for_a_count_each_get_a_file", 246);
-  run_test(test_the_synced_entries_are_the_settings_and_the_themes_and_a_value_is_read_back_as_the_page_stores_it, "test_the_synced_entries_are_the_settings_and_the_themes_and_a_value_is_read_back_as_the_page_stores_it", 258);
-  run_test(test_a_list_of_themes_that_does_not_read_takes_no_theme_away, "test_a_list_of_themes_that_does_not_read_takes_no_theme_away", 291);
-  run_test(test_a_save_with_no_cell_changes_no_file, "test_a_save_with_no_cell_changes_no_file", 309);
-  run_test(test_a_file_that_does_not_read_whole_is_not_written_over, "test_a_file_that_does_not_read_whole_is_not_written_over", 332);
-  run_test(test_a_save_says_which_file_it_cannot_write, "test_a_save_says_which_file_it_cannot_write", 351);
+  run_test(test_nothing_reads_before_anything_is_saved, "test_nothing_reads_before_anything_is_saved", 92);
+  run_test(test_a_value_saved_as_null_takes_its_entry_out, "test_a_value_saved_as_null_takes_its_entry_out", 99);
+  run_test(test_an_entry_is_read_by_its_place_and_its_size_by_its_key, "test_an_entry_is_read_by_its_place_and_its_size_by_its_key", 110);
+  run_test(test_a_theme_in_a_file_of_a_long_name_loads, "test_a_theme_in_a_file_of_a_long_name_loads", 217);
+  run_test(test_themes_with_one_name_keep_their_files_from_save_to_save, "test_themes_with_one_name_keep_their_files_from_save_to_save", 241);
+  run_test(test_themes_with_one_name_of_no_room_for_a_count_each_get_a_file, "test_themes_with_one_name_of_no_room_for_a_count_each_get_a_file", 249);
+  run_test(test_the_synced_entries_are_the_settings_and_the_themes_and_a_value_is_read_back_as_the_page_stores_it, "test_the_synced_entries_are_the_settings_and_the_themes_and_a_value_is_read_back_as_the_page_stores_it", 261);
+  run_test(test_a_list_of_themes_that_does_not_read_takes_no_theme_away, "test_a_list_of_themes_that_does_not_read_takes_no_theme_away", 294);
+  run_test(test_a_save_with_no_cell_changes_no_file, "test_a_save_with_no_cell_changes_no_file", 312);
+  run_test(test_a_file_that_does_not_read_whole_is_not_written_over, "test_a_file_that_does_not_read_whole_is_not_written_over", 335);
+  run_test(test_a_save_says_which_file_it_cannot_write, "test_a_save_says_which_file_it_cannot_write", 354);
+  run_test(test_a_theme_file_with_a_fault_stays, "test_a_theme_file_with_a_fault_stays", 376);
+  run_test(test_a_cell_that_the_pool_refuses_loses_no_entry, "test_a_cell_that_the_pool_refuses_loses_no_entry", 458);
+  run_test(test_a_call_that_the_kernel_refuses_loses_no_entry, "test_a_call_that_the_kernel_refuses_loses_no_entry", 469);
+  run_test(test_the_entries_of_no_folder_have_nothing, "test_the_entries_of_no_folder_have_nothing", 480);
 
   return UNITY_END();
 }

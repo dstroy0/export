@@ -234,6 +234,9 @@ int cli_unity_take_ended(void)
 #endif
 
 #if defined(__linux__)
+// the exit code of a child that reached no refusal, added to the answer of its run
+#define SWEPT_ENDED 128
+
 // one run of a sweep judged: a failure tells the number of the refusal and what the run gave
 static void swept_judged(const char *refused, unsigned int at, int answer)
 {
@@ -260,6 +263,28 @@ void cli_unity_takes_swept(const CellOwner *owner, int (*run)(void))
 }
 #endif
 
+#if defined(__linux__)
+void cli_unity_takes_swept_apart(int (*run)(void))
+{
+    int refused = 1;
+    for (unsigned int at = 1u; refused; at += 1u)
+    {
+        const kernel_pid child = kernel_fork();
+        if (child == 0)
+        {
+            cli_unity_take_refused(at);
+            const int answer = run();
+            kernel_exit(answer + (cli_unity_take_ended() ? 0 : SWEPT_ENDED));
+        }
+        int status = 0;
+        const int ended = (child > 0) && (kernel_waitpid(child, &status, 0) == child) && KERNEL_WIFEXITED(status);
+        const int code = ended ? KERNEL_WEXITSTATUS(status) : 1;
+        swept_judged("the run with this take refused: ", at, code % SWEPT_ENDED);
+        refused = code < SWEPT_ENDED;
+    }
+}
+#endif
+
 #if CLI_UNITY_CALLS_SWEPT
 // the sixth argument that marks a call of the handler, which the filter lets pass
 #define SWEPT_MARK 0x5A17C3E1L
@@ -267,8 +292,6 @@ void cli_unity_takes_swept(const CellOwner *owner, int (*run)(void))
 #define SWEPT_SIGNAL 31
 #define SWEPT_STOPS 0x00030000u
 #define SWEPT_CALLS (EMBED_SIZEOF(s_swept_calls) / EMBED_SIZEOF(s_swept_calls[0]))
-// the exit code of a child that made fewer calls than the number to refuse, added to the answer of its run
-#define SWEPT_ENDED 128
 
 // The registers of the thread that a signal stops, from the start of the record that the handler gets. They come after
 // the flags, the link and the stack of the record

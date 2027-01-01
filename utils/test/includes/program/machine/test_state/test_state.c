@@ -10,6 +10,9 @@
 // its own file. A null entry removes it. A save does not replace a stored file that does not read whole
 #include "program/machine/state.h"
 #include "utils/test/support/suite.h"
+#if defined(__linux__)
+#include "platform/posix/posix_kernel.h"
+#endif
 
 #define STATE_ENTRIES 10u
 
@@ -368,4 +371,135 @@ void test_a_save_says_which_file_it_cannot_write(void)
             s_keys[at]);
         TEST_ASSERT_TRUE_MESSAGE(mmgr_line_finish(&err_msg) != 0u, s_keys[at]);
     }
+}
+
+void test_a_theme_file_with_a_fault_stays(void)
+{
+    static const char s_fault[] = "{\"name\": \"Mine\", \"colors\": {";
+    TEST_ASSERT_EQUAL_INT_MESSAGE(1, value_saved("themes", "[{\"name\":\"Night\"},{\"name\":\"Day\"}]"), s_error);
+    cli_unity_file(s_folder, "themes/Mine.json", s_fault);
+    // the list that the page reads does not have that theme, and the page saves its list again
+    CLI_TEST_ASSERT_NOT_CONTAINS("Mine", (state_read(), s_read));
+    TEST_ASSERT_EQUAL_INT_MESSAGE(1, value_saved("themes", "[{\"name\":\"Night\"}]"), s_error);
+    TEST_ASSERT_TRUE(file_exists("themes/Mine.json"));
+    TEST_ASSERT_TRUE(file_exists("themes/Night.json"));
+    TEST_ASSERT_FALSE(file_exists("themes/Day.json"));
+}
+
+#if defined(__linux__)
+static char s_swept_folder[PATH_MAX_LEN];
+
+// Whether the file `name` of the swept folder has `part`. A file that does not read at this moment does not tell, and
+// the answer is then 1
+static int swept_has(const char *name, const char *part)
+{
+    static char s_there[1u << 16u];
+    char path[PATH_MAX_LEN];
+    unsigned long long size = 0ULL;
+    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = s_swept_folder, .relative = name, .joined = path);
+    if (!platform_file_read(path, s_there, sizeof(s_there) - 1u, &size))
+    {
+        return platform_file_size(path, &size);
+    }
+    s_there[size] = '\0';
+    return cellul.find(&(CatenaFinitaCfg){
+               .src = s_there, .cap = sizeof(s_there), .other = part, .other_cap = sizeof(s_there)}) != EMBED_NULL;
+}
+
+static int swept_written(const char *name, const char *text)
+{
+    char path[PATH_MAX_LEN];
+    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = s_swept_folder, .relative = name, .joined = path);
+    return platform_file_written(path, text, CLI_UNITY_LENGTH(text));
+}
+
+// The entries of each kind saved over entries that are there, and all of them read. An entry that no change names stays
+// whatever the save says, and a save that succeeds has each change
+static int swept_run(void)
+{
+    static const char s_changes[] = "{\"editor.size\":\"3\",\"macro.two\":\"more\",\"gone\":null,"
+                                    "\"themes\":\"[{\\\"name\\\":\\\"Night\\\"},{\\\"name\\\":\\\"Day\\\"}]\","
+                                    "\"backup.x\":\"later\",\"backup.y\":null}";
+    char themes[PATH_MAX_LEN];
+    char why[1024];
+    VerbaLinea err_msg = mmgr_line_over(why, sizeof(why));
+    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = s_swept_folder, .relative = "themes", .joined = themes);
+    if (!platform_folder_made(themes) ||
+        !swept_written("settings.json", "{\"editor.size\": 2, \"auto_report\": true}") ||
+        !swept_written("state.json", "{\"macro.one\": \"keys\", \"gone\": 1}") ||
+        !swept_written("themes/Night.json", "{\"name\": \"Night\", \"base\": \"dark\"}"))
+    {
+        return 0;
+    }
+    const int saved = state_save(&(StateFolderCfg){
+        .folder = s_swept_folder, .changes = s_changes, .length = sizeof(s_changes) - 1u, .err_msg = &err_msg});
+    int wrong = swept_has("settings.json", "\"auto_report\": true") ? 0 : 1;
+    wrong = swept_has("state.json", "macro.one") ? wrong : 2;
+    wrong = swept_has("themes/Night.json", "Night") ? wrong : 3;
+    if (saved)
+    {
+        wrong = swept_has("settings.json", "\"editor.size\": 3") ? wrong : 4;
+        wrong = swept_has("state.json", "macro.two") ? wrong : 5;
+        wrong = swept_has("themes/Day.json", "Day") ? wrong : 6;
+    }
+    StateEntries entries = state_entries_alloc(&(StateEntriesCfg){.folder = s_swept_folder, .owner = g_state_owner});
+    char value[64];
+    if ((entries.cell != EMBED_NULL) &&
+        (state_entry_value(&(StateEntryCfg){
+             .entries = &entries, .key = "macro.one", .out = value, .capacity = sizeof(value)}) != EMBED_NULL))
+    {
+        wrong = cellul.eq(&(CatenaFinitaCfg){.src = value, .other = "keys", .cap = sizeof(value)}) ? wrong : 7;
+    }
+    state_entries_release(&(StateEntriesCfg){.entries = &entries, .owner = g_state_owner});
+    return wrong;
+}
+#endif
+
+void test_a_cell_that_the_pool_refuses_loses_no_entry(void)
+{
+#if defined(__linux__)
+    cli_unity_folder("state_swept", s_swept_folder);
+    (void)swept_run();
+    cli_unity_takes_swept(g_state_owner, swept_run);
+#else
+    TEST_IGNORE_MESSAGE("the suites refuse one take on Linux alone");
+#endif
+}
+
+void test_a_call_that_the_kernel_refuses_loses_no_entry(void)
+{
+#if CLI_UNITY_CALLS_SWEPT
+    cli_unity_folder("state_swept", s_swept_folder);
+    cli_unity_calls_swept(KERNEL_EIO, swept_run);
+    cli_unity_calls_swept(KERNEL_EINTR, swept_run);
+#else
+    TEST_IGNORE_MESSAGE("the suites refuse one call on Linux on x86-64 alone");
+#endif
+}
+
+void test_the_entries_of_no_folder_have_nothing(void)
+{
+    char out[8];
+    StateEntries none = {EMBED_NULL, g_state_owner, 0u};
+    const StateEntryCfg no_entries = {.key = "zoom", .out = out, .capacity = sizeof(out)};
+    const StateEntryCfg no_cell = {.entries = &none, .key = "zoom", .out = out, .capacity = sizeof(out)};
+    TEST_ASSERT_NULL(state_entry_value(&no_entries));
+    TEST_ASSERT_NULL(state_entry_value(&no_cell));
+    TEST_ASSERT_NULL(state_entry_key(&no_entries));
+    TEST_ASSERT_NULL(state_entry_key(&no_cell));
+    TEST_ASSERT_NULL(state_entry_text(&no_entries));
+    TEST_ASSERT_NULL(state_entry_text(&no_cell));
+    TEST_ASSERT_EQUAL_UINT64(STATE_NONE, state_entry_size(&no_entries));
+    TEST_ASSERT_EQUAL_UINT64(STATE_NONE, state_entry_size(&no_cell));
+    state_entries_release(&(StateEntriesCfg){.entries = &none, .owner = g_state_owner});
+    // a place past the entries, and a room too small for a text
+    entries_saved();
+    StateEntries entries = state_entries_alloc(&(StateEntriesCfg){.folder = s_folder, .owner = g_state_owner});
+    TEST_ASSERT_NOT_NULL(entries.cell);
+    const StateEntryCfg past = {.entries = &entries, .at = entries.count, .out = out, .capacity = sizeof(out)};
+    const StateEntryCfg small = {.entries = &entries, .key = "scheme", .out = out, .capacity = 4ULL};
+    TEST_ASSERT_NULL(state_entry_key(&past));
+    TEST_ASSERT_NULL(state_entry_text(&past));
+    TEST_ASSERT_NULL(state_entry_value(&small));
+    state_entries_release(&(StateEntriesCfg){.entries = &entries, .owner = g_state_owner});
 }

@@ -71,6 +71,8 @@ int cli_unity_take_ended(void);
 // `run` run once for each cell that it takes, and the pool refuses that one cell. The last run has each cell. Each run
 // must give 0, and must leave `owner` the bytes that it had. A failure names the number of the take
 void cli_unity_takes_swept(const CellOwner *owner, int (*run)(void));
+// The same, with each run in a child of its own. It is for code that reads a thing once and keeps it
+void cli_unity_takes_swept_apart(int (*run)(void));
 #endif
 #if defined(__linux__) && defined(__x86_64__)
 // 1 where the suite can refuse one call of the kernel by its number, which needs the registers of x86-64

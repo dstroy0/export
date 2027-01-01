@@ -21,6 +21,7 @@ extern void test_an_animation_gives_its_first_frame(void);
 extern void test_a_room_too_small_and_a_file_that_is_not_whole_refuse(void);
 extern void test_the_largest_coefficients_give_their_pixels(void);
 extern void test_a_damaged_file_stays_inside_its_room(void);
+extern void test_each_cell_of_a_file_that_the_pool_refuses(void);
 
 
 /*=======Mock Management=====*/
@@ -112,6 +113,8 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
       UNITY_PRINT_EOL();
       UnityPrint("  test_a_damaged_file_stays_inside_its_room");
       UNITY_PRINT_EOL();
+      UnityPrint("  test_each_cell_of_a_file_that_the_pool_refuses");
+      UNITY_PRINT_EOL();
       return 0;
     }
     return parse_status;
@@ -129,6 +132,7 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
   run_test(test_a_room_too_small_and_a_file_that_is_not_whole_refuse, "test_a_room_too_small_and_a_file_that_is_not_whole_refuse", 287);
   run_test(test_the_largest_coefficients_give_their_pixels, "test_the_largest_coefficients_give_their_pixels", 301);
   run_test(test_a_damaged_file_stays_inside_its_room, "test_a_damaged_file_stays_inside_its_room", 317);
+  run_test(test_each_cell_of_a_file_that_the_pool_refuses, "test_each_cell_of_a_file_that_the_pool_refuses", 371);
 
   return UNITY_END();
 }

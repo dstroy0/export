@@ -120,3 +120,36 @@ void test_zstd_stores_bytes_with_no_pattern_raw_within_its_bound(void)
     zstd_lines_written(400000ULL, 100000ULL);
     (void)zstd_round_trip(500000ULL);
 }
+
+#if defined(__linux__)
+static int swept_run(void)
+{
+    const unsigned long long size = 300000ULL;
+    zstd_lines_written(0ULL, size);
+    const long long packed = zstd_encode(&(EngineBytesRequest){
+        .in = s_zstd_input, .in_bytes = size, .out = s_zstd_frame, .out_capacity = EMBED_SIZEOF(s_zstd_frame)});
+    if (packed <= 0LL)
+    {
+        return 0;
+    }
+    const long long back = zstd_decode(&(EngineBytesRequest){.in = s_zstd_frame,
+                                                             .in_bytes = (unsigned long long)packed,
+                                                             .out = s_zstd_output,
+                                                             .out_capacity = EMBED_SIZEOF(s_zstd_output)});
+    return ((back < 0LL) ||
+            ((back == (long long)size) &&
+             (memor.cmp(&(MemoriaCfg){.src = s_zstd_input, .other = s_zstd_output, .bytes = (embed_word)size}) == 0)))
+               ? 0
+               : 1;
+}
+#endif
+
+void test_each_cell_of_a_frame_that_the_pool_refuses(void)
+{
+#if defined(__linux__)
+    (void)swept_run();
+    cli_unity_takes_swept(g_checks_owner, swept_run);
+#else
+    TEST_IGNORE_MESSAGE("the suites refuse one take on Linux alone");
+#endif
+}

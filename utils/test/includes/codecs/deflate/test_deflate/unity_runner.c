@@ -25,6 +25,7 @@ extern void test_a_gzip_member_reads_with_each_field(void);
 extern void test_two_members_of_gzip_read_as_one(void);
 extern void test_a_damaged_stream_stays_inside_its_room(void);
 extern void test_a_block_that_is_not_valid_refuses(void);
+extern void test_each_cell_of_the_writers_that_the_pool_refuses(void);
 
 
 /*=======Mock Management=====*/
@@ -122,26 +123,29 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
       UNITY_PRINT_EOL();
       UnityPrint("  test_a_block_that_is_not_valid_refuses");
       UNITY_PRINT_EOL();
+      UnityPrint("  test_each_cell_of_the_writers_that_the_pool_refuses");
+      UNITY_PRINT_EOL();
       return 0;
     }
     return parse_status;
   }
 #endif
   UnityBegin("utils/test/includes/codecs/deflate/test_deflate/test_deflate.c");
-  run_test(test_the_zlib_writer_gives_the_bytes_of_zlib, "test_the_zlib_writer_gives_the_bytes_of_zlib", 274);
-  run_test(test_the_libdeflate_writer_gives_the_bytes_of_libdeflate, "test_the_libdeflate_writer_gives_the_bytes_of_libdeflate", 295);
-  run_test(test_each_release_of_libdeflate_reads_back, "test_each_release_of_libdeflate_reads_back", 316);
-  run_test(test_a_stream_gives_the_settings_that_wrote_it, "test_a_stream_gives_the_settings_that_wrote_it", 343);
-  run_test(test_a_raw_stream_gives_the_settings_that_wrote_it, "test_a_raw_stream_gives_the_settings_that_wrote_it", 364);
-  run_test(test_a_stream_of_libdeflate_gives_its_level_and_release, "test_a_stream_of_libdeflate_gives_its_level_and_release", 384);
-  run_test(test_a_search_of_zlib_refuses_what_is_no_stream, "test_a_search_of_zlib_refuses_what_is_no_stream", 419);
-  run_test(test_a_writer_stops_where_the_stream_differs_or_the_room_ends, "test_a_writer_stops_where_the_stream_differs_or_the_room_ends", 437);
-  run_test(test_settings_out_of_range_refuse, "test_settings_out_of_range_refuse", 493);
-  run_test(test_a_pool_with_no_cell_refuses, "test_a_pool_with_no_cell_refuses", 531);
-  run_test(test_a_gzip_member_reads_with_each_field, "test_a_gzip_member_reads_with_each_field", 593);
-  run_test(test_two_members_of_gzip_read_as_one, "test_two_members_of_gzip_read_as_one", 633);
-  run_test(test_a_damaged_stream_stays_inside_its_room, "test_a_damaged_stream_stays_inside_its_room", 645);
-  run_test(test_a_block_that_is_not_valid_refuses, "test_a_block_that_is_not_valid_refuses", 674);
+  run_test(test_the_zlib_writer_gives_the_bytes_of_zlib, "test_the_zlib_writer_gives_the_bytes_of_zlib", 214);
+  run_test(test_the_libdeflate_writer_gives_the_bytes_of_libdeflate, "test_the_libdeflate_writer_gives_the_bytes_of_libdeflate", 235);
+  run_test(test_each_release_of_libdeflate_reads_back, "test_each_release_of_libdeflate_reads_back", 256);
+  run_test(test_a_stream_gives_the_settings_that_wrote_it, "test_a_stream_gives_the_settings_that_wrote_it", 283);
+  run_test(test_a_raw_stream_gives_the_settings_that_wrote_it, "test_a_raw_stream_gives_the_settings_that_wrote_it", 305);
+  run_test(test_a_stream_of_libdeflate_gives_its_level_and_release, "test_a_stream_of_libdeflate_gives_its_level_and_release", 325);
+  run_test(test_a_search_of_zlib_refuses_what_is_no_stream, "test_a_search_of_zlib_refuses_what_is_no_stream", 360);
+  run_test(test_a_writer_stops_where_the_stream_differs_or_the_room_ends, "test_a_writer_stops_where_the_stream_differs_or_the_room_ends", 378);
+  run_test(test_settings_out_of_range_refuse, "test_settings_out_of_range_refuse", 434);
+  run_test(test_a_pool_with_no_cell_refuses, "test_a_pool_with_no_cell_refuses", 471);
+  run_test(test_a_gzip_member_reads_with_each_field, "test_a_gzip_member_reads_with_each_field", 533);
+  run_test(test_two_members_of_gzip_read_as_one, "test_two_members_of_gzip_read_as_one", 573);
+  run_test(test_a_damaged_stream_stays_inside_its_room, "test_a_damaged_stream_stays_inside_its_room", 585);
+  run_test(test_a_block_that_is_not_valid_refuses, "test_a_block_that_is_not_valid_refuses", 613);
+  run_test(test_each_cell_of_the_writers_that_the_pool_refuses, "test_each_cell_of_the_writers_that_the_pool_refuses", 671);
 
   return UNITY_END();
 }

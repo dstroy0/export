@@ -12,6 +12,7 @@ extern void tearDown(void);
 extern void test_zstd_packs_nothing_and_a_few_bytes_into_frames_that_read_back(void);
 extern void test_zstd_packs_lines_that_repeat_to_a_fraction_of_their_bytes_across_blocks(void);
 extern void test_zstd_stores_bytes_with_no_pattern_raw_within_its_bound(void);
+extern void test_each_cell_of_a_frame_that_the_pool_refuses(void);
 
 
 /*=======Mock Management=====*/
@@ -87,6 +88,8 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
       UNITY_PRINT_EOL();
       UnityPrint("  test_zstd_stores_bytes_with_no_pattern_raw_within_its_bound");
       UNITY_PRINT_EOL();
+      UnityPrint("  test_each_cell_of_a_frame_that_the_pool_refuses");
+      UNITY_PRINT_EOL();
       return 0;
     }
     return parse_status;
@@ -96,6 +99,7 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
   run_test(test_zstd_packs_nothing_and_a_few_bytes_into_frames_that_read_back, "test_zstd_packs_nothing_and_a_few_bytes_into_frames_that_read_back", 83);
   run_test(test_zstd_packs_lines_that_repeat_to_a_fraction_of_their_bytes_across_blocks, "test_zstd_packs_lines_that_repeat_to_a_fraction_of_their_bytes_across_blocks", 95);
   run_test(test_zstd_stores_bytes_with_no_pattern_raw_within_its_bound, "test_zstd_stores_bytes_with_no_pattern_raw_within_its_bound", 107);
+  run_test(test_each_cell_of_a_frame_that_the_pool_refuses, "test_each_cell_of_a_frame_that_the_pool_refuses", 147);
 
   return UNITY_END();
 }
