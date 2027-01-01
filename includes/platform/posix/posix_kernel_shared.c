@@ -352,7 +352,8 @@ unsigned int kernel_frames_read(void **addresses, unsigned int capacity)
     // keeps no pointers of its frames leaves any value there. Thus each frame has a check before the walk reads it
     void **frame = (void **)__builtin_frame_address(0);
     unsigned int count = 0u;
-    while ((count < capacity) && posix_frame_there(frame))
+    int walks = 1;
+    while (walks && (count < capacity) && posix_frame_there(frame))
     {
         void **const before = (void **)frame[0];
 #if defined(__powerpc64__)
@@ -366,17 +367,14 @@ unsigned int kernel_frames_read(void **addresses, unsigned int capacity)
         // The frame before is above this one, and on the same stack. The first frame is that of this function. Its
         // address of return is there whatever its caller keeps in the register
         const int follows = (before > frame) && (((embed_address)before - (embed_address)frame) <= POSIX_FRAME_BYTES);
-        if ((returned == EMBED_NULL) || (!follows && (count != 0u)))
+        const int counted = (returned != EMBED_NULL) && (follows || (count == 0u));
+        if (counted)
         {
-            break;
+            addresses[count] = returned;
+            count += 1u;
         }
-        addresses[count] = returned;
-        count += 1u;
-        if (!follows)
-        {
-            break;
-        }
-        frame = before;
+        walks = counted && follows;
+        frame = walks ? before : frame;
     }
     return count;
 }
