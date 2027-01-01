@@ -8,14 +8,15 @@
 #include "memoria_operor/memoria_operor.h"
 #include "platform_internal.h"
 
-// Whether the system lets a program start another. iOS and PlayStation let none, and every other system that the
+// Whether the system lets a program start another. iOS and the consoles let none, and every other system that the
 // platform builds for does
 #if defined(__APPLE__) && defined(__has_include)
 #if __has_include(<TargetConditionals.h>)
 #include <TargetConditionals.h>
 #endif
 #endif
-#if (defined(TARGET_OS_IPHONE) && TARGET_OS_IPHONE) || defined(__ORBIS__) || defined(__PROSPERO__)
+#if (defined(TARGET_OS_IPHONE) && TARGET_OS_IPHONE) || defined(__ORBIS__) || defined(__PROSPERO__) || \
+    defined(__SWITCH__)
 #define PLATFORM_STARTS_PROGRAMS 0
 #else
 #define PLATFORM_STARTS_PROGRAMS 1

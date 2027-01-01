@@ -4,10 +4,8 @@
 // 9 and FreeBSD 11, and a program makes each call through libkernel, which has the names of POSIX. This file declares
 // those names itself, as it includes no header of the system. The link of the program names libkernel.
 //
-// The records here are those of FreeBSD, the same in both versions.
-//
-// libkernel has no call that starts a program, links a
-// file or gives the folder of the process. Each such call here refuses with its error, KERNEL_ENOSYS
+// The records here are those of FreeBSD, the same in both versions. The calls that no console gives a program are in
+// ../console_calls.c
 #if defined(__ORBIS__) || defined(__PROSPERO__)
 #include "../posix_kernel.h"
 #include "cellularum_laboro/cellularum_laboro.h"
@@ -44,6 +42,8 @@ typedef struct
     embed_u8 kind;
     embed_u8 name_bytes;
 } PlaystationEntry;
+EMBED_STATIC_ASSERT(EMBED_SIZEOF(((KernelEntry *)0)->d_name) > 255u,
+                    "an entry has room for the longest name of a file");
 
 // what a signal does, as sigaction lays it, and the flag that runs a call again which the signal broke
 typedef struct
@@ -141,13 +141,6 @@ extern int pthread_attr_getstack(const PlaystationAttribute *attributes, void **
 extern int sched_yield(void);
 extern int getpagesize(void);
 
-// a call that the system does not give a program
-static int playstation_refused(void)
-{
-    *__error() = KERNEL_ENOSYS;
-    return -1;
-}
-
 // ---- errors ----
 
 int kernel_error_last(void)
@@ -170,7 +163,7 @@ int kernel_open(const char *path, int flags, kernel_mode mode)
 int kernel_openat(int folder, const char *path, int flags, kernel_mode mode)
 {
     // a path from the folder of the process, and a whole path, need no folder of their own
-    return ((folder == KERNEL_AT_FDCWD) || (path[0] == '/')) ? kernel_open(path, flags, mode) : playstation_refused();
+    return ((folder == KERNEL_AT_FDCWD) || (path[0] == '/')) ? kernel_open(path, flags, mode) : kernel_refused();
 }
 
 int kernel_close(int descriptor)
@@ -275,7 +268,7 @@ int kernel_fadvise(int descriptor, kernel_offset at, kernel_offset length, int a
     (void)at;
     (void)length;
     (void)advice;
-    return playstation_refused();
+    return kernel_refused();
 }
 
 // the facts of a file that the platform reads, where the call `answer` gave them: 0, or its -1
@@ -311,13 +304,6 @@ int kernel_lstat(const char *path, KernelFacts *facts)
 {
     PlaystationFacts found;
     return playstation_facts(lstat(path, &found), &found, facts);
-}
-
-int kernel_isatty(int descriptor)
-{
-    // a program of a console has no terminal
-    (void)descriptor;
-    return 0;
 }
 
 // ---- paths ----
@@ -357,28 +343,6 @@ int kernel_rename(const char *from, const char *to)
     return rename(from, to);
 }
 
-int kernel_link(const char *from, const char *to)
-{
-    (void)from;
-    (void)to;
-    return playstation_refused();
-}
-
-int kernel_symlink(const char *target, const char *path)
-{
-    (void)target;
-    (void)path;
-    return playstation_refused();
-}
-
-kernel_ssize kernel_readlink(const char *path, char *bytes, embed_word capacity)
-{
-    (void)path;
-    (void)bytes;
-    (void)capacity;
-    return playstation_refused();
-}
-
 int kernel_chmod(const char *path, kernel_mode mode)
 {
     return chmod(path, (embed_u16)mode);
@@ -393,7 +357,7 @@ int kernel_utimensat(int folder, const char *path, const KernelTime times[2], in
     KernelSpan spans[2];
     if (((folder != KERNEL_AT_FDCWD) && (path[0] != '/')) || (flags != 0))
     {
-        return playstation_refused();
+        return kernel_refused();
     }
     if ((kernel_stat(path, &facts) != 0) || (clock_gettime(KERNEL_CLOCK_REALTIME, &now) != 0))
     {
@@ -415,7 +379,7 @@ char *kernel_getcwd(char *bytes, embed_word capacity)
 {
     (void)bytes;
     (void)capacity;
-    (void)playstation_refused();
+    (void)kernel_refused();
     return EMBED_NULL;
 }
 
@@ -464,7 +428,7 @@ const KernelEntry *kernel_folder_next(KernelFolder *folder)
         }
         folder->at += head.bytes;
         // an entry with no number is one that the folder no longer has
-        if ((head.number != 0u) && (head.name_bytes < EMBED_SIZEOF(folder->entry.d_name)))
+        if (head.number != 0u)
         {
             folder->entry.d_type = head.kind;
             EMBED_CALL(memor.cpy, MemoriaCfg, .dst = folder->entry.d_name, .src = at + EMBED_SIZEOF(head),
@@ -540,48 +504,6 @@ void kernel_exit(int code)
     _exit(code);
 }
 
-kernel_pid kernel_fork(void)
-{
-    return playstation_refused();
-}
-
-int kernel_execve(const char *path, char *const words[], char *const environment[])
-{
-    (void)path;
-    (void)words;
-    (void)environment;
-    return playstation_refused();
-}
-
-kernel_pid kernel_waitpid(kernel_pid process, int *status, int options)
-{
-    (void)process;
-    (void)status;
-    (void)options;
-    return playstation_refused();
-}
-
-int kernel_waitid(int which, kernel_id id, KernelChild *child, int options)
-{
-    (void)which;
-    (void)id;
-    (void)child;
-    (void)options;
-    return playstation_refused();
-}
-
-int kernel_setpgid(kernel_pid process, kernel_pid group)
-{
-    (void)process;
-    (void)group;
-    return playstation_refused();
-}
-
-kernel_pid kernel_setsid(void)
-{
-    return playstation_refused();
-}
-
 int kernel_getpriority(int which, unsigned int who)
 {
     // getpriority answers -1 as a priority too: the call clears the error first, and the caller reads it
@@ -598,13 +520,6 @@ unsigned int kernel_processors(void)
 {
     const long count = sysconf(PLAYSTATION_PROCESSORS);
     return (count > 0L) ? (unsigned int)count : 1u;
-}
-
-int kernel_gethostname(char *name, embed_word capacity)
-{
-    (void)name;
-    (void)capacity;
-    return playstation_refused();
 }
 
 // ---- signals ----
@@ -694,7 +609,7 @@ kernel_ssize kernel_send_descriptors(int socket, const void *bytes, embed_word c
 {
     // a program of a console starts no other, and it has none to give a descriptor to
     (void)descriptors;
-    return (descriptor_count == 0u) ? kernel_send(socket, bytes, count, flags) : playstation_refused();
+    return (descriptor_count == 0u) ? kernel_send(socket, bytes, count, flags) : kernel_refused();
 }
 
 kernel_ssize kernel_receive_descriptors(int socket, void *bytes, embed_word count, int *descriptors,
@@ -714,27 +629,6 @@ int kernel_poll(KernelWait *waits, unsigned int count, int milliseconds)
 }
 
 // ---- terminals ----
-
-int kernel_openpty(int *control, int *terminal, const KernelWindow *size)
-{
-    (void)control;
-    (void)terminal;
-    (void)size;
-    return playstation_refused();
-}
-
-int kernel_login_tty(int terminal)
-{
-    (void)terminal;
-    return playstation_refused();
-}
-
-int kernel_window_set(int descriptor, const KernelWindow *size)
-{
-    (void)descriptor;
-    (void)size;
-    return playstation_refused();
-}
 
 int kernel_bytes_ready(int descriptor, int *count)
 {
@@ -870,43 +764,9 @@ embed_word kernel_program_path(char *path, embed_word capacity)
     return EMBED_SIZEOF(s_program) - 1u;
 }
 
-embed_word kernel_module_path(const void *address, char *path, embed_word capacity, embed_u64 *base)
-{
-    (void)address;
-    (void)path;
-    (void)capacity;
-    (void)base;
-    return 0u;
-}
-
 embed_word kernel_page_bytes(void)
 {
     return (embed_word)getpagesize();
-}
-
-unsigned long kernel_hardware_caps(void)
-{
-    return 0UL;
-}
-
-// ---- libraries ----
-
-void *kernel_library_opened(const char *name)
-{
-    (void)name;
-    return EMBED_NULL;
-}
-
-void *kernel_library_symbol(void *library, const char *name)
-{
-    (void)library;
-    (void)name;
-    return EMBED_NULL;
-}
-
-void kernel_library_closed(void *library)
-{
-    (void)library;
 }
 
 #endif

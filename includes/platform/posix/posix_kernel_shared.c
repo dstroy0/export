@@ -19,8 +19,7 @@
 
 // ---- the resolution of a path ----
 
-// The part of `path` from `at` up to the next "/", or the end: its first byte, and its length in `*length`
-static const char *posix_part_next(const char *path, embed_word *at, embed_word *length)
+const char *kernel_path_part(const char *path, embed_word *at, embed_word *length)
 {
     *at +=
         EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = path + *at, .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = "/");
@@ -31,8 +30,7 @@ static const char *posix_part_next(const char *path, embed_word *at, embed_word 
     return part;
 }
 
-// `resolved` cut at its last "/": the part after it taken off, and "/" kept for the root
-static void posix_part_dropped(char *resolved, embed_word *length)
+void kernel_path_part_dropped(char *resolved, embed_word *length)
 {
     const char *const slash =
         EMBED_CALL(cellul.chr_last, CatenaFinitaCfg, .src = resolved, .cap = *length, .byte = '/');
@@ -72,7 +70,7 @@ char *kernel_realpath(const char *path, char *resolved, embed_word capacity)
     for (;;)
     {
         embed_word part_length = 0u;
-        const char *const part = posix_part_next(left, &at, &part_length);
+        const char *const part = kernel_path_part(left, &at, &part_length);
         if (part_length == 0u)
         {
             break;
@@ -83,7 +81,7 @@ char *kernel_realpath(const char *path, char *resolved, embed_word capacity)
         }
         if ((part_length == 2u) && (part[0] == '.') && (part[1] == '.'))
         {
-            posix_part_dropped(held, &length);
+            kernel_path_part_dropped(held, &length);
             continue;
         }
         const embed_word before = length;

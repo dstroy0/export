@@ -8,8 +8,8 @@ A module is one source under includes. Each module goes through these parts, for
              The module goes ahead of the library of the suites, which comes from clang, and takes the place of the one
              there. The cases judge each build alike. A module whose folder has no suite has no behavior part
 
-  ir         clang only: the source emitted as LLVM IR and lowered from it. The instructions of each function must be
-             those of the direct compile. The suites then run on the module that came from the IR
+  ir         each clang: the source emitted as LLVM IR and lowered from it. The instructions of each function must be
+             those of the direct compile. The suites then run on the module of the host that came from the IR
 
   gimple     gcc only: the optimized GIMPLE of the source, kept beside the disassembly
 
@@ -20,6 +20,10 @@ A module is one source under includes. Each module goes through these parts, for
 The rows gcc-ppc64le and gcc-ppc64 build for PowerPC with the cross compilers of GNU, one row for each byte order. Such a
 row is there where a Linux host has the compilers and the emulator of QEMU. These rows have no behavior part, as the
 library of the suites is for the processor of the host.
+
+The rows clang-android, clang-android-x86, clang-ps4, clang-ps5 and clang-switch build for a phone or a console, with no
+header of its system. Each has the ir part, as clang has. A run with a module of includes/platform/posix has the behavior
+of each console too. The host of the console gives it, and harness_consoles.py has the hosts. --system names the rows of a run, any number of times.
 
 A run is one folder, build/verify-<stamp>/<module>/<toolchain>/. The functions.tsv of a module holds the count of
 instructions of each function under every toolchain, with the count of Ghidra beside it. A function that one toolchain
@@ -45,6 +49,7 @@ from utils.tools import toolchain_where  # noqa: E402
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import harness_cli  # noqa: E402
+import harness_consoles  # noqa: E402
 import harness_unity  # noqa: E402
 
 ROOT = findroot.root()
@@ -59,6 +64,12 @@ NOT_TAKEN = {
     "msvc": {"includes/platform/windows/windows_runtime.c": "it has no assembly in a C source"},
     "clang-cl": {"includes/platform/windows/windows_runtime.c": "it reads assembly in the form of Intel"},
 }
+# The phones and the consoles: the row of each, its target and the words of its own. A name of a unit of x86-64 or of
+# AArch64 in a source keeps it from the rows of the other processor
+SYSTEMS = (("clang-android", "aarch64-linux-android30", ()), ("clang-android-x86", "x86_64-linux-android30", ()),
+           ("clang-ps4", "x86_64-scei-ps4", ()), ("clang-ps5", "x86_64-sie-ps5", ()),
+           ("clang-switch", "aarch64-none-elf", ("-D__SWITCH__", "-mcpu=cortex-a57", "-fPIC", "-ftls-model=local-exec")))
+UNITS = {"aarch64": ("_avx2.c", "_avx512.c"), "x86_64": ("_neon.c", "_sve.c")}
 # The modules that a toolchain compiles and whose suites it does not link, by its name. A weak name of cl has another form
 # than one of clang, and the library then gives its own module beside this one
 NOT_LINKED = {"msvc": ("includes/platform/platform_process.c",)}
@@ -68,6 +79,8 @@ GHIDRA_SCRIPT = os.path.join("deps", "mmgr", "test", "verify", "DecompileAll.jav
 GHIDRA_WSL = "/mnt/orior_test/tools/ghidra"
 # the copies of Ghidra that run at once, each a Java machine with a heap of its own
 GHIDRA_JOBS = 4
+# the orders of the threads that the program of a console runs under, from each of its starts
+CONSOLE_SEEDS = 4
 
 
 def ran(command, env=None, cwd=ROOT, limit=600):
@@ -91,6 +104,15 @@ class Toolchain:
         self.style = style
         self.links = links
         self.env = None
+        # the target of a row for another system, and whether the row has the ir part
+        self.target = next((word[len("--target="):] for word in extra if word.startswith("--target=")), "")
+        self.lowers = style == "gnu" and name.startswith("clang")
+
+    def left_out(self, path):
+        """why this toolchain does not take the module at `path`, or an empty text where it takes it"""
+        if self.target and path.endswith(UNITS[self.target.split("-")[0]]):
+            return "it is for a unit of another processor"
+        return NOT_TAKEN.get(self.name, {}).get(path, "")
 
     def present(self):
         if None in (shutil.which(self.c), shutil.which(self.cxx)) or (self.style == "msvc" and self.env is None):
@@ -156,6 +178,8 @@ def toolchains():
                              runners=("qemu-ppc64le", "qemu-ppc64le-static")),
                    Toolchain("gcc-ppc64", "powerpc64-linux-gnu-gcc", "powerpc64-linux-gnu-g++", "gnu", False,
                              ("-ffunction-sections",), ("qemu-ppc64", "qemu-ppc64-static"))]
+    chains += [Toolchain(name, "clang", "clang++", "gnu", False, ["--target=" + target, "-ffreestanding", "-nostdlibinc", *words])
+               for name, target, words in SYSTEMS]
     if WINDOWS:
         chains += [Toolchain("clang-cl", "clang-cl", "clang-cl", "msvc", True), Toolchain("msvc", "cl", "cl", "msvc", True)]
         env = msvc_env()
@@ -360,20 +384,25 @@ def behavior(run_root, suites, path, objects):
             os.makedirs(folder, exist_ok=True)
             program, why = suites.linked(suite, obj, folder, "suite") if obj else (None, "")
             passed, said = suites.judged(program, suites.room(run_root, folder)) if program else (False, "it does not build\n" + why)
-            lines.append("  %-9s %-9s %s  %s: %s" % (name, part, "ok" if passed else "FAILED", os.path.basename(suite), said))
+            lines.append("  %-17s %-9s %s  %s: %s" % (name, part, "ok" if passed else "FAILED", os.path.basename(suite), said))
             if not passed:
                 failures.append("%s %s: %s of %s, %s" % (path, name, part, os.path.basename(suite), said.split("\n")[0]))
     return lines, failures
 
 
-def verify(names, tags, use_ghidra, jobs):
+def verify(names, tags, systems, use_ghidra, jobs):
     began = time.monotonic()
     objdump = toolchain_where.where("llvm", "llvm-objdump", quiet=True) or shutil.which("llvm-objdump")
     if objdump is None:
         print("verify: llvm-objdump is not found, and each part reads its listings")
         return 1
-    chains = [chain for chain in toolchains() if chain.present()]
-    absent = [chain.name for chain in toolchains() if not chain.present()]
+    known = [chain for chain in toolchains() if not systems or chain.name in systems]
+    unknown = set(systems or []) - {chain.name for chain in known}
+    if unknown:
+        raise SystemExit("verify: no system %s; the systems are %s" % (", ".join(sorted(unknown)),
+                                                                      ", ".join(chain.name for chain in toolchains())))
+    chains = [chain for chain in known if chain.present()]
+    absent = [chain.name for chain in known if not chain.present()]
     run_root = os.path.join(ROOT, "build", "verify-" + time.strftime("%Y%m%d-%H%M%S"))
     os.makedirs(run_root, exist_ok=True)
     every = entries(run_root)
@@ -387,15 +416,18 @@ def verify(names, tags, use_ghidra, jobs):
             concurrent.futures.ThreadPoolExecutor(max_workers=GHIDRA_JOBS) as readers, \
             concurrent.futures.ThreadPoolExecutor(max_workers=jobs) as players:
         built = {(path, chain.name): pool.submit(module_compiled, run_root, chain, path, every[path], objdump)
-                 for path in modules for chain in chains if path not in NOT_TAKEN.get(chain.name, {})}
+                 for path in modules for chain in chains if not chain.left_out(path)}
         clang = next((chain for chain in chains if chain.name == "clang"), None)
-        from_ir = {path: pool.submit(lowered, clang, every[path], os.path.join(ROOT, path),
-                                     os.path.join(run_root, stem_of(path)), "module") for path in modules if clang}
+        from_ir = {(path, chain.name): pool.submit(lowered, chain, every[path], os.path.join(ROOT, path),
+                                                   os.path.join(run_root, stem_of(path)), chain.name)
+                   for path in modules for chain in chains if chain.lowers and (path, chain.name) in built}
         read = {(path, chain.name): readers.submit(object_read, ghidra, built[(path, chain.name)],
                                                    object_of(run_root, chain, path))
                 for path in modules for chain in chains if ghidra and (path, chain.name) in built}
-        suites = Suites({os.path.dirname(path) for path in modules})
-        if suites.library is None:
+        # a run of the rows of other systems alone has nothing for the suites of this host
+        linked = any(chain.links for chain in chains)
+        suites = Suites({os.path.dirname(path) for path in modules}) if linked else None
+        if linked and suites.library is None:
             print("verify: the library of the suites did not build, and no behavior runs")
             failures.append("the library of the suites did not build")
             suites = None
@@ -406,7 +438,7 @@ def verify(names, tags, use_ghidra, jobs):
                        else None for chain in chains if chain.links and (path, chain.name) in built and
                        path not in NOT_LINKED.get(chain.name, ())}
             if clang is not None:
-                objects[("clang", "ir run")] = from_ir[path].result()[0]
+                objects[("clang", "ir run")] = from_ir[(path, "clang")].result()[0]
             return behavior(run_root, suites, path, objects)
 
         # The players wait for the compiles of the pool, and thus they are a pool of their own
@@ -416,11 +448,11 @@ def verify(names, tags, use_ghidra, jobs):
             counts = {}
             for chain in chains:
                 if (path, chain.name) not in built:
-                    print("  %-9s compile   left out: %s" % (chain.name, NOT_TAKEN[chain.name][path]))
+                    print("  %-17s compile   left out: %s" % (chain.name, chain.left_out(path)))
                     continue
                 listing, why = built[(path, chain.name)].result()
                 if listing is None:
-                    print("  %-9s compile   FAILED\n%s" % (chain.name, why))
+                    print("  %-17s compile   FAILED\n%s" % (chain.name, why))
                     failures.append("%s %s: it does not compile" % (path, chain.name))
                     continue
                 for function, lines in listing.items():
@@ -431,19 +463,21 @@ def verify(names, tags, use_ghidra, jobs):
                         failures.append("%s %s: Ghidra did not decompile it" % (path, chain.name))
                     for function, count in summary.items():
                         counts.setdefault(function, {})[chain.name + ":ghidra"] = count
-            if clang is not None and built[(path, "clang")].result()[0] is not None:
-                obj, why = from_ir[path].result()
+            for chain in [chain for chain in chains if (path, chain.name) in from_ir]:
+                listing = built[(path, chain.name)].result()[0]
+                if listing is None:
+                    continue
+                obj, why = from_ir[(path, chain.name)].result()
                 if obj is None:
-                    print("  clang     ir        FAILED, the IR does not lower\n%s" % why)
-                    failures.append("%s: the IR does not lower" % path)
-                listing = built[(path, "clang")].result()[0]
-                other = disassembled(objdump, obj) if obj else listing
+                    print("  %-17s ir        FAILED, the IR does not lower\n%s" % (chain.name, why))
+                    failures.append("%s %s: the IR does not lower" % (path, chain.name))
+                    continue
+                other = disassembled(objdump, obj)
                 apart = sorted(name for name in set(listing) | set(other) if listing.get(name) != other.get(name))
-                if obj is not None:
-                    print("  clang     ir        %s" % ("ok, each function lowers from the IR as the direct compile does" if not apart
-                                                    else "APART in %d functions: %s" % (len(apart), ", ".join(apart[:6]))))
+                print("  %-17s ir        %s" % (chain.name, "ok, each function lowers from the IR as the direct compile does" if not apart
+                                               else "APART in %d functions: %s" % (len(apart), ", ".join(apart[:6]))))
                 if apart:
-                    failures.append("%s: the IR lowers apart from the direct compile in %s" % (path, ", ".join(apart[:6])))
+                    failures.append("%s %s: the IR lowers apart from the direct compile in %s" % (path, chain.name, ", ".join(apart[:6])))
             if path in played:
                 lines, failed = played[path].result()
                 print("\n".join(lines))
@@ -456,6 +490,17 @@ def verify(names, tags, use_ghidra, jobs):
             apart = [row for row in counts.values() if len({row.get(chain.name) for chain in chains}) > 1]
             print("  functions %d, with counts of instructions apart across the toolchains in %d" % (len(counts), len(apart)),
                   flush=True)
+    # the behavior of a console is that of its whole program, as its host runs no single module
+    hosted = [chain.name for chain in chains if chain.name[len("clang-"):] in harness_consoles.SYSTEMS]
+    if hosted and any(path.startswith("includes/platform/posix/") for path in modules):
+        print("== the consoles" + ("" if harness_consoles.present() else ": no behavior, as unicorn, pyelftools or ld.lld is not on this host"))
+        for name in hosted if harness_consoles.present() else []:
+            for by_ir in (False, True):
+                part = "ir run" if by_ir else "behavior"
+                passed, said = harness_consoles.judged(name[len("clang-"):], by_ir, CONSOLE_SEEDS, jobs)
+                print("  %-17s %-9s %s  %s" % (name, part, "ok" if passed else "FAILED", said), flush=True)
+                if not passed:
+                    failures.append("%s %s: %s" % (name, part, said.split("\n")[0]))
     if suites is not None:
         suites.cleared()
     print("verify: %d modules in %d s, the run in %s" % (len(modules), time.monotonic() - began, os.path.relpath(run_root, ROOT)))
@@ -467,7 +512,7 @@ def verify(names, tags, use_ghidra, jobs):
 
 
 def cmd_verify(a):
-    return verify(a.module, a.tag, not a.no_ghidra, a.jobs)
+    return verify(a.module, a.tag, a.system, not a.no_ghidra, a.jobs)
 
 
 def register(sub):
@@ -475,6 +520,7 @@ def register(sub):
     p = sub.add_parser("verify", help="each module built by every toolchain here: behavior, IR, lowering, disassembly")
     p.add_argument("--module", action="append", help="a module to verify, its path or its name, any number of times")
     p.add_argument("--tag", action="append", help="a tag of modules to verify: %s" % ", ".join(sorted(TAGS)))
+    p.add_argument("--system", action="append", help="a toolchain of the run, as clang-switch, and each one where none is named")
     p.add_argument("--no-ghidra", action="store_true", help="leave out Ghidra's decompile")
     p.add_argument("--jobs", type=int, default=max(1, (os.cpu_count() or 2) // 2), help="the compiles that run at once")
     p.set_defaults(fn=cmd_verify)

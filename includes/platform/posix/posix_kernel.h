@@ -19,6 +19,16 @@
 #define KERNEL_PLAYSTATION 1
 #endif
 
+// The Switch. No compiler names it, and a build for it gives this word. Its calls are in switch_calls.c and
+// switch_files.c. Its kernel has no numbers of POSIX, and the platform has those of Linux there
+#if defined(__SWITCH__)
+#define KERNEL_SWITCH 1
+#endif
+
+#if defined(KERNEL_PLAYSTATION) || defined(KERNEL_SWITCH)
+#define KERNEL_CONSOLE 1
+#endif
+
 EMBED_BEGIN_DECLS
 
 typedef long kernel_ssize;
@@ -35,6 +45,11 @@ typedef struct
     kernel_time tv_sec;
     long tv_nsec;
 } KernelTime;
+
+#if defined(KERNEL_CONSOLE)
+// -1, with KERNEL_ENOSYS as the error: the answer of a call that the system does not give a program
+int kernel_refused(void);
+#endif
 
 // the number of the error of the last call of this thread that failed
 int kernel_error_last(void);
@@ -58,7 +73,7 @@ void kernel_error_set(int number);
 #define KERNEL_EROFS 30
 #define KERNEL_EMLINK 31
 #define KERNEL_EDOM 33
-#if defined(__linux__)
+#if defined(__linux__) || defined(KERNEL_SWITCH)
 #define KERNEL_EPERM 1
 #define KERNEL_ENOENT 2
 #define KERNEL_ESRCH 3
@@ -140,7 +155,7 @@ void kernel_error_set(int number);
 #define KERNEL_LOCK_EX 2
 #define KERNEL_LOCK_NB 4
 #define KERNEL_LOCK_UN 8
-#if defined(__linux__)
+#if defined(__linux__) || defined(KERNEL_SWITCH)
 #define KERNEL_O_ACCMODE 3
 #define KERNEL_O_RDONLY 0
 #define KERNEL_O_WRONLY 1
@@ -249,7 +264,7 @@ typedef struct
     KernelTime st_atim;
     KernelTime st_mtim;
 } KernelFacts;
-#if defined(__linux__)
+#if defined(__linux__) || defined(KERNEL_SWITCH)
 #define KERNEL_UTIME_OMIT ((1L << 30) - 2L)
 #define KERNEL_UTIME_NOW ((1L << 30) - 1L)
 #elif defined(__APPLE__) || defined(KERNEL_PLAYSTATION)
@@ -283,6 +298,12 @@ int kernel_lstat(const char *path, KernelFacts *facts);
 int kernel_isatty(int descriptor);
 
 // ---- paths ----
+
+// The part of `path` from `at` up to the next "/", or the end: its first byte, and its length in `*length`. `*at` goes past it
+const char *kernel_path_part(const char *path, embed_word *at, embed_word *length);
+
+// `resolved`, which starts with "/", cut at its last "/": the part after it taken off, and "/" kept for the root
+void kernel_path_part_dropped(char *resolved, embed_word *length);
 
 // the bytes of the longest path that a call of a path takes, its terminator among them
 #define KERNEL_PATH_BYTES 4096u
@@ -351,7 +372,7 @@ void kernel_folder_closed(KernelFolder *folder);
 #define KERNEL_MAP_SHARED 0x01
 #define KERNEL_MAP_PRIVATE 0x02
 #define KERNEL_MAP_FIXED 0x10
-#if defined(__linux__)
+#if defined(__linux__) || defined(KERNEL_SWITCH)
 #define KERNEL_MAP_ANONYMOUS 0x20
 #define KERNEL_MADV_DONTNEED 4
 #define KERNEL_MFD_CLOEXEC 1U
@@ -369,7 +390,7 @@ int kernel_madvise(void *address, embed_word bytes, int advice);
 
 // ---- time ----
 #define KERNEL_CLOCK_REALTIME 0
-#if defined(__linux__)
+#if defined(__linux__) || defined(KERNEL_SWITCH)
 #define KERNEL_CLOCK_MONOTONIC 1
 #elif defined(__APPLE__)
 #define KERNEL_CLOCK_MONOTONIC 6
@@ -386,7 +407,7 @@ int kernel_nanosleep(const KernelTime *span);
 int kernel_local_time(embed_i64 seconds, unsigned int calendar[6]);
 
 // ---- processes ----
-#if defined(__linux__)
+#if defined(__linux__) || defined(KERNEL_SWITCH)
 #define KERNEL_WNOHANG 1
 #define KERNEL_WUNTRACED 2
 #define KERNEL_WEXITED 4
@@ -485,14 +506,14 @@ int kernel_setenv(const char *name, const char *value);
 #define KERNEL_SIGFPE 8
 #define KERNEL_SIGKILL 9
 #define KERNEL_SIGSEGV 11
-#if defined(__linux__)
+#if defined(__linux__) || defined(KERNEL_SWITCH)
 #define KERNEL_SIGBUS 7
 #elif defined(__APPLE__) || defined(KERNEL_PLAYSTATION)
 #define KERNEL_SIGBUS 10
 #endif
 #define KERNEL_SIGALRM 14
 #define KERNEL_SIGTERM 15
-#if defined(__linux__)
+#if defined(__linux__) || defined(KERNEL_SWITCH)
 #define KERNEL_SIGCHLD 17
 #define KERNEL_SIGCONT 18
 #define KERNEL_SIGSTOP 19
@@ -527,7 +548,7 @@ KernelHandler kernel_signal(int number, KernelHandler handler);
 #define KERNEL_SHUT_WR 1
 #define KERNEL_SHUT_RDWR 2
 #define KERNEL_INADDR_LOOPBACK 0x7F000001U
-#if defined(__linux__)
+#if defined(__linux__) || defined(KERNEL_SWITCH)
 #define KERNEL_AF_INET6 10
 #define KERNEL_AF_PACKET 17
 #define KERNEL_SOL_SOCKET 1
@@ -671,7 +692,7 @@ int kernel_bind(int socket, const void *address, kernel_socklen length);
 int kernel_listen(int socket, int backlog);
 
 // the longest backlog of a listen that the kernel keeps
-#if defined(__linux__)
+#if defined(__linux__) || defined(KERNEL_SWITCH)
 #define KERNEL_SOMAXCONN 4096
 #elif defined(__APPLE__) || defined(KERNEL_PLAYSTATION)
 #define KERNEL_SOMAXCONN 128

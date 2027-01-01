@@ -5,8 +5,8 @@
 #include "../../../base/system_calls/system_calls.h"
 #include "../../folder_watch.h"
 
-// PlayStation has no watch of a folder that a program can open, and it reads the folder in the same way
-#if defined(__APPLE__) || defined(__ORBIS__) || defined(__PROSPERO__)
+// A console has no watch of a folder that a program can open, and it reads the folder in the same way
+#if defined(__APPLE__) || defined(__ORBIS__) || defined(__PROSPERO__) || defined(__SWITCH__)
 
 void folder_watch_folder_put(FolderWatch *watch, const char *path)
 {

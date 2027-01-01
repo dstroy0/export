@@ -37,6 +37,9 @@ OTHER_KITS = ("_avx2.c", "bar0_driver.c", "lng_lift.c", "tables_intercept.c")
 # check compiles it for that processor alone
 UNITS = {"scan_avx512.c": ("x86_64", ["-mavx512f", "-mavx512bw"]), "scan_neon.c": ("aarch64", []),
          "scan_sve.c": ("aarch64", ["-march=armv8.2-a+sve"])}
+# The phones and the consoles. Each source compiles for them with no header of the system, and no compiler names the Switch
+BARE = ("-android", "-scei-ps4", "-sie-ps5", "-none-elf")
+NAMED = {"aarch64-none-elf": ["-D__SWITCH__"]}
 # a comment of either kind, in which a word before a bracket declares nothing
 COMMENT = re.compile(r"//[^\n]*|/\*.*?\*/", re.S)
 
@@ -90,11 +93,12 @@ def check(target, headers, given):
     shutil.rmtree(out, ignore_errors=True)
     os.makedirs(out)
     listed = sources(target)
+    bare = ["-ffreestanding", "-nostdlibinc", *NAMED.get(target, [])] if any(word in target for word in BARE) else []
 
     def one(item):
         number, source = item
         made = os.path.join(out, "%d.o" % number)
-        words = [os.environ.get("CC", "clang"), "--target=" + target, *WORDS, *UNITS.get(os.path.basename(source), ("", []))[1]] + [word for folder in FOLDERS for word in ("-I", folder)]
+        words = [os.environ.get("CC", "clang"), "--target=" + target, *bare, *WORDS, *UNITS.get(os.path.basename(source), ("", []))[1]] + [word for folder in FOLDERS for word in ("-I", folder)]
         built = subprocess.run(words + ["-c", "-o", made, source], capture_output=True, text=True, check=False)
         if built.returncode:
             return source, None, built.stderr
