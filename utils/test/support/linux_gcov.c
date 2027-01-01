@@ -10,6 +10,10 @@
 // version and a stamp. Each function follows with its tag, its checksums and its arcs. A summary and eight zero bytes
 // end it. The writeout adds the counts already in the file to the counts of this process.
 //
+// A child that forks and then runs another program, or ends at once, runs no destructor. Its counts go to its parent
+// through pages that both share, and the parent adds them at its own end. The linker wraps the three calls that this
+// takes, kernel_fork, kernel_execve and kernel_exit (harness_unity.py).
+//
 // A lock of the file serializes the processes that write the same file. Only suite_library.sh compiles this
 // file, in a coverage build alone, and with no counters of its own
 #if defined(__linux__)
@@ -33,7 +37,20 @@
 // 2026-11-30. A file past the room says so on the error stream, and the writeout leaves the file as it was
 #define LINUX_GCOV_FILE_BYTES (1u << 20u)
 
+// The most counters whose counts a child gives its parent. A page that no child writes takes no memory
+#define LINUX_GCOV_SHARED_COUNTS (1u << 23u)
+
 typedef void (*LinuxGcovCall)(void);
+
+// What a walk of the writeouts does with the counters. It writes them to the files, or it clears them. It adds them to
+// the shared counts, or it adds the shared counts to them
+enum
+{
+    LINUX_GCOV_FILES,
+    LINUX_GCOV_CLEARS,
+    LINUX_GCOV_GIVES,
+    LINUX_GCOV_TAKES
+};
 
 // The state of the runtime: the writeouts that the objects registered, and the file that a writeout writes now. One
 // thread writes the files, the one that runs the destructors
@@ -42,6 +59,10 @@ typedef struct
     LinuxGcovCall writeouts[LINUX_GCOV_OBJECTS];
     unsigned int writeout_count;
     unsigned int dropped;
+    int walk;           // What the walk does, LINUX_GCOV_FILES outside one.
+    embed_word counter; // The place of the next counter of the walk in the shared counts.
+    embed_u64 *shared;  // The counts that the children give, EMBED_NULL before the first fork.
+    int written;        // 1 once the files have the counts of this process.
     char path[KERNEL_PATH_BYTES];
     int descriptor;
     int open;
@@ -209,6 +230,10 @@ void llvm_gcov_init(LinuxGcovCall writeout, LinuxGcovCall reset);
 
 void llvm_gcda_start_file(const char *orig_filename, embed_u32 version, embed_u32 checksum)
 {
+    if (s_gcov.walk != LINUX_GCOV_FILES)
+    {
+        return;
+    }
     s_gcov.open = 0;
     s_gcov.at = 0u;
     s_gcov.end = 0u;
@@ -273,8 +298,38 @@ void llvm_gcda_emit_function(embed_u32 ident, embed_u32 func_checksum, embed_u32
     }
 }
 
+// One step of a walk that writes no file, over the counters of one function. A child has the objects of its parent in
+// the same order. Thus a counter has the same place in the shared counts of both
+static void linux_gcov_walked(embed_u32 num_counters, embed_u64 *counters)
+{
+    for (embed_u32 index = 0u; index < num_counters; index += 1u)
+    {
+        embed_u64 *const shared = ((s_gcov.shared != EMBED_NULL) && (s_gcov.counter < LINUX_GCOV_SHARED_COUNTS))
+                                      ? &s_gcov.shared[s_gcov.counter]
+                                      : EMBED_NULL;
+        if ((s_gcov.walk == LINUX_GCOV_GIVES) && (shared != EMBED_NULL) && (counters[index] != 0u))
+        {
+            (void)__atomic_fetch_add(shared, counters[index], __ATOMIC_RELAXED);
+        }
+        if ((s_gcov.walk == LINUX_GCOV_TAKES) && (shared != EMBED_NULL))
+        {
+            counters[index] += __atomic_load_n(shared, __ATOMIC_RELAXED);
+        }
+        if (s_gcov.walk != LINUX_GCOV_TAKES)
+        {
+            counters[index] = 0u;
+        }
+        s_gcov.counter += 1u;
+    }
+}
+
 void llvm_gcda_emit_arcs(embed_u32 num_counters, embed_u64 *counters)
 {
+    if (s_gcov.walk != LINUX_GCOV_FILES)
+    {
+        linux_gcov_walked(num_counters, counters);
+        return;
+    }
     if (!s_gcov.open)
     {
         return;
@@ -416,14 +471,80 @@ void llvm_gcov_init(LinuxGcovCall writeout, LinuxGcovCall reset)
     s_gcov.writeout_count += 1u;
 }
 
-// The writeout of each object, the first registered first, at the end that exit gives. A program that a signal ends
-// writes no file, as with GCDAProfiling.c
-__attribute__((destructor)) static void linux_gcov_written(void)
+// the writeout of each object, the first registered first, with `walk` as what it does
+static void linux_gcov_walk(int walk)
 {
+    s_gcov.walk = walk;
+    s_gcov.counter = 0u;
     for (unsigned int index = 0u; index < s_gcov.writeout_count; index += 1u)
     {
         s_gcov.writeouts[index]();
     }
+    s_gcov.walk = LINUX_GCOV_FILES;
+}
+
+// The names that the linker gives a wrapped call and the call itself. A program that wraps none has none of the calls
+// themselves, and nothing calls the wraps
+kernel_pid __real_kernel_fork(void) __attribute__((weak));
+int __real_kernel_execve(const char *path, char *const words[], char *const environment[]) __attribute__((weak));
+void __real_kernel_exit(int code) __attribute__((weak));
+kernel_pid __wrap_kernel_fork(void);
+int __wrap_kernel_execve(const char *path, char *const words[], char *const environment[]);
+void __wrap_kernel_exit(int code);
+
+// A fork, with the shared pages there before it. Two threads can fork at once, and the pages of one of them stay. The
+// child begins with no counts, as those before the fork are the parent's
+kernel_pid __wrap_kernel_fork(void)
+{
+    if (__atomic_load_n(&s_gcov.shared, __ATOMIC_ACQUIRE) == EMBED_NULL)
+    {
+        const embed_word bytes = (embed_word)LINUX_GCOV_SHARED_COUNTS * EMBED_SIZEOF(embed_u64);
+        void *const pages = kernel_mmap(EMBED_NULL, bytes, KERNEL_PROT_READ | KERNEL_PROT_WRITE,
+                                        KERNEL_MAP_SHARED | KERNEL_MAP_ANONYMOUS, -1, 0);
+        embed_u64 *none = EMBED_NULL;
+        if ((pages != KERNEL_MAP_FAILED) && !__atomic_compare_exchange_n(&s_gcov.shared, &none, (embed_u64 *)pages, 0,
+                                                                         __ATOMIC_ACQ_REL, __ATOMIC_ACQUIRE))
+        {
+            (void)kernel_munmap(pages, bytes);
+        }
+    }
+    const kernel_pid child = __real_kernel_fork();
+    if (child == 0)
+    {
+        linux_gcov_walk(LINUX_GCOV_CLEARS);
+    }
+    return child;
+}
+
+// The counts of a child given before another program takes its place, or before its end. A program with no fork has no
+// shared pages, and its counts stay for its destructor
+static void linux_gcov_given(void)
+{
+    if ((s_gcov.shared != EMBED_NULL) && !s_gcov.written)
+    {
+        linux_gcov_walk(LINUX_GCOV_GIVES);
+    }
+}
+
+int __wrap_kernel_execve(const char *path, char *const words[], char *const environment[])
+{
+    linux_gcov_given();
+    return __real_kernel_execve(path, words, environment);
+}
+
+void __wrap_kernel_exit(int code)
+{
+    linux_gcov_given();
+    __real_kernel_exit(code);
+}
+
+// The counts of the children taken, then the writeout of each object, at the end that exit gives. A program that a
+// signal ends writes no file, as with GCDAProfiling.c
+__attribute__((destructor)) static void linux_gcov_written(void)
+{
+    linux_gcov_walk(LINUX_GCOV_TAKES);
+    linux_gcov_walk(LINUX_GCOV_FILES);
+    s_gcov.written = 1;
     if (s_gcov.dropped != 0u)
     {
         s_gcov.path[0] = '\0';
