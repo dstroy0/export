@@ -62,16 +62,13 @@ EMBED_INLINE int font_table_find(const FontCtx *args)
     return 0;
 }
 
-// a range of characters put after the map's
+// a range of characters put after the map's, which has fewer than FONT_RANGES
 EMBED_INLINE void font_range(const FontCtx *args)
 {
-    if (args->font_out->ranges < FONT_RANGES)
-    {
-        args->font_out->range[args->font_out->ranges][0] = args->start;
-        args->font_out->range[args->font_out->ranges][1] = args->end;
-        args->font_out->range[args->font_out->ranges][2] = args->glyph;
-        args->font_out->ranges += 1u;
-    }
+    args->font_out->range[args->font_out->ranges][0] = args->start;
+    args->font_out->range[args->font_out->ranges][1] = args->end;
+    args->font_out->range[args->font_out->ranges][2] = args->glyph;
+    args->font_out->ranges += 1u;
 }
 
 // The character map as ranges of characters and the glyph each range starts at: format 12 where the font has it,
@@ -429,12 +426,13 @@ int font_glyph_range(const FontGlyphCfg *args)
     unsigned long long *to = args->to;
     unsigned long long loca = 0ULL;
     unsigned long long glyf = 0ULL;
-    if ((args->glyph >= args->font->glyphs) ||
-        !EMBED_CALL(font_table_find, FontCtx, .font = args->font, .tag = "loca", .at_pointer = &loca) ||
-        !EMBED_CALL(font_table_find, FontCtx, .font = args->font, .tag = "glyf", .at_pointer = &glyf))
+    if (args->glyph >= args->font->glyphs)
     {
         return 0;
     }
+    // font_read takes no font without these two tables
+    (void)EMBED_CALL(font_table_find, FontCtx, .font = args->font, .tag = "loca", .at_pointer = &loca);
+    (void)EMBED_CALL(font_table_find, FontCtx, .font = args->font, .tag = "glyf", .at_pointer = &glyf);
     const unsigned long long start =
         args->font->long_loca
             ? EMBED_CALL(font_u32, FontCtx, .font = args->font, .at = loca + (args->glyph * 4ULL))

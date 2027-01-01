@@ -216,3 +216,98 @@ void test_a_collection_of_the_system_has_four_styles(void)
         TEST_IGNORE_MESSAGE("the system has its fonts in a file each");
     }
 }
+
+void test_a_font_comes_from_the_folder_of_a_variable(void)
+{
+    const SystemFolder *folder = EMBED_NULL;
+    for (unsigned int at = 0u; (folder == EMBED_NULL) && (at < system_facts()->font_folder_count); at += 1u)
+    {
+        folder =
+            (system_facts()->font_folders[at].variable != EMBED_NULL) ? &system_facts()->font_folders[at] : EMBED_NULL;
+    }
+    TEST_ASSERT_NOT_NULL(folder);
+    static const char *const s_names[2][4] = {{"suite-none.ttf", "", "", ""},
+                                              {"suite-font.ttf", "suite-bold.ttf", "suite-none.ttf", ""}};
+    static char s_kept[PATH_MAX_LEN];
+    const unsigned long long kept = platform_environment(folder->variable, s_kept, sizeof(s_kept));
+    static char s_root[PATH_MAX_LEN];
+    cli_unity_folder("font_folders", s_root);
+    char name[PATH_MAX_LEN];
+    VerbaLinea line = {name, sizeof(name), 0ULL};
+    mmgr_line_put(&line, "font_folders");
+    mmgr_line_put(&line, folder->path);
+    mmgr_line_put(&line, "/one/two/three/four");
+    TEST_ASSERT_TRUE(mmgr_line_finish(&line) != 0ULL);
+    static char s_deep[PATH_MAX_LEN];
+    cli_unity_folder(name, s_deep);
+    line = (VerbaLinea){name, sizeof(name), 0ULL};
+    mmgr_line_put(&line, folder->path + 1u);
+    const embed_word base = (embed_word)line.at;
+    mmgr_line_put(&line, "/suite-font.ttf");
+    TEST_ASSERT_TRUE(mmgr_line_finish(&line) != 0ULL);
+    cli_unity_file(s_root, name, "font");
+    // a system that puts its fonts in folders of their own finds the next one two folders down, in either case
+    line = (VerbaLinea){name, sizeof(name), base};
+    mmgr_line_put(&line, (system_facts()->font_depth > 1u) ? "/one/two/SUITE-bold.ttf" : "/suite-bold.ttf");
+    TEST_ASSERT_TRUE(mmgr_line_finish(&line) != 0ULL);
+    cli_unity_file(s_root, name, "bold");
+    // one past the depth of the search is not there
+    line = (VerbaLinea){name, sizeof(name), base};
+    mmgr_line_put(&line, "/one/two/three/four/suite-none.ttf");
+    TEST_ASSERT_TRUE(mmgr_line_finish(&line) != 0ULL);
+    cli_unity_file(s_root, name, "none");
+    TEST_ASSERT_EQUAL_INT(1, platform_environment_set(folder->variable, s_root));
+    font_find(&(FontFamiliesCfg){.families = s_names, .count = 2u, .paths = s_paths});
+    TEST_ASSERT_EQUAL_UINT64(4ULL, platform_file_sized_read(s_paths[0], s_bytes, sizeof(s_bytes)));
+    TEST_ASSERT_EQUAL_MEMORY("font", s_bytes, 4u);
+    TEST_ASSERT_EQUAL_UINT64(4ULL, platform_file_sized_read(s_paths[1], s_bytes, sizeof(s_bytes)));
+    TEST_ASSERT_EQUAL_MEMORY("bold", s_bytes, 4u);
+    TEST_ASSERT_EQUAL_STRING("", s_paths[2]);
+    TEST_ASSERT_EQUAL_STRING("", s_paths[3]);
+    // no family of the list is there
+    font_find(&(FontFamiliesCfg){.families = s_names, .count = 1u, .paths = s_paths});
+    TEST_ASSERT_EQUAL_STRING("", s_paths[0]);
+    // The folder of a variable with no room for the name of a file after it, then none for the name of the folder. The
+    // dots make a path long, and the place stays
+    static char s_long[PATH_MAX_LEN];
+    for (unsigned int room = 4u; room < 48u; room += 1u)
+    {
+        line = (VerbaLinea){s_long, sizeof(s_long), 0ULL};
+        mmgr_line_put(&line, s_root);
+        while ((line.at + base + 1u + 2u + room) < sizeof(s_long))
+        {
+            mmgr_line_put(&line, "/.");
+        }
+        TEST_ASSERT_TRUE(mmgr_line_finish(&line) != 0ULL);
+        TEST_ASSERT_EQUAL_INT(1, platform_environment_set(folder->variable, s_long));
+        font_find(&(FontFamiliesCfg){.families = s_names, .count = 1u, .paths = s_paths});
+        TEST_ASSERT_EQUAL_STRING("", s_paths[0]);
+    }
+    line = (VerbaLinea){s_long, sizeof(s_long), 0ULL};
+    mmgr_line_put(&line, s_root);
+    while ((line.at + 3u) < sizeof(s_long))
+    {
+        mmgr_line_put(&line, "/.");
+    }
+    TEST_ASSERT_TRUE(mmgr_line_finish(&line) != 0ULL);
+    TEST_ASSERT_EQUAL_INT(1, platform_environment_set(folder->variable, s_long));
+    font_find(&(FontFamiliesCfg){.families = &s_names[1], .count = 1u, .paths = s_paths});
+    TEST_ASSERT_EQUAL_STRING("", s_paths[0]);
+    // a system with no such variable has its other folders
+    TEST_ASSERT_EQUAL_INT(1, platform_environment_set(folder->variable, ""));
+    font_find(&(FontFamiliesCfg){.families = s_names, .count = 2u, .paths = s_paths});
+    TEST_ASSERT_EQUAL_STRING("", s_paths[0]);
+    TEST_ASSERT_EQUAL_INT(1, platform_environment_set(folder->variable, (kept != 0ULL) ? s_kept : ""));
+}
+
+void test_the_symbol_font_is_one_file_or_none(void)
+{
+    font_symbol(&(FontFamiliesCfg){.paths = s_paths});
+    TEST_ASSERT_EQUAL_STRING("", s_paths[1]);
+    TEST_ASSERT_EQUAL_STRING("", s_paths[2]);
+    TEST_ASSERT_EQUAL_STRING("", s_paths[3]);
+    if (s_paths[0][0] != '\0')
+    {
+        TEST_ASSERT_TRUE(platform_file_sized_read(s_paths[0], s_bytes, sizeof(s_bytes)) != 0ULL);
+    }
+}

@@ -46,6 +46,11 @@ extern void test_an_input_keeps_its_keys_and_its_pairs_in_order(void);
 extern void test_a_letter_keeps_its_forms_and_the_kern_pairs_go_in_order(void);
 extern void test_components_past_their_depth_or_past_the_strokes_are_refused(void);
 extern void test_bytes_that_are_no_text_and_a_full_pool_are_refused(void);
+extern void test_a_category_is_a_chain_of_links_with_a_dot_between_two(void);
+extern void test_an_order_names_each_stroke_one_time(void);
+extern void test_two_layers_have_their_own_tags_and_forms(void);
+extern void test_a_bake_and_a_frame_out_of_their_ranges_are_refused(void);
+extern void test_curves_components_and_points_draw_where_they_are(void);
 
 
 /*=======Mock Management=====*/
@@ -189,6 +194,16 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
       UNITY_PRINT_EOL();
       UnityPrint("  test_bytes_that_are_no_text_and_a_full_pool_are_refused");
       UNITY_PRINT_EOL();
+      UnityPrint("  test_a_category_is_a_chain_of_links_with_a_dot_between_two");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_an_order_names_each_stroke_one_time");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_two_layers_have_their_own_tags_and_forms");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_bake_and_a_frame_out_of_their_ranges_are_refused");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_curves_components_and_points_draw_where_they_are");
+      UNITY_PRINT_EOL();
       return 0;
     }
     return parse_status;
@@ -232,6 +247,11 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
   run_test(test_a_letter_keeps_its_forms_and_the_kern_pairs_go_in_order, "test_a_letter_keeps_its_forms_and_the_kern_pairs_go_in_order", 764);
   run_test(test_components_past_their_depth_or_past_the_strokes_are_refused, "test_components_past_their_depth_or_past_the_strokes_are_refused", 787);
   run_test(test_bytes_that_are_no_text_and_a_full_pool_are_refused, "test_bytes_that_are_no_text_and_a_full_pool_are_refused", 838);
+  run_test(test_a_category_is_a_chain_of_links_with_a_dot_between_two, "test_a_category_is_a_chain_of_links_with_a_dot_between_two", 869);
+  run_test(test_an_order_names_each_stroke_one_time, "test_an_order_names_each_stroke_one_time", 893);
+  run_test(test_two_layers_have_their_own_tags_and_forms, "test_two_layers_have_their_own_tags_and_forms", 910);
+  run_test(test_a_bake_and_a_frame_out_of_their_ranges_are_refused, "test_a_bake_and_a_frame_out_of_their_ranges_are_refused", 966);
+  run_test(test_curves_components_and_points_draw_where_they_are, "test_curves_components_and_points_draw_where_they_are", 1014);
 
   return UNITY_END();
 }

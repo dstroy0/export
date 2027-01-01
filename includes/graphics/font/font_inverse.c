@@ -224,7 +224,47 @@ EMBED_INLINE int inverse_part_crossed(const FontInverseCtx *args)
     return (to > from) ? 1 : -1;
 }
 
-// The two boxes of the curve in pixels from its points, and the extremum of its pixel y. The hull of a Bezier curve's
+// The extrema of the pixel y of the curve into its `split`, in their order along the curve, with 1 after the last one.
+// They are the roots of the slope inside the curve. The slope of a quadratic curve has one root, and the slope of a
+// cubic curve has two at most
+EMBED_INLINE void inverse_split(const FontInverseCtx *args)
+{
+    FontInverseCurve *const curve = args->curve_out;
+    const float *const matrix = args->matrix;
+    // the steps of the pixel y from each point to the next
+    float step[3] = {0.0f, 0.0f, 0.0f};
+    for (unsigned int at = 0u; at < curve->degree; at += 1u)
+    {
+        step[at] = (matrix[1] * (curve->x[at + 1u] - curve->x[at])) + (matrix[3] * (curve->y[at + 1u] - curve->y[at]));
+    }
+    float roots[2] = {1.0f, 1.0f};
+    if (curve->degree == 2u)
+    {
+        const float bend = step[0] - step[1];
+        roots[0] = (bend != 0.0f) ? (step[0] / bend) : 1.0f;
+    }
+    else if (curve->degree == 3u)
+    {
+        // The slope is bend t^2 + 2 turn t + step[0]. Each root comes from the sum whose two parts have one sign
+        const float bend = step[0] - (2.0f * step[1]) + step[2];
+        const float turn = step[1] - step[0];
+        const float inside = (turn * turn) - (bend * step[0]);
+        if (inside > 0.0f)
+        {
+            const float root = arith_root_f32(inside);
+            const float sum = (turn < 0.0f) ? (root - turn) : (-root - turn);
+            roots[0] = step[0] / sum;
+            roots[1] = (bend != 0.0f) ? (sum / bend) : 1.0f;
+        }
+    }
+    const float first = ((roots[0] > 0.0f) && (roots[0] < 1.0f)) ? roots[0] : 1.0f;
+    const float second = ((roots[1] > 0.0f) && (roots[1] < 1.0f)) ? roots[1] : 1.0f;
+    curve->split[0] = arith_min_f32(first, second);
+    curve->split[1] = arith_max_f32(first, second);
+    curve->split[2] = 1.0f;
+}
+
+// The two boxes of the curve in pixels from its points, and the extrema of its pixel y. The hull of a Bezier curve's
 // points holds the curve, and each box holds the hull. The first box lies along the pixel axes. The second box lies
 // along the line from the first point to the last point. A curve whose first and last points are one point takes the
 // pixel x axis for that line. Each box of a stroke grows by the widest half of its pen
@@ -278,16 +318,7 @@ EMBED_INLINE void inverse_prepared(const FontInverseCtx *args)
     curve->span[1] += half;
     curve->span[2] -= half;
     curve->span[3] += half;
-    curve->split = 1.0f;
-    if (curve->degree == 2u)
-    {
-        const float first = (matrix[1] * curve->x[0]) + (matrix[3] * curve->y[0]);
-        const float control = (matrix[1] * curve->x[1]) + (matrix[3] * curve->y[1]);
-        const float last = (matrix[1] * curve->x[2]) + (matrix[3] * curve->y[2]);
-        const float bend = first - (2.0f * control) + last;
-        const float at = (bend != 0.0f) ? ((first - control) / bend) : 1.0f;
-        curve->split = ((at > 0.0f) && (at < 1.0f)) ? at : 1.0f;
-    }
+    EMBED_CALL(inverse_split, FontInverseCtx, .matrix = matrix, .curve_out = curve);
 }
 
 // the square of the distance in pixels from the point (x, y) to the curve's box, 0 inside it
@@ -387,12 +418,14 @@ EMBED_INLINE float inverse_share(const FontInverseShareCtx *args)
         open_place = edge ? place : open_place;
         if (edge && (args->y >= box[1]) && (args->y <= box[3]) && (args->x < box[2]))
         {
-            shape.winding += EMBED_CALL(inverse_part_crossed, FontInverseCtx, .curve = curve, .matrix = matrix,
-                                        .qx = qx, .qy = qy, .lo = 0.0f, .hi = curve->split);
-            shape.winding += (curve->split < 1.0f)
-                                 ? EMBED_CALL(inverse_part_crossed, FontInverseCtx, .curve = curve, .matrix = matrix,
-                                              .qx = qx, .qy = qy, .lo = curve->split, .hi = 1.0f)
-                                 : 0;
+            // each part between two extrema goes one way, and the last part ends at 1
+            float lo = 0.0f;
+            for (unsigned int part = 0u; lo < 1.0f; part += 1u)
+            {
+                shape.winding += EMBED_CALL(inverse_part_crossed, FontInverseCtx, .curve = curve, .matrix = matrix,
+                                            .qx = qx, .qy = qy, .lo = lo, .hi = curve->split[part]);
+                lo = curve->split[part];
+            }
         }
         // Each box holds the curve with its pen. A pixel far from either box takes no share from the curve
         if ((EMBED_CALL(inverse_box_square, FontInverseCtx, .curve = curve, .qx = args->x, .qy = args->y) >

@@ -63,7 +63,7 @@
      .opener_word = EMBED_NULL,                                                                                        \
      .font_folders = (font_folders_),                                                                                  \
      .font_folder_count = 3u,                                                                                          \
-     .fonts_nested = 1,                                                                                                \
+     .font_depth = 4u,                                                                                                 \
      .path_in_profiles = 1,                                                                                            \
      .zsh_default = (zsh_default_),                                                                                    \
      .config_folders = POSIX_CONFIG_FOLDERS,                                                                           \

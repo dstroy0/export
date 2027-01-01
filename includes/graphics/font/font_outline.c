@@ -269,8 +269,11 @@ void font_outline(const FontGlyphMatrixCfg *args)
         return;
     }
     // the contours' count is not negative here
-    const unsigned int count =
-        ((unsigned int)contours < FONT_OUTLINE_CONTOURS) ? (unsigned int)contours : FONT_OUTLINE_CONTOURS;
+    const unsigned int count = (unsigned int)contours;
+    if (count > FONT_OUTLINE_CONTOURS)
+    {
+        return;
+    }
     for (unsigned int index = 0u; index < count; index += 1u)
     {
         s_ends[index] = EMBED_CALL(font_at.u16, FontAtCfg, .font = args->font, .at = at + 10u + (index * 2ULL));
@@ -397,7 +400,12 @@ void font_rasterize(const FontContoursCfg *args)
     min_y -= args->reach;
     max_x += args->reach;
     max_y += args->reach;
-    // a glyph's place in pixels is far inside what an int represents
+    // Each edge is inside what an int represents. A place that is no number passes no compare, and draws none
+    if (!((min_x >= -FONT_MASK_PLACE) && (min_y >= -FONT_MASK_PLACE) && (max_x <= FONT_MASK_PLACE) &&
+          (max_y <= FONT_MASK_PLACE)))
+    {
+        return;
+    }
     const int left = (int)arith_floor_f32(min_x);
     const int top = (int)arith_ceil_f32(max_y);
     const int span = (int)arith_ceil_f32(max_x) - left;

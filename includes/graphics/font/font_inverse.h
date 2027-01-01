@@ -4,9 +4,9 @@
 // For each pixel, the draw maps the pixel's center back through the inverse of the matrix into the curve's units.
 // There it finds the curve's nearest point and the winding of the outline, and gives the pixel its share.
 //
-// A fill draws closed outlines of lines and quadratic curves by the nonzero rule (font_outline.c). A stroke draws
-// the path of a pen of a width along lines, quadratic curves and cubic curves (font_bake.c). The draw cuts no curve
-// into lines (font_inverse.c)
+// A fill draws closed outlines of lines, quadratic curves and cubic curves by the nonzero rule (font_outline.c). A
+// stroke draws the path of a pen of a width along the same curves (font_bake.c). The draw cuts no curve into lines
+// (font_inverse.c)
 #ifndef FONT_INVERSE_H
 #define FONT_INVERSE_H
 #include "embed_dispatch_layout.h"
@@ -27,10 +27,12 @@ typedef struct FontInverseCfg FontInverseCfg;
 // is one shape, and each shape fills by the nonzero rule on its own. The cover is the greatest of the shapes and of the
 // strokes.
 //
-// The draw puts the pixel box of the curve in `box` and the extremum of its pixel y in `split`. It puts a second box
-// in `frame` and `span`. That box lies along the line from the curve's first point to its last point. `frame` holds
-// the first point in pixels and the unit way of that line. `span` holds the bounds of the box along the way and
-// across it
+// The draw puts the pixel box of the curve in `box`. It puts the extrema of its pixel y in `split`, in their order
+// along the curve, with 1 after the last one. A quadratic curve has one at most, and a cubic curve two.
+//
+// The draw puts a second box in `frame` and `span`. That box lies along the line from the curve's first point to its
+// last point. `frame` holds the first point in pixels and the unit way of that line. `span` holds the bounds of the
+// box along the way and across it
 typedef struct
 {
     float x[4];
@@ -42,7 +44,7 @@ typedef struct
     float end;
     unsigned int sweep;
     unsigned int outline;
-    float split;
+    float split[3];
     float box[4];
     float frame[4];
     float span[4];

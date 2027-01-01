@@ -3,6 +3,7 @@
 /*=======Automagically Detected Files To Include=====*/
 #include "unity.h"
 #include "graphics/font/font.h"
+#include "graphics/font/font_inverse.h"
 #include "utils/test/support/suite.h"
 
 /*=======External Functions This Runner Calls=====*/
@@ -14,6 +15,22 @@ extern void test_a_required_feature_past_the_end_of_the_font_is_none(void);
 extern void test_a_map_with_more_ranges_than_the_room_ends_at_the_room(void);
 extern void test_a_collection_of_more_fonts_than_one_can_have_has_no_style(void);
 extern void test_the_parts_of_a_glyph_have_a_bound(void);
+extern void test_a_glyph_with_more_contours_than_the_room_draws_none(void);
+extern void test_a_glyph_past_what_a_place_can_be_draws_none(void);
+extern void test_an_outline_draws_where_its_room_is_enough(void);
+extern void test_a_contour_with_controls_alone_starts_between_two_of_them(void);
+extern void test_each_form_of_a_part_has_its_own_matrix(void);
+extern void test_a_font_with_a_table_of_the_short_form_and_a_width_reads(void);
+extern void test_a_font_with_no_table_that_it_needs_is_none(void);
+extern void test_a_map_of_segments_takes_each_glyph_from_its_table(void);
+extern void test_a_feature_comes_by_its_script_and_by_a_further_place(void);
+extern void test_a_damaged_font_stays_inside_its_bytes(void);
+extern void test_a_curve_with_no_matrix_or_no_inverse_draws_nothing(void);
+extern void test_an_outline_past_its_points_or_its_contours_keeps_the_first_ones(void);
+extern void test_a_cubic_edge_that_turns_two_times_fills_its_shape(void);
+extern void test_a_map_with_all_of_its_groups_stops_at_the_room(void);
+extern void test_a_collection_whose_tables_go_past_its_end_has_no_style(void);
+extern void test_a_flag_that_repeats_at_the_end_of_the_font_repeats_no_time(void);
 
 
 /*=======Mock Management=====*/
@@ -95,18 +112,66 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
       UNITY_PRINT_EOL();
       UnityPrint("  test_the_parts_of_a_glyph_have_a_bound");
       UNITY_PRINT_EOL();
+      UnityPrint("  test_a_glyph_with_more_contours_than_the_room_draws_none");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_glyph_past_what_a_place_can_be_draws_none");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_an_outline_draws_where_its_room_is_enough");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_contour_with_controls_alone_starts_between_two_of_them");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_each_form_of_a_part_has_its_own_matrix");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_font_with_a_table_of_the_short_form_and_a_width_reads");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_font_with_no_table_that_it_needs_is_none");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_map_of_segments_takes_each_glyph_from_its_table");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_feature_comes_by_its_script_and_by_a_further_place");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_damaged_font_stays_inside_its_bytes");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_curve_with_no_matrix_or_no_inverse_draws_nothing");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_an_outline_past_its_points_or_its_contours_keeps_the_first_ones");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_cubic_edge_that_turns_two_times_fills_its_shape");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_map_with_all_of_its_groups_stops_at_the_room");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_collection_whose_tables_go_past_its_end_has_no_style");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_flag_that_repeats_at_the_end_of_the_font_repeats_no_time");
+      UNITY_PRINT_EOL();
       return 0;
     }
     return parse_status;
   }
 #endif
   UnityBegin("utils/test/includes/graphics/font/test_font_limits/test_font_limits.c");
-  run_test(test_a_small_font_reads, "test_a_small_font_reads", 94);
-  run_test(test_an_em_of_no_units_is_no_font, "test_an_em_of_no_units_is_no_font", 103);
-  run_test(test_a_required_feature_past_the_end_of_the_font_is_none, "test_a_required_feature_past_the_end_of_the_font_is_none", 111);
-  run_test(test_a_map_with_more_ranges_than_the_room_ends_at_the_room, "test_a_map_with_more_ranges_than_the_room_ends_at_the_room", 149);
-  run_test(test_a_collection_of_more_fonts_than_one_can_have_has_no_style, "test_a_collection_of_more_fonts_than_one_can_have_has_no_style", 175);
-  run_test(test_the_parts_of_a_glyph_have_a_bound, "test_the_parts_of_a_glyph_have_a_bound", 230);
+  run_test(test_a_small_font_reads, "test_a_small_font_reads", 95);
+  run_test(test_an_em_of_no_units_is_no_font, "test_an_em_of_no_units_is_no_font", 104);
+  run_test(test_a_required_feature_past_the_end_of_the_font_is_none, "test_a_required_feature_past_the_end_of_the_font_is_none", 112);
+  run_test(test_a_map_with_more_ranges_than_the_room_ends_at_the_room, "test_a_map_with_more_ranges_than_the_room_ends_at_the_room", 150);
+  run_test(test_a_collection_of_more_fonts_than_one_can_have_has_no_style, "test_a_collection_of_more_fonts_than_one_can_have_has_no_style", 176);
+  run_test(test_the_parts_of_a_glyph_have_a_bound, "test_the_parts_of_a_glyph_have_a_bound", 231);
+  run_test(test_a_glyph_with_more_contours_than_the_room_draws_none, "test_a_glyph_with_more_contours_than_the_room_draws_none", 295);
+  run_test(test_a_glyph_past_what_a_place_can_be_draws_none, "test_a_glyph_past_what_a_place_can_be_draws_none", 315);
+  run_test(test_an_outline_draws_where_its_room_is_enough, "test_an_outline_draws_where_its_room_is_enough", 334);
+  run_test(test_a_contour_with_controls_alone_starts_between_two_of_them, "test_a_contour_with_controls_alone_starts_between_two_of_them", 371);
+  run_test(test_each_form_of_a_part_has_its_own_matrix, "test_each_form_of_a_part_has_its_own_matrix", 414);
+  run_test(test_a_font_with_a_table_of_the_short_form_and_a_width_reads, "test_a_font_with_a_table_of_the_short_form_and_a_width_reads", 459);
+  run_test(test_a_font_with_no_table_that_it_needs_is_none, "test_a_font_with_no_table_that_it_needs_is_none", 490);
+  run_test(test_a_map_of_segments_takes_each_glyph_from_its_table, "test_a_map_of_segments_takes_each_glyph_from_its_table", 545);
+  run_test(test_a_feature_comes_by_its_script_and_by_a_further_place, "test_a_feature_comes_by_its_script_and_by_a_further_place", 599);
+  run_test(test_a_damaged_font_stays_inside_its_bytes, "test_a_damaged_font_stays_inside_its_bytes", 629);
+  run_test(test_a_curve_with_no_matrix_or_no_inverse_draws_nothing, "test_a_curve_with_no_matrix_or_no_inverse_draws_nothing", 679);
+  run_test(test_an_outline_past_its_points_or_its_contours_keeps_the_first_ones, "test_an_outline_past_its_points_or_its_contours_keeps_the_first_ones", 717);
+  run_test(test_a_cubic_edge_that_turns_two_times_fills_its_shape, "test_a_cubic_edge_that_turns_two_times_fills_its_shape", 775);
+  run_test(test_a_map_with_all_of_its_groups_stops_at_the_room, "test_a_map_with_all_of_its_groups_stops_at_the_room", 833);
+  run_test(test_a_collection_whose_tables_go_past_its_end_has_no_style, "test_a_collection_whose_tables_go_past_its_end_has_no_style", 849);
+  run_test(test_a_flag_that_repeats_at_the_end_of_the_font_repeats_no_time, "test_a_flag_that_repeats_at_the_end_of_the_font_repeats_no_time", 859);
 
   return UNITY_END();
 }

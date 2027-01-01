@@ -31,6 +31,9 @@ typedef struct FontPartsCfg FontPartsCfg;
 
 #define FONT_OUTLINE_CONTOURS (1u << 11u)
 
+// The farthest place of a mask's edge from the pen, in pixels. A float holds each whole number up to it
+#define FONT_MASK_PLACE 16777216.0f
+
 // The style of a font as the bits of macStyle in its head table. A collection holds the regular font first
 #define FONT_STYLE_REGULAR 0u
 #define FONT_STYLE_BOLD 1u
@@ -130,13 +133,14 @@ unsigned int font_u16(const FontAtCfg *args);
 int font_i16(const FontAtCfg *args);
 // The outline of a glyph, put after the contours of `out` in font units, with `matrix` after the matrices of `out`.
 // The matrix is [a, b, c, d, e, f]. It gives x' = a x + c y + e, y' = b x + d y + f, in pixels with y up. A glyph past
-// FONT_OUTLINE_MATRICES puts no contour, and a part past FONT_OUTLINE_PARTS does not either. The outline counts its
+// FONT_OUTLINE_MATRICES puts no contour, and a part past FONT_OUTLINE_PARTS does not either. A glyph with more
+// contours than FONT_OUTLINE_CONTOURS or more points than FONT_OUTLINE_POINTS puts none. The outline counts its
 // parts in `parts`, which the caller leaves at EMBED_NULL (font_outline.c)
 void font_outline(const FontGlyphMatrixCfg *args);
 // `contours`, with their matrices, drawn as coverage into `mask` by the inverse-mapped rasterizer (font_inverse.h).
 // `reach` moves each edge away from the ink, in pixels. The cover goes in `cover`, sized for `capacity`. The curves go
 // in `scratch` of `scratch_bytes`, as `font_rasterize_bytes` counts them. A mask too large for the capacity draws as
-// none.
+// none, and so does one with an edge past FONT_MASK_PLACE.
 //
 // With `cover` EMBED_NULL, the call only measures the mask. It sets its size and place, and draws nothing. The caller
 // can then take a cover of `width` by `height` and four more for it

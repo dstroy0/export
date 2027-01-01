@@ -186,8 +186,7 @@ EMBED_INLINE unsigned int font_word_codes(const FontReadCtx *args)
     const char *const dots = EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = word->text, .cap = word->length,
                                         .other = "..", .other_len = 2u);
     // the dots, where found, lie inside the word
-    const unsigned int split =
-        ((dots != EMBED_NULL) && (dots < word->text + word->length)) ? (unsigned int)(dots - word->text) : word->length;
+    const unsigned int split = (dots != EMBED_NULL) ? (unsigned int)(dots - word->text) : word->length;
     const FontWord first = {word->text, split};
     unsigned int answer = EMBED_CALL(font_word_code, FontReadCtx, .word = &first, .code_out = args->code_out);
     *args->last_out = *args->code_out;
@@ -551,9 +550,7 @@ EMBED_INLINE unsigned int font_pieces_read(const FontReadCtx *args)
             const char *const plus = EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = word->text + begun,
                                                 .cap = word->length - begun, .byte = '+');
             // the join mark, where found, lies inside the word
-            const unsigned int end = ((plus != EMBED_NULL) && (plus < word->text + word->length))
-                                         ? (unsigned int)(plus - word->text)
-                                         : word->length;
+            const unsigned int end = (plus != EMBED_NULL) ? (unsigned int)(plus - word->text) : word->length;
             const FontWord piece = {word->text + begun, end - begun};
             int number = 0;
             const unsigned int answer = EMBED_CALL(font_word_number, FontReadCtx, .word = &piece, .low = 1,
@@ -1276,7 +1273,7 @@ EMBED_INLINE unsigned int font_words_split(const FontReadCtx *args)
         {
             const char *const close =
                 EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = text + at + 1u, .cap = size - at - 1u, .byte = '"');
-            if ((close == EMBED_NULL) || (close >= text + size))
+            if (close == EMBED_NULL)
             {
                 return FONT_WORDS;
             }
@@ -1371,9 +1368,11 @@ EMBED_INLINE unsigned long long font_tables_placed(const FontReadCtx *args)
         place[table] = at;
         at += (sizes[table] + 7ULL) & ~7ULL;
     }
-    // the sorts order the names, the characters, the categories, the kern pairs, the ranges, the keys and the pairs
+    // The sorts order the names, the characters, the categories, the kern pairs, the ranges, the keys and the pairs.
+    // Each character has a glyph with a name, and thus the characters are no larger than the names
+    _Static_assert(EMBED_SIZEOF(FontCodeKey) <= EMBED_SIZEOF(FontNameKey),
+                   "the room of the names holds the characters");
     unsigned long long room = sizes[9];
-    room = (sizes[10] > room) ? sizes[10] : room;
     room = (sizes[12] > room) ? sizes[12] : room;
     room = (sizes[5] > room) ? sizes[5] : room;
     room = (sizes[4] > room) ? sizes[4] : room;
@@ -1577,12 +1576,8 @@ EMBED_INLINE unsigned int font_filled(const FontReadCtx *args)
     FontProgram *const program = reader->program;
     void *const scratch = args->dst;
     *reader = (FontReader){.program = program, .pass = FONT_PASS_NAMES, .headed = 1};
-    unsigned int answer =
-        EMBED_CALL(font_pass, FontReadCtx, .reader = reader, .text = args->text, .capacity = args->capacity);
-    if (answer != FONT_READ)
-    {
-        return answer;
-    }
+    // this pass reads what the first pass took, and refuses nothing
+    (void)EMBED_CALL(font_pass, FontReadCtx, .reader = reader, .text = args->text, .capacity = args->capacity);
     unsigned int twice =
         EMBED_CALL(font_sorted_twice, FontSortCtx, .dst = program->by_name, .scratch = scratch, .count = program->named,
                    .size = EMBED_SIZEOF(FontNameKey), .order = font_name_order);
@@ -1606,7 +1601,8 @@ EMBED_INLINE unsigned int font_filled(const FontReadCtx *args)
         return FONT_TWICE;
     }
     *reader = (FontReader){.program = program, .pass = FONT_PASS_FILL, .headed = 1};
-    answer = EMBED_CALL(font_pass, FontReadCtx, .reader = reader, .text = args->text, .capacity = args->capacity);
+    unsigned int answer =
+        EMBED_CALL(font_pass, FontReadCtx, .reader = reader, .text = args->text, .capacity = args->capacity);
     if (answer != FONT_READ)
     {
         return answer;

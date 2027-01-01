@@ -65,8 +65,8 @@ static void font_walk_each(const EachNameIsFolderCfg *args)
     }
 }
 
-// The font file `name` found in the folders: in one of them. Where the system nests its fonts, the search goes under
-// one to a depth of four. A Linux distribution puts each font in a folder of its own under the fonts folder
+// The font file `name` found in the folders: right in one of them, or under it to the depth of the system's fonts. A
+// Linux distribution puts each font in a folder of its own under the fonts folder
 EMBED_INLINE int font_find_family(const FamiliesCtx *args)
 {
     args->found[0] = '\0';
@@ -86,15 +86,12 @@ EMBED_INLINE int font_find_family(const FamiliesCtx *args)
             return 1;
         }
         args->found[0] = '\0';
-        if (system_facts()->fonts_nested)
+        FontWalk walk = {args->name, args->found, args->folders[at], system_facts()->font_depth};
+        EMBED_CALL(query_folder_each_internal.folder_each, QueryFolderEachCtx, .folder = args->folders[at],
+                   .each = font_walk_each, .context_bytess = &walk);
+        if (args->found[0] != '\0')
         {
-            FontWalk walk = {args->name, args->found, args->folders[at], 4u};
-            EMBED_CALL(query_folder_each_internal.folder_each, QueryFolderEachCtx, .folder = args->folders[at],
-                       .each = font_walk_each, .context_bytess = &walk);
-            if (args->found[0] != '\0')
-            {
-                return 1;
-            }
+            return 1;
         }
     }
     return 0;

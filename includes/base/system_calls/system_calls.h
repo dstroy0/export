@@ -169,10 +169,10 @@ void command_line_logon_by_name(const CapacityLogonCtx *args);
 // `env_bin` is the folder of a Python environment's programs. `opener` opens a file or an address in the reader's own
 // program, with `opener_word` before the address where it is not EMBED_NULL. `on_linux` is 1 on Linux alone.
 //
-// `font_folders` are the folders the system saves its fonts in, `font_folder_count` of them. `fonts_nested` is 1 where
-// a font can be in a folder of its own under them, to a depth of four. `path_in_profiles` is 1 where the reader's PATH
-// is in their shell profiles, and 0 where it is in the registry. `zsh_default` is 1 where zsh is the reader's shell
-// unless they choose another.
+// `font_folders` are the folders the system saves its fonts in, `font_folder_count` of them. `font_depth` is 1 where
+// the fonts are right in them, and more where a font can be in a folder of its own that many levels down.
+// `path_in_profiles` is 1 where the reader's PATH is in their shell profiles, and 0 where it is in the registry.
+// `zsh_default` is 1 where zsh is the reader's shell unless they choose another.
 //
 // `config_folders` are the folders that can hold the reader's settings, `config_folder_count` of them, the first that
 // the system sets first. `file_opener` opens a file or a folder in the reader's own program. `python_name` names
@@ -205,7 +205,7 @@ typedef struct
     const char *opener_word;
     const SystemFolder *font_folders;
     unsigned int font_folder_count;
-    int fonts_nested;
+    unsigned int font_depth;
     int path_in_profiles;
     int zsh_default;
     const SystemFolder *config_folders;
