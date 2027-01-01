@@ -1,13 +1,13 @@
 // export - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
-// suite.h: what each Unity suite shares (suite.c). It starts the memory pool once and gives a test a clean folder. It fills
-// the pool so that it refuses a cell, parses JSON for a test to read, and writes the report
+// suite.h: what each Unity suite shares (suite.c). It starts the memory pool once and gives a test a clean folder. It
+// fills the pool so that it refuses a cell, parses JSON for a test to read, and writes the report
 #ifndef SUITE_H
 #define SUITE_H
 
 #include "base/system_calls/command_line_base.h"
-#include "text/json_tree/json_tree.h"
 #include "suite_jump.h"
+#include "text/json_tree/json_tree.h"
 #include "unity.h"
 
 // the size of a NUL-terminated string, no longer than the pool
@@ -45,6 +45,23 @@ void cli_unity_file(const char *root, const char *name, const char *text);
 void cli_unity_pool_filled(const CellOwner *owner);
 // each cell that cli_unity_pool_filled took given back
 void cli_unity_pool_emptied(void);
+#if defined(__linux__)
+// One call that the kernel of Linux refuses in a child of the suite. It has its number, one of LINUX_CALL_*
+// (linux_kernel.h), and the error that it gives. Where `argument` is not 0, the kernel refuses the call alone whose
+// argument of that place, from 1, has the low 32 bits `value`
+typedef struct
+{
+    long call;
+    int error;
+    unsigned int argument;
+    unsigned int value;
+} CliUnityRefusal;
+
+// `run` run in a child of the suite in which the kernel refuses the `count` calls of `refusals`. The answer of `run`,
+// from 0 to 255, or -1 where the child did not start or a signal ended it. A case judges the answer, as the child has
+// no judge
+int cli_unity_refused(const CliUnityRefusal *refusals, unsigned int count, int (*run)(void));
+#endif
 // The CRC-32 of `count` words at `words`, each as its four bytes with the low one first. A processor of each byte order
 // gives the same sum
 unsigned int cli_unity_words_crc(const unsigned int *words, unsigned long long count);

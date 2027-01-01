@@ -284,6 +284,7 @@ EMBED_INLINE int bundle_catalog_joined(const LibraryBundleCtx *args)
 EMBED_INLINE int bundle_messages(const LibraryBundleCtx *args)
 {
     static BundleLocales s_locales;
+    memor.set(&(MemoriaCfg){.dst = &s_locales, .val = 0, .bytes = EMBED_SIZEOF(s_locales)});
     EMBED_CALL(query_folder_each_internal.folder_each, QueryFolderEachCtx, .folder = args->folders[0],
                .each = bundle_locale_each, .context_bytess = &s_locales);
     EMBED_CALL(sort_records, SortRecordsCfg, .base = s_locales.tag, .count = s_locales.count, .size = MESSAGES_TAG,

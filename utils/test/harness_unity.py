@@ -336,9 +336,12 @@ def sanitize_env(sanitize, report_path, env):
 def coverage_words(root):
     """The compile and link flags of a suite built for coverage, matching ORIOR_COVERAGE in ui/cli/build.sh. The objects
     of MMgr are bitcode in each build, and the linker of link_words reads them. At -O0 an inline call that no path
-    makes stays, and its function is in no library."""
+    makes stays, and its function is in no library.
+
+    With the marks of the life of a local, clang sends each early return of a scope through a switch of its own. One side
+    of that switch never runs, and no case can count it. The build thus leaves the marks out."""
     linker = [word for word in link_words(root) if not word.startswith("-flto")]
-    return ["-O1", "-g", "--coverage", "-fprofile-update=atomic", *linker]
+    return ["-O1", "-g", "--coverage", "-fprofile-update=atomic", "-Xclang", "-disable-lifetime-markers", *linker]
 
 
 def run_folder(root, build_suffix):

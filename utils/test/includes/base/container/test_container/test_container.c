@@ -232,3 +232,53 @@ void test_deaths_long_end_are_not_counted(void)
     TEST_ASSERT_EQUAL_UINT(1u, EMBED_CALL(container_at.restarts_count, ContainerAtCfg, .restarts_read = &s_restarts,
                                           .at = start + 200000ULL));
 }
+
+void test_a_container_ends_its_members_and_no_other_process(void)
+{
+    char program[PATH_MAX_LEN];
+    char why[256];
+    char said[64];
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
+    TEST_ASSERT_TRUE(platform_program_path(program, sizeof(program)) != 0u);
+    const char *const words[2] = {program, EMBED_NULL};
+    const PlatformSetting setting = {PROGRAM_SETTING "_CONTAINER_HEAD", "1"};
+    PlatformProgram head;
+    TEST_ASSERT_TRUE(EMBED_CALL(words_err_msg_internal.spawn, WordsErrMsgCtx, .spawned = &head, .words = words,
+                                .settings = &setting, .count = 1u, .err_msg = &err_msg));
+    unsigned long long size = 0ULL;
+    for (unsigned long long read = 1ULL; (read != 0ULL) && (size < (sizeof(said) - 1u)); size += read)
+    {
+        read = command_line_spawn_read(&(CapacityPipeHandleCtx){
+            .pipe_handle = head.out, .piece = said + size, .capacity = (sizeof(said) - 1u) - size});
+    }
+    said[size] = '\0';
+    TEST_ASSERT_EQUAL_INT64(0LL, command_line_spawn_wait(&(SpawnedCtx){.spawned = &head}));
+    command_line_spawn_close(&(SpawnedCtx){.spawned = &head});
+    TEST_ASSERT_EQUAL_MEMORY("ids ", said, 4u);
+    // the two ids, one digit at a time as each is a step of its number
+    unsigned int ids[2] = {0u, 0u};
+    unsigned int each = 0u;
+    for (unsigned long long at = 4ULL; at < size; at += 1ULL)
+    {
+        each += (said[at] == ' ') ? 1u : 0u;
+        if ((said[at] >= '0') && (said[at] <= '9') && (each < 2u))
+        {
+            ids[each] = (ids[each] * 10u) + (unsigned int)(said[at] - '0');
+        }
+    }
+    TEST_ASSERT_TRUE((ids[0] != 0u) && (ids[1] != 0u));
+    TEST_ASSERT_TRUE(command_line_process_running(&(PidCtx){.pid = ids[1]}));
+    system_calls_spawn_tree_end(&(IdCtx){.id_u64 = ids[1]});
+    int inside = 1;
+    for (unsigned int tries = 0u; inside && (tries < 50u); tries += 1u)
+    {
+        inside = command_line_process_running(&(PidCtx){.pid = ids[0]});
+        EMBED_CALL(query_milliseconds_internal.pause, QueryMillisecondsCtx, .milliseconds = 20u);
+    }
+#if defined(__APPLE__)
+    // the system has no /proc, and the call takes each process as one that runs there
+    TEST_ASSERT_TRUE(inside);
+#else
+    TEST_ASSERT_FALSE(inside);
+#endif
+}

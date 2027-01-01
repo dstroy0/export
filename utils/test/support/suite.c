@@ -4,6 +4,11 @@
 #include "suite.h"
 #include "embed_types.h"
 #include "platform/platform.h"
+#if defined(__linux__)
+#include "platform/posix/linux/linux_confine.h"
+#include "platform/posix/linux/linux_kernel.h"
+#include "platform/posix/posix_kernel.h"
+#endif
 
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
 #include "base/pool/pool.h"
@@ -89,8 +94,8 @@ void cli_unity_pool_filled(const CellOwner *owner)
 {
     s_unity_fill.count = 0u;
     s_unity_fill.owner = owner;
-    // The two tiers share one block in a program with no regions. A program that has regions keeps the temporary tier in
-    // them, and its persistent tier has room of its own
+    // The two tiers share one block in a program with no regions. A program that has regions keeps the temporary tier
+    // in them, and its persistent tier has room of its own
     for (unsigned int tier = 0u; tier < 2u; tier += 1u)
     {
         for (unsigned long long size = 1ULL << 32u; (size >= 8ULL) && (s_unity_fill.count < (1u << 16u));)
@@ -116,6 +121,50 @@ void cli_unity_pool_emptied(void)
     }
     s_unity_fill.count = 0u;
 }
+
+#if defined(__linux__)
+// the refusals of one child at most, each of 5 instructions of the filter
+#define REFUSALS_MAX 16u
+
+// the filter of `refusals` taken by the process that calls, for good: 1, or 0
+static int refusals_taken(const CliUnityRefusal *refusals, unsigned int count)
+{
+    ConfineStep steps[(REFUSALS_MAX * 5u) + 1u];
+    unsigned int made = 0u;
+    for (unsigned int at = 0u; at < count; at += 1u)
+    {
+        const int any = refusals[at].argument == 0u;
+        // the low half of an argument is its second half in the order of bytes of a big processor
+        const unsigned int place = (unsigned int)EMBED_OFFSETOF(ConfineCall, arguments) +
+                                   (any ? 0u : (8u * (refusals[at].argument - 1u))) + (EMBED_BIG_ENDIAN ? 4u : 0u);
+        steps[made] = (ConfineStep){CONFINE_LOAD_WORD, 0u, 0u, (embed_u32)EMBED_OFFSETOF(ConfineCall, call)};
+        steps[made + 1u] = (ConfineStep){CONFINE_JUMP_EQUAL, 0u, 3u, (embed_u32)refusals[at].call};
+        steps[made + 2u] = (ConfineStep){CONFINE_LOAD_WORD, 0u, 0u, place};
+        // a refusal of every call of the number holds for each value of the argument
+        steps[made + 3u] = any ? (ConfineStep){CONFINE_JUMP_LEAST, 0u, 1u, 0u}
+                               : (ConfineStep){CONFINE_JUMP_EQUAL, 0u, 1u, refusals[at].value};
+        steps[made + 4u] = (ConfineStep){CONFINE_ANSWER, 0u, 0u, CONFINE_ERROR | (embed_u32)refusals[at].error};
+        made += 5u;
+    }
+    steps[made] = (ConfineStep){CONFINE_ANSWER, 0u, 0u, CONFINE_ALLOWS};
+    const ConfineFilter filter = {(embed_u16)(made + 1u), steps};
+    return (linux_call6(LINUX_CALL_PRCTL, CONFINE_NO_NEW_RIGHTS, 1L, 0L, 0L, 0L, 0L) == 0L) &&
+           (linux_call6(LINUX_CALL_SECCOMP, CONFINE_FILTER_SET, 0L, (long)&filter, 0L, 0L, 0L) == 0L);
+}
+
+int cli_unity_refused(const CliUnityRefusal *refusals, unsigned int count, int (*run)(void))
+{
+    const kernel_pid child = (count <= REFUSALS_MAX) ? kernel_fork() : -1;
+    if (child == 0)
+    {
+        kernel_exit(refusals_taken(refusals, count) ? run() : 255);
+    }
+    int status = 0;
+    return ((child > 0) && (kernel_waitpid(child, &status, 0) == child) && KERNEL_WIFEXITED(status))
+               ? KERNEL_WEXITSTATUS(status)
+               : -1;
+}
+#endif
 
 // the tree a parse writes a test's JSON into, anew at each parse
 static Json s_json;

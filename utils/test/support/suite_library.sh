@@ -104,8 +104,9 @@ if [[ -n "${ORIOR_COVERAGE:-}" ]]; then
         COVERAGE_OBJECTS=("${OBJECTS[@]}")
     fi
     # Clang takes the later of two words that do not agree. At -O0 a call that no program makes stays, and its function
-    # is in no library. The counters go in before the optimizer runs
-    WORDS+=(-O1 -fno-lto --coverage -fprofile-update=atomic)
+    # is in no library. The counters go in before the optimizer runs. With the marks of the life of a local,
+    # each early return gets a switch of the compiler. One side of it never runs (coverage_words of harness_unity.py)
+    WORDS+=(-O1 -fno-lto --coverage -fprofile-update=atomic -Xclang -disable-lifetime-markers)
 fi
 
 mkdir -p "$OUT/bundle"
