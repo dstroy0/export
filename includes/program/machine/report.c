@@ -243,7 +243,7 @@ int report_set_auto(const ReportOnCfg *args)
     return call.result;
 }
 
-// `text` with every `found` in it, ASCII's case aside, put as `put`, into `out`
+// `text` with every `found` in it, ASCII's case aside, put as `put`, into `out`. `found` has 3 characters or more
 EMBED_INLINE void on_replace(const ReportCtx *args)
 {
     const unsigned long long length = cellul.len(&(CatenaFinitaCfg){.src = args->found, .cap = POOL_BYTES});
@@ -251,12 +251,11 @@ EMBED_INLINE void on_replace(const ReportCtx *args)
     const char *const end = args->text + cellul.len(&(CatenaFinitaCfg){.src = args->text, .cap = POOL_BYTES});
     while (at < end)
     {
-        const char *const hit = (length != 0ULL) ? cellul.find(&(CatenaFinitaCfg){.src = at,
-                                                                                  .cap = (embed_word)(end - at) + 1u,
-                                                                                  .other = args->found,
-                                                                                  .other_cap = (embed_word)length + 1u,
-                                                                                  .ci = 1})
-                                                 : EMBED_NULL;
+        const char *const hit = cellul.find(&(CatenaFinitaCfg){.src = at,
+                                                               .cap = (embed_word)(end - at) + 1u,
+                                                               .other = args->found,
+                                                               .other_cap = (embed_word)length + 1u,
+                                                               .ci = 1});
         const char *const stop = (hit != EMBED_NULL) ? hit : end;
         mmgr_line_put_n(args->out, at, (embed_word)(stop - at));
         if (hit == EMBED_NULL)
@@ -400,7 +399,7 @@ static void report_save_run(const ReportTextCfg *args)
     EMBED_CALL(machine_report_text.scrub, ReportTextCfg, .text = args->text, .root = args->root, .out = &line);
     // an error stored is its first REPORT_ERROR bytes at max
     line.at = (line.at < REPORT_ERROR) ? line.at : (REPORT_ERROR - 1u);
-    line.out[(line.at < line.capacity) ? line.at : (line.capacity - 1u)] = '\0';
+    line.out[line.at] = '\0';
     const CarcerMovableEntry *const stored = g_platform_guard->movable_buf_alloc(line.at + 1ULL, g_machine_owner);
     if (stored != EMBED_NULL)
     {

@@ -376,6 +376,12 @@ int platform_file_size(const char *path, unsigned long long *bytes)
     return read;
 }
 
+// whether the read with the answer `got` runs again, as a signal broke it before it took a byte
+static int platform_read_broken(kernel_ssize got)
+{
+    return (got < 0) && (kernel_error_last() == KERNEL_EINTR);
+}
+
 int platform_file_read(const char *path, void *out, unsigned long long capacity, unsigned long long *bytes)
 {
     *bytes = 0ULL;
@@ -396,6 +402,10 @@ int platform_file_read(const char *path, void *out, unsigned long long capacity,
         char *const at = (*bytes < capacity) ? (into + *bytes) : &past;
         const embed_word wanted = (*bytes < capacity) ? (embed_word)(capacity - *bytes) : 1u;
         const kernel_ssize got = kernel_read(file, at, wanted);
+        if (platform_read_broken(got))
+        {
+            continue;
+        }
         if (got == 0)
         {
             break;
@@ -419,32 +429,39 @@ int platform_file_read_at(const char *path, unsigned long long from, void *out, 
     }
     // Explicit cast reads the destination as its bytes
     unsigned char *const into = (unsigned char *)out;
-    int read_state = 1;
-    while (read_state && (*got < count))
+    // the answer of the last read: 0 at the end of the file, and a negative one where the system refuses the read
+    kernel_ssize read_now = 1;
+    while ((read_now > 0) && (*got < count))
     {
         // a read's count and its place are what the system's types represent
-        const kernel_ssize read_now =
-            kernel_pread(file, into + *got, (embed_word)(count - *got), (kernel_offset)(from + *got));
-        read_state = read_now > 0;
+        do
+        {
+            read_now = kernel_pread(file, into + *got, (embed_word)(count - *got), (kernel_offset)(from + *got));
+        } while (platform_read_broken(read_now));
         // a count read is not negative where reading goes on
-        *got += read_state ? (unsigned long long)read_now : 0ULL;
+        *got += (read_now > 0) ? (unsigned long long)read_now : 0ULL;
     }
     (void)kernel_close(file);
-    return 1;
+    return read_now >= 0;
 }
 
 long long platform_uncached_piece(long long file, unsigned long long at, void *pages, unsigned long long bytes)
 {
+    kernel_ssize got = 0;
     // Explicit casts give the call the descriptor, the count and the place in the types of the system
-    return (long long)kernel_pread((int)file, pages, (embed_word)bytes, (kernel_offset)at);
+    do
+    {
+        got = kernel_pread((int)file, pages, (embed_word)bytes, (kernel_offset)at);
+    } while (platform_read_broken(got));
+    return (long long)got;
 }
 
 int platform_file_read_uncached(const char *path, unsigned long long from, void *out, unsigned long long count,
                                 unsigned long long *got)
 {
     *got = 0ULL;
-    // A file system with no direct read refuses the flag, and macOS has no such flag. The pages of the file then go out of
-    // the cache first. A page that no sync wrote stays there, and thus the sync comes before
+    // A file system with no direct read refuses the flag, and macOS has no such flag. The pages of the file then go out
+    // of the cache first. A page that no sync wrote stays there, and thus the sync comes before
     int file = (KERNEL_O_DIRECT != 0) ? kernel_open(path, KERNEL_O_RDONLY | KERNEL_O_DIRECT, 0u) : -1;
     if (file < 0)
     {

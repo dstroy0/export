@@ -147,10 +147,11 @@ typedef struct
 // PATH_MAX_LEN
 static void machine_tidy(const SettingsCtx *args)
 {
-    char parts[64][NAME_MAX_LEN];
-    unsigned int count = 0u;
     // the root the path starts at: its top
     const unsigned long long root = EMBED_CALL(path_internal.top, CommandLinePathCtx, .path = args->path);
+    VerbaLinea line = {args->out, PATH_MAX_LEN, 0ULL};
+    mmgr_line_put_n(&line, args->path, root);
+    const char *const parts = args->out + root;
     for (const char *at = args->path + root; at[0] != '\0';)
     {
         const char *stop = at;
@@ -159,26 +160,22 @@ static void machine_tidy(const SettingsCtx *args)
         const unsigned long long length = (unsigned long long)(stop - at);
         const int here = (length == 1ULL) && (at[0] == '.');
         const int up = (length == 2ULL) && (at[0] == '.') && (at[1] == '.');
-        if (up && (count > 0u) &&
-            (!cellul.eq(&(CatenaFinitaCfg){.src = parts[count - 1u], .other = "..", .cap = POOL_BYTES})))
+        // the parts so far, and where the last of them starts
+        const unsigned long long written = line.at - root;
+        const char *const slash =
+            EMBED_CALL(text_byte.last, TextByteCfg, .text = parts, .length_value = written, .byte = '/');
+        const unsigned long long last = (slash != EMBED_NULL) ? ((unsigned long long)(slash - parts) + 1ULL) : 0ULL;
+        const int climbs = ((written - last) == 2ULL) && (parts[last] == '.') && (parts[last + 1ULL] == '.');
+        if (up && (written != 0ULL) && !climbs)
         {
-            count -= 1u;
+            line.at = root + ((last != 0ULL) ? (last - 1ULL) : 0ULL);
         }
-        else if ((length != 0ULL) && !here && (count < 64u))
+        else if ((length != 0ULL) && !here)
         {
-            VerbaLinea part = {parts[count], NAME_MAX_LEN, 0ULL};
-            mmgr_line_put_n(&part, at, length);
-            mmgr_line_finish(&part);
-            count += 1u;
+            mmgr_line_put(&line, (written != 0ULL) ? "/" : "");
+            mmgr_line_put_n(&line, at, length);
         }
         at = (stop[0] != '\0') ? (stop + 1) : stop;
-    }
-    VerbaLinea line = {args->out, PATH_MAX_LEN, 0ULL};
-    mmgr_line_put_n(&line, args->path, root);
-    for (unsigned int at = 0u; at < count; at += 1u)
-    {
-        mmgr_line_put(&line, (at != 0u) ? "/" : "");
-        mmgr_line_put(&line, parts[at]);
     }
     mmgr_line_finish(&line);
 }
@@ -212,43 +209,31 @@ static int alloc_look(const EachNameLengthOutCfg *args)
 // a problem put after the chain's
 EMBED_INLINE void machine_problem(const SettingsCtx *args)
 {
-    if (args->chain->problems < SETTINGS_PROBLEMS)
-    {
-        // `detail` is the catalog ID of the problem, with the file as `{file}` and `text` as `{reason}`
-        VerbaLinea line = {args->chain->problem[args->chain->problems], PATH_MAX_LEN * 2u, 0ULL};
-        command_line_message_put(
-            &(MessageCfg){.id = args->detail,
-                          .out = &line,
-                          .names = (const char *const[]){"file", "reason"},
-                          .values = (const char *const[]){args->named, (args->text != EMBED_NULL) ? args->text : ""},
-                          .count = 2u});
-        mmgr_line_finish(&line);
-        args->chain->problems += 1u;
-    }
+    // A chain has 2 problems at most, as the first one ends its walk and its read has one more.
+    // `detail` is the catalog ID of the problem, with the file as `{file}` and `text` as `{reason}`
+    VerbaLinea line = {args->chain->problem[args->chain->problems], PATH_MAX_LEN * 2u, 0ULL};
+    command_line_message_put(
+        &(MessageCfg){.id = args->detail,
+                      .out = &line,
+                      .names = (const char *const[]){"file", "reason"},
+                      .values = (const char *const[]){args->named, (args->text != EMBED_NULL) ? args->text : ""},
+                      .count = 2u});
+    mmgr_line_finish(&line);
+    args->chain->problems += 1u;
 }
 
-// a file's path as a chain shows it: from `root` where it is under it, with forward slashes, else as it is
+// A file's path as a chain shows it: from `root` where it is under it, else as it is. Both are tidy, and thus a `/`
+// ends the root in the path of each file under it
 EMBED_INLINE void machine_show(const SettingsCtx *args)
 {
-    char *out = args->out;
     const unsigned long long length =
         (args->root != EMBED_NULL) ? cellul.len(&(CatenaFinitaCfg){.src = args->root, .cap = POOL_BYTES}) : 0ULL;
     const int under = (args->root != EMBED_NULL) &&
                       EMBED_CALL(text_size_one.same, TextSizeOneCfg, .one = args->path, .other_pointer = args->root,
                                  .size = length) &&
-                      ((args->path[length] == '/') || (args->path[length] == '\\') || (args->path[length] == '\0'));
-    const char *from = under ? (args->path + length) : args->path;
-    from += (under && ((from[0] == '/') || (from[0] == '\\'))) ? 1 : 0;
-    VerbaLinea line = {out, PATH_MAX_LEN, 0ULL};
-    if (under)
-    {
-        (void)EMBED_CALL(command_line_text_from.append_swap, TextFromCfg, .out = &line, .text = from, .from = '\\',
-                         .to = '/');
-    }
-    else
-    {
-        mmgr_line_put(&line, from);
-    }
+                      (args->path[length] == '/');
+    VerbaLinea line = {args->out, PATH_MAX_LEN, 0ULL};
+    mmgr_line_put(&line, under ? (args->path + length + 1ULL) : args->path);
     mmgr_line_finish(&line);
 }
 
@@ -285,13 +270,10 @@ EMBED_INLINE void machine_chain_read(const SettingsCtx *args)
         const ChainFile *const file = &args->walk->file[at];
         char why[PATH_MAX_LEN];
         VerbaLinea reason = {why, EMBED_SIZEOF(why), 0ULL};
+        // the walk read the same text, and the tree has room for the nodes and the bytes of each file
         const unsigned int values = EMBED_CALL(json_tree_text_size_tokens.json_read, JsonTreeTextSizeTokensCfg,
                                                .json = &args->chain->json, .text = file->plain, .size = file->size,
                                                .tokens = tokens, .tokens_max = max, .err_msg = &reason);
-        if (values == JSON_NONE)
-        {
-            break;
-        }
         memor.cpy(&(MemoriaCfg){.dst = args->chain->file[args->chain->files],
                                 .src = file->named,
                                 .bytes = cellul.len(&(CatenaFinitaCfg){.src = file->named, .cap = POOL_BYTES}) + 1u});

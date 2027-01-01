@@ -172,9 +172,9 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
   run_test(test_a_folder_lists_its_files_and_its_folders, "test_a_folder_lists_its_files_and_its_folders", 357);
   run_test(test_a_program_runs_in_its_folder_with_its_output_in_a_file, "test_a_program_runs_in_its_folder_with_its_output_in_a_file", 388);
   run_test(test_the_process_knows_its_program_and_its_time, "test_the_process_knows_its_program_and_its_time", 422);
-  run_test(test_each_call_gives_the_refusal_of_the_kernel, "test_each_call_gives_the_refusal_of_the_kernel", 554);
-  run_test(test_a_program_does_not_run_where_the_kernel_makes_no_process, "test_a_program_does_not_run_where_the_kernel_makes_no_process", 575);
-  run_test(test_the_ends_of_a_process_have_their_codes, "test_the_ends_of_a_process_have_their_codes", 590);
+  run_test(test_each_call_gives_the_refusal_of_the_kernel, "test_each_call_gives_the_refusal_of_the_kernel", 555);
+  run_test(test_a_program_does_not_run_where_the_kernel_makes_no_process, "test_a_program_does_not_run_where_the_kernel_makes_no_process", 576);
+  run_test(test_the_ends_of_a_process_have_their_codes, "test_the_ends_of_a_process_have_their_codes", 591);
 
   return UNITY_END();
 }

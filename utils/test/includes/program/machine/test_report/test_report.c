@@ -9,6 +9,10 @@
 #include "program/machine/report.h"
 #include "program/program_names.h"
 #include "utils/test/support/suite.h"
+#if defined(__linux__)
+#include "platform/posix/platform_posix.h"
+#include "platform/posix/posix_kernel.h"
+#endif
 
 void setUp(void)
 {
@@ -17,6 +21,14 @@ void setUp(void)
 
 void tearDown(void)
 {
+}
+
+void test_a_run_with_no_error_has_none_to_list(void)
+{
+    char recent[64];
+    VerbaLinea line = mmgr_line_over(recent, sizeof(recent));
+    report_recent(&(ReportRootOutCfg){.out = &line});
+    TEST_ASSERT_EQUAL_UINT64(0ULL, line.at);
 }
 
 void test_a_path_is_scrubbed_whatever_its_case(void)
@@ -166,4 +178,167 @@ void test_settings_that_do_not_read_are_not_written_over(void)
     // with no settings there, the answer makes the file
     TEST_ASSERT_EQUAL_INT_MESSAGE(1, answered(EMBED_NULL, 1), s_answer_why);
     CLI_TEST_ASSERT_CONTAINS("\"auto_report\": true", settings_left());
+}
+
+#if defined(__linux__)
+// the text that the reporter types at the question, and the answer that the settings then have
+static const char *s_typed;
+
+// the descriptors of the child that are no terminal, a bit for each
+static unsigned int s_closed;
+
+// The question put at a terminal. The child has it as its input, its output and its errors. The answer is 0 for none
+// in the settings, 1 for no, and 2 for yes
+static int child_at_a_terminal(void)
+{
+    int leader = -1;
+    int follower = -1;
+    KernelWindow size = {0};
+    const int nothing = kernel_open("/dev/null", KERNEL_O_RDWR, 0);
+    if (!platform_terminal_pair(&leader, &follower, &size))
+    {
+        return 100;
+    }
+    for (int descriptor = 0; descriptor < 3; descriptor += 1)
+    {
+        (void)kernel_dup2(((s_closed >> (unsigned int)descriptor) & 1u) ? nothing : follower, descriptor);
+    }
+    (void)kernel_write(leader, s_typed, CLI_UNITY_LENGTH(s_typed));
+    report_prompt_once();
+    return report_prompt() ? (report_auto() ? 2 : 1) : 0;
+}
+
+static int child_without_a_home(void)
+{
+    (void)platform_environment_set(PROGRAM_SETTING "_HOME", "");
+    (void)platform_environment_set("XDG_CONFIG_HOME", "");
+    (void)platform_environment_set("HOME", "");
+    VerbaLinea err_msg = mmgr_line_over(s_answer_why, sizeof(s_answer_why));
+    const int saved = report_set_auto(&(ReportOnCfg){.on = 1, .err_msg = &err_msg});
+    return (!saved && (err_msg.at != 0ULL) && !report_prompt() && !report_auto()) ? 0 : 1;
+}
+#endif
+
+void test_the_question_is_put_once_at_a_terminal(void)
+{
+#if defined(__linux__)
+    static const struct
+    {
+        const char *typed;
+        int answer;
+    } s_answers[6] = {{"y\n", 2}, {"\n", 2}, {"n\n", 1}, {"  No\n", 1}, {"\x04", 0}, {"n\n", 1}};
+    for (unsigned int at = 0u; at < 6u; at += 1u)
+    {
+        cli_unity_folder("report_question", s_answer_home);
+        TEST_ASSERT_EQUAL_INT(1, platform_environment_set(PROGRAM_SETTING "_HOME", s_answer_home));
+        s_typed = s_answers[at].typed;
+        TEST_ASSERT_EQUAL_INT_MESSAGE(s_answers[at].answer, cli_unity_refused(EMBED_NULL, 0u, child_at_a_terminal),
+                                      s_typed);
+    }
+    // the answer is there, and the question does not come again
+    s_typed = "y\n";
+    TEST_ASSERT_EQUAL_INT(1, cli_unity_refused(EMBED_NULL, 0u, child_at_a_terminal));
+    // settings that do not read take no answer
+    cli_unity_file(s_answer_home, "settings.json", "{\"zoom\": ");
+    TEST_ASSERT_EQUAL_INT(0, cli_unity_refused(EMBED_NULL, 0u, child_at_a_terminal));
+    TEST_ASSERT_EQUAL_STRING("{\"zoom\": ", settings_left());
+    // nor does the question come where the reporter turned the reports off
+    cli_unity_folder("report_question", s_answer_home);
+    TEST_ASSERT_EQUAL_INT(1, platform_environment_set(PROGRAM_SETTING "_NO_REPORTS", "1"));
+    const int off = cli_unity_refused(EMBED_NULL, 0u, child_at_a_terminal);
+    const int automatic = report_auto();
+    TEST_ASSERT_EQUAL_INT(1, platform_environment_set(PROGRAM_SETTING "_NO_REPORTS", ""));
+    TEST_ASSERT_EQUAL_INT(0, off);
+    TEST_ASSERT_EQUAL_INT(0, automatic);
+    // and with no answer no report goes out
+    TEST_ASSERT_EQUAL_INT(0, report_auto());
+    // the question needs a terminal for its answer and a terminal for its text
+    s_closed = 1u;
+    const int no_input = cli_unity_refused(EMBED_NULL, 0u, child_at_a_terminal);
+    s_closed = 4u;
+    const int no_errors = cli_unity_refused(EMBED_NULL, 0u, child_at_a_terminal);
+    s_closed = 0u;
+    TEST_ASSERT_EQUAL_INT(0, no_input);
+    TEST_ASSERT_EQUAL_INT(0, no_errors);
+#else
+    TEST_IGNORE_MESSAGE("the suites start a child on Linux alone");
+#endif
+}
+
+void test_a_program_with_no_folder_stores_no_answer(void)
+{
+#if defined(__linux__)
+    TEST_ASSERT_EQUAL_INT(0, cli_unity_refused(EMBED_NULL, 0u, child_without_a_home));
+#else
+    TEST_IGNORE_MESSAGE("the suites start a child on Linux alone");
+#endif
+}
+
+void test_a_root_of_two_characters_strikes_nothing(void)
+{
+    char scrubbed[64];
+    VerbaLinea line = mmgr_line_over(scrubbed, sizeof(scrubbed));
+    EMBED_CALL(machine_report_text.scrub, ReportTextCfg, .text = "at a/b", .root = "a/", .out = &line);
+    (void)mmgr_line_finish(&line);
+    TEST_ASSERT_EQUAL_STRING("at a/b", scrubbed);
+    line = mmgr_line_over(scrubbed, sizeof(scrubbed));
+    EMBED_CALL(machine_report_text.scrub, ReportTextCfg, .text = "at a/b", .root = EMBED_NULL, .out = &line);
+    (void)mmgr_line_finish(&line);
+    TEST_ASSERT_EQUAL_STRING("at a/b", scrubbed);
+}
+
+void test_a_report_that_the_pool_refuses_shows_no_path(void)
+{
+#if defined(__linux__)
+    static char s_recent[1u << 16u];
+    char scrubbed[256];
+    unsigned int at = 1u;
+    for (int refused = 1; refused; at += 1u)
+    {
+        VerbaLinea line = mmgr_line_over(scrubbed, sizeof(scrubbed));
+        cli_unity_take_refused(at);
+        EMBED_CALL(machine_report_text.scrub, ReportTextCfg, .text = "at /home/reader/tree/x.c",
+                   .root = "/home/reader/tree", .out = &line);
+        refused = cli_unity_take_ended();
+        (void)mmgr_line_finish(&line);
+        CLI_TEST_ASSERT_NOT_CONTAINS("reader", scrubbed);
+    }
+    at = 1u;
+    for (int refused = 1; refused; at += 1u)
+    {
+        VerbaLinea line = mmgr_line_over(s_recent, sizeof(s_recent));
+        cli_unity_take_refused(at);
+        report_save(&(ReportTextCfg){.text = "at /home/reader/tree/y.c", .root = "/home/reader/tree"});
+        report_recent(&(ReportRootOutCfg){.out = &line});
+        refused = cli_unity_take_ended();
+        (void)mmgr_line_finish(&line);
+        CLI_TEST_ASSERT_NOT_CONTAINS("reader", s_recent);
+    }
+    CLI_TEST_ASSERT_CONTAINS("<project>/y.c", s_recent);
+#else
+    TEST_IGNORE_MESSAGE("the suites refuse one take on Linux alone");
+#endif
+}
+
+void test_an_answer_that_the_pool_refuses_keeps_the_settings(void)
+{
+#if defined(__linux__)
+    TEST_ASSERT_EQUAL_INT(1, answered("{\"zoom\": 2}", 0));
+    unsigned int at = 1u;
+    for (int refused = 1; refused; at += 1u)
+    {
+        VerbaLinea err_msg = mmgr_line_over(s_answer_why, sizeof(s_answer_why));
+        cli_unity_take_refused(at);
+        (void)report_set_auto(&(ReportOnCfg){.on = 1, .err_msg = &err_msg});
+        refused = cli_unity_take_ended();
+        TEST_ASSERT_EQUAL_UINT(
+            at, (cellul.find(&(CatenaFinitaCfg){
+                     .src = settings_left(), .cap = 1024u, .other = "\"zoom\": 2", .other_cap = 16u}) != EMBED_NULL)
+                    ? at
+                    : 0u);
+    }
+    TEST_ASSERT_EQUAL_INT(1, report_auto());
+#else
+    TEST_IGNORE_MESSAGE("the suites refuse one take on Linux alone");
+#endif
 }

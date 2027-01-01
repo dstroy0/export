@@ -14,6 +14,8 @@
 #include "program/program_names.h"
 #include "utils/test/support/suite.h"
 
+#include "program/command_line/notices_internal.h"
+
 void setUp(void)
 {
     cli_unity_begun();
@@ -255,4 +257,266 @@ void test_a_pointer_press_is_answered_at_once_and_the_notices_end_takes_every_no
     notices_end();
     TEST_ASSERT_FALSE(notice_displayed(&(NoticesCfg){.text_out = EMBED_NULL}));
     TEST_ASSERT_EQUAL_UINT(0u, notices_waiting());
+}
+
+// the types put away contain `type`
+static int put_away(const char *type)
+{
+    char *const away = notices_away_alloc();
+    const int found =
+        (away != EMBED_NULL) &&
+        (cellul.find(&(CatenaFinitaCfg){.src = away, .cap = POOL_BYTES, .other = type, .other_cap = POOL_BYTES}) !=
+         EMBED_NULL);
+    notices_away_end(&(NoticesCfg){.away = away});
+    return found;
+}
+
+// a notice `text` posted as the answer to a key, and its type put away
+static void silenced(const char *text)
+{
+    key_pressed("Ctrl+S");
+    notice_post(&(NoticesCfg){.text = text, .failed = 0});
+    notices_press(&(NoticesCfg){.part = NOTICES_PRESS_SILENCE});
+}
+
+void test_a_cell_that_the_pool_refuses_takes_no_type_out_of_the_types_put_away(void)
+{
+#if defined(__linux__)
+    TEST_ASSERT_TRUE(EMBED_CALL(query_name_internal.environment_set, QueryNameCtx, .name = PROGRAM_SETTING "_HOME",
+                                .value = "build/harness/notices_home"));
+    notices_rested();
+    silenced("Kept 1 type.");
+    TEST_ASSERT_TRUE(put_away("Kept # type."));
+    unsigned int at = 1u;
+    for (int refused = 1; refused; at += 1u)
+    {
+        cli_unity_take_refused(at);
+        silenced("Swept 2 types.");
+        notices_show_again(&(NoticesCfg){.type = "Swept # types."});
+        refused = cli_unity_take_ended();
+        // a failure gives the number of the take
+        TEST_ASSERT_EQUAL_UINT(at, put_away("Kept # type.") ? at : 0u);
+        notices_rested();
+    }
+    TEST_ASSERT_FALSE(put_away("Swept # types."));
+    // the same for a type shown again
+    at = 1u;
+    for (int refused = 1; refused; at += 1u)
+    {
+        silenced("Shown 3 types.");
+        cli_unity_take_refused(at);
+        notices_show_again(&(NoticesCfg){.type = "Shown # types."});
+        refused = cli_unity_take_ended();
+        TEST_ASSERT_EQUAL_UINT(at, put_away("Kept # type.") ? at : 0u);
+    }
+    TEST_ASSERT_FALSE(put_away("Shown # types."));
+    notices_show_again(&(NoticesCfg){.type = "Kept # type."});
+    notices_rested();
+#else
+    TEST_IGNORE_MESSAGE("the suites refuse one take on Linux alone");
+#endif
+}
+
+void test_a_key_with_a_modifier_and_a_function_key_give_commands(void)
+{
+    static const char *const s_commands[5] = {"Alt+X", "Meta+X", "Mod+X", "F5", "F12"};
+    // no name at all is a key that types
+    static const char *const s_types[5] = {"a", "F", "Fx", "Left", EMBED_NULL};
+    notices_rested();
+    for (unsigned int at = 0u; at < 5u; at += 1u)
+    {
+        key_pressed(s_commands[at]);
+        notice_post(&(NoticesCfg){.text = "Answers a command.", .failed = 0});
+        TEST_ASSERT_TRUE_MESSAGE(showing("Answers a command."), s_commands[at]);
+        notices_rested();
+    }
+    clock_passes(NOTICES_ANSWERS_MS + 100ULL);
+    for (unsigned int at = 0u; at < 5u; at += 1u)
+    {
+        key_pressed(s_types[at]);
+        notice_post(&(NoticesCfg){.text = "Answers no command.", .failed = 0});
+        TEST_ASSERT_FALSE(notice_displayed(&(NoticesCfg){.text_out = EMBED_NULL}));
+    }
+    command_line_notices_break();
+    notices_rested();
+    // a key that the editor does not take gives a command
+    notices_key(&(NoticesCfg){.name = "a", .editing = 0});
+    notice_post(&(NoticesCfg){.text = "Answers a command.", .failed = 0});
+    TEST_ASSERT_TRUE(showing("Answers a command."));
+    notices_rested();
+}
+
+void test_the_timers_show_the_notice_that_waits_and_take_the_one_on_show_away(void)
+{
+    notices_rested();
+    TEST_ASSERT_EQUAL_UINT64(0ULL, notices_due_ms());
+    TEST_ASSERT_EQUAL_INT(0, notices_step());
+    key_pressed("Ctrl+S");
+    const unsigned long long began = clock_milliseconds();
+    notice_post(&(NoticesCfg){.text = "On show.", .failed = 0});
+    TEST_ASSERT_TRUE(notices_due_ms() >= (began + NOTICES_DISPLAYED_MS));
+    clock_passes(NOTICES_ANSWERS_MS + 100ULL);
+    notices_input();
+    notice_post(&(NoticesCfg){.text = "Waits.", .failed = 0});
+    // the keys rest before the notice on show goes, and thus the rest is the next timer
+    TEST_ASSERT_TRUE(notices_due_ms() < (began + NOTICES_DISPLAYED_MS));
+    TEST_ASSERT_EQUAL_INT(0, notices_step());
+    TEST_ASSERT_TRUE(showing("On show."));
+    clock_passes(NOTICES_DISPLAYED_MS - NOTICES_REST_MS - NOTICES_ANSWERS_MS);
+    notices_input();
+    // input again, and the notice on show goes first
+    TEST_ASSERT_TRUE(notices_due_ms() >= (began + NOTICES_DISPLAYED_MS));
+    while (clock_milliseconds() < notices_due_ms())
+    {
+    }
+    TEST_ASSERT_EQUAL_INT(1, notices_step());
+    TEST_ASSERT_FALSE(notice_displayed(&(NoticesCfg){.text_out = EMBED_NULL}));
+    // the notice that waits is the next timer alone
+    while (clock_milliseconds() < notices_due_ms())
+    {
+    }
+    TEST_ASSERT_EQUAL_INT(1, notices_step());
+    TEST_ASSERT_TRUE(showing("Waits."));
+    notices_rested();
+}
+
+void test_a_full_list_lets_its_oldest_notice_go(void)
+{
+    TEST_ASSERT_TRUE(EMBED_CALL(query_name_internal.environment_set, QueryNameCtx, .name = PROGRAM_SETTING "_HOME",
+                                .value = "build/harness/notices_home"));
+    notices_rested();
+    silenced("Quiet 1 type.");
+    key_pressed("Ctrl+S");
+    notice_post(&(NoticesCfg){.text = "The oldest.", .failed = 0});
+    // the notices of a type put away go to the list and change nothing on the status bar
+    for (unsigned int at = 1u; at < NOTICES_LISTED; at += 1u)
+    {
+        notice_post(&(NoticesCfg){.text = "Quiet 2 type.", .failed = 0});
+    }
+    TEST_ASSERT_TRUE(showing("The oldest."));
+    notice_post(&(NoticesCfg){.text = "Quiet 3 type.", .failed = 0});
+    TEST_ASSERT_FALSE(notice_displayed(&(NoticesCfg){.text_out = EMBED_NULL}));
+    notices_show_again(&(NoticesCfg){.type = "Quiet # type."});
+    // and as many wait at most
+    notices_focus(&(NoticesCfg){.on = 1});
+    for (unsigned int at = 0u; at < (NOTICES_LISTED + 3u); at += 1u)
+    {
+        notice_post(&(NoticesCfg){.text = "One that waits.", .failed = 0});
+    }
+    TEST_ASSERT_EQUAL_UINT(NOTICES_LISTED, notices_waiting());
+    TEST_ASSERT_EQUAL_UINT64(0ULL, notices_due_ms());
+    TEST_ASSERT_EQUAL_INT(0, notices_step());
+    notices_rested();
+}
+
+void test_a_type_shown_again_leaves_the_others_away(void)
+{
+    TEST_ASSERT_TRUE(EMBED_CALL(query_name_internal.environment_set, QueryNameCtx, .name = PROGRAM_SETTING "_HOME",
+                                .value = "build/harness/notices_home"));
+    notices_rested();
+    silenced("First type.");
+    silenced("Second type.");
+    silenced("Third type.");
+    notices_show_again(&(NoticesCfg){.type = "Second type."});
+    notices_show_again(&(NoticesCfg){.type = "No such type."});
+    char *const away = notices_away_alloc();
+    TEST_ASSERT_NOT_NULL(away);
+    CLI_TEST_ASSERT_CONTAINS("First type.\nThird type.", away);
+    CLI_TEST_ASSERT_NOT_CONTAINS("Second type.", away);
+    notices_away_end(&(NoticesCfg){.away = away});
+    notices_show_again(&(NoticesCfg){.type = "First type."});
+    notices_show_again(&(NoticesCfg){.type = "Third type."});
+    // with no notice on show, a press on Silence puts nothing away
+    notices_press(&(NoticesCfg){.part = NOTICES_PRESS_SILENCE});
+    TEST_ASSERT_FALSE(put_away("type."));
+    notices_rested();
+}
+
+void test_a_restore_that_the_pool_refuses_keeps_the_types_put_away(void)
+{
+#if defined(__linux__)
+    static const char s_changes[] = "{\"notices-away\":\"From the folder.\"}";
+    char folder[PATH_MAX_LEN];
+    char why[256];
+    VerbaLinea err_msg = mmgr_line_over(why, sizeof(why));
+    TEST_ASSERT_TRUE(EMBED_CALL(query_name_internal.environment_set, QueryNameCtx, .name = PROGRAM_SETTING "_HOME",
+                                .value = "build/harness/notices_home"));
+    notices_rested();
+    cli_unity_folder("notices_restored", folder);
+    StateEntries none = state_entries_alloc(&(StateEntriesCfg){.folder = folder, .owner = g_text_owner});
+    silenced("Kept type.");
+    // a folder with no such entry changes nothing
+    notices_restore(&(NoticesCfg){.entries = &none});
+    TEST_ASSERT_TRUE(put_away("Kept type."));
+    state_entries_release(&(StateEntriesCfg){.entries = &none, .owner = g_text_owner});
+    TEST_ASSERT_TRUE(EMBED_CALL(state_folder.save, StateFolderCfg, .folder = folder, .changes = s_changes,
+                                .length = sizeof(s_changes) - 1u, .err_msg = &err_msg));
+    StateEntries entries = state_entries_alloc(&(StateEntriesCfg){.folder = folder, .owner = g_text_owner});
+    unsigned int at = 1u;
+    for (int refused = 1; refused; at += 1u)
+    {
+        cli_unity_take_refused(at);
+        notices_restore(&(NoticesCfg){.entries = &entries});
+        refused = cli_unity_take_ended();
+        TEST_ASSERT_EQUAL_UINT(at, put_away(refused ? "Kept type." : "From the folder.") ? at : 0u);
+    }
+    state_entries_release(&(StateEntriesCfg){.entries = &entries, .owner = g_text_owner});
+    notices_show_again(&(NoticesCfg){.type = "From the folder."});
+    notices_rested();
+#else
+    TEST_IGNORE_MESSAGE("the suites refuse one take on Linux alone");
+#endif
+}
+
+#if defined(__linux__)
+static int child_without_a_home(void)
+{
+    (void)platform_environment_set(PROGRAM_SETTING "_HOME", "");
+    (void)platform_environment_set("XDG_CONFIG_HOME", "");
+    (void)platform_environment_set("HOME", "");
+    silenced("Silenced with no folder.");
+    return put_away("Silenced with no folder.") ? 0 : 1;
+}
+#endif
+
+void test_a_type_is_put_away_for_the_run_where_the_program_has_no_folder(void)
+{
+#if defined(__linux__)
+    TEST_ASSERT_EQUAL_INT(0, cli_unity_refused(EMBED_NULL, 0u, child_without_a_home));
+#else
+    TEST_IGNORE_MESSAGE("the suites start a child on Linux alone");
+#endif
+}
+
+void test_types_restored_after_the_end_of_the_notices_are_put_away(void)
+{
+    static const char s_changes[] = "{\"notices-away\":\"From the folder.\"}";
+    char folder[PATH_MAX_LEN];
+    char why[256];
+    VerbaLinea err_msg = mmgr_line_over(why, sizeof(why));
+    TEST_ASSERT_TRUE(EMBED_CALL(query_name_internal.environment_set, QueryNameCtx, .name = PROGRAM_SETTING "_HOME",
+                                .value = "build/harness/notices_home"));
+    // the second end has no list and no types to let go
+    notices_end();
+    notices_end();
+    TEST_ASSERT_NULL(notices_away_alloc());
+    cli_unity_folder("notices_ended", folder);
+    TEST_ASSERT_TRUE(EMBED_CALL(state_folder.save, StateFolderCfg, .folder = folder, .changes = s_changes,
+                                .length = sizeof(s_changes) - 1u, .err_msg = &err_msg));
+    StateEntries entries = state_entries_alloc(&(StateEntriesCfg){.folder = folder, .owner = g_text_owner});
+    key_pressed("Ctrl+S");
+    notice_post(&(NoticesCfg){.text = "From the folder.", .failed = 0});
+    notices_restore(&(NoticesCfg){.entries = &entries});
+    state_entries_release(&(StateEntriesCfg){.entries = &entries, .owner = g_text_owner});
+    // a press on no part of the notice leaves it, and one on Silence puts a type away once
+    notices_press(&(NoticesCfg){.part = 0u});
+    TEST_ASSERT_TRUE(showing("From the folder."));
+    notices_press(&(NoticesCfg){.part = NOTICES_PRESS_SILENCE});
+    TEST_ASSERT_FALSE(notice_displayed(&(NoticesCfg){.text_out = EMBED_NULL}));
+    char *const away = notices_away_alloc();
+    TEST_ASSERT_NOT_NULL(away);
+    TEST_ASSERT_EQUAL_STRING("From the folder.", away);
+    notices_away_end(&(NoticesCfg){.away = away});
+    notices_end();
+    TEST_ASSERT_NULL(notices_away_alloc());
 }

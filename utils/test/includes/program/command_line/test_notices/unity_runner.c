@@ -6,6 +6,7 @@
 #include "program/machine/state.h"
 #include "program/program_names.h"
 #include "utils/test/support/suite.h"
+#include "program/command_line/notices_internal.h"
 
 /*=======External Functions This Runner Calls=====*/
 extern void setUp(void);
@@ -22,6 +23,14 @@ extern void test_silence_puts_a_type_away_for_good_and_show_again_brings_it_back
 extern void test_the_types_put_away_are_listed_one_a_line_and_none_where_none_is(void);
 extern void test_the_types_put_away_are_restored_from_the_folders_entries(void);
 extern void test_a_pointer_press_is_answered_at_once_and_the_notices_end_takes_every_notice_away(void);
+extern void test_a_cell_that_the_pool_refuses_takes_no_type_out_of_the_types_put_away(void);
+extern void test_a_key_with_a_modifier_and_a_function_key_give_commands(void);
+extern void test_the_timers_show_the_notice_that_waits_and_take_the_one_on_show_away(void);
+extern void test_a_full_list_lets_its_oldest_notice_go(void);
+extern void test_a_type_shown_again_leaves_the_others_away(void);
+extern void test_a_restore_that_the_pool_refuses_keeps_the_types_put_away(void);
+extern void test_a_type_is_put_away_for_the_run_where_the_program_has_no_folder(void);
+extern void test_types_restored_after_the_end_of_the_notices_are_put_away(void);
 
 
 /*=======Mock Management=====*/
@@ -115,24 +124,48 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
       UNITY_PRINT_EOL();
       UnityPrint("  test_a_pointer_press_is_answered_at_once_and_the_notices_end_takes_every_notice_away");
       UNITY_PRINT_EOL();
+      UnityPrint("  test_a_cell_that_the_pool_refuses_takes_no_type_out_of_the_types_put_away");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_key_with_a_modifier_and_a_function_key_give_commands");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_the_timers_show_the_notice_that_waits_and_take_the_one_on_show_away");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_full_list_lets_its_oldest_notice_go");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_type_shown_again_leaves_the_others_away");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_restore_that_the_pool_refuses_keeps_the_types_put_away");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_type_is_put_away_for_the_run_where_the_program_has_no_folder");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_types_restored_after_the_end_of_the_notices_are_put_away");
+      UNITY_PRINT_EOL();
       return 0;
     }
     return parse_status;
   }
 #endif
   UnityBegin("utils/test/includes/program/command_line/test_notices/test_notices.c");
-  run_test(test_a_notice_answering_a_command_shows_at_once_and_is_five_seconds, "test_a_notice_answering_a_command_shows_at_once_and_is_five_seconds", 61);
-  run_test(test_a_failure_is_fifteen_seconds_and_shows_its_first_line, "test_a_failure_is_fifteen_seconds_and_shows_its_first_line", 78);
-  run_test(test_a_notice_of_a_long_command_shows_at_once, "test_a_notice_of_a_long_command_shows_at_once", 89);
-  run_test(test_a_notice_after_a_long_command_shows_at_once, "test_a_notice_after_a_long_command_shows_at_once", 100);
-  run_test(test_a_notice_of_a_command_of_the_command_line_shows_at_once, "test_a_notice_of_a_command_of_the_command_line_shows_at_once", 111);
-  run_test(test_a_notice_answering_nothing_waits_for_the_keys_to_rest, "test_a_notice_answering_nothing_waits_for_the_keys_to_rest", 123);
-  run_test(test_a_break_shows_the_last_notice_waiting, "test_a_break_shows_the_last_notice_waiting", 137);
-  run_test(test_focus_stops_every_notice_until_it_ends, "test_focus_stops_every_notice_until_it_ends", 150);
-  run_test(test_silence_puts_a_type_away_for_good_and_show_again_brings_it_back, "test_silence_puts_a_type_away_for_good_and_show_again_brings_it_back", 170);
-  run_test(test_the_types_put_away_are_listed_one_a_line_and_none_where_none_is, "test_the_types_put_away_are_listed_one_a_line_and_none_where_none_is", 192);
-  run_test(test_the_types_put_away_are_restored_from_the_folders_entries, "test_the_types_put_away_are_restored_from_the_folders_entries", 215);
-  run_test(test_a_pointer_press_is_answered_at_once_and_the_notices_end_takes_every_notice_away, "test_a_pointer_press_is_answered_at_once_and_the_notices_end_takes_every_notice_away", 243);
+  run_test(test_a_notice_answering_a_command_shows_at_once_and_is_five_seconds, "test_a_notice_answering_a_command_shows_at_once_and_is_five_seconds", 63);
+  run_test(test_a_failure_is_fifteen_seconds_and_shows_its_first_line, "test_a_failure_is_fifteen_seconds_and_shows_its_first_line", 80);
+  run_test(test_a_notice_of_a_long_command_shows_at_once, "test_a_notice_of_a_long_command_shows_at_once", 91);
+  run_test(test_a_notice_after_a_long_command_shows_at_once, "test_a_notice_after_a_long_command_shows_at_once", 102);
+  run_test(test_a_notice_of_a_command_of_the_command_line_shows_at_once, "test_a_notice_of_a_command_of_the_command_line_shows_at_once", 113);
+  run_test(test_a_notice_answering_nothing_waits_for_the_keys_to_rest, "test_a_notice_answering_nothing_waits_for_the_keys_to_rest", 125);
+  run_test(test_a_break_shows_the_last_notice_waiting, "test_a_break_shows_the_last_notice_waiting", 139);
+  run_test(test_focus_stops_every_notice_until_it_ends, "test_focus_stops_every_notice_until_it_ends", 152);
+  run_test(test_silence_puts_a_type_away_for_good_and_show_again_brings_it_back, "test_silence_puts_a_type_away_for_good_and_show_again_brings_it_back", 172);
+  run_test(test_the_types_put_away_are_listed_one_a_line_and_none_where_none_is, "test_the_types_put_away_are_listed_one_a_line_and_none_where_none_is", 194);
+  run_test(test_the_types_put_away_are_restored_from_the_folders_entries, "test_the_types_put_away_are_restored_from_the_folders_entries", 217);
+  run_test(test_a_pointer_press_is_answered_at_once_and_the_notices_end_takes_every_notice_away, "test_a_pointer_press_is_answered_at_once_and_the_notices_end_takes_every_notice_away", 245);
+  run_test(test_a_cell_that_the_pool_refuses_takes_no_type_out_of_the_types_put_away, "test_a_cell_that_the_pool_refuses_takes_no_type_out_of_the_types_put_away", 282);
+  run_test(test_a_key_with_a_modifier_and_a_function_key_give_commands, "test_a_key_with_a_modifier_and_a_function_key_give_commands", 320);
+  run_test(test_the_timers_show_the_notice_that_waits_and_take_the_one_on_show_away, "test_the_timers_show_the_notice_that_waits_and_take_the_one_on_show_away", 349);
+  run_test(test_a_full_list_lets_its_oldest_notice_go, "test_a_full_list_lets_its_oldest_notice_go", 383);
+  run_test(test_a_type_shown_again_leaves_the_others_away, "test_a_type_shown_again_leaves_the_others_away", 412);
+  run_test(test_a_restore_that_the_pool_refuses_keeps_the_types_put_away, "test_a_restore_that_the_pool_refuses_keeps_the_types_put_away", 435);
+  run_test(test_a_type_is_put_away_for_the_run_where_the_program_has_no_folder, "test_a_type_is_put_away_for_the_run_where_the_program_has_no_folder", 482);
+  run_test(test_types_restored_after_the_end_of_the_notices_are_put_away, "test_types_restored_after_the_end_of_the_notices_are_put_away", 491);
 
   return UNITY_END();
 }

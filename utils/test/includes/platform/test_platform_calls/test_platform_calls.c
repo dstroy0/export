@@ -461,7 +461,8 @@ static int child_without_reads(void)
 {
     unsigned long long bytes = 7ULL;
     CHILD_NEEDS(1, !platform_file_read(s_path, s_held, sizeof(s_held), &bytes) && (bytes == 0ULL));
-    CHILD_NEEDS(2, platform_file_read_at(s_path, 0ULL, s_held, 4ULL, &bytes) && (bytes == 0ULL));
+    // a read that the system refuses is no end of the file
+    CHILD_NEEDS(2, !platform_file_read_at(s_path, 0ULL, s_held, 4ULL, &bytes) && (bytes == 0ULL));
     return 0;
 }
 

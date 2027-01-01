@@ -640,6 +640,7 @@ int platform_file_read_at(const char *path, unsigned long long from, void *out, 
     // Explicit cast reads the destination as its bytes
     unsigned char *const into = (unsigned char *)out;
     int read_state = 1;
+    int refused = 0;
     while (read_state && (*got < count))
     {
         OVERLAPPED at;
@@ -652,11 +653,12 @@ int platform_file_read_at(const char *path, unsigned long long from, void *out, 
         DWORD read = 0u;
         const BOOL done = ReadFile(file, into + *got, piece, &read, &at);
         // a read past the file's end is the file's end
-        read_state = (done || (GetLastError() == ERROR_HANDLE_EOF)) && (read != 0u);
+        refused = !done && (GetLastError() != ERROR_HANDLE_EOF);
+        read_state = !refused && (read != 0u);
         *got += read;
     }
     (void)CloseHandle(file);
-    return 1;
+    return !refused;
 }
 
 long long platform_uncached_piece(long long file, unsigned long long at, void *pages, unsigned long long bytes)
@@ -667,7 +669,8 @@ long long platform_uncached_piece(long long file, unsigned long long at, void *p
     place.Offset = (DWORD)(at & 0xffffffffULL);
     place.OffsetHigh = (DWORD)(at >> 32u);
     DWORD read = 0u;
-    // Explicit casts give the call the handle, and the block, PLATFORM_UNCACHED_BLOCK at max, as the DWORD that it takes
+    // Explicit casts give the call the handle, and the block, PLATFORM_UNCACHED_BLOCK at max, as the DWORD that it
+    // takes
     const BOOL done = ReadFile((HANDLE)(intptr_t)file, pages, (DWORD)bytes, &read, &place);
     // a read past the file's end is the file's end
     return (done || (GetLastError() == ERROR_HANDLE_EOF)) ? (long long)read : -1LL;
@@ -757,17 +760,16 @@ int platform_folder_synced(const char *path)
 {
     wchar_t wide[PLATFORM_WIDE_PATH];
     // Windows opens a folder with this flag alone, and a flush needs the right to write
-    const HANDLE folder =
-        (platform_folder_is(path) && platform_wide_path(path, wide, PLATFORM_WIDE_PATH))
-            ? CreateFileW(wide, GENERIC_WRITE, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, EMBED_NULL,
-                          OPEN_EXISTING, FILE_FLAG_BACKUP_SEMANTICS, EMBED_NULL)
-            : INVALID_HANDLE_VALUE;
+    const HANDLE folder = (platform_folder_is(path) && platform_wide_path(path, wide, PLATFORM_WIDE_PATH))
+                              ? CreateFileW(wide, GENERIC_WRITE, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE,
+                                            EMBED_NULL, OPEN_EXISTING, FILE_FLAG_BACKUP_SEMANTICS, EMBED_NULL)
+                              : INVALID_HANDLE_VALUE;
     // Explicit casts carry the handle as the number of a file
     return (folder != INVALID_HANDLE_VALUE) && platform_file_closed((long long)(intptr_t)folder);
 }
 
-// The one byte that a lock takes. Windows stops each read and write of a byte that another handle locked. No file reaches
-// this byte, and thus a lock stops no more than another lock
+// The one byte that a lock takes. Windows stops each read and write of a byte that another handle locked. No file
+// reaches this byte, and thus a lock stops no more than another lock
 static OVERLAPPED platform_lock_place(void)
 {
     OVERLAPPED place;
@@ -1418,8 +1420,8 @@ typedef struct
     unsigned long long attributes[32];
 } PlatformRunCell;
 
-// The list of `cell` made with `input` where the system can pass it on, and with `out` and `error`. The program gets these
-// handles and no other that a call of this process made to pass on. 1, or 0 where the system makes no list
+// The list of `cell` made with `input` where the system can pass it on, and with `out` and `error`. The program gets
+// these handles and no other that a call of this process made to pass on. 1, or 0 where the system makes no list
 static int platform_run_listed(PlatformRunCell *cell, HANDLE input, HANDLE out, HANDLE error)
 {
     unsigned int count = 0u;
@@ -1515,10 +1517,10 @@ long platform_program_run_in(const char *const *arguments, const char *folder, c
     PROCESS_INFORMATION process = {EMBED_NULL, EMBED_NULL, 0u, 0u};
     DWORD status = 1u;
     const int listed = platform_run_listed(cell, startup.StartupInfo.hStdInput, out_file, error_file);
-    const BOOL started = listed && CreateProcessW(EMBED_NULL, cell->line, EMBED_NULL, EMBED_NULL, TRUE,
-                                                  CREATE_NO_WINDOW | EXTENDED_STARTUPINFO_PRESENT, EMBED_NULL,
-                                                  (folder != EMBED_NULL) ? cell->folder : EMBED_NULL,
-                                                  &startup.StartupInfo, &process);
+    const BOOL started =
+        listed && CreateProcessW(EMBED_NULL, cell->line, EMBED_NULL, EMBED_NULL, TRUE,
+                                 CREATE_NO_WINDOW | EXTENDED_STARTUPINFO_PRESENT, EMBED_NULL,
+                                 (folder != EMBED_NULL) ? cell->folder : EMBED_NULL, &startup.StartupInfo, &process);
     if (listed)
     {
         DeleteProcThreadAttributeList(startup.lpAttributeList);

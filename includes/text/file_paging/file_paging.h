@@ -256,8 +256,9 @@ typedef struct
 // With `starts` of the write that made the file, the index is whole at once where they fit it. The caller then has
 // no index to read (file_paging_index.c)
 FilePageAnswer file_paging_open(const FilePagingOpenCfg *args);
-// the index of `paged` read a chunk at a time to the file's end, or until its `cancel` is 1. The read holds a pass
-// of the pool between chunks. It ends where the pool refuses a pass (file_paging_index.c)
+// The index of `paged` read a chunk at a time to the file's end, or until its `cancel` is 1. The read holds a pass
+// of the pool between chunks. It ends where the pool refuses a pass or a cell, and where the file does not read. The
+// index is whole only where the read came to the end. The next call goes on from there (file_paging_index.c)
 void file_paging_index_read(const FilePagingCfg *args);
 // Whether the file of `paged` has more bytes now, after the ones that the index read. The index is then open again, and
 // file_paging_index_read reads the new bytes alone. The lines before them stay as they are.

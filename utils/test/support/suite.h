@@ -61,6 +61,26 @@ typedef struct
 // from 0 to 255, or -1 where the child did not start or a signal ended it. A case judges the answer, as the child has
 // no judge
 int cli_unity_refused(const CliUnityRefusal *refusals, unsigned int count, int (*run)(void));
+
+// From here on, the pool counts each take of a cell, of each tier, from 1. It refuses the take with the number `at`,
+// and it meets each other take. A case runs one call again and again, with `at` one higher each time, and thus meets
+// each refusal of the call. The suite changes the table of the guard for this, which the kernel of Linux permits
+void cli_unity_take_refused(unsigned int at);
+// The count of takes ended: 1 where the pool refused the take, and 0 where the call took fewer cells
+int cli_unity_take_ended(void);
+// `run` run once for each cell that it takes, and the pool refuses that one cell. The last run has each cell. Each run
+// must give 0, and must leave `owner` the bytes that it had. A failure names the number of the take
+void cli_unity_takes_swept(const CellOwner *owner, int (*run)(void));
+#endif
+#if defined(__linux__) && defined(__x86_64__)
+// 1 where the suite can refuse one call of the kernel by its number, which needs the registers of x86-64
+#define CLI_UNITY_CALLS_SWEPT 1
+// `run` run in a child of the suite once for each call that it makes of the files, the folders, the pipes and the
+// sockets. The kernel refuses that one call with `error`, and it meets each other call. The last child has each call.
+// Each run must give 0, and a signal must end none. A failure names the number of the call
+void cli_unity_calls_swept(int error, int (*run)(void));
+#else
+#define CLI_UNITY_CALLS_SWEPT 0
 #endif
 // The CRC-32 of `count` words at `words`, each as its four bytes with the low one first. A processor of each byte order
 // gives the same sum

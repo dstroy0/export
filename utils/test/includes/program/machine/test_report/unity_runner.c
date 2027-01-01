@@ -6,10 +6,13 @@
 #include "program/machine/report.h"
 #include "program/program_names.h"
 #include "utils/test/support/suite.h"
+#include "platform/posix/platform_posix.h"
+#include "platform/posix/posix_kernel.h"
 
 /*=======External Functions This Runner Calls=====*/
 extern void setUp(void);
 extern void tearDown(void);
+extern void test_a_run_with_no_error_has_none_to_list(void);
 extern void test_a_path_is_scrubbed_whatever_its_case(void);
 extern void test_the_recent_list_holds_the_newest_twenty_errors_scrubbed(void);
 extern void test_a_fingerprint_ignores_numbers(void);
@@ -18,6 +21,11 @@ extern void test_a_category_is_one_the_template_names_and_the_reporters_answer_i
 extern void test_a_root_past_the_room_of_a_path_lets_the_text_go(void);
 extern void test_the_answer_of_the_reporter_keeps_the_settings(void);
 extern void test_settings_that_do_not_read_are_not_written_over(void);
+extern void test_the_question_is_put_once_at_a_terminal(void);
+extern void test_a_program_with_no_folder_stores_no_answer(void);
+extern void test_a_root_of_two_characters_strikes_nothing(void);
+extern void test_a_report_that_the_pool_refuses_shows_no_path(void);
+extern void test_an_answer_that_the_pool_refuses_keeps_the_settings(void);
 
 
 /*=======Mock Management=====*/
@@ -87,6 +95,8 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
     {
       UnityPrint("utils/test/includes/program/machine/test_report/test_report.");
       UNITY_PRINT_EOL();
+      UnityPrint("  test_a_run_with_no_error_has_none_to_list");
+      UNITY_PRINT_EOL();
       UnityPrint("  test_a_path_is_scrubbed_whatever_its_case");
       UNITY_PRINT_EOL();
       UnityPrint("  test_the_recent_list_holds_the_newest_twenty_errors_scrubbed");
@@ -103,20 +113,36 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
       UNITY_PRINT_EOL();
       UnityPrint("  test_settings_that_do_not_read_are_not_written_over");
       UNITY_PRINT_EOL();
+      UnityPrint("  test_the_question_is_put_once_at_a_terminal");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_program_with_no_folder_stores_no_answer");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_root_of_two_characters_strikes_nothing");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_report_that_the_pool_refuses_shows_no_path");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_an_answer_that_the_pool_refuses_keeps_the_settings");
+      UNITY_PRINT_EOL();
       return 0;
     }
     return parse_status;
   }
 #endif
   UnityBegin("utils/test/includes/program/machine/test_report/test_report.c");
-  run_test(test_a_path_is_scrubbed_whatever_its_case, "test_a_path_is_scrubbed_whatever_its_case", 22);
-  run_test(test_the_recent_list_holds_the_newest_twenty_errors_scrubbed, "test_the_recent_list_holds_the_newest_twenty_errors_scrubbed", 32);
-  run_test(test_a_fingerprint_ignores_numbers, "test_a_fingerprint_ignores_numbers", 54);
-  run_test(test_a_fingerprint_differs_by_category, "test_a_fingerprint_differs_by_category", 65);
-  run_test(test_a_category_is_one_the_template_names_and_the_reporters_answer_is_stored, "test_a_category_is_one_the_template_names_and_the_reporters_answer_is_stored", 76);
-  run_test(test_a_root_past_the_room_of_a_path_lets_the_text_go, "test_a_root_past_the_room_of_a_path_lets_the_text_go", 94);
-  run_test(test_the_answer_of_the_reporter_keeps_the_settings, "test_the_answer_of_the_reporter_keeps_the_settings", 143);
-  run_test(test_settings_that_do_not_read_are_not_written_over, "test_settings_that_do_not_read_are_not_written_over", 159);
+  run_test(test_a_run_with_no_error_has_none_to_list, "test_a_run_with_no_error_has_none_to_list", 26);
+  run_test(test_a_path_is_scrubbed_whatever_its_case, "test_a_path_is_scrubbed_whatever_its_case", 34);
+  run_test(test_the_recent_list_holds_the_newest_twenty_errors_scrubbed, "test_the_recent_list_holds_the_newest_twenty_errors_scrubbed", 44);
+  run_test(test_a_fingerprint_ignores_numbers, "test_a_fingerprint_ignores_numbers", 66);
+  run_test(test_a_fingerprint_differs_by_category, "test_a_fingerprint_differs_by_category", 77);
+  run_test(test_a_category_is_one_the_template_names_and_the_reporters_answer_is_stored, "test_a_category_is_one_the_template_names_and_the_reporters_answer_is_stored", 88);
+  run_test(test_a_root_past_the_room_of_a_path_lets_the_text_go, "test_a_root_past_the_room_of_a_path_lets_the_text_go", 106);
+  run_test(test_the_answer_of_the_reporter_keeps_the_settings, "test_the_answer_of_the_reporter_keeps_the_settings", 155);
+  run_test(test_settings_that_do_not_read_are_not_written_over, "test_settings_that_do_not_read_are_not_written_over", 171);
+  run_test(test_the_question_is_put_once_at_a_terminal, "test_the_question_is_put_once_at_a_terminal", 222);
+  run_test(test_a_program_with_no_folder_stores_no_answer, "test_a_program_with_no_folder_stores_no_answer", 268);
+  run_test(test_a_root_of_two_characters_strikes_nothing, "test_a_root_of_two_characters_strikes_nothing", 277);
+  run_test(test_a_report_that_the_pool_refuses_shows_no_path, "test_a_report_that_the_pool_refuses_shows_no_path", 290);
+  run_test(test_an_answer_that_the_pool_refuses_keeps_the_settings, "test_an_answer_that_the_pool_refuses_keeps_the_settings", 323);
 
   return UNITY_END();
 }

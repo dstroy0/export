@@ -17,6 +17,9 @@
 #include "text/file_paging/file_paging.h"
 #include "text/file_paging/file_paging_internal.h"
 #include "utils/test/support/suite.h"
+#if defined(__linux__)
+#include "platform/posix/posix_kernel.h"
+#endif
 
 static char s_folder[PLATFORM_PATH_BYTES];
 
@@ -941,7 +944,8 @@ static void model_opened(const char *name, unsigned int count)
 void test_a_copy_has_an_index_that_no_thread_reads(void)
 {
     file_opened("copied.txt", "one\r\ntwo\nthree\n", 15ULL);
-    // the thread of the index stores `done` first and clears `read_state` after that, and a copy can fall between the two
+    // the thread of the index stores `done` first and clears `read_state` after that, and a copy can fall between the
+    // two
     EMBED_ATOMIC_STORE(&s_paged.index.read_state, 1u);
     EMBED_ATOMIC_STORE(&s_paged.index.cancel, 1u);
     FilePaged copy;
@@ -1397,4 +1401,188 @@ void test_a_small_text_is_written_by_ranges_as_by_lines(void)
         write_is_whole(0);
         tearDown();
     }
+}
+
+#if defined(__linux__)
+// the ends of the lines of the file of a swept run, by turns
+static const char *const *s_swept_ends;
+
+// the bytes of the file at `path` into `bytes`: their count, or ~0 where it does not read
+static unsigned long long swept_read(const char *path, char *bytes, unsigned long long capacity)
+{
+    unsigned long long size = 0ULL;
+    return platform_file_read(path, bytes, capacity, &size) ? size : ~0ULL;
+}
+
+// A file opened, read, changed and written, with each answer taken as it comes. The write that succeeds gives every
+// line of the model, and a put that the code refuses changes none. 0, or the number of the step that is wrong
+static int swept_run(void)
+{
+    static char s_made[1u << 18u];
+    static char s_want[1u << 18u];
+    char path[PLATFORM_PATH_BYTES];
+    char shadow[PLATFORM_PATH_BYTES];
+    char out[PLATFORM_PATH_BYTES];
+    path_joined("swept.txt", path);
+    path_joined("swept.~", shadow);
+    path_joined("swept_out.txt", out);
+    VerbaLinea text = mmgr_line_over(s_text, sizeof(s_text));
+    s_modeled = 1500u;
+    for (unsigned int at = 0u; at < s_modeled; at += 1u)
+    {
+        char line[32];
+        s_model[at] = at;
+        model_line(at, line);
+        mmgr_line_put(&text, line);
+        mmgr_line_put(&text, ((at + 1u) < s_modeled) ? s_swept_ends[at % 2u] : "");
+    }
+    FilePaged paged;
+    if (!platform_file_written(path, s_text, text.at) ||
+        (EMBED_CALL(file_paging_open, FilePagingOpenCfg, .paged = &paged, .path = path, .shadow = shadow,
+                    .owner = g_checks_owner) != FILE_PAGE_DONE))
+    {
+        return 0;
+    }
+    int wrong = 0;
+    EMBED_CALL(file_paging_index_read, FilePagingCfg, .paged = &paged);
+    FilePageStarts starts = {0};
+    (void)file_paging_starts_of(&paged, &starts);
+    file_paging_starts_free(&starts);
+    // two edits in one list, one edit alone, and lines that go into the shadow first
+    const FilePageEdit edits[2] = {{2ULL, 4ULL, "line 7000\n", 10ULL}, {10ULL, 10ULL, "line 8000\nline 8001\n", 20ULL}};
+    if (EMBED_CALL(file_paging_put_each, FilePagingPutEachCfg, .paged = &paged, .edit = edits, .count = 2ULL) ==
+        FILE_PAGE_DONE)
+    {
+        model_put(10u, 10u, 2u, 8000u);
+        model_put(2u, 4u, 1u, 7000u);
+    }
+    if (EMBED_CALL(file_paging_put, FilePagingPutCfg, .paged = &paged, .from = 11ULL, .to = 12ULL,
+                   .text = "line 9000\nline 9001\n", .size = 20ULL) == FILE_PAGE_DONE)
+    {
+        model_put(11u, 12u, 2u, 9000u);
+    }
+    FilePagePiece run[4];
+    unsigned long long runs = 0ULL;
+    if (EMBED_CALL(file_paging_shadow_lines, FilePagingShadowCfg, .paged = &paged, .text = "line 6000\n", .size = 10ULL,
+                   .run = run, .runs = &runs) == FILE_PAGE_DONE)
+    {
+        const FilePageEdit in = {.from = 1ULL, .to = 1ULL, .run = run, .runs = runs};
+        if (EMBED_CALL(file_paging_put_each, FilePagingPutEachCfg, .paged = &paged, .edit = &in, .count = 1ULL) ==
+            FILE_PAGE_DONE)
+        {
+            model_put(1u, 1u, 1u, 6000u);
+        }
+    }
+    // the lines of three ranges, over the file and the shadow
+    const FilePageRange range[3] = {{0ULL, 3ULL}, {9ULL, 15ULL}, {1200ULL, 1202ULL}};
+    FilePageLines lines = {.owner = g_checks_owner};
+    if (EMBED_CALL(file_paging_ranges_get, FilePagingRangesCfg, .paged = &paged, .range = range, .count = 3ULL,
+                   .lines = &lines) == FILE_PAGE_DONE)
+    {
+        unsigned long long line = 0ULL;
+        for (unsigned int each = 0u; each < 3u; each += 1u)
+        {
+            for (unsigned long long at = range[each].from; (at < range[each].to) && (line < lines.count); at += 1ULL)
+            {
+                char want[32];
+                model_line(s_model[at], want);
+                const unsigned long long size = CLI_UNITY_LENGTH(want);
+                wrong = ((lines.length[line] == size) &&
+                         (memor.cmp(&(MemoriaCfg){
+                              .src = lines.text + lines.start[line], .other = want, .bytes = (embed_word)size}) == 0))
+                            ? wrong
+                            : 1;
+                line += 1ULL;
+            }
+        }
+    }
+    EMBED_CALL(file_paging_lines_free, FilePagingLinesCfg, .lines = &lines);
+    // a text with its table, and the pieces that the table gives
+    FilePageTable table = {0};
+    unsigned long long at = 0ULL;
+    if (EMBED_CALL(file_paging_shadow_put, FilePagingShadowCfg, .paged = &paged, .text = "a\nb\nc", .size = 5ULL,
+                   .at_out = &at) == FILE_PAGE_DONE)
+    {
+        table.at = at;
+        file_paging_table_text(
+            &(FilePagingTableCfg){.table = &table, .text = "a\nb\nc", .size = 5ULL, .owner = g_checks_owner});
+        const unsigned long long placed =
+            file_paging_table_put(&(FilePagingTableCfg){.table = &table, .paged = &paged, .owner = g_checks_owner});
+        unsigned long long opening = 0ULL;
+        unsigned long long closing = 0ULL;
+        runs = 0ULL;
+        if (EMBED_CALL(file_paging_shadow_runs, FilePagingShadowCfg, .paged = &paged, .at = at, .size = 5ULL,
+                       .table = placed, .run = run, .runs = &runs, .opening = &opening,
+                       .closing = &closing) == FILE_PAGE_DONE)
+        {
+            wrong = ((runs == 1ULL) && (opening == 2ULL) && (closing == 4ULL)) ? wrong : 2;
+        }
+    }
+    // a copy of the text, the lines of it that go into a table, and its write
+    FilePaged copy;
+    if (EMBED_CALL(file_paging_copy, FilePagingCopyCfg, .paged_read = &paged, .copy = &copy) == FILE_PAGE_DONE)
+    {
+        FilePageTable span = {.at = FILE_PAGE_SCATTERED, .opened = 1};
+        s_parts = 0u;
+        s_part_refused = 1u;
+        (void)file_paging_table_lines(&(FilePagingSpanCfg){
+            .table = &span, .copy = &copy, .from = 0ULL, .to = 20ULL, .put = part_put, .owner = g_checks_owner});
+        file_paging_table_free(&(FilePagingTableCfg){.table = &span, .owner = g_checks_owner});
+        if (EMBED_CALL(file_paging_write, FilePagingOpenCfg, .paged = &copy, .path = out, .starts = &starts) ==
+            FILE_PAGE_DONE)
+        {
+            file_paging_starts_free(&starts);
+            VerbaLinea want = mmgr_line_over(s_want, sizeof(s_want));
+            for (unsigned int each = 0u; each < s_modeled; each += 1u)
+            {
+                char line[32];
+                model_line(s_model[each], line);
+                mmgr_line_put(&want, (each != 0u) ? s_swept_ends[0] : "");
+                mmgr_line_put(&want, line);
+            }
+            const unsigned long long size = swept_read(out, s_made, sizeof(s_made));
+            wrong = ((size == ~0ULL) ||
+                     ((size == want.at) &&
+                      (memor.cmp(&(MemoriaCfg){.src = s_made, .other = s_want, .bytes = (embed_word)size}) == 0)))
+                        ? wrong
+                        : 3;
+        }
+        EMBED_CALL(file_paging_copy_free, FilePagingCopyCfg, .copy = &copy);
+    }
+    EMBED_CALL(file_paging_close, FilePagingCfg, .paged = &paged);
+    return wrong;
+}
+
+static const char *const s_swept_line[2] = {"\n", "\n"};
+static const char *const s_swept_carriage[2] = {"\r\n", "\r\n"};
+static const char *const s_swept_mixed[2] = {"\n", "\r\n"};
+static const char *const *const s_swept[3] = {s_swept_line, s_swept_carriage, s_swept_mixed};
+#endif
+
+void test_a_cell_that_the_pool_refuses_loses_no_line_of_a_text(void)
+{
+#if defined(__linux__)
+    for (unsigned int each = 0u; each < 3u; each += 1u)
+    {
+        s_swept_ends = s_swept[each];
+        cli_unity_takes_swept(g_checks_owner, swept_run);
+    }
+#else
+    TEST_IGNORE_MESSAGE("the suites refuse one take on Linux alone");
+#endif
+}
+
+void test_a_call_that_the_kernel_refuses_loses_no_line_of_a_text(void)
+{
+#if CLI_UNITY_CALLS_SWEPT
+    for (unsigned int each = 0u; each < 3u; each += 1u)
+    {
+        s_swept_ends = s_swept[each];
+        cli_unity_calls_swept(KERNEL_EIO, swept_run);
+        // a signal that breaks a call changes nothing, as the call runs again
+        cli_unity_calls_swept(KERNEL_EINTR, swept_run);
+    }
+#else
+    TEST_IGNORE_MESSAGE("the suites refuse one call on Linux on x86-64 alone");
+#endif
 }

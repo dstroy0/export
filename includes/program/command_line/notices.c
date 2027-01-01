@@ -40,7 +40,7 @@ typedef struct
 // reader last gave a command, and last gave any input.
 //
 // Last, the types put away, a line each. They are in a movable cell of the notices' own with its bytes where
-// `away_owned` is 1. Else the call reads them in place, where it read the program's folder. EMBED_NULL for none
+// `away_owned` is 1. Else there are none
 typedef struct
 {
     NoticesRing *list;
@@ -58,7 +58,6 @@ typedef struct
     unsigned long long input_ms;
     const CarcerMovableEntry *away;
     unsigned long long away_size;
-    const char *away_read;
     int away_owned;
 } NoticesState;
 
@@ -144,26 +143,16 @@ EMBED_INLINE char *notices_text_copy(const NoticesCtx *args)
 EMBED_INLINE char *notices_away_copy(const NoticesCtx *args)
 {
     (void)args;
-    if (s_notices.away_owned)
-    {
-        char *const copy = g_platform_guard->temporary_buf_alloc(s_notices.away_size + 1ULL, g_command_line_owner);
-        if (copy != EMBED_NULL)
-        {
-            (void)g_platform_guard->movable_buf_read(
-                &(CarcerMovableCfg){.cell = s_notices.away, .dst = copy, .bytes = s_notices.away_size});
-            copy[s_notices.away_size] = '\0';
-        }
-        return copy;
-    }
-    if (s_notices.away_read == EMBED_NULL)
+    if (!s_notices.away_owned)
     {
         return EMBED_NULL;
     }
-    const unsigned long long size = cellul.len(&(CatenaFinitaCfg){.src = s_notices.away_read, .cap = POOL_BYTES});
-    char *const copy = g_platform_guard->temporary_buf_alloc(size + 1ULL, g_command_line_owner);
+    char *const copy = g_platform_guard->temporary_buf_alloc(s_notices.away_size + 1ULL, g_command_line_owner);
     if (copy != EMBED_NULL)
     {
-        memor.cpy(&(MemoriaCfg){.dst = copy, .src = s_notices.away_read, .bytes = size + 1ULL});
+        (void)g_platform_guard->movable_buf_read(
+            &(CarcerMovableCfg){.cell = s_notices.away, .dst = copy, .bytes = s_notices.away_size});
+        copy[s_notices.away_size] = '\0';
     }
     return copy;
 }
@@ -235,15 +224,10 @@ EMBED_INLINE void notices_released(const NoticesCtx *args)
 }
 
 // the notice put last in the list, with the oldest let go where the list is full. The call counts it as unseen where it
-// is not `seen`. 1, or 0 where the call could take no list and lets the notice go
-EMBED_INLINE int notices_listed(const NoticesCtx *args)
+// is not `seen`
+EMBED_INLINE void notices_listed(const NoticesCtx *args)
 {
     s_notices.list = EMBED_CALL(notices_ring_taken, NoticesCtx, .ring = s_notices.list, .at = 0u);
-    if (s_notices.list == EMBED_NULL)
-    {
-        EMBED_CALL(notices_released, NoticesCtx, .notice_read = args->notice_read);
-        return 0;
-    }
     if (EMBED_CALL(notices_count, NoticesCtx, .ring = s_notices.list) == NOTICES_LISTED)
     {
         const Notice oldest = *EMBED_CALL(notices_at, NoticesCtx, .ring = s_notices.list, .at = 0u);
@@ -252,7 +236,6 @@ EMBED_INLINE int notices_listed(const NoticesCtx *args)
     }
     EMBED_CALL(notices_put, NoticesCtx, .ring = s_notices.list, .notice_read = args->notice_read);
     s_notices.unseen += args->seen ? 0u : 1u;
-    return 1;
 }
 
 // the notice put in the list and shown on the status bar. Its first line and its type, copied out of its cell, stay
@@ -260,10 +243,7 @@ EMBED_INLINE int notices_listed(const NoticesCtx *args)
 EMBED_INLINE void notices_displayed(const NoticesCtx *args)
 {
     const Notice notice = *args->notice_read;
-    if (!EMBED_CALL(notices_listed, NoticesCtx, .notice_read = &notice, .seen = 0))
-    {
-        return;
-    }
+    EMBED_CALL(notices_listed, NoticesCtx, .notice_read = &notice, .seen = 0);
     char *const text = EMBED_CALL(notices_text_copy, NoticesCtx, .notice_read = &notice);
     if (text == EMBED_NULL)
     {
@@ -318,7 +298,6 @@ EMBED_INLINE void notices_away_set(const NoticesCtx *args)
     }
     s_notices.away = away;
     s_notices.away_size = size;
-    s_notices.away_read = EMBED_NULL;
     s_notices.away_owned = 1;
     char folder[PATH_MAX_LEN];
     char why[ERR_MSG_MAX_LEN];
@@ -343,7 +322,7 @@ EMBED_INLINE void notices_break(const NoticesCtx *args)
     for (unsigned int at = 0u; (at + 1u) < count; at += 1u)
     {
         const Notice waiting = *EMBED_CALL(notices_at, NoticesCtx, .ring = s_notices.waiting, .at = at);
-        (void)EMBED_CALL(notices_listed, NoticesCtx, .notice_read = &waiting, .seen = 0);
+        EMBED_CALL(notices_listed, NoticesCtx, .notice_read = &waiting, .seen = 0);
     }
     const Notice last = *EMBED_CALL(notices_at, NoticesCtx, .ring = s_notices.waiting, .at = count - 1u);
     // the ring of notices that wait, emptied, with each segment released
@@ -367,7 +346,7 @@ static void notice_post_run(const NoticesCfg *args)
     g_platform_guard->buf_release(copy, g_command_line_owner);
     if (away)
     {
-        (void)EMBED_CALL(notices_listed, NoticesCtx, .notice_read = &notice, .seen = 1);
+        EMBED_CALL(notices_listed, NoticesCtx, .notice_read = &notice, .seen = 1);
         return;
     }
     const unsigned long long now = clock_milliseconds();
@@ -378,16 +357,11 @@ static void notice_post_run(const NoticesCfg *args)
         return;
     }
     s_notices.waiting = EMBED_CALL(notices_ring_taken, NoticesCtx, .ring = s_notices.waiting, .at = 1u);
-    if (s_notices.waiting == EMBED_NULL)
-    {
-        (void)EMBED_CALL(notices_listed, NoticesCtx, .notice_read = &notice, .seen = 0);
-        return;
-    }
     // with the ring of notices that wait full, the oldest of them goes to the list
     if (EMBED_CALL(notices_count, NoticesCtx, .ring = s_notices.waiting) == NOTICES_LISTED)
     {
         const Notice oldest = *EMBED_CALL(notices_at, NoticesCtx, .ring = s_notices.waiting, .at = 0u);
-        (void)EMBED_CALL(notices_listed, NoticesCtx, .notice_read = &oldest, .seen = 0);
+        EMBED_CALL(notices_listed, NoticesCtx, .notice_read = &oldest, .seen = 0);
         anularis.seg_release(&(AnularisCfg){.ring = &s_notices.waiting->ring});
     }
     EMBED_CALL(notices_put, NoticesCtx, .ring = s_notices.waiting, .notice_read = &notice);
@@ -563,7 +537,10 @@ static void notices_press_run(const NoticesCfg *args)
         const unsigned long long had =
             (away != EMBED_NULL) ? cellul.len(&(CatenaFinitaCfg){.src = away, .cap = POOL_BYTES}) : 0ULL;
         const unsigned long long length = cellul.len(&(CatenaFinitaCfg){.src = type, .cap = POOL_BYTES});
-        char *const joined = g_platform_guard->temporary_buf_alloc(had + length + 2ULL, g_command_line_owner);
+        // where the pool refused the copy, the types stay as they are, for a list of the new type alone ends the others
+        char *const joined = ((away != EMBED_NULL) || !s_notices.away_owned)
+                                 ? g_platform_guard->temporary_buf_alloc(had + length + 2ULL, g_command_line_owner)
+                                 : EMBED_NULL;
         if (joined != EMBED_NULL)
         {
             VerbaLinea line = {joined, had + length + 2ULL, 0ULL};
@@ -793,10 +770,7 @@ static void notices_restore_run(const NoticesCfg *args)
     }
     char *const away_text = g_platform_guard->temporary_buf_alloc(size + 1ULL, g_command_line_owner);
     const CarcerMovableEntry *const away = g_platform_guard->movable_buf_alloc(size + 1ULL, g_command_line_owner);
-    if ((away_text == EMBED_NULL) || (away == EMBED_NULL) ||
-        (state_entry_value(&(StateEntryCfg){
-             .entries = args->entries, .key = NOTICES_AWAY_KEY, .out = away_text, .capacity = size + 1ULL}) ==
-         EMBED_NULL))
+    if ((away_text == EMBED_NULL) || (away == EMBED_NULL))
     {
         g_platform_guard->buf_release(away_text, g_command_line_owner);
         if (away != EMBED_NULL)
@@ -805,6 +779,8 @@ static void notices_restore_run(const NoticesCfg *args)
         }
         return;
     }
+    (void)state_entry_value(
+        &(StateEntryCfg){.entries = args->entries, .key = NOTICES_AWAY_KEY, .out = away_text, .capacity = size + 1ULL});
     (void)g_platform_guard->movable_buf_write(
         &(CarcerMovableCfg){.cell = away, .src = away_text, .bytes = size + 1ULL});
     g_platform_guard->buf_release(away_text, g_command_line_owner);
@@ -814,7 +790,6 @@ static void notices_restore_run(const NoticesCfg *args)
     }
     s_notices.away = away;
     s_notices.away_size = size;
-    s_notices.away_read = EMBED_NULL;
     s_notices.away_owned = 1;
 }
 

@@ -166,6 +166,205 @@ int cli_unity_refused(const CliUnityRefusal *refusals, unsigned int count, int (
 }
 #endif
 
+#if defined(__linux__)
+// The guard of the pool as it was, the number of the take to refuse, and the takes so far. A number of 0 refuses none
+static struct
+{
+    MinimumSecurityGuard guard;
+    embed_atomic_u32 takes;
+    embed_u32 refused;
+    int begun;
+} s_unity_takes;
+
+// one take counted: 1 where the pool refuses it
+static int take_counted(void)
+{
+    const embed_u32 before = EMBED_CALL(embed_atomic_u32_table.fetch_add, EmbedAtomicU32FetchAddCfg,
+                                        .word = &s_unity_takes.takes, .value = 1u);
+    return (s_unity_takes.refused != 0u) && ((before + 1u) == s_unity_takes.refused);
+}
+
+static void *take_persistent(embed_word size, const CellOwner *owner)
+{
+    return take_counted() ? EMBED_NULL : s_unity_takes.guard.persistent_buf_alloc(size, owner);
+}
+
+static void *take_temporary(embed_word size, const CellOwner *owner)
+{
+    return take_counted() ? EMBED_NULL : s_unity_takes.guard.temporary_buf_alloc(size, owner);
+}
+
+static const CarcerMovableEntry *take_movable(embed_word size, const CellOwner *owner)
+{
+    return take_counted() ? EMBED_NULL : s_unity_takes.guard.movable_buf_alloc(size, owner);
+}
+
+void cli_unity_take_refused(unsigned int at)
+{
+    if (!s_unity_takes.begun)
+    {
+        // the table lies in pages that the program only reads, and each page of it opens for the write
+        const embed_word page = (embed_word)platform_page_bytes();
+        const embed_word table = (embed_word)g_platform_guard;
+        const embed_word first = table & ~(page - 1u);
+        const embed_word end = (table + EMBED_SIZEOF(MinimumSecurityGuard) + page - 1u) & ~(page - 1u);
+        TEST_ASSERT_EQUAL_INT(0, kernel_mprotect((void *)first, end - first, KERNEL_PROT_READ | KERNEL_PROT_WRITE));
+        memor.cpy(&(MemoriaCfg){
+            .dst = &s_unity_takes.guard, .src = g_platform_guard, .bytes = EMBED_SIZEOF(MinimumSecurityGuard)});
+        MinimumSecurityGuard counted = s_unity_takes.guard;
+        counted.persistent_buf_alloc = take_persistent;
+        counted.temporary_buf_alloc = take_temporary;
+        counted.movable_buf_alloc = take_movable;
+        memor.cpy(&(MemoriaCfg){.dst = (void *)table, .src = &counted, .bytes = EMBED_SIZEOF(MinimumSecurityGuard)});
+        s_unity_takes.begun = 1;
+    }
+    s_unity_takes.refused = 0u;
+    EMBED_CALL(embed_atomic_u32_table.store, EmbedAtomicU32StoreCfg, .word = &s_unity_takes.takes, .value = 0u);
+    s_unity_takes.refused = at;
+}
+
+int cli_unity_take_ended(void)
+{
+    const embed_u32 takes =
+        EMBED_CALL(embed_atomic_u32_table.load, EmbedAtomicU32LoadCfg, .word = &s_unity_takes.takes);
+    const int refused = (s_unity_takes.refused != 0u) && (takes >= s_unity_takes.refused);
+    s_unity_takes.refused = 0u;
+    return refused;
+}
+#endif
+
+#if defined(__linux__)
+// one run of a sweep judged: a failure tells the number of the refusal and what the run gave
+static void swept_judged(const char *refused, unsigned int at, int answer)
+{
+    char why[NAME_MAX_LEN];
+    VerbaLinea line = mmgr_line_over(why, sizeof(why));
+    mmgr_line_put(&line, refused);
+    mmgr_line_decimal(&line, at, 1u);
+    (void)mmgr_line_finish(&line);
+    TEST_ASSERT_EQUAL_INT_MESSAGE(0, answer, why);
+}
+void cli_unity_takes_swept(const CellOwner *owner, int (*run)(void))
+{
+    const unsigned long long before = mmgr_owner_in_use(owner);
+    unsigned int at = 1u;
+    for (int refused = 1; refused; at += 1u)
+    {
+        cli_unity_take_refused(at);
+        const int answer = run();
+        refused = cli_unity_take_ended();
+        swept_judged("the run with this take refused: ", at, answer);
+        TEST_ASSERT_EQUAL_UINT_MESSAGE(at, (mmgr_owner_in_use(owner) == before) ? at : 0u,
+                                       "the cells that the run with this take refused left");
+    }
+}
+#endif
+
+#if CLI_UNITY_CALLS_SWEPT
+// the sixth argument that marks a call of the handler, which the filter lets pass
+#define SWEPT_MARK 0x5A17C3E1L
+// the signal of a call that a filter stops, the answer of a filter that sends it, and the count of the calls
+#define SWEPT_SIGNAL 31
+#define SWEPT_STOPS 0x00030000u
+#define SWEPT_CALLS (EMBED_SIZEOF(s_swept_calls) / EMBED_SIZEOF(s_swept_calls[0]))
+// the exit code of a child that made fewer calls than the number to refuse, added to the answer of its run
+#define SWEPT_ENDED 128
+
+// The registers of the thread that a signal stops, from the start of the record that the handler gets. They come after
+// the flags, the link and the stack of the record
+typedef struct
+{
+    unsigned char before[40];
+    long r8;
+    long r9;
+    long r10;
+    long kept[5];
+    long rdi;
+    long rsi;
+    long rbp;
+    long rbx;
+    long rdx;
+    long rax;
+} SweptRegisters;
+
+// the calls that the filter stops
+static const long s_swept_calls[] = {
+    LINUX_CALL_READ,        LINUX_CALL_WRITE,      LINUX_CALL_PREAD64,       LINUX_CALL_PWRITE64,
+    LINUX_CALL_LSEEK,       LINUX_CALL_OPENAT,     LINUX_CALL_STATX,         LINUX_CALL_FTRUNCATE,
+    LINUX_CALL_FSYNC,       LINUX_CALL_MKDIRAT,    LINUX_CALL_UNLINKAT,      LINUX_CALL_RENAMEAT2,
+    LINUX_CALL_LINKAT,      LINUX_CALL_SYMLINKAT,  LINUX_CALL_READLINKAT,    LINUX_CALL_FCHMODAT,
+    LINUX_CALL_UTIMENSAT,   LINUX_CALL_GETDENTS64, LINUX_CALL_IOCTL,         LINUX_CALL_FCNTL,
+    LINUX_CALL_FLOCK,       LINUX_CALL_PIPE2,      LINUX_CALL_DUP3,          LINUX_CALL_SOCKET,
+    LINUX_CALL_CONNECT,     LINUX_CALL_BIND,       LINUX_CALL_LISTEN,        LINUX_CALL_ACCEPT4,
+    LINUX_CALL_GETSOCKNAME, LINUX_CALL_SETSOCKOPT, LINUX_CALL_GETSOCKOPT,    LINUX_CALL_SOCKETPAIR,
+    LINUX_CALL_PPOLL,       LINUX_CALL_EVENTFD2,   LINUX_CALL_INOTIFY_INIT1, LINUX_CALL_INOTIFY_ADD_WATCH,
+    LINUX_CALL_GETCWD,      LINUX_CALL_CHDIR,      LINUX_CALL_MEMFD_CREATE};
+
+// the number of the call to refuse, its error, and the calls so far
+static unsigned int s_swept_at;
+static int s_swept_error;
+static volatile unsigned int s_swept_made;
+
+// One call that the filter stopped. The handler gives the error, or it makes the call itself with the mark
+static void swept_call(int number, void *info, void *context)
+{
+    SweptRegisters *const at = (SweptRegisters *)context;
+    (void)number;
+    (void)info;
+    s_swept_made += 1u;
+    at->rax = (s_swept_made == s_swept_at)
+                  ? -(long)s_swept_error
+                  : linux_call6(at->rax, at->rdi, at->rsi, at->rdx, at->r10, at->r8, SWEPT_MARK);
+}
+
+// the filter of the calls taken by this process for good: 1, or 0
+static int swept_taken(void)
+{
+    ConfineStep steps[SWEPT_CALLS + 6u];
+    const unsigned int count = (unsigned int)SWEPT_CALLS;
+    steps[0] = (ConfineStep){CONFINE_LOAD_WORD, 0u, 0u, (embed_u32)EMBED_OFFSETOF(ConfineCall, call)};
+    for (unsigned int at = 0u; at < count; at += 1u)
+    {
+        steps[at + 1u] = (ConfineStep){CONFINE_JUMP_EQUAL, (embed_u8)(count - at), 0u, (embed_u32)s_swept_calls[at]};
+    }
+    steps[count + 1u] = (ConfineStep){CONFINE_ANSWER, 0u, 0u, CONFINE_ALLOWS};
+    steps[count + 2u] =
+        (ConfineStep){CONFINE_LOAD_WORD, 0u, 0u, (embed_u32)EMBED_OFFSETOF(ConfineCall, arguments) + 40u};
+    steps[count + 3u] = (ConfineStep){CONFINE_JUMP_EQUAL, 0u, 1u, (embed_u32)SWEPT_MARK};
+    steps[count + 4u] = (ConfineStep){CONFINE_ANSWER, 0u, 0u, CONFINE_ALLOWS};
+    steps[count + 5u] = (ConfineStep){CONFINE_ANSWER, 0u, 0u, SWEPT_STOPS};
+    const ConfineFilter filter = {(embed_u16)(count + 6u), steps};
+    // the kernel gives each handler of x86-64 the record of the signal and the registers, as its second and its third
+    // argument
+    (void)kernel_signal(SWEPT_SIGNAL, (KernelHandler)(embed_word)swept_call);
+    return (linux_call6(LINUX_CALL_PRCTL, CONFINE_NO_NEW_RIGHTS, 1L, 0L, 0L, 0L, 0L) == 0L) &&
+           (linux_call6(LINUX_CALL_SECCOMP, CONFINE_FILTER_SET, 0L, (long)&filter, 0L, 0L, 0L) == 0L);
+}
+
+void cli_unity_calls_swept(int error, int (*run)(void))
+{
+    int reached = 1;
+    for (unsigned int at = 1u; reached; at += 1u)
+    {
+        const kernel_pid child = kernel_fork();
+        if (child == 0)
+        {
+            s_swept_at = at;
+            s_swept_error = error;
+            s_swept_made = 0u;
+            const int answer = swept_taken() ? run() : 1;
+            kernel_exit(answer + ((s_swept_made < at) ? SWEPT_ENDED : 0));
+        }
+        int status = 0;
+        const int ended = (child > 0) && (kernel_waitpid(child, &status, 0) == child) && KERNEL_WIFEXITED(status);
+        const int code = ended ? KERNEL_WEXITSTATUS(status) : 1;
+        TEST_ASSERT_EQUAL_UINT_MESSAGE(at, ended ? at : 0u, "a signal ended the run with this call refused");
+        swept_judged("the run with this call refused: ", at, code % SWEPT_ENDED);
+        reached = code < SWEPT_ENDED;
+    }
+}
+#endif
+
 // the tree a parse writes a test's JSON into, anew at each parse
 static Json s_json;
 

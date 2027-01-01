@@ -66,15 +66,19 @@ EMBED_INLINE int index_path_copied(const FilePagingIndexCtx *args)
     return mmgr_line_finish(&line) != 0ULL;
 }
 
-// the end of line that the file's first line ends with: "\r\n" where it does, and "\n" otherwise
+// The end of line that the file's first line ends with: "\r\n" where it does, and "\n" otherwise. EMBED_NULL where the
+// bytes do not read, as a write with the wrong end changes each line of the file
 EMBED_INLINE const char *index_eol(const FilePagingIndexCtx *args)
 {
     unsigned long long size = 0ULL;
     const unsigned char *const bytes =
         EMBED_CALL(file_paging_window_alloc, FilePagingWindowCfg, .path = args->paged->path, .from = 0ULL,
                    .count = FILE_PAGE_HEAD, .size = &size, .owner = args->paged->owner);
-    const unsigned char *const newline =
-        (bytes != EMBED_NULL) ? memor.chr(&(MemoriaCfg){.src = bytes, .val = '\n', .bytes = size}) : EMBED_NULL;
+    if (bytes == EMBED_NULL)
+    {
+        return EMBED_NULL;
+    }
+    const unsigned char *const newline = memor.chr(&(MemoriaCfg){.src = bytes, .val = '\n', .bytes = size});
     const int crlf = (newline != EMBED_NULL) && (newline > bytes) && (newline[-1] == '\r');
     g_platform_guard->buf_release((void *)(embed_word)bytes, args->paged->owner);
     return crlf ? "\r\n" : "\n";
@@ -149,7 +153,13 @@ FilePageAnswer file_paging_open(const FilePagingOpenCfg *args)
     EMBED_ATOMIC_STORE(&paged->index.lines, 1ULL);
     EMBED_ATOMIC_STORE(&paged->index.read_state, 1u);
     paged->size = size;
-    paged->eol = EMBED_CALL(index_eol, FilePagingIndexCtx, .paged = paged);
+    // a file with no byte has no end of line to read
+    paged->eol = (size != 0ULL) ? EMBED_CALL(index_eol, FilePagingIndexCtx, .paged = paged) : "\n";
+    if (paged->eol == EMBED_NULL)
+    {
+        EMBED_CALL(file_paging_close, FilePagingCfg, .paged = paged);
+        return FILE_PAGE_UNREAD;
+    }
     index_given(paged, args->starts);
     const FilePagePiece whole = {0, 0ULL, 0ULL, 1, 0ULL, 0ULL};
     (void)g_platform_guard->movable_buf_write(
@@ -259,7 +269,12 @@ void file_paging_index_read(const FilePagingCfg *args)
     }
     index->mixed = mixed;
     EMBED_ATOMIC_STORE(&index->lines, lines);
-    EMBED_ATOMIC_STORE(&index->done, 1u);
+    // A read that stops before the end of the file leaves the index open. An index that lacks lines is not whole. It
+    // puts an edit in the wrong place, and a write by lines then loses the rest of the file
+    if (sized && (index->read_to >= size))
+    {
+        EMBED_ATOMIC_STORE(&index->done, 1u);
+    }
     EMBED_ATOMIC_STORE(&index->read_state, 0u);
     platform_pool_pass_left(&pass);
 }
