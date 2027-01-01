@@ -100,6 +100,34 @@ void tearDown(void)
 {
 }
 
+// another list of the same form takes the place of the first, with its menus and its keys, and the first one comes back
+void test_another_list_takes_the_place_of_the_first(void)
+{
+    static const char s_list[] = "{\"line\":[],\"menus\":[{\"title\":\"menu.edit\",\"items\":["
+                                 "{\"label\":\"menu.edit\",\"command\":\"other\",\"keys\":\"Alt+K\",\"also\":\"F3\"}]}]}";
+    menus_title_open(&(MenusCfg){.at = 0u});
+    TEST_ASSERT_EQUAL_UINT(1u, menus_levels());
+    VerbaLinea why = mmgr_line_over(s_why, sizeof(s_why));
+    const CommandsCfg other = {.err_msg = &why, .text = s_list, .size = sizeof(s_list) - 1u};
+    for (unsigned int turn = 0u; turn < 3u; turn += 1u)
+    {
+        TEST_ASSERT_EQUAL_INT_MESSAGE(1, command_line_commands_read(&other), s_why);
+        TEST_ASSERT_EQUAL_UINT(0u, menus_levels());
+        TEST_ASSERT_EQUAL_UINT(1u, command_line_menus());
+        TEST_ASSERT_EQUAL_INT(1, menus_keyed(&(MenusCfg){.name = "Alt+K", .item = &s_item}));
+        TEST_ASSERT_EQUAL_STRING("other", s_item.command);
+        TEST_ASSERT_EQUAL_INT(1, menus_keyed(&(MenusCfg){.name = "F3", .item = &s_item}));
+        // a read that names no list keeps the one that stands
+        TEST_ASSERT_EQUAL_INT(1, command_line_commands_read(&(CommandsCfg){.err_msg = EMBED_NULL}));
+        TEST_ASSERT_EQUAL_UINT(1u, command_line_menus());
+        const CommandsCfg first = {
+            .err_msg = &why, .text = (const char *)bundled_commands_json(), .size = bundled_commands_json_size()};
+        TEST_ASSERT_EQUAL_INT_MESSAGE(1, command_line_commands_read(&first), s_why);
+        TEST_ASSERT_EQUAL_UINT(MENUS, command_line_menus());
+        TEST_ASSERT_EQUAL_INT(0, menus_named(&(MenusCfg){.name = "other", .item = &s_item}));
+    }
+}
+
 void test_the_list_gives_its_menus(void)
 {
     // a second read of the list changes nothing

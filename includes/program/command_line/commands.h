@@ -281,7 +281,9 @@ unsigned long long bundled_commands_json_size(void);
 const unsigned char *bundled_release_notes(void);
 unsigned long long bundled_release_notes_size(void);
 
-// the list read: 1, or 0 with why given (commands.c)
+// The list read: 1, or 0 with why given. `text` is another list of the same form, of `size` bytes, which stands as long
+// as the program reads it. It takes the place of the list that stands, and each open menu closes. The texts of the rows
+// read before it end then. With EMBED_NULL, the list that stands stays, and the first one is commands.json (commands.c)
 int command_line_commands_read(const CommandsCfg *args);
 // how many menus there are (commands.c)
 unsigned int command_line_menus(void);
@@ -389,6 +391,8 @@ struct CommandsMenuWordCfg
 struct CommandsCfg
 {
     VerbaLinea *err_msg;
+    const char *text;
+    unsigned long long size;
 };
 
 struct CommandsSizeCfg

@@ -12,6 +12,7 @@
 /*=======External Functions This Runner Calls=====*/
 extern void setUp(void);
 extern void tearDown(void);
+extern void test_another_list_takes_the_place_of_the_first(void);
 extern void test_the_list_gives_its_menus(void);
 extern void test_a_menu_gives_its_items_and_its_rows(void);
 extern void test_a_command_and_a_chain_find_their_item(void);
@@ -99,6 +100,8 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
     {
       UnityPrint("utils/test/includes/program/command_line/test_commands/test_commands.");
       UNITY_PRINT_EOL();
+      UnityPrint("  test_another_list_takes_the_place_of_the_first");
+      UNITY_PRINT_EOL();
       UnityPrint("  test_the_list_gives_its_menus");
       UNITY_PRINT_EOL();
       UnityPrint("  test_a_menu_gives_its_items_and_its_rows");
@@ -141,24 +144,25 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
   }
 #endif
   UnityBegin("utils/test/includes/program/command_line/test_commands/test_commands.c");
-  run_test(test_the_list_gives_its_menus, "test_the_list_gives_its_menus", 103);
-  run_test(test_a_menu_gives_its_items_and_its_rows, "test_a_menu_gives_its_items_and_its_rows", 143);
-  run_test(test_a_command_and_a_chain_find_their_item, "test_a_command_and_a_chain_find_their_item", 181);
-  run_test(test_the_words_that_an_item_needs_are_those_outside_the_brackets, "test_the_words_that_an_item_needs_are_those_outside_the_brackets", 213);
-  run_test(test_keys_name_a_stroke_whatever_the_order_of_their_modifiers, "test_keys_name_a_stroke_whatever_the_order_of_their_modifiers", 229);
-  run_test(test_a_title_opens_and_the_keys_step_through_its_rows, "test_a_title_opens_and_the_keys_step_through_its_rows", 273);
-  run_test(test_up_with_no_mark_goes_to_the_last_row, "test_up_with_no_mark_goes_to_the_last_row", 311);
-  run_test(test_a_key_with_a_modifier_is_not_of_the_open_menu, "test_a_key_with_a_modifier_is_not_of_the_open_menu", 322);
-  run_test(test_the_keys_step_between_the_menus_and_their_lists, "test_the_keys_step_between_the_menus_and_their_lists", 334);
-  run_test(test_alt_with_the_character_of_a_title_opens_it, "test_alt_with_the_character_of_a_title_opens_it", 377);
-  run_test(test_the_titles_that_do_not_fit_fold_into_a_last_one, "test_the_titles_that_do_not_fit_fold_into_a_last_one", 396);
-  run_test(test_a_row_is_chosen_by_a_press_and_by_a_key, "test_a_row_is_chosen_by_a_press_and_by_a_key", 418);
-  run_test(test_the_pointer_opens_and_closes_after_its_rest, "test_the_pointer_opens_and_closes_after_its_rest", 438);
-  run_test(test_a_part_opens_a_menu_of_its_own_rows, "test_a_part_opens_a_menu_of_its_own_rows", 471);
-  run_test(test_the_menus_of_the_reader_take_their_places_on_the_bar, "test_the_menus_of_the_reader_take_their_places_on_the_bar", 521);
-  run_test(test_a_menus_file_with_a_fault_says_why, "test_a_menus_file_with_a_fault_says_why", 574);
-  run_test(test_the_menus_of_the_reader_stay_inside_their_tables, "test_the_menus_of_the_reader_stay_inside_their_tables", 601);
-  run_test(test_the_keys_of_the_reader_take_the_place_of_the_keys_of_the_list, "test_the_keys_of_the_reader_take_the_place_of_the_keys_of_the_list", 636);
+  run_test(test_another_list_takes_the_place_of_the_first, "test_another_list_takes_the_place_of_the_first", 104);
+  run_test(test_the_list_gives_its_menus, "test_the_list_gives_its_menus", 131);
+  run_test(test_a_menu_gives_its_items_and_its_rows, "test_a_menu_gives_its_items_and_its_rows", 171);
+  run_test(test_a_command_and_a_chain_find_their_item, "test_a_command_and_a_chain_find_their_item", 209);
+  run_test(test_the_words_that_an_item_needs_are_those_outside_the_brackets, "test_the_words_that_an_item_needs_are_those_outside_the_brackets", 241);
+  run_test(test_keys_name_a_stroke_whatever_the_order_of_their_modifiers, "test_keys_name_a_stroke_whatever_the_order_of_their_modifiers", 257);
+  run_test(test_a_title_opens_and_the_keys_step_through_its_rows, "test_a_title_opens_and_the_keys_step_through_its_rows", 301);
+  run_test(test_up_with_no_mark_goes_to_the_last_row, "test_up_with_no_mark_goes_to_the_last_row", 339);
+  run_test(test_a_key_with_a_modifier_is_not_of_the_open_menu, "test_a_key_with_a_modifier_is_not_of_the_open_menu", 350);
+  run_test(test_the_keys_step_between_the_menus_and_their_lists, "test_the_keys_step_between_the_menus_and_their_lists", 362);
+  run_test(test_alt_with_the_character_of_a_title_opens_it, "test_alt_with_the_character_of_a_title_opens_it", 405);
+  run_test(test_the_titles_that_do_not_fit_fold_into_a_last_one, "test_the_titles_that_do_not_fit_fold_into_a_last_one", 424);
+  run_test(test_a_row_is_chosen_by_a_press_and_by_a_key, "test_a_row_is_chosen_by_a_press_and_by_a_key", 446);
+  run_test(test_the_pointer_opens_and_closes_after_its_rest, "test_the_pointer_opens_and_closes_after_its_rest", 466);
+  run_test(test_a_part_opens_a_menu_of_its_own_rows, "test_a_part_opens_a_menu_of_its_own_rows", 499);
+  run_test(test_the_menus_of_the_reader_take_their_places_on_the_bar, "test_the_menus_of_the_reader_take_their_places_on_the_bar", 549);
+  run_test(test_a_menus_file_with_a_fault_says_why, "test_a_menus_file_with_a_fault_says_why", 602);
+  run_test(test_the_menus_of_the_reader_stay_inside_their_tables, "test_the_menus_of_the_reader_stay_inside_their_tables", 629);
+  run_test(test_the_keys_of_the_reader_take_the_place_of_the_keys_of_the_list, "test_the_keys_of_the_reader_take_the_place_of_the_keys_of_the_list", 664);
 
   return UNITY_END();
 }

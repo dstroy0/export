@@ -94,15 +94,52 @@ static char s_commands_row_args[PATH_MAX_LEN];
 // the array of the command line's own words, 0 where the list has none
 static unsigned int s_line;
 
+static void menus_close_run(const MenusCfg *args);
+static void commands_menus_put(void);
+
+// The list that stands let go, with its cells, and each open menu closed. The own keys of the reader name commands and
+// not rows, and they stay
+static void commands_let_go(void)
+{
+    menus_close_run(&(MenusCfg){.level = 0u});
+    commands_menus_put();
+    if (s_commands_tokens != EMBED_NULL)
+    {
+        g_platform_guard->buf_release(s_commands_tokens, g_command_line_owner);
+        s_commands_tokens = EMBED_NULL;
+    }
+    if (s_commands_string != EMBED_NULL)
+    {
+        g_platform_guard->buf_release(s_commands_string, g_command_line_owner);
+        s_commands_string = EMBED_NULL;
+    }
+    if (s_commands_menu != EMBED_NULL)
+    {
+        (void)g_platform_guard->movable_buf_release(s_commands_menu, g_command_line_owner);
+        s_commands_menu = EMBED_NULL;
+    }
+    s_commands_count = 0u;
+    s_commands_menus = 0u;
+    s_line = 0u;
+    // the order of the bar in menus.json has numbers of the list, and its next read sets it out again
+    s_reader.size = 0ULL;
+    s_reader.read = 0;
+}
+
 static int commands_read_run(const CommandsCfg *args)
 {
-    if (s_commands_count != 0u)
+    // the list's bytes read as the text they are
+    const char *const asked = (args->text != EMBED_NULL) ? args->text : (const char *)bundled_commands_json();
+    if ((s_commands_count != 0u) && ((args->text == EMBED_NULL) || (asked == s_commands_text)))
     {
         return 1;
     }
-    // the list's bytes read as the text they are
-    s_commands_text = (const char *)bundled_commands_json();
-    s_commands_size = bundled_commands_json_size();
+    if (asked != s_commands_text)
+    {
+        commands_let_go();
+    }
+    s_commands_text = asked;
+    s_commands_size = (args->text != EMBED_NULL) ? args->size : bundled_commands_json_size();
     const unsigned int tokens = EMBED_CALL(json_tree_text.json_tokens_count, JsonTreeTextCfg, .text = s_commands_text,
                                            .size = s_commands_size) +
                                 1u;
@@ -2606,8 +2643,7 @@ static int menus_key_run(const MenusCfg *args)
         // with no row marked, Up starts past the last row, as Down starts before the first. The rows are fewer than an
         // int counts
         const int from = (!down && (menu->pointed < 0)) ? (int)menu->rows : menu->pointed;
-        menu->pointed =
-            EMBED_CALL(commands_row_step, CommandsCtx, .level = level, .from = from, .by = down ? 1 : -1);
+        menu->pointed = EMBED_CALL(commands_row_step, CommandsCtx, .level = level, .from = from, .by = down ? 1 : -1);
         return 1;
     }
     if (EMBED_CALL(commands_is, CommandsCtx, .name = key, .required = "Home") ||
@@ -2689,7 +2725,8 @@ static int commands_flat_keyed(const CommandsCtx *args)
                 const int matched =
                     args->by_first ? first
                     : args->by_command
-                        ? cellul.eq(&(CatenaFinitaCfg){.src = args->item->command, .other = args->name, .cap = LABEL_MAX_LEN})
+                        ? cellul.eq(
+                              &(CatenaFinitaCfg){.src = args->item->command, .other = args->name, .cap = LABEL_MAX_LEN})
                         : (((args->item->keys[0] != '\0') &&
                             menus_keys_name(&(MenusCfg){.keys = args->item->keys, .name = args->name})) ||
                            ((args->item->also[0] != '\0') &&
