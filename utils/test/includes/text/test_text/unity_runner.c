@@ -43,6 +43,11 @@ extern void test_a_quote_ends_at_its_close_at_its_line_or_at_the_text(void);
 extern void test_an_escape_cut_short_or_with_no_digits_stays_as_it_is(void);
 extern void test_a_text_finds_a_part_from_each_side_and_one_of_no_bytes(void);
 extern void test_utf_8_is_valid_where_each_character_is_whole(void);
+extern void test_a_name_in_a_text_takes_its_value_and_the_rest_stays(void);
+extern void test_a_text_is_saved_in_place_with_one_character_for_each_other(void);
+extern void test_numbers_past_ascii_are_alphanumeric_and_folds_compare_whole(void);
+extern void test_a_text_of_white_space_alone_trims_to_nothing(void);
+extern void test_paths_with_no_room_to_sort_keep_their_order(void);
 
 
 /*=======Mock Management=====*/
@@ -180,6 +185,16 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
       UNITY_PRINT_EOL();
       UnityPrint("  test_utf_8_is_valid_where_each_character_is_whole");
       UNITY_PRINT_EOL();
+      UnityPrint("  test_a_name_in_a_text_takes_its_value_and_the_rest_stays");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_text_is_saved_in_place_with_one_character_for_each_other");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_numbers_past_ascii_are_alphanumeric_and_folds_compare_whole");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_text_of_white_space_alone_trims_to_nothing");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_paths_with_no_room_to_sort_keep_their_order");
+      UNITY_PRINT_EOL();
       return 0;
     }
     return parse_status;
@@ -213,13 +228,18 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
   run_test(test_the_place_past_the_last_byte_outside_a_set_before_a_place_is_found_and_zero_where_none_is, "test_the_place_past_the_last_byte_outside_a_set_before_a_place_is_found_and_zero_where_none_is", 364);
   run_test(test_paths_sort_in_byte_order_and_keep_each_path, "test_paths_sort_in_byte_order_and_keep_each_path", 377);
   run_test(test_a_swap_goes_whole_through_a_line_that_passes_its_bytes_on, "test_a_swap_goes_whole_through_a_line_that_passes_its_bytes_on", 403);
-  run_test(test_a_lower_case_and_a_saved_text_go_whole_through_a_line_that_passes_its_bytes_on, "test_a_lower_case_and_a_saved_text_go_whole_through_a_line_that_passes_its_bytes_on", 464);
-  run_test(test_each_white_space_of_unicode_is_white_and_its_neighbors_are_not, "test_each_white_space_of_unicode_is_white_and_its_neighbors_are_not", 486);
-  run_test(test_hexadecimal_digits_read_in_either_case_and_say_where_they_end, "test_hexadecimal_digits_read_in_either_case_and_say_where_they_end", 522);
-  run_test(test_a_quote_ends_at_its_close_at_its_line_or_at_the_text, "test_a_quote_ends_at_its_close_at_its_line_or_at_the_text", 565);
-  run_test(test_an_escape_cut_short_or_with_no_digits_stays_as_it_is, "test_an_escape_cut_short_or_with_no_digits_stays_as_it_is", 587);
-  run_test(test_a_text_finds_a_part_from_each_side_and_one_of_no_bytes, "test_a_text_finds_a_part_from_each_side_and_one_of_no_bytes", 602);
-  run_test(test_utf_8_is_valid_where_each_character_is_whole, "test_utf_8_is_valid_where_each_character_is_whole", 623);
+  run_test(test_a_lower_case_and_a_saved_text_go_whole_through_a_line_that_passes_its_bytes_on, "test_a_lower_case_and_a_saved_text_go_whole_through_a_line_that_passes_its_bytes_on", 465);
+  run_test(test_each_white_space_of_unicode_is_white_and_its_neighbors_are_not, "test_each_white_space_of_unicode_is_white_and_its_neighbors_are_not", 487);
+  run_test(test_hexadecimal_digits_read_in_either_case_and_say_where_they_end, "test_hexadecimal_digits_read_in_either_case_and_say_where_they_end", 523);
+  run_test(test_a_quote_ends_at_its_close_at_its_line_or_at_the_text, "test_a_quote_ends_at_its_close_at_its_line_or_at_the_text", 566);
+  run_test(test_an_escape_cut_short_or_with_no_digits_stays_as_it_is, "test_an_escape_cut_short_or_with_no_digits_stays_as_it_is", 588);
+  run_test(test_a_text_finds_a_part_from_each_side_and_one_of_no_bytes, "test_a_text_finds_a_part_from_each_side_and_one_of_no_bytes", 603);
+  run_test(test_utf_8_is_valid_where_each_character_is_whole, "test_utf_8_is_valid_where_each_character_is_whole", 624);
+  run_test(test_a_name_in_a_text_takes_its_value_and_the_rest_stays, "test_a_name_in_a_text_takes_its_value_and_the_rest_stays", 645);
+  run_test(test_a_text_is_saved_in_place_with_one_character_for_each_other, "test_a_text_is_saved_in_place_with_one_character_for_each_other", 662);
+  run_test(test_numbers_past_ascii_are_alphanumeric_and_folds_compare_whole, "test_numbers_past_ascii_are_alphanumeric_and_folds_compare_whole", 674);
+  run_test(test_a_text_of_white_space_alone_trims_to_nothing, "test_a_text_of_white_space_alone_trims_to_nothing", 686);
+  run_test(test_paths_with_no_room_to_sort_keep_their_order, "test_paths_with_no_room_to_sort_keep_their_order", 713);
 
   return UNITY_END();
 }

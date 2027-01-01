@@ -413,8 +413,9 @@ void test_a_swap_goes_whole_through_a_line_that_passes_its_bytes_on(void)
         s_passed_bytes = 0u;
         VerbaLinea line = {bytes, room, 0u, passed_on, EMBED_NULL, 0u};
         mmgr_line_put(&line, "\\:");
-        TEST_ASSERT_EQUAL_UINT64(sizeof(s_text) - 1u, EMBED_CALL(command_line_text_from.append_swap, TextFromCfg, .out = &line,
-                                                                 .text = s_text, .from = '\\', .to = '/'));
+        TEST_ASSERT_EQUAL_UINT64(sizeof(s_text) - 1u,
+                                 EMBED_CALL(command_line_text_from.append_swap, TextFromCfg, .out = &line,
+                                            .text = s_text, .from = '\\', .to = '/'));
         TEST_ASSERT_TRUE(mmgr_line_flush(&line));
         // the bytes before the swap stay as they were
         TEST_ASSERT_EQUAL_STRING_LEN("\\:", s_passed, 2);
@@ -427,8 +428,8 @@ void test_a_swap_goes_whole_through_a_line_that_passes_its_bytes_on(void)
     // a line with no flush that fills has the start of the text, with its swap
     char few[8];
     VerbaLinea line = mmgr_line_over(few, sizeof(few));
-    TEST_ASSERT_EQUAL_UINT64(sizeof(s_text) - 1u, EMBED_CALL(command_line_text_from.append_swap, TextFromCfg, .out = &line,
-                                                             .text = s_text, .from = '\\', .to = '/'));
+    TEST_ASSERT_EQUAL_UINT64(sizeof(s_text) - 1u, EMBED_CALL(command_line_text_from.append_swap, TextFromCfg,
+                                                             .out = &line, .text = s_text, .from = '\\', .to = '/'));
     TEST_ASSERT_FALSE(mmgr_line_ok(&line));
     TEST_ASSERT_EQUAL_STRING("/a/fold", few);
 }
@@ -639,4 +640,85 @@ void test_utf_8_is_valid_where_each_character_is_whole(void)
     TEST_ASSERT_TRUE(EMBED_CALL(text_size_byte.all_ascii, TextSizeByteCfg, .text = "0123456789", .size = 10ULL));
     TEST_ASSERT_FALSE(EMBED_CALL(text_size_byte.all_ascii, TextSizeByteCfg, .text = "01234567\xC3\xA4", .size = 10ULL));
     TEST_ASSERT_TRUE(EMBED_CALL(text_size_byte.all_ascii, TextSizeByteCfg, .text = "01234567\xC3\xA4", .size = 8ULL));
+}
+
+void test_a_name_in_a_text_takes_its_value_and_the_rest_stays(void)
+{
+    static const struct
+    {
+        const char *text;
+        const char *want;
+    } s_rows[] = {{"a {n} b {n}", "a 12 b 12"}, {"{n} end", "12 end"}, {"none", "none"}, {"{n", "{n"}, {"", ""}};
+    for (unsigned int at = 0u; at < (sizeof(s_rows) / sizeof(s_rows[0])); at += 1u)
+    {
+        char out[32];
+        VerbaLinea line = mmgr_line_over(out, sizeof(out));
+        text_append_fill(&(TextOutNameCfg){.out = &line, .text = s_rows[at].text, .name = "{n}", .value = "12"});
+        (void)mmgr_line_finish(&line);
+        TEST_ASSERT_EQUAL_STRING(s_rows[at].want, out);
+    }
+}
+
+void test_a_text_is_saved_in_place_with_one_character_for_each_other(void)
+{
+    char text[] = "a/b c:d";
+    text_save(&(TextSizeCfg){
+        .text_out = text, .size = sizeof(text) - 1u, .classes = TEXT_CHARACTERS, .set = " ", .other = '_'});
+    TEST_ASSERT_EQUAL_STRING("a_b c_d", text);
+    char none[] = "///";
+    text_save(&(TextSizeCfg){
+        .text_out = none, .size = sizeof(none) - 1u, .classes = TEXT_CHARACTERS, .set = "", .other = '_'});
+    TEST_ASSERT_EQUAL_STRING("___", none);
+}
+
+void test_numbers_past_ascii_are_alphanumeric_and_folds_compare_whole(void)
+{
+    // the half, and a digit of Arabic
+    TEST_ASSERT_TRUE(text_alphanumeric(&(TextCfg){.character = 0xbdu}));
+    TEST_ASSERT_TRUE(text_alphanumeric(&(TextCfg){.character = 0x661u}));
+    TEST_ASSERT_FALSE(text_alphanumeric(&(TextCfg){.character = 0x2014u}));
+    TEST_ASSERT_EQUAL_INT(0, text_before_folded(&(TextSizeOneCfg){.one = "Same", .other_pointer = "sAME"}));
+    TEST_ASSERT_TRUE(text_before_folded(&(TextSizeOneCfg){.one = "a", .other_pointer = "B"}));
+    TEST_ASSERT_TRUE(text_text_ends(&(TextSizeSuffixCfg){.text = "a.json", .size = 6ULL, .suffix = ".json"}));
+    TEST_ASSERT_FALSE(text_text_ends(&(TextSizeSuffixCfg){.text = "json", .size = 4ULL, .suffix = ".json"}));
+}
+
+void test_a_text_of_white_space_alone_trims_to_nothing(void)
+{
+    static const char *const s_texts[] = {"   ", "\xc2\xa0 \xe2\x80\x83", "\xe2\x80\x83", ""};
+    for (unsigned int at = 0u; at < (sizeof(s_texts) / sizeof(s_texts[0])); at += 1u)
+    {
+        unsigned long long from = 9ULL;
+        unsigned long long to = 9ULL;
+        text_trim(&(TextSizeFromU64sCfg){
+            .text = s_texts[at], .size = CLI_UNITY_LENGTH(s_texts[at]), .from_u64s = &from, .to_u64s = &to});
+        TEST_ASSERT_EQUAL_UINT64(CLI_UNITY_LENGTH(s_texts[at]), from);
+        TEST_ASSERT_EQUAL_UINT64(from, to);
+        TEST_ASSERT_EQUAL_UINT64(
+            0ULL, text_trimmed_end(&(TextSizeByteCfg){.text = s_texts[at], .size = CLI_UNITY_LENGTH(s_texts[at])}));
+    }
+    // the last word of a text ends where the text ends
+    unsigned long long at = 0ULL;
+    unsigned long long word = 0ULL;
+    unsigned long long length = 0ULL;
+    const TextSizeLengthCfg words = {
+        .text = " one two", .size = 8ULL, .at_pointer = &at, .word_text = &word, .length = &length};
+    TEST_ASSERT_TRUE(text_word(&words));
+    TEST_ASSERT_TRUE(text_word(&words));
+    TEST_ASSERT_EQUAL_UINT64(5ULL, word);
+    TEST_ASSERT_EQUAL_UINT64(3ULL, length);
+    TEST_ASSERT_FALSE(text_word(&words));
+}
+
+void test_paths_with_no_room_to_sort_keep_their_order(void)
+{
+    static char s_paths[2][PATH_MAX_LEN] = {"b", "a"};
+    cli_unity_pool_filled(g_checks_owner);
+    text_paths_sort(&(TextPathsCfg){.paths = s_paths, .count = 2u});
+    cli_unity_pool_emptied();
+    TEST_ASSERT_EQUAL_STRING("b", s_paths[0]);
+    text_paths_sort(&(TextPathsCfg){.paths = s_paths, .count = 1u});
+    TEST_ASSERT_EQUAL_STRING("b", s_paths[0]);
+    text_paths_sort(&(TextPathsCfg){.paths = s_paths, .count = 2u});
+    TEST_ASSERT_EQUAL_STRING("a", s_paths[0]);
 }

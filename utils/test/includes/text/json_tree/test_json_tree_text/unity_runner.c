@@ -4,6 +4,7 @@
 #include "unity.h"
 #include "base/pool/pool.h"
 #include "text/messages/messages.h"
+#include "text/plain_json.h"
 #include "text/text.h"
 #include "utils/test/support/suite.h"
 
@@ -20,6 +21,10 @@ extern void test_a_full_pool_refuses_a_tree_and_says_why(void);
 extern void test_a_file_gives_its_tree(void);
 extern void test_two_values_are_the_same_whatever_the_order_of_their_keys(void);
 extern void test_a_copy_into_a_tree_with_less_room_is_refused(void);
+extern void test_comments_and_last_commas_go_out_of_a_json_text(void);
+extern void test_a_call_on_no_node_or_on_another_type_changes_nothing(void);
+extern void test_a_tree_with_no_room_makes_no_node_and_no_text(void);
+extern void test_each_cell_of_a_tree_that_the_pool_refuses(void);
 
 
 /*=======Mock Management=====*/
@@ -109,22 +114,34 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
       UNITY_PRINT_EOL();
       UnityPrint("  test_a_copy_into_a_tree_with_less_room_is_refused");
       UNITY_PRINT_EOL();
+      UnityPrint("  test_comments_and_last_commas_go_out_of_a_json_text");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_call_on_no_node_or_on_another_type_changes_nothing");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_tree_with_no_room_makes_no_node_and_no_text");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_each_cell_of_a_tree_that_the_pool_refuses");
+      UNITY_PRINT_EOL();
       return 0;
     }
     return parse_status;
   }
 #endif
   UnityBegin("utils/test/includes/text/json_tree/test_json_tree_text/test_json_tree_text.c");
-  run_test(test_a_tree_is_written_as_the_judge_writes_it, "test_a_tree_is_written_as_the_judge_writes_it", 448);
-  run_test(test_the_capacity_holds_a_tree_of_copies_and_the_deepest_tree, "test_the_capacity_holds_a_tree_of_copies_and_the_deepest_tree", 474);
-  run_test(test_a_broken_character_goes_as_one_replacement, "test_a_broken_character_goes_as_one_replacement", 515);
-  run_test(test_a_short_line_gets_whole_characters_alone, "test_a_short_line_gets_whole_characters_alone", 547);
-  run_test(test_a_string_with_no_escape_of_json_is_not_json, "test_a_string_with_no_escape_of_json_is_not_json", 571);
-  run_test(test_a_stored_tree_comes_back_as_it_was, "test_a_stored_tree_comes_back_as_it_was", 583);
-  run_test(test_a_full_pool_refuses_a_tree_and_says_why, "test_a_full_pool_refuses_a_tree_and_says_why", 615);
-  run_test(test_a_file_gives_its_tree, "test_a_file_gives_its_tree", 634);
-  run_test(test_two_values_are_the_same_whatever_the_order_of_their_keys, "test_two_values_are_the_same_whatever_the_order_of_their_keys", 654);
-  run_test(test_a_copy_into_a_tree_with_less_room_is_refused, "test_a_copy_into_a_tree_with_less_room_is_refused", 682);
+  run_test(test_a_tree_is_written_as_the_judge_writes_it, "test_a_tree_is_written_as_the_judge_writes_it", 471);
+  run_test(test_the_capacity_holds_a_tree_of_copies_and_the_deepest_tree, "test_the_capacity_holds_a_tree_of_copies_and_the_deepest_tree", 497);
+  run_test(test_a_broken_character_goes_as_one_replacement, "test_a_broken_character_goes_as_one_replacement", 539);
+  run_test(test_a_short_line_gets_whole_characters_alone, "test_a_short_line_gets_whole_characters_alone", 571);
+  run_test(test_a_string_with_no_escape_of_json_is_not_json, "test_a_string_with_no_escape_of_json_is_not_json", 595);
+  run_test(test_a_stored_tree_comes_back_as_it_was, "test_a_stored_tree_comes_back_as_it_was", 607);
+  run_test(test_a_full_pool_refuses_a_tree_and_says_why, "test_a_full_pool_refuses_a_tree_and_says_why", 639);
+  run_test(test_a_file_gives_its_tree, "test_a_file_gives_its_tree", 658);
+  run_test(test_two_values_are_the_same_whatever_the_order_of_their_keys, "test_two_values_are_the_same_whatever_the_order_of_their_keys", 678);
+  run_test(test_a_copy_into_a_tree_with_less_room_is_refused, "test_a_copy_into_a_tree_with_less_room_is_refused", 712);
+  run_test(test_comments_and_last_commas_go_out_of_a_json_text, "test_comments_and_last_commas_go_out_of_a_json_text", 758);
+  run_test(test_a_call_on_no_node_or_on_another_type_changes_nothing, "test_a_call_on_no_node_or_on_another_type_changes_nothing", 801);
+  run_test(test_a_tree_with_no_room_makes_no_node_and_no_text, "test_a_tree_with_no_room_makes_no_node_and_no_text", 844);
+  run_test(test_each_cell_of_a_tree_that_the_pool_refuses, "test_each_cell_of_a_tree_that_the_pool_refuses", 913);
 
   return UNITY_END();
 }
