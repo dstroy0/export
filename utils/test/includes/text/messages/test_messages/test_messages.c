@@ -1,0 +1,178 @@
+// export - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
+// test_messages.c: the cases of the catalog of the messages (includes/text/messages/messages.c). The process reads its
+// catalogs once. Thus the cases run in their order, and the first of them puts its files beside the program before any
+// read
+#include "platform/owners.h"
+#include "text/messages/messages.h"
+#include "text/text.h"
+#include "utils/test/support/suite.h"
+
+static char s_beside[PATH_MAX_LEN];
+static char s_why[512];
+
+// the files that the suite puts in the folder messages beside its program
+static const char *const s_files[][2] = {
+    {"en.json", "{\"messages\": {\"settings.file-not-found\": \"{file}: changed\"}}"},
+    {"xx.json",
+     "{\"messages\": {\"settings.file-not-found\": \"xx {file} {count} {none} {open\", \"none.of.these\": \"x\", "
+     "\"settings.file-not-object\": 5}}"},
+    {"XY-ab.json", "{\"messages\": {\"settings.file-not-found\": \"xy\"}}"},
+    {"yy.json", "{\"messages\": "},
+    {"zz.json", "{\"texts\": {}}"},
+    {"a-tag-past-its-bound.json", "{}"},
+    {".json", "{}"},
+    {"notes.txt", "{}"},
+};
+#define FILES (sizeof(s_files) / sizeof(s_files[0]))
+
+static void beside_found(void)
+{
+    char program[PATH_MAX_LEN];
+    TEST_ASSERT_TRUE(platform_program_path(program, sizeof(program)) != 0u);
+    const unsigned long long folder = EMBED_CALL(text_at_size_classes.back_any, TextAtSizeClassesCfg, .text = program,
+                                                 .at = CLI_UNITY_LENGTH(program), .set = "/\\");
+    VerbaLinea line = mmgr_line_over(s_beside, sizeof(s_beside));
+    mmgr_line_put_n(&line, program, (embed_word)folder);
+    mmgr_line_put(&line, "messages");
+    TEST_ASSERT_NOT_EQUAL(0, mmgr_line_finish(&line));
+}
+
+static void path_beside(const char *name, char *path)
+{
+    VerbaLinea line = mmgr_line_over(path, PATH_MAX_LEN);
+    mmgr_line_put(&line, s_beside);
+    mmgr_line_ch(&line, '/');
+    mmgr_line_put(&line, name);
+    TEST_ASSERT_NOT_EQUAL(0, mmgr_line_finish(&line));
+}
+
+// the locale `tag` taken: 1, or 0 with the reason in s_why
+static int taken(const char *tag)
+{
+    VerbaLinea why = mmgr_line_over(s_why, sizeof(s_why));
+    const int read = messages_locale(&(MessageCfg){.tag = tag, .err_msg = &why});
+    (void)mmgr_line_finish(&why);
+    return read;
+}
+
+static int why_has(const char *part)
+{
+    return cellul.find(&(CatenaFinitaCfg){.src = s_why, .cap = sizeof(s_why), .other = part, .other_cap = 64u}) !=
+           EMBED_NULL;
+}
+
+void setUp(void)
+{
+}
+
+void tearDown(void)
+{
+}
+
+void test_a_read_with_no_memory_says_so_and_a_later_one_reads(void)
+{
+    beside_found();
+    (void)platform_folder_made(s_beside);
+    for (unsigned int at = 0u; at < FILES; at += 1u)
+    {
+        char path[PATH_MAX_LEN];
+        path_beside(s_files[at][0], path);
+        TEST_ASSERT_EQUAL_INT(1, platform_file_written(path, s_files[at][1], CLI_UNITY_LENGTH(s_files[at][1])));
+    }
+    cli_unity_pool_filled(g_checks_owner);
+    const int read = taken("en");
+    const char *const text = command_line_message("settings.file-not-found");
+    cli_unity_pool_emptied();
+    TEST_ASSERT_EQUAL_INT(0, read);
+    TEST_ASSERT_TRUE_MESSAGE(why_has("Not enough memory"), s_why);
+    // a text that no catalog has yet shows its ID
+    TEST_ASSERT_EQUAL_STRING("settings.file-not-found", text);
+    TEST_ASSERT_EQUAL_INT_MESSAGE(1, taken("en"), s_why);
+}
+
+void test_the_file_beside_the_program_changes_the_english_texts(void)
+{
+    TEST_ASSERT_EQUAL_STRING("en", messages_tag());
+    TEST_ASSERT_EQUAL_STRING("{file}: changed", command_line_message("settings.file-not-found"));
+    TEST_ASSERT_EQUAL_STRING("{file}: cannot read the file", command_line_message("settings.file-unreadable"));
+    TEST_ASSERT_EQUAL_STRING("none.of.these", command_line_message("none.of.these"));
+}
+
+void test_a_locale_takes_its_texts_and_english_for_the_rest(void)
+{
+    TEST_ASSERT_EQUAL_INT_MESSAGE(1, taken("xx"), s_why);
+    TEST_ASSERT_EQUAL_STRING("xx", messages_tag());
+    TEST_ASSERT_EQUAL_STRING("xx {file} {count} {none} {open", command_line_message("settings.file-not-found"));
+    TEST_ASSERT_EQUAL_STRING("{file}: cannot read the file", command_line_message("settings.file-unreadable"));
+    TEST_ASSERT_EQUAL_STRING("none.of.these", command_line_message("none.of.these"));
+    // the tag in another case, and with a region that no catalog has
+    TEST_ASSERT_EQUAL_INT(1, taken("en"));
+    TEST_ASSERT_EQUAL_INT(1, taken("XX-de"));
+    TEST_ASSERT_EQUAL_STRING("xx", messages_tag());
+    TEST_ASSERT_EQUAL_INT(1, taken("xy-AB"));
+    TEST_ASSERT_EQUAL_STRING("XY-ab", messages_tag());
+    TEST_ASSERT_EQUAL_STRING("xy", command_line_message("settings.file-not-found"));
+}
+
+void test_a_tag_with_no_catalog_is_english_and_the_system_gives_one(void)
+{
+    TEST_ASSERT_EQUAL_INT(1, taken("qq"));
+    TEST_ASSERT_EQUAL_STRING("en", messages_tag());
+    TEST_ASSERT_EQUAL_INT(1, taken("a-tag-past-its-bound"));
+    TEST_ASSERT_EQUAL_STRING("en", messages_tag());
+    TEST_ASSERT_EQUAL_INT(1, taken("system"));
+    TEST_ASSERT_EQUAL_INT(1, taken(EMBED_NULL));
+    TEST_ASSERT_TRUE(messages_tag()[0] != '\0');
+}
+
+void test_a_catalog_that_does_not_read_says_why_and_leaves_english(void)
+{
+    TEST_ASSERT_EQUAL_INT(0, taken("yy"));
+    TEST_ASSERT_TRUE_MESSAGE(why_has("not valid JSON"), s_why);
+    TEST_ASSERT_EQUAL_STRING("{file}: cannot read the file", command_line_message("settings.file-unreadable"));
+    // a file with no messages has no text of its own
+    TEST_ASSERT_EQUAL_INT_MESSAGE(1, taken("zz"), s_why);
+    TEST_ASSERT_EQUAL_STRING("{file}: cannot read the file", command_line_message("settings.file-unreadable"));
+}
+
+void test_each_name_in_braces_takes_its_value_and_others_stay(void)
+{
+    static const char *const s_names[] = {"other", "file"};
+    static const char *const s_values[] = {"o", "a/file"};
+    static const unsigned long long s_sizes[] = {MESSAGE_WHOLE, 1ULL};
+    static const char *const s_number_names[] = {"count"};
+    static const unsigned long long s_numbers[] = {42ULL};
+    char text[128];
+    TEST_ASSERT_EQUAL_INT(1, taken("xx"));
+    VerbaLinea line = mmgr_line_over(text, sizeof(text));
+    MessageCfg put = {.id = "settings.file-not-found",
+                      .out = &line,
+                      .names = s_names,
+                      .values = s_values,
+                      .count = 2u,
+                      .number_names = s_number_names,
+                      .numbers = s_numbers,
+                      .number_count = 1u};
+    command_line_message_put(&put);
+    (void)mmgr_line_finish(&line);
+    TEST_ASSERT_EQUAL_STRING("xx a/file 42 {none} {open", text);
+    line = mmgr_line_over(text, sizeof(text));
+    put.sizes = s_sizes;
+    command_line_message_put(&put);
+    (void)mmgr_line_finish(&line);
+    TEST_ASSERT_EQUAL_STRING("xx a 42 {none} {open", text);
+    // a text with no brace in it, and one that ends with its value
+    line = mmgr_line_over(text, sizeof(text));
+    TEST_ASSERT_EQUAL_INT(1, taken("xy-ab"));
+    command_line_message_put(&put);
+    (void)mmgr_line_finish(&line);
+    TEST_ASSERT_EQUAL_STRING("xy", text);
+    // the files go, as another suite has its program in this folder too
+    for (unsigned int at = 0u; at < FILES; at += 1u)
+    {
+        char path[PATH_MAX_LEN];
+        path_beside(s_files[at][0], path);
+        TEST_ASSERT_EQUAL_INT(1, platform_file_removed(path));
+    }
+}

@@ -106,14 +106,29 @@ static void messages_text_lowered(char *text, unsigned long long size)
 }
 
 // The `count` elements of `size` bytes at `base` put in the order of `order`. The room of the sort comes from the
-// temporary tier, and goes back as the sort ends
-static void messages_sorted(void *base, unsigned long long count, unsigned long long size,
-                            int (*order)(const void *left, const void *right))
+// temporary tier, and goes back as the sort ends. 1, or 0 where the pool has no room, and the elements stay as they are
+static int messages_sorted(void *base, unsigned long long count, unsigned long long size,
+                           int (*order)(const void *left, const void *right))
 {
+    if (count < 2ULL)
+    {
+        return 1;
+    }
     void *const sort_room = g_platform_guard->temporary_buf_alloc(count * size, g_messages_owner);
-    (void)EMBED_CALL(memor.sort, MemoriaCfg, .dst = base, .bytes = (embed_word)size, .scratch = sort_room,
-                     .count = (embed_word)count, .order = order);
+    const int sorted =
+        (sort_room != EMBED_NULL) && EMBED_CALL(memor.sort, MemoriaCfg, .dst = base, .bytes = (embed_word)size,
+                                                .scratch = sort_room, .count = (embed_word)count, .order = order);
     g_platform_guard->buf_release(sort_room, g_messages_owner);
+    return sorted;
+}
+
+// why the catalog `tag` did not read, where the pool refused a cell. The answer is the 0 of a read that failed
+static int messages_no_memory(VerbaLinea *err_msg, const char *tag)
+{
+    mmgr_line_put(err_msg, "Not enough memory for the message catalog ");
+    mmgr_line_put(err_msg, tag);
+    mmgr_line_put(err_msg, ".json.");
+    return 0;
 }
 
 static int messages_entry_order(const void *one, const void *other)
@@ -194,9 +209,13 @@ EMBED_INLINE int messages_text_read(const MessagesCtx *args)
     const unsigned int tokens = cfg_json_tokens_counted(args->text, (embed_word)args->size) + 1u;
     CfgJsonToken *const token =
         g_platform_guard->temporary_buf_alloc((unsigned long long)tokens * EMBED_SIZEOF(*token), g_messages_owner);
+    if (token == EMBED_NULL)
+    {
+        return messages_no_memory(args->err_msg, args->tag);
+    }
     CfgJsonParse parse;
     // a catalog far below what an embed_word counts
-    if ((token == EMBED_NULL) || !cfg_json_parse_metadata(args->text, (embed_word)args->size, token, tokens, &parse))
+    if (!cfg_json_parse_metadata(args->text, (embed_word)args->size, token, tokens, &parse))
     {
         mmgr_line_put(args->err_msg, "The message catalog ");
         mmgr_line_put(args->err_msg, args->tag);
@@ -216,13 +235,10 @@ EMBED_INLINE int messages_text_read(const MessagesCtx *args)
                                         : EMBED_NULL;
     if ((decoded == EMBED_NULL) || (english && (entry == EMBED_NULL) && (count != 0u)))
     {
-        mmgr_line_put(args->err_msg, "Not enough memory for the message catalog ");
-        mmgr_line_put(args->err_msg, args->tag);
-        mmgr_line_put(args->err_msg, ".json.");
         g_platform_guard->buf_release(entry, g_messages_owner);
         g_platform_guard->buf_release(decoded, g_messages_owner);
         g_platform_guard->buf_release(token, g_messages_owner);
-        return 0;
+        return messages_no_memory(args->err_msg, args->tag);
     }
     char *at_text = decoded;
     unsigned long long left = text_bytes;
@@ -261,7 +277,13 @@ EMBED_INLINE int messages_text_read(const MessagesCtx *args)
     g_platform_guard->buf_release(token, g_messages_owner);
     if (english)
     {
-        messages_sorted(entry, kept, EMBED_SIZEOF(MessageEntry), messages_entry_order);
+        // a search of entries out of order finds none of them
+        if (!messages_sorted(entry, kept, EMBED_SIZEOF(MessageEntry), messages_entry_order))
+        {
+            g_platform_guard->buf_release(entry, g_messages_owner);
+            g_platform_guard->buf_release(decoded, g_messages_owner);
+            return messages_no_memory(args->err_msg, args->tag);
+        }
         s_messages.entry = entry;
         s_messages.count = kept;
     }
@@ -305,10 +327,7 @@ EMBED_INLINE int messages_column_made(const MessagesCtx *args)
         ((unsigned long long)s_messages.count + 1ULL) * EMBED_SIZEOF(const char *), g_messages_owner);
     if (column == EMBED_NULL)
     {
-        mmgr_line_put(args->err_msg, "Not enough memory for the message catalog ");
-        mmgr_line_put(args->err_msg, locale->name);
-        mmgr_line_put(args->err_msg, ".json.");
-        return 0;
+        return messages_no_memory(args->err_msg, locale->name);
     }
     for (unsigned int at = 0u; at < s_messages.count; at += 1u)
     {
@@ -359,8 +378,9 @@ static void messages_file_each(void *context, const char *name, int folder)
 }
 
 // The table of locales made once: those that come with the program, then the files beside it, sorted by tag. Where
-// both have a tag, the two become one locale with the catalog and the file
-EMBED_INLINE void messages_locales_made(void)
+// both have a tag, the two become one locale with the catalog and the file. 1, or 0 with an empty table where the pool
+// has no room for the sort
+EMBED_INLINE int messages_locales_made(void)
 {
     for (unsigned int at = 0u; at < bundled_messages_count(); at += 1u)
     {
@@ -384,7 +404,11 @@ EMBED_INLINE void messages_locales_made(void)
             (void)platform_folder_listed(s_messages.folder, messages_file_each, EMBED_NULL);
         }
     }
-    messages_sorted(s_messages.locale, s_messages.locales, EMBED_SIZEOF(MessagesLocale), messages_locale_order);
+    if (!messages_sorted(s_messages.locale, s_messages.locales, EMBED_SIZEOF(MessagesLocale), messages_locale_order))
+    {
+        s_messages.locales = 0u;
+        return 0;
+    }
     // the locales of one tag, next to each other once sorted, made one
     unsigned int kept = 0u;
     for (unsigned int at = 0u; at < s_messages.locales; at += 1u)
@@ -407,6 +431,7 @@ EMBED_INLINE void messages_locales_made(void)
         }
     }
     s_messages.locales = kept;
+    return 1;
 }
 
 // the entries read from en.json where they are not yet, and the locales listed. 1, or 0 with why put on `err_msg`
@@ -416,9 +441,9 @@ EMBED_INLINE int messages_english_read(const MessagesCtx *args)
     {
         return 1;
     }
-    if (s_messages.locales == 0u)
+    if ((s_messages.locales == 0u) && !messages_locales_made())
     {
-        messages_locales_made();
+        return messages_no_memory(args->err_msg, "en");
     }
     s_messages.english = EMBED_CALL(messages_tagged, MessagesCtx, .tag = "en", .size = 2ULL);
     const MessagesBundled *const english =

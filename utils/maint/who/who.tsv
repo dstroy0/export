@@ -552,3 +552,5 @@ number	source
 0x0227	utils/test/includes/platform/posix/linux/test_platform_linux_programs/unity_runner.c
 0x0228	utils/test/includes/platform/test_platform_close/test_platform_close.c
 0x0229	utils/test/includes/platform/test_platform_close/unity_runner.c
+0x022a	utils/test/includes/text/messages/test_messages/test_messages.c
+0x022b	utils/test/includes/text/messages/test_messages/unity_runner.c
