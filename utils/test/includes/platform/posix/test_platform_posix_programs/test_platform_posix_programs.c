@@ -511,16 +511,26 @@ void test_a_program_has_the_settings_the_folder_and_the_priority_of_its_start(vo
     start.setting_count = 2u;
     TEST_ASSERT_EQUAL_INT64(0LL, code_of(&start));
     TEST_ASSERT_EQUAL_STRING("two none\n/\n", s_said);
-    // nice with no words gives the level of the program
-    static const char *const s_nice[] = {"nice", EMBED_NULL};
-    PlatformStart level = {
-        .words = s_nice, .output = PLATFORM_OUTPUT_ALONE, .priority = PLATFORM_PRIORITY_IDLE, .processor_mask = 1ULL};
-    TEST_ASSERT_EQUAL_INT64(0LL, code_of(&level));
-    TEST_ASSERT_EQUAL_STRING("19\n", s_said);
-    level.priority = PLATFORM_PRIORITY_GUEST;
-    level.processor_mask = 0ULL;
-    TEST_ASSERT_EQUAL_INT64(0LL, code_of(&level));
-    TEST_ASSERT_TRUE((s_said[0] == '1') && (s_said[1] >= '0') && (s_said[1] <= '9'));
+    // a start that answers has its level, and the program waits for its input while the suite reads the level
+    static const char *const s_waits[] = {"/bin/cat", EMBED_NULL};
+    PlatformStart level = {.words = s_waits, .output = PLATFORM_OUTPUT_NONE, .input_piped = 1, .processor_mask = 1ULL};
+    static const unsigned int s_levels[] = {PLATFORM_PRIORITY_IDLE, PLATFORM_PRIORITY_GUEST, PLATFORM_PRIORITY_WORK};
+    int nice[3] = {0, 0, 0};
+    for (unsigned int at = 0u; at < 3u; at += 1u)
+    {
+        PlatformProgram program;
+        level.priority = s_levels[at];
+        TEST_ASSERT_EQUAL_INT_MESSAGE(1, begun(&level, &program), s_why);
+        nice[at] = kernel_getpriority(KERNEL_PRIO_PROCESS, (int)program.process);
+        platform_program_input_closed(&program);
+        TEST_ASSERT_EQUAL_INT64(0LL, platform_program_waited(&program));
+        platform_program_closed(&program);
+    }
+    // the suite can have a level of its own, which its programs take, and a start lowers it and raises it never
+    const int own = kernel_getpriority(KERNEL_PRIO_PROCESS, 0);
+    TEST_ASSERT_EQUAL_INT(19, nice[0]);
+    TEST_ASSERT_EQUAL_INT((own > 10) ? own : 10, nice[1]);
+    TEST_ASSERT_EQUAL_INT(own, nice[2]);
 #else
     TEST_IGNORE_MESSAGE("a POSIX call");
 #endif

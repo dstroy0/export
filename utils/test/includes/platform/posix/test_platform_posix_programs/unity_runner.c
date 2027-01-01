@@ -147,12 +147,12 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
   run_test(test_the_output_and_the_errors_go_where_the_start_sends_them, "test_the_output_and_the_errors_go_where_the_start_sends_them", 413);
   run_test(test_the_input_of_a_program_comes_from_its_pipe, "test_the_input_of_a_program_comes_from_its_pipe", 452);
   run_test(test_a_program_has_the_settings_the_folder_and_the_priority_of_its_start, "test_a_program_has_the_settings_the_folder_and_the_priority_of_its_start", 500);
-  run_test(test_a_start_with_no_words_refuses, "test_a_start_with_no_words_refuses", 529);
-  run_test(test_the_end_of_a_program_is_there_to_read_once, "test_the_end_of_a_program_is_there_to_read_once", 557);
-  run_test(test_a_program_let_go_before_its_end_leaves_no_child, "test_a_program_let_go_before_its_end_leaves_no_child", 598);
-  run_test(test_a_tree_of_programs_ends_whole, "test_a_tree_of_programs_ends_whole", 623);
-  run_test(test_a_program_has_a_terminal_of_the_size_that_it_gets, "test_a_program_has_a_terminal_of_the_size_that_it_gets", 685);
-  run_test(test_a_process_in_the_remote_mode_starts_its_link_alone, "test_a_process_in_the_remote_mode_starts_its_link_alone", 731);
+  run_test(test_a_start_with_no_words_refuses, "test_a_start_with_no_words_refuses", 539);
+  run_test(test_the_end_of_a_program_is_there_to_read_once, "test_the_end_of_a_program_is_there_to_read_once", 567);
+  run_test(test_a_program_let_go_before_its_end_leaves_no_child, "test_a_program_let_go_before_its_end_leaves_no_child", 608);
+  run_test(test_a_tree_of_programs_ends_whole, "test_a_tree_of_programs_ends_whole", 633);
+  run_test(test_a_program_has_a_terminal_of_the_size_that_it_gets, "test_a_program_has_a_terminal_of_the_size_that_it_gets", 695);
+  run_test(test_a_process_in_the_remote_mode_starts_its_link_alone, "test_a_process_in_the_remote_mode_starts_its_link_alone", 741);
 
   return UNITY_END();
 }
