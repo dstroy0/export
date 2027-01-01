@@ -11,6 +11,7 @@
 //
 // The code refuses a put past the text. A file opened with no shadow reads, and
 // the code refuses each put to it. A close removes the shadow
+#include "base/system_calls/command_line_base.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "memoria_operor/memoria_operor.h"
 #include "platform/owners.h"
@@ -1384,6 +1385,56 @@ void test_a_text_with_an_edit_gives_no_index_of_its_file(void)
     FilePageStarts none = {0};
     TEST_ASSERT_FALSE(file_paging_starts_of(&s_paged, &none));
     TEST_ASSERT_NULL(none.at);
+}
+
+void test_a_shadow_with_no_text_gives_its_bytes_back(void)
+{
+    char shadow[PLATFORM_PATH_BYTES];
+    char bytes[8] = {0};
+    unsigned long long at = 9ULL;
+    unsigned long long size = 0ULL;
+    path_joined("alone.~", shadow);
+    TEST_ASSERT_EQUAL_INT(FILE_PAGE_DONE, EMBED_CALL(file_paging_open, FilePagingOpenCfg, .paged = &s_paged, .path = "",
+                                                     .shadow = shadow, .owner = g_checks_owner));
+    s_open = 1;
+    TEST_ASSERT_FALSE(platform_file_size(shadow, &size));
+    TEST_ASSERT_EQUAL_INT(FILE_PAGE_DONE, EMBED_CALL(file_paging_shadow_put, FilePagingShadowCfg, .paged = &s_paged,
+                                                     .text = "first", .size = 5ULL, .at_out = &at));
+    TEST_ASSERT_EQUAL_UINT64(0ULL, at);
+    TEST_ASSERT_EQUAL_INT(FILE_PAGE_DONE, EMBED_CALL(file_paging_shadow_put, FilePagingShadowCfg, .paged = &s_paged,
+                                                     .text = "next", .size = 4ULL, .at_out = &at));
+    TEST_ASSERT_EQUAL_UINT64(5ULL, at);
+    TEST_ASSERT_EQUAL_INT(FILE_PAGE_DONE, EMBED_CALL(file_paging_shadow_read, FilePagingShadowCfg, .paged = &s_paged,
+                                                     .bytes = bytes, .size = 6ULL, .at = 3ULL));
+    TEST_ASSERT_EQUAL_MEMORY("stnext", bytes, 6);
+    EMBED_CALL(file_paging_close, FilePagingCfg, .paged = &s_paged);
+    s_open = 0;
+    TEST_ASSERT_FALSE(platform_file_size(shadow, &size));
+    TEST_ASSERT_EQUAL_INT(FILE_PAGE_UNREAD, EMBED_CALL(file_paging_open, FilePagingOpenCfg, .paged = &s_paged,
+                                                       .path = "", .shadow = "", .owner = g_checks_owner));
+}
+
+void test_a_sweep_keeps_the_shadow_of_this_process_alone(void)
+{
+    char own[PATH_MAX_LEN];
+    char left[PATH_MAX_LEN];
+    unsigned long long size = 0ULL;
+    TEST_ASSERT_TRUE(
+        EMBED_CALL(file_paging_shadow_named, FilePagingNameCfg, .name = "swept", .number = 7ULL, .path = own));
+    TEST_ASSERT_TRUE(platform_file_written(own, "a", 1ULL));
+    // a process that no system has: its number is past each limit
+    VerbaLinea line = mmgr_line_over(left, EMBED_SIZEOF(left));
+    char folder[PATH_MAX_LEN];
+    TEST_ASSERT_TRUE(EMBED_CALL(command_line_path_parent, PathOutTypeCtx, .path = own, .out = folder));
+    mmgr_line_put(&line, folder);
+    mmgr_line_ch(&line, 0x2f);
+    mmgr_line_put(&line, "2000000011-7");
+    TEST_ASSERT_NOT_EQUAL_UINT64(0ULL, mmgr_line_finish(&line));
+    TEST_ASSERT_TRUE(platform_file_written(left, "a", 1ULL));
+    EMBED_CALL(file_paging_shadows_swept, FilePagingNameCfg, .name = "swept");
+    TEST_ASSERT_TRUE(platform_file_size(own, &size));
+    TEST_ASSERT_FALSE(platform_file_size(left, &size));
+    TEST_ASSERT_TRUE(platform_file_removed(own));
 }
 
 void test_a_small_text_is_written_by_ranges_as_by_lines(void)

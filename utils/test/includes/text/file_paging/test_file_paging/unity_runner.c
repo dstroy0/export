@@ -2,6 +2,7 @@
 
 /*=======Automagically Detected Files To Include=====*/
 #include "unity.h"
+#include "base/system_calls/command_line_base.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "memoria_operor/memoria_operor.h"
 #include "platform/owners.h"
@@ -52,6 +53,8 @@ extern void test_a_file_that_grows_many_times_reads_as_one_opened_whole(void);
 extern void test_a_file_with_other_bytes_before_its_growth_is_not_taken_as_grown(void);
 extern void test_a_reader_of_a_file_makes_the_index_that_its_open_takes(void);
 extern void test_a_text_with_an_edit_gives_no_index_of_its_file(void);
+extern void test_a_shadow_with_no_text_gives_its_bytes_back(void);
+extern void test_a_sweep_keeps_the_shadow_of_this_process_alone(void);
 extern void test_a_small_text_is_written_by_ranges_as_by_lines(void);
 extern void test_a_cell_that_the_pool_refuses_loses_no_line_of_a_text(void);
 extern void test_a_call_that_the_kernel_refuses_loses_no_line_of_a_text(void);
@@ -202,6 +205,10 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
       UNITY_PRINT_EOL();
       UnityPrint("  test_a_text_with_an_edit_gives_no_index_of_its_file");
       UNITY_PRINT_EOL();
+      UnityPrint("  test_a_shadow_with_no_text_gives_its_bytes_back");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_sweep_keeps_the_shadow_of_this_process_alone");
+      UNITY_PRINT_EOL();
       UnityPrint("  test_a_small_text_is_written_by_ranges_as_by_lines");
       UNITY_PRINT_EOL();
       UnityPrint("  test_a_cell_that_the_pool_refuses_loses_no_line_of_a_text");
@@ -214,48 +221,50 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
   }
 #endif
   UnityBegin("utils/test/includes/text/file_paging/test_file_paging/test_file_paging.c");
-  run_test(test_a_file_opened_is_indexed_to_its_lines_and_one_after_its_last_newline, "test_a_file_opened_is_indexed_to_its_lines_and_one_after_its_last_newline", 105);
-  run_test(test_lines_read_across_the_starts_that_the_index_records_lose_their_carriage_return, "test_lines_read_across_the_starts_that_the_index_records_lose_their_carriage_return", 115);
-  run_test(test_a_put_takes_the_place_of_the_lines_it_reaches, "test_a_put_takes_the_place_of_the_lines_it_reaches", 132);
-  run_test(test_a_later_put_cuts_the_piece_of_an_earlier_put, "test_a_later_put_cuts_the_piece_of_an_earlier_put", 144);
-  run_test(test_a_put_at_the_head_and_before_the_last_line_adds_lines_there, "test_a_put_at_the_head_and_before_the_last_line_adds_lines_there", 155);
-  run_test(test_a_write_gives_the_file_with_every_put_in_place_and_its_own_end_of_line, "test_a_write_gives_the_file_with_every_put_in_place_and_its_own_end_of_line", 167);
-  run_test(test_a_put_past_the_text_is_refused_and_changes_nothing, "test_a_put_past_the_text_is_refused_and_changes_nothing", 182);
-  run_test(test_a_file_opened_with_no_shadow_reads_and_refuses_each_put, "test_a_file_opened_with_no_shadow_reads_and_refuses_each_put", 191);
-  run_test(test_a_close_removes_the_shadow_that_a_put_wrote, "test_a_close_removes_the_shadow_that_a_put_wrote", 206);
-  run_test(test_scattered_puts_past_16384_pieces_lose_no_line, "test_scattered_puts_past_16384_pieces_lose_no_line", 239);
-  run_test(test_a_long_put_makes_pieces_of_a_bounded_size, "test_a_long_put_makes_pieces_of_a_bounded_size", 263);
-  run_test(test_a_put_that_cuts_a_shadow_cut_short_is_refused, "test_a_put_that_cuts_a_shadow_cut_short_is_refused", 298);
-  run_test(test_a_put_before_the_index_is_whole_keeps_the_lines_that_it_did_not_read, "test_a_put_before_the_index_is_whole_keeps_the_lines_that_it_did_not_read", 319);
-  run_test(test_a_list_of_edits_goes_in_as_one_put_by_the_lines_before_it, "test_a_list_of_edits_goes_in_as_one_put_by_the_lines_before_it", 346);
-  run_test(test_a_list_out_of_order_or_past_the_text_changes_nothing, "test_a_list_out_of_order_or_past_the_text_changes_nothing", 366);
-  run_test(test_a_list_of_ranges_reads_as_the_ranges_one_by_one_do, "test_a_list_of_ranges_reads_as_the_ranges_one_by_one_do", 385);
-  run_test(test_two_lines_with_many_between_them_read_with_none_of_those, "test_two_lines_with_many_between_them_read_with_none_of_those", 433);
-  run_test(test_a_list_past_the_bound_of_a_read_gives_its_first_lines_with_none_left_out, "test_a_list_past_the_bound_of_a_read_gives_its_first_lines_with_none_left_out", 456);
-  run_test(test_a_list_of_ranges_that_does_not_go_up_is_refused, "test_a_list_of_ranges_that_does_not_go_up_is_refused", 484);
-  run_test(test_lines_put_into_the_shadow_go_in_with_one_edit_that_writes_no_byte, "test_lines_put_into_the_shadow_go_in_with_one_edit_that_writes_no_byte", 505);
-  run_test(test_lines_that_the_shadow_does_not_have_are_refused, "test_lines_that_the_shadow_does_not_have_are_refused", 538);
-  run_test(test_a_text_in_the_shadow_gives_the_pieces_of_its_whole_lines, "test_a_text_in_the_shadow_gives_the_pieces_of_its_whole_lines", 557);
-  run_test(test_a_text_in_the_shadow_with_no_line_end_gives_no_piece, "test_a_text_in_the_shadow_with_no_line_end_gives_no_piece", 606);
-  run_test(test_a_table_gives_the_pieces_that_the_walk_of_its_text_gives, "test_a_table_gives_the_pieces_that_the_walk_of_its_text_gives", 686);
-  run_test(test_a_table_is_read_with_no_byte_of_its_text, "test_a_table_is_read_with_no_byte_of_its_text", 708);
-  run_test(test_a_table_that_is_not_the_one_of_the_text_is_not_taken, "test_a_table_that_is_not_the_one_of_the_text_is_not_taken", 729);
-  run_test(test_many_edits_give_the_lines_that_an_array_gives, "test_many_edits_give_the_lines_that_an_array_gives", 792);
-  run_test(test_a_copy_has_an_index_that_no_thread_reads, "test_a_copy_has_an_index_that_no_thread_reads", 944);
-  run_test(test_a_span_taken_from_a_copy_reads_as_its_lines_after_edits, "test_a_span_taken_from_a_copy_reads_as_its_lines_after_edits", 975);
-  run_test(test_lines_that_the_shadow_has_are_in_a_table_with_no_new_byte, "test_lines_that_the_shadow_has_are_in_a_table_with_no_new_byte", 1044);
-  run_test(test_a_write_by_ranges_gives_the_bytes_of_a_write_by_lines_and_the_index_of_its_file, "test_a_write_by_ranges_gives_the_bytes_of_a_write_by_lines_and_the_index_of_its_file", 1213);
-  run_test(test_a_write_by_ranges_of_a_text_with_no_last_line_end, "test_a_write_by_ranges_of_a_text_with_no_last_line_end", 1219);
-  run_test(test_a_write_by_ranges_puts_a_carriage_return_after_each_line_of_the_shadow, "test_a_write_by_ranges_puts_a_carriage_return_after_each_line_of_the_shadow", 1225);
-  run_test(test_a_file_with_two_kinds_of_line_ends_gets_the_first_kind, "test_a_file_with_two_kinds_of_line_ends_gets_the_first_kind", 1231);
-  run_test(test_a_file_that_grows_has_its_new_bytes_read_alone, "test_a_file_that_grows_has_its_new_bytes_read_alone", 1246);
-  run_test(test_a_file_that_grows_many_times_reads_as_one_opened_whole, "test_a_file_that_grows_many_times_reads_as_one_opened_whole", 1270);
-  run_test(test_a_file_with_other_bytes_before_its_growth_is_not_taken_as_grown, "test_a_file_with_other_bytes_before_its_growth_is_not_taken_as_grown", 1313);
-  run_test(test_a_reader_of_a_file_makes_the_index_that_its_open_takes, "test_a_reader_of_a_file_makes_the_index_that_its_open_takes", 1347);
-  run_test(test_a_text_with_an_edit_gives_no_index_of_its_file, "test_a_text_with_an_edit_gives_no_index_of_its_file", 1380);
-  run_test(test_a_small_text_is_written_by_ranges_as_by_lines, "test_a_small_text_is_written_by_ranges_as_by_lines", 1389);
-  run_test(test_a_cell_that_the_pool_refuses_loses_no_line_of_a_text, "test_a_cell_that_the_pool_refuses_loses_no_line_of_a_text", 1562);
-  run_test(test_a_call_that_the_kernel_refuses_loses_no_line_of_a_text, "test_a_call_that_the_kernel_refuses_loses_no_line_of_a_text", 1575);
+  run_test(test_a_file_opened_is_indexed_to_its_lines_and_one_after_its_last_newline, "test_a_file_opened_is_indexed_to_its_lines_and_one_after_its_last_newline", 106);
+  run_test(test_lines_read_across_the_starts_that_the_index_records_lose_their_carriage_return, "test_lines_read_across_the_starts_that_the_index_records_lose_their_carriage_return", 116);
+  run_test(test_a_put_takes_the_place_of_the_lines_it_reaches, "test_a_put_takes_the_place_of_the_lines_it_reaches", 133);
+  run_test(test_a_later_put_cuts_the_piece_of_an_earlier_put, "test_a_later_put_cuts_the_piece_of_an_earlier_put", 145);
+  run_test(test_a_put_at_the_head_and_before_the_last_line_adds_lines_there, "test_a_put_at_the_head_and_before_the_last_line_adds_lines_there", 156);
+  run_test(test_a_write_gives_the_file_with_every_put_in_place_and_its_own_end_of_line, "test_a_write_gives_the_file_with_every_put_in_place_and_its_own_end_of_line", 168);
+  run_test(test_a_put_past_the_text_is_refused_and_changes_nothing, "test_a_put_past_the_text_is_refused_and_changes_nothing", 183);
+  run_test(test_a_file_opened_with_no_shadow_reads_and_refuses_each_put, "test_a_file_opened_with_no_shadow_reads_and_refuses_each_put", 192);
+  run_test(test_a_close_removes_the_shadow_that_a_put_wrote, "test_a_close_removes_the_shadow_that_a_put_wrote", 207);
+  run_test(test_scattered_puts_past_16384_pieces_lose_no_line, "test_scattered_puts_past_16384_pieces_lose_no_line", 240);
+  run_test(test_a_long_put_makes_pieces_of_a_bounded_size, "test_a_long_put_makes_pieces_of_a_bounded_size", 264);
+  run_test(test_a_put_that_cuts_a_shadow_cut_short_is_refused, "test_a_put_that_cuts_a_shadow_cut_short_is_refused", 299);
+  run_test(test_a_put_before_the_index_is_whole_keeps_the_lines_that_it_did_not_read, "test_a_put_before_the_index_is_whole_keeps_the_lines_that_it_did_not_read", 320);
+  run_test(test_a_list_of_edits_goes_in_as_one_put_by_the_lines_before_it, "test_a_list_of_edits_goes_in_as_one_put_by_the_lines_before_it", 347);
+  run_test(test_a_list_out_of_order_or_past_the_text_changes_nothing, "test_a_list_out_of_order_or_past_the_text_changes_nothing", 367);
+  run_test(test_a_list_of_ranges_reads_as_the_ranges_one_by_one_do, "test_a_list_of_ranges_reads_as_the_ranges_one_by_one_do", 386);
+  run_test(test_two_lines_with_many_between_them_read_with_none_of_those, "test_two_lines_with_many_between_them_read_with_none_of_those", 434);
+  run_test(test_a_list_past_the_bound_of_a_read_gives_its_first_lines_with_none_left_out, "test_a_list_past_the_bound_of_a_read_gives_its_first_lines_with_none_left_out", 457);
+  run_test(test_a_list_of_ranges_that_does_not_go_up_is_refused, "test_a_list_of_ranges_that_does_not_go_up_is_refused", 485);
+  run_test(test_lines_put_into_the_shadow_go_in_with_one_edit_that_writes_no_byte, "test_lines_put_into_the_shadow_go_in_with_one_edit_that_writes_no_byte", 506);
+  run_test(test_lines_that_the_shadow_does_not_have_are_refused, "test_lines_that_the_shadow_does_not_have_are_refused", 539);
+  run_test(test_a_text_in_the_shadow_gives_the_pieces_of_its_whole_lines, "test_a_text_in_the_shadow_gives_the_pieces_of_its_whole_lines", 558);
+  run_test(test_a_text_in_the_shadow_with_no_line_end_gives_no_piece, "test_a_text_in_the_shadow_with_no_line_end_gives_no_piece", 607);
+  run_test(test_a_table_gives_the_pieces_that_the_walk_of_its_text_gives, "test_a_table_gives_the_pieces_that_the_walk_of_its_text_gives", 687);
+  run_test(test_a_table_is_read_with_no_byte_of_its_text, "test_a_table_is_read_with_no_byte_of_its_text", 709);
+  run_test(test_a_table_that_is_not_the_one_of_the_text_is_not_taken, "test_a_table_that_is_not_the_one_of_the_text_is_not_taken", 730);
+  run_test(test_many_edits_give_the_lines_that_an_array_gives, "test_many_edits_give_the_lines_that_an_array_gives", 793);
+  run_test(test_a_copy_has_an_index_that_no_thread_reads, "test_a_copy_has_an_index_that_no_thread_reads", 945);
+  run_test(test_a_span_taken_from_a_copy_reads_as_its_lines_after_edits, "test_a_span_taken_from_a_copy_reads_as_its_lines_after_edits", 976);
+  run_test(test_lines_that_the_shadow_has_are_in_a_table_with_no_new_byte, "test_lines_that_the_shadow_has_are_in_a_table_with_no_new_byte", 1045);
+  run_test(test_a_write_by_ranges_gives_the_bytes_of_a_write_by_lines_and_the_index_of_its_file, "test_a_write_by_ranges_gives_the_bytes_of_a_write_by_lines_and_the_index_of_its_file", 1214);
+  run_test(test_a_write_by_ranges_of_a_text_with_no_last_line_end, "test_a_write_by_ranges_of_a_text_with_no_last_line_end", 1220);
+  run_test(test_a_write_by_ranges_puts_a_carriage_return_after_each_line_of_the_shadow, "test_a_write_by_ranges_puts_a_carriage_return_after_each_line_of_the_shadow", 1226);
+  run_test(test_a_file_with_two_kinds_of_line_ends_gets_the_first_kind, "test_a_file_with_two_kinds_of_line_ends_gets_the_first_kind", 1232);
+  run_test(test_a_file_that_grows_has_its_new_bytes_read_alone, "test_a_file_that_grows_has_its_new_bytes_read_alone", 1247);
+  run_test(test_a_file_that_grows_many_times_reads_as_one_opened_whole, "test_a_file_that_grows_many_times_reads_as_one_opened_whole", 1271);
+  run_test(test_a_file_with_other_bytes_before_its_growth_is_not_taken_as_grown, "test_a_file_with_other_bytes_before_its_growth_is_not_taken_as_grown", 1314);
+  run_test(test_a_reader_of_a_file_makes_the_index_that_its_open_takes, "test_a_reader_of_a_file_makes_the_index_that_its_open_takes", 1348);
+  run_test(test_a_text_with_an_edit_gives_no_index_of_its_file, "test_a_text_with_an_edit_gives_no_index_of_its_file", 1381);
+  run_test(test_a_shadow_with_no_text_gives_its_bytes_back, "test_a_shadow_with_no_text_gives_its_bytes_back", 1390);
+  run_test(test_a_sweep_keeps_the_shadow_of_this_process_alone, "test_a_sweep_keeps_the_shadow_of_this_process_alone", 1417);
+  run_test(test_a_small_text_is_written_by_ranges_as_by_lines, "test_a_small_text_is_written_by_ranges_as_by_lines", 1440);
+  run_test(test_a_cell_that_the_pool_refuses_loses_no_line_of_a_text, "test_a_cell_that_the_pool_refuses_loses_no_line_of_a_text", 1613);
+  run_test(test_a_call_that_the_kernel_refuses_loses_no_line_of_a_text, "test_a_call_that_the_kernel_refuses_loses_no_line_of_a_text", 1626);
 
   return UNITY_END();
 }

@@ -30,6 +30,7 @@ typedef struct FilePagingCopyCfg FilePagingCopyCfg;
 typedef struct FilePagingShadowCfg FilePagingShadowCfg;
 typedef struct FilePagingTableCfg FilePagingTableCfg;
 typedef struct FilePagingSpanCfg FilePagingSpanCfg;
+typedef struct FilePagingNameCfg FilePagingNameCfg;
 typedef struct FilePagingPartCfg FilePagingPartCfg;
 
 // How many lines apart the index records a start, and how many bytes apart at max. Thus a read of long lines starts
@@ -251,7 +252,8 @@ typedef struct
 
 // the file at `path` open as `paged`, its shadow at `shadow`, every cell taken for `owner`. Its index has its first
 // start and has not read. The caller reads it through file_paging_index_read. An empty `shadow` opens the file for
-// reads alone, and each put gives FILE_PAGE_SHADOW_UNWRITTEN.
+// reads alone, and each put gives FILE_PAGE_SHADOW_UNWRITTEN. An empty `path` opens the shadow alone, with no text. Its
+// bytes come and go through file_paging_shadow_put and file_paging_shadow_read, and it takes no cell.
 //
 // With `starts` of the write that made the file, the index is whole at once where they fit it. The caller then has
 // no index to read (file_paging_index.c)
@@ -343,6 +345,13 @@ FilePageAnswer file_paging_shadow_put(const FilePagingShadowCfg *args);
 // `shadow_used` before it. FILE_PAGE_SHADOW_UNREAD is the answer where the shadow has fewer (file_paging_edit.c)
 FilePageAnswer file_paging_shadow_read(const FilePagingShadowCfg *args);
 
+// The path of the shadow with the number `number` of this process into `path`, PATH_MAX_LEN bytes. The shadows of a
+// program have the folder `name` in its own folder, and the call makes it. 1, or 0 where the system has no place for
+// it (file_paging_shadow.c)
+int file_paging_shadow_named(const FilePagingNameCfg *args);
+// each shadow of the folder `name` whose process runs no more, removed (file_paging_shadow.c)
+void file_paging_shadows_swept(const FilePagingNameCfg *args);
+
 // The `size` bytes at `text`, whole lines each ended by "\n", put after the bytes of the shadow. Their pieces go into
 // `run`, after the `*runs` there, and `*runs` counts them too. No line of the text reads them until an edit has them.
 // `run` has room for one piece and one more for each FILE_PAGE_SPAN bytes. A long text thus comes in a part at a time,
@@ -389,6 +398,13 @@ struct FilePagingOpenCfg
     void (*taken)(const FilePageTakenCfg *args);
     void *context;
     const CellOwner *owner;
+};
+
+struct FilePagingNameCfg
+{
+    const char *name;
+    unsigned long long number;
+    char *path;
 };
 
 struct FilePagingCopyCfg
