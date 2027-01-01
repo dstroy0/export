@@ -17,16 +17,9 @@
 
 #if defined(__linux__)
 #include "../posix_kernel.h"
+#include "linux_confine.h"
 #include "linux_kernel.h"
 #include "linux_runtime.h"
-#include <linux/audit.h>
-#include <linux/fcntl.h>
-#include <linux/filter.h>
-#include <linux/landlock.h>
-#include <linux/mount.h>
-#include <linux/prctl.h>
-#include <linux/sched.h>
-#include <linux/seccomp.h>
 
 #include "memoria_operor/memoria_operor.h"
 
@@ -360,35 +353,33 @@ int platform_program_processor_time(const PlatformProgram *program, unsigned lon
 // The architecture that the filter of a confined child runs on, as seccomp names it. Then 1 where the architecture has
 // the calls fork and vfork, and the calls of x32 under its numbers. A system of another architecture confines no child
 #if defined(__x86_64__)
-#define PLATFORM_FILTER_ARCH AUDIT_ARCH_X86_64
+#define PLATFORM_FILTER_ARCH CONFINE_ARCH_X86_64
 #define PLATFORM_FILTER_FORKS 1
 #elif defined(__aarch64__)
-#define PLATFORM_FILTER_ARCH AUDIT_ARCH_AARCH64
+#define PLATFORM_FILTER_ARCH CONFINE_ARCH_AARCH64
 #define PLATFORM_FILTER_FORKS 0
 #elif defined(__powerpc64__)
 // PowerPC has fork and vfork, and no call of it has a number of x32
-#define PLATFORM_FILTER_ARCH (EMBED_BIG_ENDIAN ? AUDIT_ARCH_PPC64 : AUDIT_ARCH_PPC64LE)
+#define PLATFORM_FILTER_ARCH (EMBED_BIG_ENDIAN ? CONFINE_ARCH_PPC64 : CONFINE_ARCH_PPC64LE)
 #define PLATFORM_FILTER_FORKS 1
 #else
 #define PLATFORM_FILTER_FORKS 0
 #endif
 
-// 1 where this system builds a box: it has the seccomp calls that the filters name and the calls of Landlock
-#if defined(PLATFORM_FILTER_ARCH) && defined(LINUX_CALL_CLONE3) && defined(LINUX_CALL_IO_URING_SETUP) &&               \
-    defined(LINUX_CALL_LANDLOCK_CREATE_RULESET) && defined(LANDLOCK_CREATE_RULESET_VERSION)
-#define PLATFORM_BOXES 1
+// 1 where the kernel filters the calls of a confined child
+#if defined(PLATFORM_FILTER_ARCH)
+#define PLATFORM_FILTERS 1
 #else
-#define PLATFORM_BOXES 0
+#define PLATFORM_FILTERS 0
 #endif
 
-// 1 where a box also comes from namespaces and mounts, for a kernel with no Landlock. The system must have the calls
-// that clone a tree of mounts, move it, set its flags and change the root
-#if PLATFORM_BOXES && defined(LINUX_CALL_OPEN_TREE) && defined(LINUX_CALL_MOVE_MOUNT) &&                               \
-    defined(LINUX_CALL_MOUNT_SETATTR) && defined(LINUX_CALL_PIVOT_ROOT) && defined(OPEN_TREE_CLONE) &&                 \
-    defined(OPEN_TREE_CLOEXEC) && defined(MOVE_MOUNT_F_EMPTY_PATH) && defined(MOUNT_ATTR_RDONLY) &&                    \
-    defined(AT_RECURSIVE)
+// 1 where the system builds a box for a child, with Landlock or with mounts of its own. Android lets an app make none
+// of those calls, and it ends the app that makes one
+#if PLATFORM_FILTERS && !defined(__ANDROID__)
+#define PLATFORM_BOXES 1
 #define PLATFORM_BOX_MOUNTS 1
 #else
+#define PLATFORM_BOXES 0
 #define PLATFORM_BOX_MOUNTS 0
 #endif
 
@@ -402,33 +393,24 @@ static const char *const s_platform_box_writes[] = {"/dev"};
 // the rights of Landlock that the ABI `abi` of the kernel handles, every one of a file and a folder
 static unsigned long long platform_box_handled(long abi)
 {
-    unsigned long long rights =
-        LANDLOCK_ACCESS_FS_EXECUTE | LANDLOCK_ACCESS_FS_WRITE_FILE | LANDLOCK_ACCESS_FS_READ_FILE |
-        LANDLOCK_ACCESS_FS_READ_DIR | LANDLOCK_ACCESS_FS_REMOVE_DIR | LANDLOCK_ACCESS_FS_REMOVE_FILE |
-        LANDLOCK_ACCESS_FS_MAKE_CHAR | LANDLOCK_ACCESS_FS_MAKE_DIR | LANDLOCK_ACCESS_FS_MAKE_REG |
-        LANDLOCK_ACCESS_FS_MAKE_SOCK | LANDLOCK_ACCESS_FS_MAKE_FIFO | LANDLOCK_ACCESS_FS_MAKE_BLOCK |
-        LANDLOCK_ACCESS_FS_MAKE_SYM;
-#if defined(LANDLOCK_ACCESS_FS_REFER)
-    rights |= (abi >= 2L) ? (unsigned long long)LANDLOCK_ACCESS_FS_REFER : 0ULL;
-#endif
-#if defined(LANDLOCK_ACCESS_FS_TRUNCATE)
-    rights |= (abi >= 3L) ? (unsigned long long)LANDLOCK_ACCESS_FS_TRUNCATE : 0ULL;
-#endif
-#if defined(LANDLOCK_ACCESS_FS_IOCTL_DEV)
-    rights |= (abi >= 5L) ? (unsigned long long)LANDLOCK_ACCESS_FS_IOCTL_DEV : 0ULL;
-#endif
+    unsigned long long rights = CONFINE_RUN | CONFINE_WRITE_FILE | CONFINE_READ_FILE | CONFINE_READ_FOLDER |
+                                CONFINE_REMOVE_FOLDER | CONFINE_REMOVE_FILE | CONFINE_MAKE_CHARACTER |
+                                CONFINE_MAKE_FOLDER | CONFINE_MAKE_FILE | CONFINE_MAKE_SOCKET | CONFINE_MAKE_PIPE |
+                                CONFINE_MAKE_BLOCK | CONFINE_MAKE_LINK;
+    rights |= (abi >= 2L) ? CONFINE_MOVE : 0ULL;
+    rights |= (abi >= 3L) ? CONFINE_TRUNCATE : 0ULL;
+    rights |= (abi >= 5L) ? CONFINE_DEVICE : 0ULL;
     return rights;
 }
 
 // The rights of Landlock that a rule on a file holds at most, as against a rule on a folder. They are the run, the
 // write and the read of a file. Then come its truncate and the ioctl of a device, bits 14 and 15 of the ABI
 #define PLATFORM_BOX_FILE_RIGHTS                                                                                       \
-    (LANDLOCK_ACCESS_FS_EXECUTE | LANDLOCK_ACCESS_FS_WRITE_FILE | LANDLOCK_ACCESS_FS_READ_FILE | (1ULL << 14u) |       \
-     (1ULL << 15u))
+    (CONFINE_RUN | CONFINE_WRITE_FILE | CONFINE_READ_FILE | CONFINE_TRUNCATE | CONFINE_DEVICE)
 
 // The rights to read, to read and run, and every right but the run of a program, of the rights in `handled`
-#define PLATFORM_BOX_READ (LANDLOCK_ACCESS_FS_READ_FILE | LANDLOCK_ACCESS_FS_READ_DIR)
-#define PLATFORM_BOX_RUN (PLATFORM_BOX_READ | LANDLOCK_ACCESS_FS_EXECUTE)
+#define PLATFORM_BOX_READ (CONFINE_READ_FILE | CONFINE_READ_FOLDER)
+#define PLATFORM_BOX_RUN (PLATFORM_BOX_READ | CONFINE_RUN)
 
 // The rule of the ruleset `ruleset` that grants `access` beneath `path`, of the rights in `handled`. A rule on a file
 // holds only the rights of a file. 1, or 0 where the kernel refuses the rule. A path that is not there grants nothing
@@ -441,14 +423,13 @@ static int platform_box_ruled(int ruleset, const char *path, unsigned long long 
     }
     KernelFacts about;
     const int folder = (kernel_fstat(parent, &about) == 0) && KERNEL_S_ISDIR(about.st_mode);
-    struct landlock_path_beneath_attr rule;
-    rule.allowed_access = (access & handled) & (folder ? ~0ULL : PLATFORM_BOX_FILE_RIGHTS);
-    rule.parent_fd = parent;
-    const long added =
-        (rule.allowed_access == 0ULL)
-            ? 0L
-            : linux_answered(linux_call6(LINUX_CALL_LANDLOCK_ADD_RULE, (long)(ruleset),
-                                         (long)(LANDLOCK_RULE_PATH_BENEATH), (long)(&rule), (long)(0u), 0L, 0L));
+    ConfineRule rule;
+    rule.rights = (access & handled) & (folder ? ~0ULL : PLATFORM_BOX_FILE_RIGHTS);
+    rule.folder = parent;
+    const long added = (rule.rights == 0ULL)
+                           ? 0L
+                           : linux_answered(linux_call6(LINUX_CALL_LANDLOCK_ADD_RULE, (long)(ruleset),
+                                                        (long)(CONFINE_RULE_PATH), (long)(&rule), (long)(0u), 0L, 0L));
     kernel_close(parent);
     return added == 0L;
 }
@@ -574,18 +555,18 @@ static int platform_box_mounts_cloned(PlatformBoxMounts *mounts)
         if (!mount->repeated)
         {
             // The flags of open_tree are bits of an unsigned int, and a descriptor number fits an int
-            mount->tree = (int)linux_answered(
-                linux_call6(LINUX_CALL_OPEN_TREE, (long)(KERNEL_AT_FDCWD), (long)(mount->path),
-                            (long)((unsigned int)(OPEN_TREE_CLONE | OPEN_TREE_CLOEXEC | AT_RECURSIVE)), 0L, 0L, 0L));
-            struct mount_attr flags;
+            mount->tree = (int)linux_answered(linux_call6(
+                LINUX_CALL_OPEN_TREE, (long)(KERNEL_AT_FDCWD), (long)(mount->path),
+                (long)((unsigned int)(CONFINE_TREE_CLONE | CONFINE_TREE_CLOEXEC | CONFINE_TREE_WHOLE)), 0L, 0L, 0L));
+            ConfineMount flags;
             EMBED_CALL(memor.set, MemoriaCfg, .dst = &flags, .val = 0, .bytes = EMBED_SIZEOF(flags));
-            flags.attr_set = MOUNT_ATTR_NOSUID |
-                             (((mount->rights & PLATFORM_BOX_MOUNT_WRITES) != 0u) ? 0u : MOUNT_ATTR_RDONLY) |
-                             (((mount->rights & PLATFORM_BOX_MOUNT_RUNS) != 0u) ? 0u : MOUNT_ATTR_NOEXEC) |
-                             (((mount->rights & PLATFORM_BOX_MOUNT_DEVICES) != 0u) ? 0u : MOUNT_ATTR_NODEV);
+            flags.set = CONFINE_MOUNT_NO_SET_USER |
+                        (((mount->rights & PLATFORM_BOX_MOUNT_WRITES) != 0u) ? 0u : CONFINE_MOUNT_READS) |
+                        (((mount->rights & PLATFORM_BOX_MOUNT_RUNS) != 0u) ? 0u : CONFINE_MOUNT_NO_RUN) |
+                        (((mount->rights & PLATFORM_BOX_MOUNT_DEVICES) != 0u) ? 0u : CONFINE_MOUNT_NO_DEVICES);
             cloned = (mount->tree >= 0) &&
                      (linux_answered(linux_call6(LINUX_CALL_MOUNT_SETATTR, (long)(mount->tree), (long)(""),
-                                                 (long)(KERNEL_AT_EMPTY_PATH | AT_RECURSIVE), (long)(&flags),
+                                                 (long)(KERNEL_AT_EMPTY_PATH | CONFINE_TREE_WHOLE), (long)(&flags),
                                                  (long)(EMBED_SIZEOF(flags)), 0L)) == 0L);
         }
     }
@@ -655,7 +636,7 @@ static int platform_box_mounts_placed(PlatformBoxMounts *mounts)
             placed = platform_box_mount_target(next, target, EMBED_SIZEOF(target)) &&
                      (linux_answered(linux_call6(LINUX_CALL_MOVE_MOUNT, (long)(next->tree), (long)(""),
                                                  (long)(KERNEL_AT_FDCWD), (long)(target),
-                                                 (long)(MOVE_MOUNT_F_EMPTY_PATH), 0L)) == 0L);
+                                                 (long)(CONFINE_MOVE_FROM_DESCRIPTOR), 0L)) == 0L);
         }
     }
     return placed;
@@ -693,9 +674,9 @@ static int platform_box_id_mapped(const char *path, unsigned long long id)
 // nothing. 1, or 0 with the number of the error kept
 static int platform_box_rooted(void)
 {
-    struct mount_attr flags;
+    ConfineMount flags;
     EMBED_CALL(memor.set, MemoriaCfg, .dst = &flags, .val = 0, .bytes = EMBED_SIZEOF(flags));
-    flags.attr_set = MOUNT_ATTR_RDONLY | MOUNT_ATTR_NOSUID | MOUNT_ATTR_NODEV | MOUNT_ATTR_NOEXEC;
+    flags.set = CONFINE_MOUNT_READS | CONFINE_MOUNT_NO_SET_USER | CONFINE_MOUNT_NO_DEVICES | CONFINE_MOUNT_NO_RUN;
     return (kernel_chdir(PLATFORM_BOX_MOUNT_ROOT) == 0) &&
            (linux_answered(linux_call6(LINUX_CALL_PIVOT_ROOT, (long)("."), (long)("."), 0L, 0L, 0L, 0L)) == 0L) &&
            (linux_answered(linux_call6(LINUX_CALL_UMOUNT2, (long)("."), (long)(LINUX_MNT_DETACH), 0L, 0L, 0L, 0L)) ==
@@ -738,15 +719,18 @@ static int platform_child_mounted(const PlatformBox *box)
     const unsigned long long user = kernel_getuid();
     // Explicit cast reads the number of the group, which getgid answers and which no error makes negative
     const unsigned long long group = (unsigned long long)linux_call0(LINUX_CALL_GETGID);
-    return (linux_answered(linux_call6(LINUX_CALL_UNSHARE, (long)(CLONE_NEWUSER | CLONE_NEWNS | CLONE_NEWNET), 0L, 0L,
-                                       0L, 0L, 0L)) == 0) &&
+    return (linux_answered(linux_call6(LINUX_CALL_UNSHARE,
+                                       (long)(CONFINE_CLONE_USERS | CONFINE_CLONE_MOUNTS | CONFINE_CLONE_NETWORK), 0L,
+                                       0L, 0L, 0L, 0L)) == 0) &&
            platform_box_mapped("/proc/self/setgroups", "deny", 4u) &&
            platform_box_id_mapped("/proc/self/uid_map", user) && platform_box_id_mapped("/proc/self/gid_map", group) &&
            (linux_answered(linux_call6(LINUX_CALL_MOUNT, (long)(EMBED_NULL), (long)("/"), (long)(EMBED_NULL),
-                                       (long)(MS_REC | MS_PRIVATE), (long)(EMBED_NULL), 0L)) == 0) &&
+                                       (long)(CONFINE_OLD_WHOLE | CONFINE_OLD_PRIVATE), (long)(EMBED_NULL), 0L)) ==
+            0) &&
            platform_box_mounts_cloned(&mounts) &&
            (linux_answered(linux_call6(LINUX_CALL_MOUNT, (long)("tmpfs"), (long)(PLATFORM_BOX_MOUNT_ROOT),
-                                       (long)("tmpfs"), (long)(MS_NOSUID | MS_NODEV), (long)("mode=0755"), 0L)) == 0) &&
+                                       (long)("tmpfs"), (long)(CONFINE_OLD_NO_SET_USER | CONFINE_OLD_NO_DEVICES),
+                                       (long)("mode=0755"), 0L)) == 0) &&
            platform_box_mounts_placed(&mounts) && platform_box_rooted() && (kernel_chdir(folder) == 0);
 }
 #endif
@@ -757,7 +741,7 @@ static int platform_child_mounted(const PlatformBox *box)
 static int platform_child_boxed(const PlatformBox *box)
 {
     const long abi = linux_answered(linux_call6(LINUX_CALL_LANDLOCK_CREATE_RULESET, (long)(EMBED_NULL), (long)(0u),
-                                                (long)(LANDLOCK_CREATE_RULESET_VERSION), 0L, 0L, 0L));
+                                                (long)(CONFINE_RULES_VERSION), 0L, 0L, 0L));
     if (abi < 1L)
     {
 #if PLATFORM_BOX_MOUNTS
@@ -767,9 +751,9 @@ static int platform_child_boxed(const PlatformBox *box)
 #endif
     }
     const unsigned long long handled = platform_box_handled(abi);
-    struct landlock_ruleset_attr ruled;
+    ConfineRules ruled;
     EMBED_CALL(memor.set, MemoriaCfg, .dst = &ruled, .val = 0, .bytes = EMBED_SIZEOF(ruled));
-    ruled.handled_access_fs = handled;
+    ruled.rights = handled;
     // a descriptor number fits an int
     const int ruleset = (int)linux_answered(linux_call6(LINUX_CALL_LANDLOCK_CREATE_RULESET, (long)(&ruled),
                                                         (long)(EMBED_SIZEOF(ruled)), (long)(0u), 0L, 0L, 0L));
@@ -777,7 +761,7 @@ static int platform_child_boxed(const PlatformBox *box)
     {
         return 0;
     }
-    const unsigned long long writes = handled & ~(unsigned long long)LANDLOCK_ACCESS_FS_EXECUTE;
+    const unsigned long long writes = handled & ~CONFINE_RUN;
     const int whole = platform_box_listed(ruleset, s_platform_box_runs,
                                           EMBED_SIZEOF(s_platform_box_runs) / EMBED_SIZEOF(s_platform_box_runs[0]),
                                           PLATFORM_BOX_RUN, handled) &&
@@ -796,90 +780,106 @@ static int platform_child_boxed(const PlatformBox *box)
     return whole;
 }
 
+#endif
+
+#if PLATFORM_BOXES
 // The filter of a child with a box. It lets only its own architecture run, and it ends a call of x32. It refuses
 // io_uring_setup with ENOSYS, and a socket of IPv4, IPv6 or packets with EACCES. Each other call runs. The jumps go
 // forward only, and each counts the instructions that it passes over
-static const struct sock_filter s_platform_boxed_filter[15] = {
-    BPF_STMT(BPF_LD | BPF_W | BPF_ABS, EMBED_OFFSETOF(struct seccomp_data, arch)),
-    BPF_JUMP(BPF_JMP | BPF_JEQ | BPF_K, PLATFORM_FILTER_ARCH, 1u, 0u),
-    BPF_STMT(BPF_RET | BPF_K, SECCOMP_RET_KILL_PROCESS),
-    BPF_STMT(BPF_LD | BPF_W | BPF_ABS, EMBED_OFFSETOF(struct seccomp_data, nr)),
+static const ConfineStep s_platform_boxed_filter[15] = {
+    {CONFINE_LOAD_WORD, 0u, 0u, EMBED_OFFSETOF(ConfineCall, arch)},
+    {CONFINE_JUMP_EQUAL, 1u, 0u, PLATFORM_FILTER_ARCH},
+    {CONFINE_ANSWER, 0u, 0u, CONFINE_ENDS},
+    {CONFINE_LOAD_WORD, 0u, 0u, EMBED_OFFSETOF(ConfineCall, call)},
 #if PLATFORM_FILTER_FORKS
-    BPF_JUMP(BPF_JMP | BPF_JGE | BPF_K, 0x40000000u, 9u, 0u),
+    {CONFINE_JUMP_LEAST, 9u, 0u, 0x40000000u},
 #else
-    BPF_STMT(BPF_JMP | BPF_JA, 0u),
+    {CONFINE_JUMP, 0u, 0u, 0u},
 #endif
-    BPF_JUMP(BPF_JMP | BPF_JEQ | BPF_K, LINUX_CALL_IO_URING_SETUP, 6u, 0u),
-    BPF_JUMP(BPF_JMP | BPF_JEQ | BPF_K, LINUX_CALL_SOCKET, 0u, 4u),
+    {CONFINE_JUMP_EQUAL, 6u, 0u, LINUX_CALL_IO_URING_SETUP},
+    {CONFINE_JUMP_EQUAL, 0u, 4u, LINUX_CALL_SOCKET},
     // the family of a socket is its first argument
-    BPF_STMT(BPF_LD | BPF_W | BPF_ABS, EMBED_OFFSETOF(struct seccomp_data, args[0])),
-    BPF_JUMP(BPF_JMP | BPF_JEQ | BPF_K, KERNEL_AF_INET, 4u, 0u),
-    BPF_JUMP(BPF_JMP | BPF_JEQ | BPF_K, KERNEL_AF_INET6, 3u, 0u),
-    BPF_JUMP(BPF_JMP | BPF_JEQ | BPF_K, KERNEL_AF_PACKET, 2u, 0u),
-    BPF_STMT(BPF_RET | BPF_K, SECCOMP_RET_ALLOW),
-    BPF_STMT(BPF_RET | BPF_K, SECCOMP_RET_ERRNO | (KERNEL_ENOSYS & SECCOMP_RET_DATA)),
-    BPF_STMT(BPF_RET | BPF_K, SECCOMP_RET_ERRNO | (KERNEL_EACCES & SECCOMP_RET_DATA)),
-    BPF_STMT(BPF_RET | BPF_K, SECCOMP_RET_KILL_PROCESS),
+    {CONFINE_LOAD_WORD, 0u, 0u, EMBED_OFFSETOF(ConfineCall, arguments[0])},
+    {CONFINE_JUMP_EQUAL, 4u, 0u, KERNEL_AF_INET},
+    {CONFINE_JUMP_EQUAL, 3u, 0u, KERNEL_AF_INET6},
+    {CONFINE_JUMP_EQUAL, 2u, 0u, KERNEL_AF_PACKET},
+    {CONFINE_ANSWER, 0u, 0u, CONFINE_ALLOWS},
+    {CONFINE_ANSWER, 0u, 0u, CONFINE_ERROR | (KERNEL_ENOSYS & CONFINE_ERROR_BITS)},
+    {CONFINE_ANSWER, 0u, 0u, CONFINE_ERROR | (KERNEL_EACCES & CONFINE_ERROR_BITS)},
+    {CONFINE_ANSWER, 0u, 0u, CONFINE_ENDS},
 };
 
+#endif
+
+#if PLATFORM_FILTERS
 // The filter of a child with no box. It refuses what the filter of a box refuses. It also refuses fork and vfork, and a
 // clone with no CLONE_THREAD, with EPERM, and clone3 with ENOSYS. The C library then makes its threads with clone
-static const struct sock_filter s_platform_unforked_filter[22] = {
-    BPF_STMT(BPF_LD | BPF_W | BPF_ABS, EMBED_OFFSETOF(struct seccomp_data, arch)),
-    BPF_JUMP(BPF_JMP | BPF_JEQ | BPF_K, PLATFORM_FILTER_ARCH, 1u, 0u),
-    BPF_STMT(BPF_RET | BPF_K, SECCOMP_RET_KILL_PROCESS),
-    BPF_STMT(BPF_LD | BPF_W | BPF_ABS, EMBED_OFFSETOF(struct seccomp_data, nr)),
+static const ConfineStep s_platform_unforked_filter[22] = {
+    {CONFINE_LOAD_WORD, 0u, 0u, EMBED_OFFSETOF(ConfineCall, arch)},
+    {CONFINE_JUMP_EQUAL, 1u, 0u, PLATFORM_FILTER_ARCH},
+    {CONFINE_ANSWER, 0u, 0u, CONFINE_ENDS},
+    {CONFINE_LOAD_WORD, 0u, 0u, EMBED_OFFSETOF(ConfineCall, call)},
 #if PLATFORM_FILTER_FORKS
-    BPF_JUMP(BPF_JMP | BPF_JGE | BPF_K, 0x40000000u, 16u, 0u),
+    {CONFINE_JUMP_LEAST, 16u, 0u, 0x40000000u},
 #else
-    BPF_STMT(BPF_JMP | BPF_JA, 0u),
+    {CONFINE_JUMP, 0u, 0u, 0u},
 #endif
-    BPF_JUMP(BPF_JMP | BPF_JEQ | BPF_K, LINUX_CALL_IO_URING_SETUP, 13u, 0u),
+    {CONFINE_JUMP_EQUAL, 13u, 0u, LINUX_CALL_IO_URING_SETUP},
 #if PLATFORM_FILTER_FORKS
-    BPF_JUMP(BPF_JMP | BPF_JEQ | BPF_K, LINUX_CALL_FORK, 11u, 0u),
-    BPF_JUMP(BPF_JMP | BPF_JEQ | BPF_K, LINUX_CALL_VFORK, 10u, 0u),
+    {CONFINE_JUMP_EQUAL, 11u, 0u, LINUX_CALL_FORK},
+    {CONFINE_JUMP_EQUAL, 10u, 0u, LINUX_CALL_VFORK},
 #else
-    BPF_STMT(BPF_JMP | BPF_JA, 0u),
-    BPF_STMT(BPF_JMP | BPF_JA, 0u),
+    {CONFINE_JUMP, 0u, 0u, 0u},
+    {CONFINE_JUMP, 0u, 0u, 0u},
 #endif
-    BPF_JUMP(BPF_JMP | BPF_JEQ | BPF_K, LINUX_CALL_CLONE3, 10u, 0u),
-    BPF_JUMP(BPF_JMP | BPF_JEQ | BPF_K, LINUX_CALL_CLONE, 0u, 2u),
+    {CONFINE_JUMP_EQUAL, 10u, 0u, LINUX_CALL_CLONE3},
+    {CONFINE_JUMP_EQUAL, 0u, 2u, LINUX_CALL_CLONE},
     // the flags of clone are its first argument, and CLONE_THREAD is in their low word
-    BPF_STMT(BPF_LD | BPF_W | BPF_ABS, EMBED_OFFSETOF(struct seccomp_data, args[0])),
-    BPF_JUMP(BPF_JMP | BPF_JSET | BPF_K, CLONE_THREAD, 5u, 6u),
-    BPF_JUMP(BPF_JMP | BPF_JEQ | BPF_K, LINUX_CALL_SOCKET, 0u, 4u),
+    {CONFINE_LOAD_WORD, 0u, 0u, EMBED_OFFSETOF(ConfineCall, arguments[0])},
+    {CONFINE_JUMP_BITS, 5u, 6u, CONFINE_CLONE_THREAD},
+    {CONFINE_JUMP_EQUAL, 0u, 4u, LINUX_CALL_SOCKET},
     // the family of a socket is its first argument
-    BPF_STMT(BPF_LD | BPF_W | BPF_ABS, EMBED_OFFSETOF(struct seccomp_data, args[0])),
-    BPF_JUMP(BPF_JMP | BPF_JEQ | BPF_K, KERNEL_AF_INET, 5u, 0u),
-    BPF_JUMP(BPF_JMP | BPF_JEQ | BPF_K, KERNEL_AF_INET6, 4u, 0u),
-    BPF_JUMP(BPF_JMP | BPF_JEQ | BPF_K, KERNEL_AF_PACKET, 3u, 0u),
-    BPF_STMT(BPF_RET | BPF_K, SECCOMP_RET_ALLOW),
-    BPF_STMT(BPF_RET | BPF_K, SECCOMP_RET_ERRNO | (KERNEL_EPERM & SECCOMP_RET_DATA)),
-    BPF_STMT(BPF_RET | BPF_K, SECCOMP_RET_ERRNO | (KERNEL_ENOSYS & SECCOMP_RET_DATA)),
-    BPF_STMT(BPF_RET | BPF_K, SECCOMP_RET_ERRNO | (KERNEL_EACCES & SECCOMP_RET_DATA)),
-    BPF_STMT(BPF_RET | BPF_K, SECCOMP_RET_KILL_PROCESS),
+    {CONFINE_LOAD_WORD, 0u, 0u, EMBED_OFFSETOF(ConfineCall, arguments[0])},
+    {CONFINE_JUMP_EQUAL, 5u, 0u, KERNEL_AF_INET},
+    {CONFINE_JUMP_EQUAL, 4u, 0u, KERNEL_AF_INET6},
+    {CONFINE_JUMP_EQUAL, 3u, 0u, KERNEL_AF_PACKET},
+    {CONFINE_ANSWER, 0u, 0u, CONFINE_ALLOWS},
+    {CONFINE_ANSWER, 0u, 0u, CONFINE_ERROR | (KERNEL_EPERM & CONFINE_ERROR_BITS)},
+    {CONFINE_ANSWER, 0u, 0u, CONFINE_ERROR | (KERNEL_ENOSYS & CONFINE_ERROR_BITS)},
+    {CONFINE_ANSWER, 0u, 0u, CONFINE_ERROR | (KERNEL_EACCES & CONFINE_ERROR_BITS)},
+    {CONFINE_ANSWER, 0u, 0u, CONFINE_ENDS},
 };
 #endif
 
 int platform_child_confined(const PlatformStart *start)
 {
-#if PLATFORM_BOXES
-    if (linux_answered(linux_call6(LINUX_CALL_PRCTL, (long)(PR_SET_NO_NEW_PRIVS), (long)(1L), (long)(0L), (long)(0L),
-                                   (long)(0L), 0L)) != 0)
+#if PLATFORM_FILTERS
+    if (linux_answered(linux_call6(LINUX_CALL_PRCTL, CONFINE_NO_NEW_RIGHTS, 1L, 0L, 0L, 0L, 0L)) != 0)
     {
         return 0;
     }
+#if PLATFORM_BOXES
     if ((start->box != EMBED_NULL) && !platform_child_boxed(start->box))
     {
         return 0;
     }
-    // the kernel reads the filter and writes none of it
-    struct sock_fprog program;
-    program.len = (start->box != EMBED_NULL) ? 15u : 22u;
-    program.filter = (struct sock_filter *)(embed_address)((start->box != EMBED_NULL) ? s_platform_boxed_filter
-                                                                                      : s_platform_unforked_filter);
-    return linux_answered(linux_call6(LINUX_CALL_SECCOMP, (long)(SECCOMP_SET_MODE_FILTER), (long)(0u), (long)(&program),
-                                      0L, 0L, 0L)) == 0L;
+    const int boxed = start->box != EMBED_NULL;
+    // the count of a filter is far below what 16 bits count
+    const ConfineFilter filter = {
+        (embed_u16)(boxed ? (EMBED_SIZEOF(s_platform_boxed_filter) / EMBED_SIZEOF(s_platform_boxed_filter[0]))
+                          : (EMBED_SIZEOF(s_platform_unforked_filter) / EMBED_SIZEOF(s_platform_unforked_filter[0]))),
+        boxed ? s_platform_boxed_filter : s_platform_unforked_filter};
+#else
+    if (start->box != EMBED_NULL)
+    {
+        kernel_error_set(KERNEL_ENOSYS);
+        return 0;
+    }
+    const ConfineFilter filter = {
+        (embed_u16)(EMBED_SIZEOF(s_platform_unforked_filter) / EMBED_SIZEOF(s_platform_unforked_filter[0])),
+        s_platform_unforked_filter};
+#endif
+    return linux_answered(linux_call6(LINUX_CALL_SECCOMP, CONFINE_FILTER_SET, 0L, (long)(&filter), 0L, 0L, 0L)) == 0L;
 #else
     (void)start;
     kernel_error_set(KERNEL_ENOSYS);
