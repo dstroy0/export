@@ -60,6 +60,10 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y build-essential clang lld llvm cmake ninja-build ruby
+      # A runner of Ubuntu keeps the namespaces of a user from a program, and the cases of a box of mounts need them
+      - name: The namespaces of a user
+        if: runner.os == 'Linux'
+        run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
       - name: The suites
         shell: bash
         run: python utils/test/harness.py cli test

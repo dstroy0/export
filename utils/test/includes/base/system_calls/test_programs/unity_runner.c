@@ -23,6 +23,7 @@ extern void test_a_program_shares_the_console_of_the_suite(void);
 extern void test_a_program_runs_in_a_terminal_until_its_end(void);
 extern void test_the_folders_of_the_path_split_and_join(void);
 extern void test_a_shared_program_needs_a_pipe_and_a_process(void);
+extern void test_a_start_says_what_the_kernel_did_not_give(void);
 
 
 /*=======Mock Management=====*/
@@ -114,6 +115,8 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
       UNITY_PRINT_EOL();
       UnityPrint("  test_a_shared_program_needs_a_pipe_and_a_process");
       UNITY_PRINT_EOL();
+      UnityPrint("  test_a_start_says_what_the_kernel_did_not_give");
+      UNITY_PRINT_EOL();
       return 0;
     }
     return parse_status;
@@ -131,6 +134,7 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
   run_test(test_a_program_runs_in_a_terminal_until_its_end, "test_a_program_runs_in_a_terminal_until_its_end", 222);
   run_test(test_the_folders_of_the_path_split_and_join, "test_the_folders_of_the_path_split_and_join", 239);
   run_test(test_a_shared_program_needs_a_pipe_and_a_process, "test_a_shared_program_needs_a_pipe_and_a_process", 305);
+  run_test(test_a_start_says_what_the_kernel_did_not_give, "test_a_start_says_what_the_kernel_did_not_give", 351);
 
   return UNITY_END();
 }

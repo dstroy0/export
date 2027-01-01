@@ -1,8 +1,8 @@
 // export - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // test_platform_linux_programs.c: the cases of a confined program of Linux and of its box
-// (includes/platform/posix/linux/platform_linux_programs.c). The suite includes the source. Thus a case reaches the box of
-// mounts on a kernel that has Landlock too. A child of the suite takes each confinement, as it has no end
+// (includes/platform/posix/linux/platform_linux_programs.c). The suite includes the source. Thus a case reaches the box
+// of mounts on a kernel that has Landlock too. A child of the suite takes each confinement, as it has no end
 #include "platform/platform.h"
 #include "platform/platform_internal.h"
 #include "platform/posix/linux/platform_linux_programs.c"
@@ -31,8 +31,8 @@ static void folder_made(const char *name, char *path)
     TEST_ASSERT_EQUAL_INT(1, platform_file_mode_set(file, 0755u));
 }
 
-// The words of a shell that tries each right of a box. Its exit code is the number of the first right that is not as the
-// box has it, or 0
+// The words of a shell that tries each right of a box. Its exit code is the number of the first right that is not as
+// the box has it, or 0
 static const char *const *box_words(void)
 {
     static const char *s_words[] = {"/bin/sh",
@@ -140,6 +140,59 @@ static int boxed_child(void)
         kernel_exit(0);
     }
     return ((sockets == 0) ? 1 : 0) + ((local == 1) ? 2 : 0) + ((child > 0) ? 4 : 0);
+}
+
+// 0 where the box of mounts refuses, and 1 where it holds
+static int mounts_refused(void)
+{
+    const PlatformBox box = box_given();
+    return platform_child_mounted(&box) ? 1 : 0;
+}
+
+static int box_refused(void)
+{
+    const PlatformBox box = box_given();
+    return platform_child_boxed(&box) ? 1 : 0;
+}
+
+static int confinement_refused(void)
+{
+    const PlatformBox box = box_given();
+    const PlatformStart start = {.confined = 1, .box = &box};
+    return platform_child_confined(&start) ? 1 : 0;
+}
+
+// a program of the child started, and its tree read where the kernel lists no process
+static int tree_refused(void)
+{
+    static const char *const s_words[] = {"sleep", "30", EMBED_NULL};
+    const PlatformStart start = {.words = s_words, .output = PLATFORM_OUTPUT_NONE};
+    PlatformProgram program;
+    unsigned long long microseconds = 0ULL;
+    if (!platform_program_started(&start, &program))
+    {
+        return 1;
+    }
+    const int timed = platform_program_processor_time(&program, &microseconds);
+    // the tree that no list gives ends with its own program
+    const unsigned long long forced = platform_program_tree_stopped(&program, 1000ULL, 1u);
+    const long long code = platform_program_waited(&program);
+    return (!timed && (forced == 1ULL) && (code != 0LL)) ? 0 : 2;
+}
+
+// the wait for a program where the kernel gives no descriptor of it
+static int watch_refused(void)
+{
+    static const char *const s_words[] = {"sleep", "1", EMBED_NULL};
+    const PlatformStart start = {.words = s_words, .output = PLATFORM_OUTPUT_NONE};
+    PlatformProgram program;
+    if (!platform_program_started(&start, &program))
+    {
+        return 1;
+    }
+    const int early = platform_program_ended_within(&program, 20000ULL);
+    const int late = platform_program_ended_within(&program, 20000000ULL);
+    return (!early && late && (platform_program_waited(&program) == 0LL)) ? 0 : 2;
 }
 #else
 #define BOXES_HERE 0
@@ -289,6 +342,91 @@ void test_the_paths_of_a_box_join_as_their_folders_do(void)
     TEST_ASSERT_TRUE(platform_box_handled(1L) < platform_box_handled(2L));
     TEST_ASSERT_TRUE(platform_box_handled(2L) < platform_box_handled(3L));
     TEST_ASSERT_TRUE(platform_box_handled(3L) <= platform_box_handled(5L));
+#else
+    TEST_IGNORE_MESSAGE("a Linux call");
+#endif
+}
+
+void test_a_box_does_not_hold_where_the_kernel_refuses_one_step(void)
+{
+#if BOXES_HERE
+    // the mount of the new root alone has these flags, and the flags of the root alone go to the folder of the process
+    static const CliUnityRefusal s_mounts[] = {
+        {.call = LINUX_CALL_GETCWD, .error = KERNEL_EACCES},
+        {.call = LINUX_CALL_UNSHARE, .error = KERNEL_EPERM},
+        {.call = LINUX_CALL_OPENAT, .error = KERNEL_EACCES},
+        {.call = LINUX_CALL_WRITE, .error = KERNEL_EPERM},
+        {.call = LINUX_CALL_MOUNT, .error = KERNEL_EPERM},
+        {.call = LINUX_CALL_OPEN_TREE, .error = KERNEL_EPERM},
+        {.call = LINUX_CALL_MOUNT_SETATTR, .error = KERNEL_EPERM},
+        {.call = LINUX_CALL_MOUNT,
+         .error = KERNEL_EPERM,
+         .argument = 4u,
+         .value = (unsigned int)(CONFINE_OLD_NO_SET_USER | CONFINE_OLD_NO_DEVICES)},
+        {.call = LINUX_CALL_MKDIRAT, .error = KERNEL_EROFS},
+        {.call = LINUX_CALL_MOVE_MOUNT, .error = KERNEL_EPERM},
+        {.call = LINUX_CALL_CHDIR, .error = KERNEL_EACCES},
+        {.call = LINUX_CALL_PIVOT_ROOT, .error = KERNEL_EPERM},
+        {.call = LINUX_CALL_UMOUNT2, .error = KERNEL_EPERM},
+        {.call = LINUX_CALL_MOUNT_SETATTR,
+         .error = KERNEL_EPERM,
+         .argument = 1u,
+         .value = (unsigned int)KERNEL_AT_FDCWD}};
+    for (unsigned int at = 0u; at < (sizeof(s_mounts) / sizeof(s_mounts[0])); at += 1u)
+    {
+        TEST_ASSERT_EQUAL_INT(0, cli_unity_refused(&s_mounts[at], 1u, mounts_refused));
+    }
+    // the second make of a set of rules alone gives its size
+    static const CliUnityRefusal s_rules[] = {{.call = LINUX_CALL_LANDLOCK_CREATE_RULESET,
+                                               .error = KERNEL_EPERM,
+                                               .argument = 2u,
+                                               .value = (unsigned int)sizeof(ConfineRules)},
+                                              {.call = LINUX_CALL_LANDLOCK_ADD_RULE, .error = KERNEL_EPERM},
+                                              {.call = LINUX_CALL_LANDLOCK_RESTRICT_SELF, .error = KERNEL_EPERM}};
+    for (unsigned int at = 0u; at < (sizeof(s_rules) / sizeof(s_rules[0])); at += 1u)
+    {
+        TEST_ASSERT_EQUAL_INT(0, cli_unity_refused(&s_rules[at], 1u, box_refused));
+    }
+    // with no rules and no namespace, nothing holds the box
+    static const CliUnityRefusal s_both[] = {{.call = LINUX_CALL_LANDLOCK_CREATE_RULESET, .error = KERNEL_ENOSYS},
+                                             {.call = LINUX_CALL_UNSHARE, .error = KERNEL_EPERM}};
+    TEST_ASSERT_EQUAL_INT(0, cli_unity_refused(s_both, 2u, confinement_refused));
+    static const CliUnityRefusal s_rights = {.call = LINUX_CALL_PRCTL, .error = KERNEL_EPERM};
+    TEST_ASSERT_EQUAL_INT(0, cli_unity_refused(&s_rights, 1u, confinement_refused));
+#else
+    TEST_IGNORE_MESSAGE("a Linux call");
+#endif
+}
+
+void test_a_tree_that_the_kernel_does_not_list_ends_with_its_program(void)
+{
+#if BOXES_HERE
+    static const CliUnityRefusal s_list = {.call = LINUX_CALL_GETDENTS64, .error = KERNEL_EACCES};
+    static const CliUnityRefusal s_watch = {.call = LINUX_CALL_PIDFD_OPEN, .error = KERNEL_ENOSYS};
+    TEST_ASSERT_EQUAL_INT(0, cli_unity_refused(&s_list, 1u, tree_refused));
+    TEST_ASSERT_EQUAL_INT(0, cli_unity_refused(&s_watch, 1u, watch_refused));
+#else
+    TEST_IGNORE_MESSAGE("a Linux call");
+#endif
+}
+
+void test_a_file_of_a_box_has_a_place_in_the_new_root(void)
+{
+#if BOXES_HERE
+    char target[PATH_MAX_LEN];
+    char path[PATH_MAX_LEN];
+    // the new root is the folder /tmp, which this process can write too
+    VerbaLinea line = mmgr_line_over(path, sizeof(path));
+    mmgr_line_put(&line, "/suite_box_");
+    mmgr_line_decimal(&line, process_own(), 1u);
+    mmgr_line_put(&line, "/inside/file");
+    TEST_ASSERT_TRUE(mmgr_line_finish(&line) != 0u);
+    const PlatformBoxMount file = {.path = path, .length = line.at};
+    TEST_ASSERT_EQUAL_INT(1, platform_box_mount_target(&file, target, sizeof(target)));
+    TEST_ASSERT_TRUE(EMBED_CALL(query_path_seconds_internal.is_file, QueryPathSecondsCtx, .path = target));
+    // a second time, each folder and the file are there already
+    TEST_ASSERT_EQUAL_INT(1, platform_box_mount_target(&file, target, sizeof(target)));
+    TEST_ASSERT_EQUAL_INT(1, platform_file_removed(target));
 #else
     TEST_IGNORE_MESSAGE("a Linux call");
 #endif

@@ -206,7 +206,7 @@ static void platform_child_run(const PlatformStart *start, const PlatformEnds *e
     const int nothing = kernel_open("/dev/null", KERNEL_O_RDWR, 0u);
     if (nothing < 0)
     {
-        kernel_exit(127);
+        platform_exec_failed(ends->report[1]);
     }
     const unsigned int output = start->output;
     if (start->input_piped || !start->input_own)

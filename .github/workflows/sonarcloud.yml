@@ -82,6 +82,10 @@ jobs:
       - name: The compile database
         run: python -I utils/maint/engine/clangd_database.py --under includes --no-headers --out build/sonarqube/compile_commands.json
 
+      # A runner of Ubuntu keeps the namespaces of a user from a program, and the cases of a box of mounts need them
+      - name: The namespaces of a user
+        run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+
       # The suites with the counters of gcov, and their report. The scan goes on where a suite fails, which stops the
       # workflow of the build
       - name: The coverage of the suites

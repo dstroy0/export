@@ -318,3 +318,56 @@ void test_a_shared_program_needs_a_pipe_and_a_process(void)
     TEST_IGNORE_MESSAGE("the kernel of Linux alone takes a list of calls to refuse");
 #endif
 }
+
+#if defined(__linux__)
+// 0 where no start of a program goes through, and each says why
+static int child_without_a_start(void)
+{
+    static const char *const s_words[2] = {"true", EMBED_NULL};
+    const PlatformStart start = {.words = s_words, .err_msg = &s_err_msg};
+    return (platform_program_started(&start, &s_program) || (s_err_msg.at == 0u)) ? 1 : 0;
+}
+
+static int child_without_a_terminal(void)
+{
+    static const char *const s_words[2] = {"true", EMBED_NULL};
+    const PlatformStart start = {.words = s_words, .err_msg = &s_err_msg};
+    return (platform_program_terminal(&start, 80u, 24u, &s_program) || (s_err_msg.at == 0u)) ? 1 : 0;
+}
+
+// a terminal whose program cannot lead it: the program ends with 127
+static int child_with_no_leader(void)
+{
+    static const char *const s_words[2] = {"true", EMBED_NULL};
+    const PlatformStart start = {.words = s_words, .err_msg = &s_err_msg};
+    if (!platform_program_terminal(&start, 80u, 24u, &s_program))
+    {
+        return 1;
+    }
+    return (platform_program_waited(&s_program) == 127LL) ? 0 : 2;
+}
+#endif
+
+void test_a_start_says_what_the_kernel_did_not_give(void)
+{
+#if defined(__linux__)
+    static const CliUnityRefusal s_forks[2] = {{.call = LINUX_CALL_CLONE, .error = KERNEL_EAGAIN},
+#if defined(LINUX_CALL_FORK)
+                                               {.call = LINUX_CALL_FORK, .error = KERNEL_EAGAIN}};
+#else
+                                               {.call = LINUX_CALL_CLONE, .error = KERNEL_EAGAIN}};
+#endif
+    // a program with no input of its own opens /dev/null, and a terminal opens its two ends and copies one of them
+    static const CliUnityRefusal s_open = {.call = LINUX_CALL_OPENAT, .error = KERNEL_EMFILE};
+    static const CliUnityRefusal s_copy = {.call = LINUX_CALL_FCNTL, .error = KERNEL_EMFILE};
+    static const CliUnityRefusal s_lead = {.call = LINUX_CALL_SETSID, .error = KERNEL_EPERM};
+    TEST_ASSERT_EQUAL_INT(0, cli_unity_refused(s_forks, 2u, child_without_a_start));
+    TEST_ASSERT_EQUAL_INT(0, cli_unity_refused(&s_open, 1u, child_without_a_start));
+    TEST_ASSERT_EQUAL_INT(0, cli_unity_refused(s_forks, 2u, child_without_a_terminal));
+    TEST_ASSERT_EQUAL_INT(0, cli_unity_refused(&s_open, 1u, child_without_a_terminal));
+    TEST_ASSERT_EQUAL_INT(0, cli_unity_refused(&s_copy, 1u, child_without_a_terminal));
+    TEST_ASSERT_EQUAL_INT(0, cli_unity_refused(&s_lead, 1u, child_with_no_leader));
+#else
+    TEST_IGNORE_MESSAGE("the kernel of Linux alone takes a list of calls to refuse");
+#endif
+}
