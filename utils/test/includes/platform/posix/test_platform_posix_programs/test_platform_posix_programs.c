@@ -80,6 +80,61 @@ static void thread_awaited(void)
         platform_paused(1ULL);
     }
 }
+
+static char s_said[4096];
+
+// the program of `start` started, with its reason in s_why where it does not
+static int begun(PlatformStart *start, PlatformProgram *program)
+{
+    VerbaLinea why = mmgr_line_over(s_why, sizeof(s_why));
+    start->err_msg = &why;
+    const int started = platform_program_started(start, program);
+    (void)mmgr_line_finish(&why);
+    return started;
+}
+
+// the pipe end `handle` read to its end into s_said
+static const char *said(unsigned long long handle)
+{
+    unsigned long long at = 0ULL;
+    unsigned long long got = 1ULL;
+    while ((got != 0ULL) && (at < (sizeof(s_said) - 1u)))
+    {
+        got = platform_program_read(handle, s_said + at, sizeof(s_said) - 1u - at);
+        at += got;
+    }
+    s_said[at] = '\0';
+    return s_said;
+}
+
+// the output of `program` read until it has `text`, or to its end: 1 where the text came
+static int said_until(const PlatformProgram *program, const char *text)
+{
+    unsigned long long at = 0ULL;
+    unsigned long long got = 1ULL;
+    int found = 0;
+    while (!found && (got != 0ULL) && (at < (sizeof(s_said) - 1u)))
+    {
+        got = platform_program_read(program->out, s_said + at, sizeof(s_said) - 1u - at);
+        at += got;
+        s_said[at] = '\0';
+        found =
+            cellul.find(&(CatenaFinitaCfg){.src = s_said, .cap = sizeof(s_said), .other = text, .other_cap = 64u}) !=
+            EMBED_NULL;
+    }
+    return found;
+}
+
+// the program of `start` run to its end with its output in s_said: its exit code
+static long long code_of(PlatformStart *start)
+{
+    PlatformProgram program;
+    TEST_ASSERT_EQUAL_INT_MESSAGE(1, begun(start, &program), s_why);
+    (void)said(program.out);
+    const long long code = platform_program_waited(&program);
+    platform_program_closed(&program);
+    return code;
+}
 #endif
 
 void setUp(void)
@@ -350,6 +405,355 @@ void test_a_socket_that_the_service_manager_handed_goes_to_no_program(void)
     int listening = 0;
     TEST_ASSERT_EQUAL_INT(0, platform_socket_handed(&listening));
     TEST_ASSERT_EQUAL_INT(-1, listening);
+#else
+    TEST_IGNORE_MESSAGE("a POSIX call");
+#endif
+}
+
+void test_the_output_and_the_errors_go_where_the_start_sends_them(void)
+{
+#if !defined(_WIN32)
+    static const char *const s_words[] = {"/bin/sh", "-c", "echo one; echo two >&2", EMBED_NULL};
+    PlatformProgram program;
+    PlatformStart start = {.words = s_words, .output = PLATFORM_OUTPUT_APART};
+    TEST_ASSERT_EQUAL_INT(1, begun(&start, &program));
+    TEST_ASSERT_EQUAL_STRING("one\n", said(program.out));
+    TEST_ASSERT_EQUAL_STRING("two\n", said(program.err));
+    TEST_ASSERT_EQUAL_INT64(0LL, platform_program_waited(&program));
+    platform_program_closed(&program);
+    start.output = PLATFORM_OUTPUT_JOINED;
+    TEST_ASSERT_EQUAL_INT64(0LL, code_of(&start));
+    TEST_ASSERT_EQUAL_STRING("one\ntwo\n", s_said);
+    start.output = PLATFORM_OUTPUT_ALONE;
+    TEST_ASSERT_EQUAL_INT64(0LL, code_of(&start));
+    TEST_ASSERT_EQUAL_STRING("one\n", s_said);
+    script_written("output", "before, and longer than what comes");
+    start.output = PLATFORM_OUTPUT_FILE;
+    start.output_path = s_script;
+    TEST_ASSERT_EQUAL_INT64(0LL, code_of(&start));
+    const int file = kernel_open(s_script, KERNEL_O_RDONLY, 0u);
+    TEST_ASSERT_EQUAL_INT(8, (int)kernel_read(file, s_said, sizeof(s_said)));
+    TEST_ASSERT_EQUAL_MEMORY("one\ntwo\n", s_said, 8u);
+    TEST_ASSERT_EQUAL_INT(0, kernel_close(file));
+    // a file that no start can make, and none
+    PlatformRefusal refusal = {0};
+    start.refusal = &refusal;
+    start.output_path = "/none/of/this/name";
+    TEST_ASSERT_EQUAL_INT(0, begun(&start, &program));
+    TEST_ASSERT_EQUAL_UINT(PLATFORM_REFUSED_ENDS, refusal.stage);
+    TEST_ASSERT_EQUAL_UINT64(KERNEL_ENOENT, refusal.code);
+    start.output_path = EMBED_NULL;
+    TEST_ASSERT_EQUAL_INT(0, begun(&start, &program));
+#else
+    TEST_IGNORE_MESSAGE("a POSIX call");
+#endif
+}
+
+void test_the_input_of_a_program_comes_from_its_pipe(void)
+{
+#if !defined(_WIN32)
+    static const char *const s_words[] = {"/bin/cat", EMBED_NULL};
+    PlatformStart start = {.words = s_words, .output = PLATFORM_OUTPUT_ALONE, .input_piped = 1};
+    PlatformProgram program;
+    TEST_ASSERT_EQUAL_INT(1, begun(&start, &program));
+    char piece[16];
+    int ended = 1;
+    TEST_ASSERT_EQUAL_UINT64(0ULL, platform_program_waiting(program.out));
+    TEST_ASSERT_EQUAL_UINT64(0ULL, platform_program_read_ready(program.out, piece, sizeof(piece), &ended));
+    TEST_ASSERT_EQUAL_INT(0, ended);
+    TEST_ASSERT_EQUAL_INT(1, platform_program_written(program.in, "words", 5ULL));
+    unsigned long long got = 0ULL;
+    for (unsigned int tried = 0u; (got == 0ULL) && (tried < 5000u); tried += 1u)
+    {
+        platform_paused(1ULL);
+        got = platform_program_waiting(program.out);
+    }
+    TEST_ASSERT_EQUAL_UINT64(5ULL, got);
+    TEST_ASSERT_EQUAL_UINT64(5ULL, platform_program_read_ready(program.out, piece, sizeof(piece), &ended));
+    TEST_ASSERT_EQUAL_MEMORY("words", piece, 5u);
+    platform_program_input_closed(&program);
+    platform_program_input_closed(&program);
+    TEST_ASSERT_EQUAL_INT64(0LL, platform_program_waited(&program));
+    // the end of a pipe is ready to read, and the read then tells it
+    TEST_ASSERT_TRUE(platform_program_waiting(program.out) != 0ULL);
+    TEST_ASSERT_EQUAL_UINT64(0ULL, platform_program_read_ready(program.out, piece, sizeof(piece), &ended));
+    TEST_ASSERT_EQUAL_INT(1, ended);
+    platform_program_closed(&program);
+    // no end is at its end, and it takes nothing
+    TEST_ASSERT_EQUAL_UINT64(0ULL, platform_program_read_ready(0ULL, piece, sizeof(piece), &ended));
+    TEST_ASSERT_EQUAL_INT(1, ended);
+    TEST_ASSERT_EQUAL_UINT64(0ULL, platform_program_read(0ULL, piece, sizeof(piece)));
+    TEST_ASSERT_EQUAL_UINT64(0ULL, platform_program_waiting(0ULL));
+    TEST_ASSERT_EQUAL_INT(0, platform_program_written(0ULL, "words", 5ULL));
+    // a program that reads nothing and ended takes no more
+    static const char *const s_ends[] = {"/bin/sh", "-c", ":", EMBED_NULL};
+    start.words = s_ends;
+    TEST_ASSERT_EQUAL_INT(1, begun(&start, &program));
+    TEST_ASSERT_EQUAL_INT64(0LL, platform_program_waited(&program));
+    TEST_ASSERT_EQUAL_INT(0, platform_program_written(program.in, "words", 5ULL));
+    platform_program_closed(&program);
+#else
+    TEST_IGNORE_MESSAGE("a POSIX call");
+#endif
+}
+
+void test_a_program_has_the_settings_the_folder_and_the_priority_of_its_start(void)
+{
+#if !defined(_WIN32)
+    static const char *const s_words[] = {"/bin/sh", "-c", "echo \"$EXPORT_ONE ${EXPORT_GONE-none}\"; pwd", EMBED_NULL};
+    static const PlatformSetting s_settings[] = {{"EXPORT_ONE", "two"}, {"EXPORT_GONE", EMBED_NULL}};
+    TEST_ASSERT_EQUAL_INT(1, platform_environment_set("EXPORT_ONE", "one"));
+    TEST_ASSERT_EQUAL_INT(1, platform_environment_set("EXPORT_GONE", "here"));
+    PlatformStart start = {.words = s_words, .folder = "/", .output = PLATFORM_OUTPUT_ALONE};
+    TEST_ASSERT_EQUAL_INT64(0LL, code_of(&start));
+    TEST_ASSERT_EQUAL_STRING("one here\n/\n", s_said);
+    start.settings = s_settings;
+    start.setting_count = 2u;
+    TEST_ASSERT_EQUAL_INT64(0LL, code_of(&start));
+    TEST_ASSERT_EQUAL_STRING("two none\n/\n", s_said);
+    // nice with no words gives the level of the program
+    static const char *const s_nice[] = {"nice", EMBED_NULL};
+    PlatformStart level = {
+        .words = s_nice, .output = PLATFORM_OUTPUT_ALONE, .priority = PLATFORM_PRIORITY_IDLE, .processor_mask = 1ULL};
+    TEST_ASSERT_EQUAL_INT64(0LL, code_of(&level));
+    TEST_ASSERT_EQUAL_STRING("19\n", s_said);
+    level.priority = PLATFORM_PRIORITY_GUEST;
+    level.processor_mask = 0ULL;
+    TEST_ASSERT_EQUAL_INT64(0LL, code_of(&level));
+    TEST_ASSERT_TRUE((s_said[0] == '1') && (s_said[1] >= '0') && (s_said[1] <= '9'));
+#else
+    TEST_IGNORE_MESSAGE("a POSIX call");
+#endif
+}
+
+void test_a_start_with_no_words_refuses(void)
+{
+#if !defined(_WIN32)
+    static const char *const s_none[] = {EMBED_NULL};
+    PlatformRefusal refusal = {0};
+    PlatformStart start = {.words = s_none, .refusal = &refusal};
+    PlatformProgram program;
+    TEST_ASSERT_EQUAL_INT(0, begun(&start, &program));
+    TEST_ASSERT_EQUAL_UINT(PLATFORM_REFUSED_START, refusal.stage);
+    TEST_ASSERT_EQUAL_UINT64(KERNEL_EINVAL, refusal.code);
+    VerbaLinea why = mmgr_line_over(s_why, sizeof(s_why));
+    start.err_msg = &why;
+    long long code = -5LL;
+    TEST_ASSERT_EQUAL_INT(0, platform_program_shared(&start, &code));
+    TEST_ASSERT_EQUAL_INT64(-5LL, code);
+    // a program that is not there, and a folder that is not there
+    static const char *const s_absent[] = {"/none/of/this/name", EMBED_NULL};
+    start.words = s_absent;
+    TEST_ASSERT_EQUAL_INT(1, platform_program_shared(&start, &code));
+    TEST_ASSERT_EQUAL_INT64(127LL, code);
+    start.folder = "/none/of/this/name";
+    TEST_ASSERT_EQUAL_INT(1, platform_program_shared(&start, &code));
+    TEST_ASSERT_EQUAL_INT64(127LL, code);
+#else
+    TEST_IGNORE_MESSAGE("a POSIX call");
+#endif
+}
+
+void test_the_end_of_a_program_is_there_to_read_once(void)
+{
+#if !defined(_WIN32)
+    static const char *const s_waits[] = {"/bin/sleep", "60", EMBED_NULL};
+    static const char *const s_five[] = {"/bin/sh", "-c", "exit 5", EMBED_NULL};
+    PlatformStart start = {.words = s_waits, .output = PLATFORM_OUTPUT_NONE};
+    PlatformProgram program;
+    PlatformEnding ending = {0};
+    long long code = -5LL;
+    TEST_ASSERT_EQUAL_INT(1, begun(&start, &program));
+    TEST_ASSERT_EQUAL_INT(0, platform_program_polled(&program, &code));
+    TEST_ASSERT_EQUAL_INT(0, platform_program_ended_within(&program, 2000ULL));
+    TEST_ASSERT_EQUAL_INT(1, platform_program_interrupted(&program));
+    TEST_ASSERT_EQUAL_INT(1, platform_program_ended_within(&program, PLATFORM_WAIT_FOREVER));
+    TEST_ASSERT_EQUAL_INT(1, platform_program_ending(&program, &ending));
+    TEST_ASSERT_EQUAL_INT(1, ending.signaled);
+    TEST_ASSERT_EQUAL_UINT64(KERNEL_SIGINT, ending.code);
+    TEST_ASSERT_EQUAL_INT(1, platform_program_ended_within(&program, 0ULL));
+    TEST_ASSERT_EQUAL_INT(0, platform_program_ending(&program, &ending));
+    TEST_ASSERT_EQUAL_INT64(-1LL, platform_program_waited(&program));
+    TEST_ASSERT_EQUAL_INT(1, platform_program_polled(&program, &code));
+    TEST_ASSERT_EQUAL_INT64(-1LL, code);
+    platform_program_closed(&program);
+    start.words = s_five;
+    TEST_ASSERT_EQUAL_INT(1, begun(&start, &program));
+    TEST_ASSERT_EQUAL_INT(1, platform_program_ending(&program, &ending));
+    TEST_ASSERT_EQUAL_INT(0, ending.signaled);
+    TEST_ASSERT_EQUAL_UINT64(5ULL, ending.code);
+    platform_program_closed(&program);
+    TEST_ASSERT_EQUAL_INT(1, begun(&start, &program));
+    for (unsigned int tried = 0u; !platform_program_polled(&program, &code) && (tried < 5000u); tried += 1u)
+    {
+        platform_paused(1ULL);
+    }
+    TEST_ASSERT_EQUAL_INT64(5LL, code);
+    platform_program_closed(&program);
+#else
+    TEST_IGNORE_MESSAGE("a POSIX call");
+#endif
+}
+
+void test_a_program_let_go_before_its_end_leaves_no_child(void)
+{
+#if !defined(_WIN32)
+    static const char *const s_short[] = {"/bin/sleep", "0.05", EMBED_NULL};
+    PlatformStart start = {.words = s_short, .output = PLATFORM_OUTPUT_NONE};
+    PlatformProgram program;
+    TEST_ASSERT_EQUAL_INT(1, begun(&start, &program));
+    const kernel_pid child = (kernel_pid)program.process;
+    platform_program_closed(&program);
+    TEST_ASSERT_EQUAL_UINT64(0ULL, program.process);
+    KernelChild ended;
+    for (unsigned int tried = 0u; (kernel_kill(child, 0) == 0) && (tried < 5000u); tried += 1u)
+    {
+        platform_paused(1ULL);
+        // a record of no program lets each child that ended go
+        platform_program_closed(&program);
+    }
+    TEST_ASSERT_EQUAL_INT(
+        -1, kernel_waitid(KERNEL_P_PID, (kernel_id)child, &ended, KERNEL_WEXITED | KERNEL_WNOHANG | KERNEL_WNOWAIT));
+    platform_program_group_ended(0ULL);
+#else
+    TEST_IGNORE_MESSAGE("a POSIX call");
+#endif
+}
+
+void test_a_tree_of_programs_ends_whole(void)
+{
+#if !defined(_WIN32)
+    static const char *const s_tree[] = {"/bin/sh", "-c", "sleep 60 & echo up; wait", EMBED_NULL};
+    static const char *const s_deaf[] = {"/bin/sh", "-c", "trap '' TERM; sleep 60 & echo up; while :; do wait; done",
+                                         EMBED_NULL};
+    PlatformStart start = {.words = s_tree, .output = PLATFORM_OUTPUT_ALONE, .detached = 1};
+    PlatformProgram program;
+    PlatformEnding ending = {0};
+    // its group asked to end, and its group ended
+    for (unsigned int way = 0u; way < 2u; way += 1u)
+    {
+        TEST_ASSERT_EQUAL_INT(1, begun(&start, &program));
+        TEST_ASSERT_TRUE(said_until(&program, "up\n"));
+        platform_program_tree_ended(0ULL);
+        if (way == 0u)
+        {
+            platform_program_tree_ended(program.id);
+        }
+        else
+        {
+            platform_program_group_killed(&program);
+        }
+        // the pipe ends once the sleep that holds it ends too
+        (void)said(program.out);
+        TEST_ASSERT_EQUAL_INT(1, platform_program_ending(&program, &ending));
+        TEST_ASSERT_EQUAL_INT(1, ending.signaled);
+        TEST_ASSERT_EQUAL_UINT64((way == 0u) ? KERNEL_SIGTERM : KERNEL_SIGKILL, ending.code);
+        platform_program_closed(&program);
+    }
+    TEST_ASSERT_EQUAL_INT(1, begun(&start, &program));
+    TEST_ASSERT_TRUE(said_until(&program, "up\n"));
+    unsigned long long microseconds = ~0ULL;
+    const int timed = platform_program_processor_time(&program, &microseconds);
+    const unsigned long long forced = platform_program_tree_stopped(&program, 5000000ULL, 1u);
+    (void)said(program.out);
+    TEST_ASSERT_EQUAL_INT(1, platform_program_ending(&program, &ending));
+    platform_program_closed(&program);
+    start.words = s_deaf;
+    TEST_ASSERT_EQUAL_INT(1, begun(&start, &program));
+    TEST_ASSERT_TRUE(said_until(&program, "up\n"));
+    const unsigned long long forced_deaf = platform_program_tree_stopped(&program, 150000ULL, 1u);
+    (void)said(program.out);
+    TEST_ASSERT_EQUAL_INT(1, platform_program_ending(&program, &ending));
+    TEST_ASSERT_EQUAL_INT(1, ending.signaled);
+    TEST_ASSERT_EQUAL_UINT64(KERNEL_SIGKILL, ending.code);
+    platform_program_closed(&program);
+#if defined(__linux__)
+    TEST_ASSERT_EQUAL_INT(1, timed);
+    TEST_ASSERT_TRUE(microseconds < 60000000ULL);
+    TEST_ASSERT_EQUAL_UINT64(0ULL, forced);
+    TEST_ASSERT_EQUAL_UINT64(2ULL, forced_deaf);
+#else
+    (void)timed;
+    (void)forced;
+    (void)forced_deaf;
+#endif
+#else
+    TEST_IGNORE_MESSAGE("a POSIX call");
+#endif
+}
+
+void test_a_program_has_a_terminal_of_the_size_that_it_gets(void)
+{
+#if !defined(_WIN32)
+    static const char *const s_words[] = {"/bin/sh", "-c", "stty size; read line; stty size; echo \"got $line\"",
+                                          EMBED_NULL};
+    VerbaLinea why = mmgr_line_over(s_why, sizeof(s_why));
+    PlatformStart start = {.words = s_words, .folder = "/", .err_msg = &why};
+    PlatformProgram program;
+    TEST_ASSERT_EQUAL_INT(1, platform_program_terminal(&start, 80u, 24u, &program));
+    TEST_ASSERT_TRUE(said_until(&program, "24 80"));
+    // a terminal has two columns and two rows at least, and what a short counts at most
+    TEST_ASSERT_EQUAL_INT(1, platform_program_terminal_sized(&program, 0u, 100000u));
+    TEST_ASSERT_EQUAL_INT(1, platform_program_written(program.in, "word\n", 5ULL));
+    TEST_ASSERT_TRUE(said_until(&program, "got word"));
+    TEST_ASSERT_NOT_NULL(
+        cellul.find(&(CatenaFinitaCfg){.src = s_said, .cap = sizeof(s_said), .other = "32767 2", .other_cap = 16u}));
+    TEST_ASSERT_EQUAL_INT64(0LL, platform_program_waited(&program));
+    platform_program_terminal_closed(&program);
+    platform_program_closed(&program);
+    TEST_ASSERT_EQUAL_INT(0, platform_program_terminal_sized(&program, 80u, 24u));
+    // the shell of a terminal that hangs up ends
+    static const char *const s_waits[] = {"/bin/sh", "-c", "echo up; sleep 60", EMBED_NULL};
+    PlatformEnding ending = {0};
+    start.words = s_waits;
+    TEST_ASSERT_EQUAL_INT(1, platform_program_terminal(&start, 80u, 24u, &program));
+    TEST_ASSERT_TRUE(said_until(&program, "up"));
+    platform_program_terminal_hung_up(&program);
+    TEST_ASSERT_EQUAL_INT(1, platform_program_ending(&program, &ending));
+    TEST_ASSERT_EQUAL_INT(1, ending.signaled);
+    TEST_ASSERT_EQUAL_UINT64(KERNEL_SIGHUP, ending.code);
+    platform_program_closed(&program);
+    // a program that is not there, and a folder that is not there
+    static const char *const s_absent[] = {"/none/of/this/name", EMBED_NULL};
+    start.words = s_absent;
+    TEST_ASSERT_EQUAL_INT(1, platform_program_terminal(&start, 80u, 24u, &program));
+    TEST_ASSERT_EQUAL_INT64(127LL, platform_program_waited(&program));
+    platform_program_closed(&program);
+    start.folder = "/none/of/this/name";
+    TEST_ASSERT_EQUAL_INT(1, platform_program_terminal(&start, 80u, 24u, &program));
+    TEST_ASSERT_EQUAL_INT64(127LL, platform_program_waited(&program));
+    platform_program_closed(&program);
+#else
+    TEST_IGNORE_MESSAGE("a POSIX call");
+#endif
+}
+
+void test_a_process_in_the_remote_mode_starts_its_link_alone(void)
+{
+#if !defined(_WIN32)
+    // the mode has no end, and a child of the suite takes it
+    const kernel_pid child = kernel_fork();
+    if (child == 0)
+    {
+        static const char *const s_words[] = {"/bin/sh", "-c", "exit 0", EMBED_NULL};
+        VerbaLinea why = mmgr_line_over(s_why, sizeof(s_why));
+        PlatformStart start = {.words = s_words, .output = PLATFORM_OUTPUT_NONE, .err_msg = &why};
+        PlatformProgram program;
+        long long code = -5LL;
+        platform_programs_closed();
+        int refused = !platform_programs_open() && !platform_program_started(&start, &program);
+        refused = refused && !platform_program_shared(&start, &code) &&
+                  !platform_program_terminal(&start, 80u, 24u, &program);
+        refused = refused && (platform_program_run(s_words, "/dev/null") == -1L);
+        start.link = 1;
+        const int linked = platform_program_started(&start, &program) && (platform_program_waited(&program) == 0LL);
+        kernel_exit((refused ? 1 : 0) + (linked ? 2 : 0));
+    }
+    int status = 0;
+    TEST_ASSERT_EQUAL_INT((int)child, (int)kernel_waitpid(child, &status, 0));
+    TEST_ASSERT_TRUE(KERNEL_WIFEXITED(status));
+    TEST_ASSERT_EQUAL_INT(3, KERNEL_WEXITSTATUS(status));
+    TEST_ASSERT_EQUAL_INT(1, platform_programs_open());
 #else
     TEST_IGNORE_MESSAGE("a POSIX call");
 #endif

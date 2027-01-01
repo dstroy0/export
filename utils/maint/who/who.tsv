@@ -548,3 +548,5 @@ number	source
 0x0223	utils/test/includes/graphics/font/test_font_limits/unity_runner.c
 0x0224	utils/test/includes/platform/posix/linux/test_linux_picker/test_linux_picker.c
 0x0225	utils/test/includes/platform/posix/linux/test_linux_picker/unity_runner.c
+0x0226	utils/test/includes/platform/posix/linux/test_platform_linux_programs/test_platform_linux_programs.c
+0x0227	utils/test/includes/platform/posix/linux/test_platform_linux_programs/unity_runner.c
