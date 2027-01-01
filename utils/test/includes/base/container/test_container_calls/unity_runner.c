@@ -139,13 +139,13 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
   run_test(test_a_connection_that_no_one_takes_is_refused_with_its_reason, "test_a_connection_that_no_one_takes_is_refused_with_its_reason", 97);
   run_test(test_a_host_with_no_address_is_refused_with_its_reason, "test_a_host_with_no_address_is_refused_with_its_reason", 112);
   run_test(test_bytes_go_over_a_connection_both_ways, "test_bytes_go_over_a_connection_both_ways", 137);
-  run_test(test_a_read_of_a_handle_that_is_no_socket_fails, "test_a_read_of_a_handle_that_is_no_socket_fails", 178);
-  run_test(test_a_port_is_refused_with_its_reason_where_no_descriptor_is_left, "test_a_port_is_refused_with_its_reason_where_no_descriptor_is_left", 195);
-  run_test(test_who_may_read_a_file_may_run_it_after_the_call, "test_who_may_read_a_file_may_run_it_after_the_call", 229);
-  run_test(test_a_link_is_a_link_and_its_file_is_not, "test_a_link_is_a_link_and_its_file_is_not", 249);
-  run_test(test_a_standard_stream_is_a_terminal_where_the_kernel_says_so, "test_a_standard_stream_is_a_terminal_where_the_kernel_says_so", 264);
-  run_test(test_a_raised_copy_says_why_it_failed, "test_a_raised_copy_says_why_it_failed", 322);
-  run_test(test_the_container_gives_the_refusals_of_the_kernel, "test_the_container_gives_the_refusals_of_the_kernel", 358);
+  run_test(test_a_read_of_a_handle_that_is_no_socket_fails, "test_a_read_of_a_handle_that_is_no_socket_fails", 180);
+  run_test(test_a_port_is_refused_with_its_reason_where_no_descriptor_is_left, "test_a_port_is_refused_with_its_reason_where_no_descriptor_is_left", 197);
+  run_test(test_who_may_read_a_file_may_run_it_after_the_call, "test_who_may_read_a_file_may_run_it_after_the_call", 231);
+  run_test(test_a_link_is_a_link_and_its_file_is_not, "test_a_link_is_a_link_and_its_file_is_not", 251);
+  run_test(test_a_standard_stream_is_a_terminal_where_the_kernel_says_so, "test_a_standard_stream_is_a_terminal_where_the_kernel_says_so", 266);
+  run_test(test_a_raised_copy_says_why_it_failed, "test_a_raised_copy_says_why_it_failed", 324);
+  run_test(test_the_container_gives_the_refusals_of_the_kernel, "test_the_container_gives_the_refusals_of_the_kernel", 360);
 
   return UNITY_END();
 }

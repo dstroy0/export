@@ -163,12 +163,14 @@ void test_bytes_go_over_a_connection_both_ways(void)
     TEST_ASSERT_EQUAL_INT64(SOCKET_WAITED,
                             platform_socket_some(&(CapacityCtx){.capacity = 8u, .bytes_out = text, .sock = &sock}));
     TEST_ASSERT_EQUAL_INT(0, platform_socket_read(&(SizeBytesCtx){.size = 1u, .bytes_out = text, .sock = &sock}));
-    TEST_ASSERT_EQUAL_INT(0, kernel_close(peer));
+    // the end goes both ways while the other side is open: a read is at its end, and no write goes
     command_line_socket_wait(&(SockCtx){.sock = &sock, .milliseconds = 0u});
+    command_line_socket_end(&(SockCtx){.sock = &sock});
     TEST_ASSERT_EQUAL_INT64(SOCKET_CLOSED,
                             platform_socket_some(&(CapacityCtx){.capacity = 8u, .bytes_out = text, .sock = &sock}));
-    command_line_socket_end(&(SockCtx){.sock = &sock});
     TEST_ASSERT_EQUAL_INT(0, platform_socket_write(&(BytesSizeCtx){.bytes = "x", .size = 1u, .sock = &sock}));
+    TEST_ASSERT_EQUAL_INT64(0, kernel_recv(peer, text, sizeof(text), 0));
+    TEST_ASSERT_EQUAL_INT(0, kernel_close(peer));
     platform_socket_close(&(ErrMsgCtx){.sock_out = &sock});
     TEST_ASSERT_EQUAL_UINT64(0ULL, sock.handle);
     TEST_ASSERT_EQUAL_INT(0, kernel_close(listener));

@@ -7,7 +7,12 @@
 // Its cases come from the first suite test_root.
 //
 // The name of a mount beside the tree gives its folder or its file, and a path may not leave a mount
+#include "platform/platform.h"
+#include "program/program_names.h"
 #include "utils/test/support/suite.h"
+#if defined(__linux__)
+#include "platform/posix/posix_kernel.h"
+#endif
 
 static char s_tree[PATH_MAX_LEN];
 
@@ -230,4 +235,137 @@ void test_an_unmounted_name_is_no_longer_reached(void)
     mounted_path(relative, s_folder, "/sub/a.txt");
     EMBED_CALL(err_msg_name_internal.unmount, ErrMsgNameCtx, .name = s_folder);
     TEST_ASSERT_FALSE(resolved(relative, reached));
+}
+
+static int tree_found(char *tree)
+{
+    return tree_on_find(&(TreeCtx){.tree = tree});
+}
+
+void test_a_tree_at_a_path_is_a_folder(void)
+{
+    char full[PATH_MAX_LEN];
+    VerbaLinea err_msg = mmgr_line_over(s_error, sizeof(s_error));
+    TEST_ASSERT_EQUAL_INT(
+        1, command_line_tree_at(&(PathErrMsgFullCtx){.path = s_tree, .full = full, .err_msg = &err_msg}));
+    TEST_ASSERT_EQUAL_INT(
+        0, command_line_tree_at(&(PathErrMsgFullCtx){.path = "/no/such/folder", .full = full, .err_msg = &err_msg}));
+    TEST_ASSERT_TRUE(mmgr_line_finish(&err_msg) != 0u);
+    CLI_TEST_ASSERT_CONTAINS("no", s_error);
+    // a path past its room has no full path
+    static char s_long[PATH_MAX_LEN + 2];
+    memor.set(&(MemoriaCfg){.dst = s_long, .val = 'p', .bytes = PATH_MAX_LEN + 1});
+    static char s_why[(2u * PATH_MAX_LEN) + 256u];
+    err_msg = mmgr_line_over(s_why, sizeof(s_why));
+    TEST_ASSERT_EQUAL_INT(
+        0, command_line_tree_at(&(PathErrMsgFullCtx){.path = s_long, .full = full, .err_msg = &err_msg}));
+    TEST_ASSERT_TRUE(mmgr_line_finish(&err_msg) != 0u);
+}
+
+void test_the_tree_is_the_one_that_the_environment_names(void)
+{
+    char tree[PATH_MAX_LEN];
+    char full[PATH_MAX_LEN];
+    VerbaLinea err_msg = mmgr_line_over(s_error, sizeof(s_error));
+    TEST_ASSERT_EQUAL_INT(
+        1, command_line_tree_at(&(PathErrMsgFullCtx){.path = s_tree, .full = full, .err_msg = &err_msg}));
+    TEST_ASSERT_EQUAL_INT(1, platform_environment_set(PROGRAM_SHARED_SETTING "_ROOT", s_tree));
+    const int named = tree_found(tree);
+    TEST_ASSERT_EQUAL_INT(1, platform_environment_set(PROGRAM_SHARED_SETTING "_ROOT", ""));
+    TEST_ASSERT_EQUAL_INT(1, named);
+    TEST_ASSERT_EQUAL_STRING(full, tree);
+}
+
+void test_the_tree_is_above_the_folder_of_the_process(void)
+{
+    // each suite runs under the top of its own repository, which has the marker of a tree
+    char tree[PATH_MAX_LEN];
+    TEST_ASSERT_EQUAL_INT(1, platform_environment_set(PROGRAM_SHARED_SETTING "_ROOT", "/no/such/folder"));
+    const int found = tree_found(tree);
+    TEST_ASSERT_EQUAL_INT(1, platform_environment_set(PROGRAM_SHARED_SETTING "_ROOT", ""));
+    TEST_ASSERT_EQUAL_INT(1, found);
+    TEST_ASSERT_TRUE(command_line_is_tree_root(&(WordsErrMsgCtx){.folder = tree}));
+    TEST_ASSERT_FALSE(command_line_is_tree_root(&(WordsErrMsgCtx){.folder = s_tree}));
+}
+
+void test_a_mount_of_no_file_or_with_no_cell_says_why(void)
+{
+    char name[NAME_MAX_LEN];
+    VerbaLinea err_msg = mmgr_line_over(s_error, sizeof(s_error));
+    TEST_ASSERT_EQUAL_INT(
+        0, command_line_mount(&(PathErrMsgNameCtx){.path = "/no/such/file", .err_msg = &err_msg, .name_out = name}));
+    TEST_ASSERT_TRUE(mmgr_line_finish(&err_msg) != 0u);
+    CLI_TEST_ASSERT_CONTAINS("/no/such/file", s_error);
+}
+
+#if defined(__linux__)
+// the top of the system: no tree above it, and a mount whose name is its separator
+static int child_at_the_top(void)
+{
+    char tree[PATH_MAX_LEN];
+    char name[NAME_MAX_LEN];
+    VerbaLinea err_msg = mmgr_line_over(s_error, sizeof(s_error));
+    if ((kernel_chdir("/") != 0) || !platform_environment_set(PROGRAM_SHARED_SETTING "_ROOT", ""))
+    {
+        return 1;
+    }
+    // the program of the suite is under the tree, and the search goes up from it after the folder of the process
+    if (!tree_found(tree))
+    {
+        return 2;
+    }
+    if (!command_line_mount(&(PathErrMsgNameCtx){.path = "/", .err_msg = &err_msg, .name_out = name}))
+    {
+        return 3;
+    }
+    return cellul.eq(&(CatenaFinitaCfg){.src = name, .other = "_", .cap = NAME_MAX_LEN}) ? 0 : 4;
+}
+#endif
+
+void test_the_tree_is_above_the_program_where_the_process_is_in_none(void)
+{
+#if defined(__linux__)
+    TEST_ASSERT_EQUAL_INT(0, cli_unity_refused(EMBED_NULL, 0u, child_at_the_top));
+#else
+    TEST_IGNORE_MESSAGE("the case forks the suite");
+#endif
+}
+
+void test_mounts_grow_until_no_cell_is_left(void)
+{
+    char names[6][PATH_MAX_LEN];
+    char name[NAME_MAX_LEN];
+    int mounted = 1;
+    unsigned int refused = 0u;
+    unmounted_all();
+    TEST_ASSERT_EQUAL_UINT(0u, command_line_mounts().count);
+    for (unsigned int at = 0u; at < 6u; at += 1u)
+    {
+        static const char *const s_names[6] = {"m0", "m1", "m2", "m3", "m4", "m5"};
+        EMBED_CALL(root_internal.full, JupyterRootCtx, .root = s_other, .relative = s_names[at], .joined = names[at]);
+        TEST_ASSERT_EQUAL_INT(1, platform_folder_made(names[at]));
+    }
+    // the mounts go in until their cell is full, and the pool then has no larger one
+    cli_unity_pool_filled(g_machine_owner);
+    for (unsigned int round = 0u; mounted && (round < 200u); round += 1u)
+    {
+        char more[PATH_MAX_LEN];
+        char part[16];
+        VerbaLinea line = mmgr_line_over(part, sizeof(part));
+        mmgr_line_put(&line, "n");
+        mmgr_line_decimal(&line, round, 1u);
+        (void)mmgr_line_finish(&line);
+        EMBED_CALL(root_internal.full, JupyterRootCtx, .root = s_other, .relative = part, .joined = more);
+        (void)platform_folder_made(more);
+        VerbaLinea err_msg = mmgr_line_over(s_error, sizeof(s_error));
+        mounted = command_line_mount(&(PathErrMsgNameCtx){.path = more, .err_msg = &err_msg, .name_out = name});
+        refused += (!mounted && (mmgr_line_finish(&err_msg) != 0u)) ? 1u : 0u;
+    }
+    cli_unity_pool_emptied();
+    TEST_ASSERT_EQUAL_UINT(1u, refused);
+    VerbaLinea err_msg = mmgr_line_over(s_error, sizeof(s_error));
+    TEST_ASSERT_EQUAL_INT(
+        1, command_line_mount(&(PathErrMsgNameCtx){.path = names[0], .err_msg = &err_msg, .name_out = name}));
+    TEST_ASSERT_EQUAL_STRING("m0", name);
+    unmounted_all();
 }

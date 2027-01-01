@@ -83,45 +83,10 @@ int kernel_openat(int folder, const char *path, int flags, kernel_mode mode)
     return openat(folder, path, flags | O_CLOEXEC, (mode_t)mode);
 }
 
-int kernel_close(int descriptor)
-{
-    return close(descriptor);
-}
-
-kernel_ssize kernel_read(int descriptor, void *bytes, embed_word count)
-{
-    return read(descriptor, bytes, count);
-}
-
-kernel_ssize kernel_write(int descriptor, const void *bytes, embed_word count)
-{
-    return write(descriptor, bytes, count);
-}
-
-kernel_ssize kernel_pread(int descriptor, void *bytes, embed_word count, kernel_offset at)
-{
-    return pread(descriptor, bytes, count, at);
-}
-
-kernel_ssize kernel_pwrite(int descriptor, const void *bytes, embed_word count, kernel_offset at)
-{
-    return pwrite(descriptor, bytes, count, at);
-}
-
-kernel_offset kernel_lseek(int descriptor, kernel_offset offset, int whence)
-{
-    return lseek(descriptor, offset, whence);
-}
-
 int kernel_fcntl(int descriptor, int command, long argument)
 {
     // Explicit cast narrows the word of a command, a flag set or a descriptor, which an int holds
     return fcntl(descriptor, command, (int)argument);
-}
-
-int kernel_ioctl(int descriptor, unsigned long request, void *argument)
-{
-    return ioctl(descriptor, request, argument);
 }
 
 int kernel_dup(int descriptor)
@@ -162,16 +127,6 @@ int kernel_pipe2(int ends[2], int flags)
         }
     }
     return 0;
-}
-
-int kernel_ftruncate(int descriptor, kernel_offset length)
-{
-    return ftruncate(descriptor, length);
-}
-
-int kernel_flock(int descriptor, int operation)
-{
-    return flock(descriptor, operation);
 }
 
 // macOS has no fadvise. The one advice of the platform is that the pages of the file go out of the cache. An msync that
@@ -262,11 +217,6 @@ int kernel_mkdir(const char *path, kernel_mode mode)
     return mkdir(path, (mode_t)mode);
 }
 
-int kernel_unlink(const char *path)
-{
-    return unlink(path);
-}
-
 int kernel_fsync(int descriptor)
 {
     // fsync of macOS gives the bytes to the drive, which can keep them in a cache of its own. F_FULLFSYNC waits for the
@@ -278,21 +228,6 @@ int kernel_shm_open(const char *name, int flags, kernel_mode mode)
 {
     // Explicit cast carries the permissions as the mode of the wrapper
     return shm_open(name, flags, (mode_t)mode);
-}
-
-int kernel_shm_unlink(const char *name)
-{
-    return shm_unlink(name);
-}
-
-int kernel_rmdir(const char *path)
-{
-    return rmdir(path);
-}
-
-int kernel_rename(const char *from, const char *to)
-{
-    return rename(from, to);
 }
 
 int kernel_link(const char *from, const char *to)
@@ -325,11 +260,6 @@ int kernel_utimensat(int folder, const char *path, const KernelTime times[2], in
 char *kernel_getcwd(char *bytes, embed_word capacity)
 {
     return getcwd(bytes, capacity);
-}
-
-int kernel_chdir(const char *path)
-{
-    return chdir(path);
 }
 
 // ---- folders ----
@@ -395,26 +325,6 @@ void kernel_folder_closed(KernelFolder *folder)
 
 // ---- memory ----
 
-void *kernel_mmap(void *address, embed_word bytes, int protection, int flags, int descriptor, kernel_offset offset)
-{
-    return mmap(address, bytes, protection, flags, descriptor, offset);
-}
-
-int kernel_munmap(void *address, embed_word bytes)
-{
-    return munmap(address, bytes);
-}
-
-int kernel_mprotect(void *address, embed_word bytes, int protection)
-{
-    return mprotect(address, bytes, protection);
-}
-
-int kernel_madvise(void *address, embed_word bytes, int advice)
-{
-    return madvise(address, bytes, advice);
-}
-
 // ---- time ----
 
 int kernel_clock_gettime(int clock, KernelTime *now)
@@ -430,21 +340,6 @@ int kernel_nanosleep(const KernelTime *span)
 }
 
 // ---- processes ----
-
-kernel_pid kernel_getpid(void)
-{
-    return getpid();
-}
-
-unsigned int kernel_getuid(void)
-{
-    return getuid();
-}
-
-int kernel_kill(kernel_pid process, int signal)
-{
-    return kill(process, signal);
-}
 
 void kernel_exit(int code)
 {
@@ -555,11 +450,6 @@ int kernel_bind(int socket, const void *address, kernel_socklen length)
     return bind(socket, (const struct sockaddr *)address, length);
 }
 
-int kernel_listen(int socket, int backlog)
-{
-    return listen(socket, backlog);
-}
-
 int kernel_socketpair(int family, int kind, int protocol, int ends[2])
 {
     const int made = socketpair(family, kind, protocol, ends);
@@ -587,26 +477,6 @@ int kernel_connect(int socket, const void *address, kernel_socklen length)
 kernel_ssize kernel_send(int socket, const void *bytes, embed_word count, int flags)
 {
     return send(socket, bytes, count, flags);
-}
-
-kernel_ssize kernel_recv(int socket, void *bytes, embed_word count, int flags)
-{
-    return recv(socket, bytes, count, flags);
-}
-
-int kernel_shutdown(int socket, int how)
-{
-    return shutdown(socket, how);
-}
-
-int kernel_setsockopt(int socket, int level, int name, const void *value, kernel_socklen length)
-{
-    return setsockopt(socket, level, name, value, length);
-}
-
-int kernel_getsockopt(int socket, int level, int name, void *value, kernel_socklen *length)
-{
-    return getsockopt(socket, level, name, value, length);
 }
 
 int kernel_getsockname(int socket, void *address, kernel_socklen *length)
@@ -861,11 +731,6 @@ long kernel_thread_id(void)
     (void)pthread_threadid_np(EMBED_NULL, &number);
     // Explicit cast takes the number of the thread, which the system keeps below 2^63
     return (long)number;
-}
-
-void kernel_yield(void)
-{
-    (void)sched_yield();
 }
 
 // ---- the module ----

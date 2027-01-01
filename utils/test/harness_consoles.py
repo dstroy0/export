@@ -26,7 +26,7 @@ POSIX = os.path.join("includes", "platform", "posix")
 WORDS = ["-std=c11", "-O2", "-g", "-ffreestanding", "-nostdlibinc", "-fno-stack-protector", "-ffunction-sections", "-fdata-sections", "-DMMGR_ENABLE_DMA=0", "-DMMGR_ENABLE_EXTRAM=0",
          "-DMMGR_ALIGN_BYTES=32", "-DMMGR_ENABLE_HW_MEM_CAPACITY_CB=1", "-DMMGR_CARCER_OWNERS=1024u", "-Iincludes", "-I.",
          "-Ideps/mmgr/include", "-Ideps/mmgr/src", "-Ideps/embedded_types/include"]
-PLAYSTATION = ("playstation_host.py", [os.path.join("playstation", "playstation_calls.c")], ["-march=x86-64"], 42, [[]])
+PLAYSTATION = ("playstation_host.py", ["library_calls.c", os.path.join("playstation", "playstation_calls.c")], ["-march=x86-64"], 42, [[]])
 # each console: its target, its host, its own sources, its own words, the code of a good run, and the starts of its runs.
 # The system of the Switch takes no code from a program that it started
 SYSTEMS = {
@@ -63,13 +63,15 @@ def compiled(job):
 
 
 def traps(folder, words):
-    """The names of libkernel that the file of PlayStation declares, each a trap with its name after it."""
-    with open(os.path.join(ROOT, POSIX, "playstation", "playstation_calls.c"), encoding="utf-8") as handle:
-        names = re.findall(r"^extern [^;(]*?\b(\w+)\(", handle.read(), re.M)
+    """The names of libkernel that the files of PlayStation declare, each a trap with its name after it."""
+    names = []
+    for source in PLAYSTATION[1]:
+        with open(os.path.join(ROOT, POSIX, source), encoding="utf-8") as handle:
+            names += re.findall(r"^extern [^;(]*?\b(\w+)\(", handle.read(), re.M)
     source = os.path.join(folder, "libkernel.s")
     with open(source, "w", encoding="utf-8", newline="\n") as out:
         out.write(".text\n")
-        for name in names:
+        for name in sorted(set(names)):
             out.write('.globl %s\n%s:\n    movq %%rcx, %%r10\n    syscall\n    ret\n    .asciz "%s"\n' % (name, name, name))
     made = ran(["clang", words[0], "-c", "-o", source[:-2] + ".o", source])
     return made.stderr if made.returncode else ""

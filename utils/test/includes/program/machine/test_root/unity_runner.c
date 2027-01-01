@@ -2,7 +2,10 @@
 
 /*=======Automagically Detected Files To Include=====*/
 #include "unity.h"
+#include "platform/platform.h"
+#include "program/program_names.h"
 #include "utils/test/support/suite.h"
+#include "platform/posix/posix_kernel.h"
 
 /*=======External Functions This Runner Calls=====*/
 extern void setUp(void);
@@ -18,6 +21,12 @@ extern void test_a_path_climbing_out_of_a_mount_is_refused(void);
 extern void test_a_mount_that_does_not_exist_is_refused(void);
 extern void test_mounts_past_the_cells_first_size_are_each_reached(void);
 extern void test_an_unmounted_name_is_no_longer_reached(void);
+extern void test_a_tree_at_a_path_is_a_folder(void);
+extern void test_the_tree_is_the_one_that_the_environment_names(void);
+extern void test_the_tree_is_above_the_folder_of_the_process(void);
+extern void test_a_mount_of_no_file_or_with_no_cell_says_why(void);
+extern void test_the_tree_is_above_the_program_where_the_process_is_in_none(void);
+extern void test_mounts_grow_until_no_cell_is_left(void);
 
 
 /*=======Mock Management=====*/
@@ -109,23 +118,41 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
       UNITY_PRINT_EOL();
       UnityPrint("  test_an_unmounted_name_is_no_longer_reached");
       UNITY_PRINT_EOL();
+      UnityPrint("  test_a_tree_at_a_path_is_a_folder");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_the_tree_is_the_one_that_the_environment_names");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_the_tree_is_above_the_folder_of_the_process");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_mount_of_no_file_or_with_no_cell_says_why");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_the_tree_is_above_the_program_where_the_process_is_in_none");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_mounts_grow_until_no_cell_is_left");
+      UNITY_PRINT_EOL();
       return 0;
     }
     return parse_status;
   }
 #endif
   UnityBegin("utils/test/includes/program/machine/test_root/test_root.c");
-  run_test(test_mounting_a_folder_again_saves_its_name, "test_mounting_a_folder_again_saves_its_name", 80);
-  run_test(test_folders_with_one_name_of_no_room_for_a_count_each_get_a_name, "test_folders_with_one_name_of_no_room_for_a_count_each_get_a_name", 89);
-  run_test(test_a_file_in_a_mounted_folder_is_reached_by_its_name, "test_a_file_in_a_mounted_folder_is_reached_by_its_name", 132);
-  run_test(test_a_mounted_file_is_reached_by_its_name_alone, "test_a_mounted_file_is_reached_by_its_name_alone", 141);
-  run_test(test_a_mounted_path_written_relative_to_the_tree_names_the_mount, "test_a_mounted_path_written_relative_to_the_tree_names_the_mount", 150);
-  run_test(test_a_path_of_the_tree_is_written_from_its_top, "test_a_path_of_the_tree_is_written_from_its_top", 161);
-  run_test(test_a_path_under_no_tree_is_empty_and_a_whole_one_stays, "test_a_path_under_no_tree_is_empty_and_a_whole_one_stays", 170);
-  run_test(test_a_path_climbing_out_of_a_mount_is_refused, "test_a_path_climbing_out_of_a_mount_is_refused", 179);
-  run_test(test_a_mount_that_does_not_exist_is_refused, "test_a_mount_that_does_not_exist_is_refused", 187);
-  run_test(test_mounts_past_the_cells_first_size_are_each_reached, "test_mounts_past_the_cells_first_size_are_each_reached", 193);
-  run_test(test_an_unmounted_name_is_no_longer_reached, "test_an_unmounted_name_is_no_longer_reached", 226);
+  run_test(test_mounting_a_folder_again_saves_its_name, "test_mounting_a_folder_again_saves_its_name", 85);
+  run_test(test_folders_with_one_name_of_no_room_for_a_count_each_get_a_name, "test_folders_with_one_name_of_no_room_for_a_count_each_get_a_name", 94);
+  run_test(test_a_file_in_a_mounted_folder_is_reached_by_its_name, "test_a_file_in_a_mounted_folder_is_reached_by_its_name", 137);
+  run_test(test_a_mounted_file_is_reached_by_its_name_alone, "test_a_mounted_file_is_reached_by_its_name_alone", 146);
+  run_test(test_a_mounted_path_written_relative_to_the_tree_names_the_mount, "test_a_mounted_path_written_relative_to_the_tree_names_the_mount", 155);
+  run_test(test_a_path_of_the_tree_is_written_from_its_top, "test_a_path_of_the_tree_is_written_from_its_top", 166);
+  run_test(test_a_path_under_no_tree_is_empty_and_a_whole_one_stays, "test_a_path_under_no_tree_is_empty_and_a_whole_one_stays", 175);
+  run_test(test_a_path_climbing_out_of_a_mount_is_refused, "test_a_path_climbing_out_of_a_mount_is_refused", 184);
+  run_test(test_a_mount_that_does_not_exist_is_refused, "test_a_mount_that_does_not_exist_is_refused", 192);
+  run_test(test_mounts_past_the_cells_first_size_are_each_reached, "test_mounts_past_the_cells_first_size_are_each_reached", 198);
+  run_test(test_an_unmounted_name_is_no_longer_reached, "test_an_unmounted_name_is_no_longer_reached", 231);
+  run_test(test_a_tree_at_a_path_is_a_folder, "test_a_tree_at_a_path_is_a_folder", 245);
+  run_test(test_the_tree_is_the_one_that_the_environment_names, "test_the_tree_is_the_one_that_the_environment_names", 265);
+  run_test(test_the_tree_is_above_the_folder_of_the_process, "test_the_tree_is_above_the_folder_of_the_process", 279);
+  run_test(test_a_mount_of_no_file_or_with_no_cell_says_why, "test_a_mount_of_no_file_or_with_no_cell_says_why", 291);
+  run_test(test_the_tree_is_above_the_program_where_the_process_is_in_none, "test_the_tree_is_above_the_program_where_the_process_is_in_none", 325);
+  run_test(test_mounts_grow_until_no_cell_is_left, "test_mounts_grow_until_no_cell_is_left", 334);
 
   return UNITY_END();
 }

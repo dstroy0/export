@@ -35,7 +35,9 @@ static char s_error[512];
 
 static VerbaLinea s_err_msg;
 
+// the listener of the window that answers, and whether it listens. Each number is a listener, 0 among them
 static unsigned int s_listener;
+static int s_listens;
 
 static ReachAnswer s_answer;
 
@@ -117,6 +119,7 @@ static void window_answering(void)
     TEST_ASSERT_TRUE(EMBED_CALL(comms_channel.listen, CommsChannelCfg, .key = s_window, .channel = "command",
                                 .queued = 0, .recv = command_answered, .context = EMBED_NULL, .listener = &s_listener,
                                 .err_msg = &s_err_msg));
+    s_listens = 1;
 }
 
 // a window on the tree stored behind a closed interface
@@ -141,14 +144,14 @@ void setUp(void)
     ipc_opened();
     cli_unity_folder("reach", s_home);
     EMBED_CALL(root_internal.full, JupyterRootCtx, .root = s_home, .relative = "tree", .joined = s_tree);
-    s_listener = 0u;
     s_mark = REACH_DONE;
 }
 
 void tearDown(void)
 {
-    if (s_listener != 0u)
+    if (s_listens)
     {
+        s_listens = 0;
         EMBED_CALL(comms_listener.unlisten, CommsListenerCfg, .listener_value = s_listener);
     }
 }
@@ -277,23 +280,145 @@ static int command_run(const char *command, const char *const *words, unsigned i
     return 1;
 }
 
-void test_a_command_that_comes_during_a_take_waits_for_the_next(void)
+// the request that the thread of the command line sends: its menu, its command and its words
+static const char *s_sent_menu;
+static ReachAnswer s_sent_answer;
+static int s_sent_result;
+
+static void request_sent(void *context)
 {
-    (void)EMBED_CALL(query_name_internal.environment_set, QueryNameCtx, .name = PROGRAM_SHARED_SETTING "_HOME",
-                     .value = s_home);
-    TEST_ASSERT_TRUE_MESSAGE(reach_open(&(ReachCfg){.root = s_tree, .woken = window_woken, .err_msg = &s_err_msg}),
-                             s_error);
-    TEST_ASSERT_TRUE(EMBED_CALL(thread_internal.thread_start, ThreadCtx, .thread = &s_senders[0]));
+    static const char *const s_words[2] = {"one", "two"};
+    char why[256];
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
+    (void)context;
+    s_sent_result = reach_request(&(ReachMenuCfg){.root = s_tree,
+                                                  .menu = s_sent_menu,
+                                                  .command = "step",
+                                                  .request = s_words,
+                                                  .count = 2u,
+                                                  .answer = &s_sent_answer,
+                                                  .err_msg = &err_msg});
+    (void)EMBED_ATOMIC_ADD_32(&s_answered, 1u);
+}
+
+static Thread s_sender = {.run = request_sent};
+static int s_run_answer;
+
+static int command_answered_with(const char *command, const char *const *words, unsigned int count)
+{
+    s_ran += 1u;
+    return ((count == 2u) && cellul.eq(&(CatenaFinitaCfg){.src = command, .other = "step", .cap = 8u}) &&
+            cellul.eq(&(CatenaFinitaCfg){.src = words[1], .other = "two", .cap = 8u}))
+               ? s_run_answer
+               : 0;
+}
+
+// one request of `menu` sent from a thread, and taken by the window, whose run answers `answer`
+static void request_taken(const char *menu, int answer)
+{
+    s_sent_menu = menu;
+    s_run_answer = answer;
+    memor.set(&(MemoriaCfg){.dst = &s_sent_answer, .val = 0, .bytes = EMBED_SIZEOF(s_sent_answer)});
+    EMBED_ATOMIC_STORE(&s_woken, 0u);
+    EMBED_ATOMIC_STORE(&s_answered, 0u);
+    TEST_ASSERT_TRUE(EMBED_CALL(thread_internal.thread_start, ThreadCtx, .thread = &s_sender));
     TEST_ASSERT_TRUE(count_reached(&s_woken, 1u));
-    TEST_ASSERT_EQUAL_INT(1, reach_take(&(ReachCfg){.run = command_run}));
-    TEST_ASSERT_EQUAL_UINT(1u, s_ran);
-    TEST_ASSERT_EQUAL_INT(1, reach_take(&(ReachCfg){.run = command_run}));
-    TEST_ASSERT_EQUAL_UINT(2u, s_ran);
-    TEST_ASSERT_EQUAL_INT(0, reach_take(&(ReachCfg){.run = command_run}));
-    TEST_ASSERT_TRUE(count_reached(&s_answered, 2u));
-    TEST_ASSERT_TRUE(s_answers_of[0].done && s_answers_of[1].done);
-    reach_forget();
-    reach_close();
+    TEST_ASSERT_EQUAL_INT(1, reach_take(&(ReachCfg){.run = command_answered_with}));
+}
+
+// the answers of an open window to the one who asked
+static void answers_checked(void)
+{
+    // the command ran
+    request_taken("", 1);
+    TEST_ASSERT_TRUE(count_reached(&s_answered, 1u));
+    TEST_ASSERT_EQUAL_INT(1, s_sent_result);
+    TEST_ASSERT_TRUE(s_sent_answer.done);
+    // the window refused it, and the answer says why
+    request_taken("", 0);
+    TEST_ASSERT_TRUE(count_reached(&s_answered, 1u));
+    TEST_ASSERT_FALSE(s_sent_answer.done);
+    CLI_TEST_ASSERT_CONTAINS("step", s_sent_answer.text);
+    // the run does not see a command of a menu that this program does not have
+    const unsigned int ran = s_ran;
+    request_taken("no-such-menu", 1);
+    TEST_ASSERT_TRUE(count_reached(&s_answered, 1u));
+    TEST_ASSERT_EQUAL_UINT(ran, s_ran);
+    TEST_ASSERT_TRUE(s_sent_answer.other);
+    // the window holds the command until a person answers
+    request_taken("", REACH_HOLD);
+    TEST_ASSERT_EQUAL_UINT(0u, EMBED_ATOMIC_LOAD(&s_answered));
+    reach_held_answer(&(ReachCfg){.done = 1, .text = "a person said so"});
+    TEST_ASSERT_TRUE(count_reached(&s_answered, 1u));
+    TEST_ASSERT_TRUE(s_sent_answer.done);
+    TEST_ASSERT_EQUAL_STRING("a person said so", s_sent_answer.text);
+    // with no command on hold, the answer goes nowhere
+    reach_held_answer(&(ReachCfg){.done = 1, .text = "no one asked"});
+}
+
+void test_the_request_goes_to_no_window_where_the_home_has_none(void)
+{
+    TEST_ASSERT_TRUE(EMBED_CALL(query_name_internal.environment_set, QueryNameCtx,
+                                .name = PROGRAM_SHARED_SETTING "_HOME", .value = s_home));
+    TEST_ASSERT_EQUAL_INT(
+        -1, reach_request(&(ReachMenuCfg){
+                .root = s_tree, .menu = "", .command = "step", .answer = &s_answer, .err_msg = &s_err_msg}));
+}
+
+void test_files_that_are_no_window_are_passed_over(void)
+{
+    char windows[PATH_MAX_LEN];
+    char folder[PATH_MAX_LEN];
+    window_answering();
+    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = s_home, .relative = "windows", .joined = windows);
+    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = windows, .relative = "5.window", .joined = folder);
+    TEST_ASSERT_TRUE(EMBED_CALL(query_folder_context_internal.folder_init, QueryFolderContextCtx, .folder = folder));
+    cli_unity_file(windows, "6.window", "no window");
+    cli_unity_file(windows, "7.window", "");
+    cli_unity_file(windows, ".8.window", "a write that did not end");
+    cli_unity_file(windows, "notes.txt", "no window");
+    // windows of other trees, more than the first cell of a read holds
+    for (unsigned int at = 20u; at < 30u; at += 1u)
+    {
+        TEST_ASSERT_TRUE(reach_store_in(&(ReachCfg){.home = s_home,
+                                                    .process = at,
+                                                    .root = "/another/tree",
+                                                    .address = s_address,
+                                                    .key = s_persistent_key,
+                                                    .err_msg = &s_err_msg}));
+    }
+    TEST_ASSERT_EQUAL_INT_MESSAGE(1,
+                                  reach_request_in(&(ReachMenuCfg){.home = s_home,
+                                                                   .root = s_tree,
+                                                                   .menu = "view",
+                                                                   .command = "word-wrap",
+                                                                   .request = s_on,
+                                                                   .count = 1u,
+                                                                   .answer = &s_answer,
+                                                                   .err_msg = &s_err_msg}),
+                                  s_error);
+    TEST_ASSERT_TRUE(s_answer.done);
+}
+
+void test_a_window_that_cannot_be_stored_says_why(void)
+{
+    char file[PATH_MAX_LEN];
+    cli_unity_file(s_home, "file", "text");
+    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = s_home, .relative = "file", .joined = file);
+    TEST_ASSERT_EQUAL_INT(
+        0, reach_store_in(&(ReachCfg){
+               .home = file, .process = 1u, .root = s_tree, .address = "a", .key = "k", .err_msg = &s_err_msg}));
+    TEST_ASSERT_TRUE(mmgr_line_finish(&s_err_msg) != 0u);
+    // a folder in the place of the file of the window takes no file
+    char taken[PATH_MAX_LEN];
+    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = s_home, .relative = "windows/9.window/inside",
+               .joined = taken);
+    TEST_ASSERT_TRUE(EMBED_CALL(query_folder_context_internal.folder_init, QueryFolderContextCtx, .folder = taken));
+    s_err_msg = (VerbaLinea){s_error, EMBED_SIZEOF(s_error), 0ULL};
+    TEST_ASSERT_EQUAL_INT(
+        0, reach_store_in(&(ReachCfg){
+               .home = s_home, .process = 9u, .root = s_tree, .address = "a", .key = "k", .err_msg = &s_err_msg}));
+    TEST_ASSERT_TRUE(mmgr_line_finish(&s_err_msg) != 0u);
 }
 
 void test_posix_the_stored_file_is_readable_only_by_its_owner(void)
@@ -324,4 +449,26 @@ void test_posix_the_stored_folder_is_readable_only_by_its_owner(void)
     TEST_ASSERT_EQUAL_INT(0, kernel_stat(path, &folder));
     TEST_ASSERT_EQUAL_UINT(0700u, folder.st_mode & 0777u);
 #endif
+}
+
+// The last case, as an interface that closed does not open again in one process
+void test_a_command_that_comes_during_a_take_waits_for_the_next(void)
+{
+    (void)EMBED_CALL(query_name_internal.environment_set, QueryNameCtx, .name = PROGRAM_SHARED_SETTING "_HOME",
+                     .value = s_home);
+    TEST_ASSERT_TRUE_MESSAGE(reach_open(&(ReachCfg){.root = s_tree, .woken = window_woken, .err_msg = &s_err_msg}),
+                             s_error);
+    TEST_ASSERT_TRUE(EMBED_CALL(thread_internal.thread_start, ThreadCtx, .thread = &s_senders[0]));
+    TEST_ASSERT_TRUE(count_reached(&s_woken, 1u));
+    TEST_ASSERT_EQUAL_INT(1, reach_take(&(ReachCfg){.run = command_run}));
+    TEST_ASSERT_EQUAL_UINT(1u, s_ran);
+    TEST_ASSERT_EQUAL_INT(1, reach_take(&(ReachCfg){.run = command_run}));
+    TEST_ASSERT_EQUAL_UINT(2u, s_ran);
+    TEST_ASSERT_EQUAL_INT(0, reach_take(&(ReachCfg){.run = command_run}));
+    TEST_ASSERT_TRUE(count_reached(&s_answered, 2u));
+    TEST_ASSERT_TRUE(s_answers_of[0].done && s_answers_of[1].done);
+    answers_checked();
+    reach_forget();
+    TEST_ASSERT_EQUAL_UINT(0u, stored_windows());
+    reach_close();
 }

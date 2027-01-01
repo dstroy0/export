@@ -74,41 +74,24 @@ typedef struct PlaystationAttributes *PlaystationAttribute;
 extern int *__error(void);
 extern int open(const char *path, int flags, ...);
 extern int close(int descriptor);
-extern kernel_ssize read(int descriptor, void *bytes, embed_word count);
-extern kernel_ssize write(int descriptor, const void *bytes, embed_word count);
-extern kernel_ssize pread(int descriptor, void *bytes, embed_word count, embed_i64 at);
-extern kernel_ssize pwrite(int descriptor, const void *bytes, embed_word count, embed_i64 at);
-extern embed_i64 lseek(int descriptor, embed_i64 offset, int whence);
 extern int fcntl(int descriptor, int command, ...);
 extern int ioctl(int descriptor, unsigned long request, ...);
 extern int dup(int descriptor);
 extern int dup2(int descriptor, int target);
 extern int pipe(int ends[2]);
-extern int ftruncate(int descriptor, embed_i64 length);
-extern int flock(int descriptor, int operation);
 extern int fstat(int descriptor, PlaystationFacts *facts);
 extern int stat(const char *path, PlaystationFacts *facts);
 extern int lstat(const char *path, PlaystationFacts *facts);
 extern int mkdir(const char *path, embed_u16 mode);
-extern int unlink(const char *path);
 extern int fsync(int descriptor);
 extern int shm_open(const char *name, int flags, embed_u16 mode);
-extern int shm_unlink(const char *name);
-extern int rmdir(const char *path);
-extern int rename(const char *from, const char *to);
 extern int chmod(const char *path, embed_u16 mode);
 extern int utimes(const char *path, const KernelSpan times[2]);
-extern int chdir(const char *path);
 extern int getdents(int descriptor, char *bytes, int count);
 extern void *mmap(void *address, embed_word bytes, int protection, int flags, int descriptor, embed_i64 offset);
 extern int munmap(void *address, embed_word bytes);
-extern int mprotect(const void *address, embed_word bytes, int protection);
-extern int madvise(void *address, embed_word bytes, int advice);
 extern int clock_gettime(int clock, KernelTime *now);
 extern int nanosleep(const KernelTime *span, KernelTime *left);
-extern int getpid(void);
-extern embed_u32 getuid(void);
-extern int kill(int process, int signal);
 extern __attribute__((noreturn)) void _exit(int code);
 extern int getpriority(int which, int who);
 extern int setpriority(int which, int who, int priority);
@@ -117,14 +100,11 @@ extern int sigaction(int number, const PlaystationSignal *asked, PlaystationSign
 extern int socket(int family, int kind, int protocol);
 extern int socketpair(int family, int kind, int protocol, int ends[2]);
 extern int bind(int descriptor, const void *address, embed_u32 length);
-extern int listen(int descriptor, int backlog);
 extern int accept(int descriptor, void *address, embed_u32 *length);
 extern int connect(int descriptor, const void *address, embed_u32 length);
 extern kernel_ssize send(int descriptor, const void *bytes, embed_word count, int flags);
 extern kernel_ssize recv(int descriptor, void *bytes, embed_word count, int flags);
-extern int shutdown(int descriptor, int how);
 extern int setsockopt(int descriptor, int level, int name, const void *value, embed_u32 length);
-extern int getsockopt(int descriptor, int level, int name, void *value, embed_u32 *length);
 extern int getsockname(int descriptor, void *address, embed_u32 *length);
 extern int poll(KernelWait *waits, unsigned int count, int milliseconds);
 extern int _umtx_op(void *word, int operation, unsigned long value, void *one, void *two);
@@ -138,7 +118,6 @@ extern int pthread_attr_setstacksize(PlaystationAttribute *attributes, embed_wor
 extern int pthread_attr_setdetachstate(PlaystationAttribute *attributes, int state);
 extern int pthread_attr_get_np(PlaystationHandle handle, PlaystationAttribute *attributes);
 extern int pthread_attr_getstack(const PlaystationAttribute *attributes, void **least, embed_word *bytes);
-extern int sched_yield(void);
 extern int getpagesize(void);
 
 // ---- errors ----
@@ -166,44 +145,9 @@ int kernel_openat(int folder, const char *path, int flags, kernel_mode mode)
     return ((folder == KERNEL_AT_FDCWD) || (path[0] == '/')) ? kernel_open(path, flags, mode) : kernel_refused();
 }
 
-int kernel_close(int descriptor)
-{
-    return close(descriptor);
-}
-
-kernel_ssize kernel_read(int descriptor, void *bytes, embed_word count)
-{
-    return read(descriptor, bytes, count);
-}
-
-kernel_ssize kernel_write(int descriptor, const void *bytes, embed_word count)
-{
-    return write(descriptor, bytes, count);
-}
-
-kernel_ssize kernel_pread(int descriptor, void *bytes, embed_word count, kernel_offset at)
-{
-    return pread(descriptor, bytes, count, at);
-}
-
-kernel_ssize kernel_pwrite(int descriptor, const void *bytes, embed_word count, kernel_offset at)
-{
-    return pwrite(descriptor, bytes, count, at);
-}
-
-kernel_offset kernel_lseek(int descriptor, kernel_offset offset, int whence)
-{
-    return lseek(descriptor, offset, whence);
-}
-
 int kernel_fcntl(int descriptor, int command, long argument)
 {
     return fcntl(descriptor, command, argument);
-}
-
-int kernel_ioctl(int descriptor, unsigned long request, void *argument)
-{
-    return ioctl(descriptor, request, argument);
 }
 
 // the descriptor `made` marked to close at an exec. FreeBSD 9 has no flag for it in the calls that make one
@@ -249,16 +193,6 @@ int kernel_pipe2(int ends[2], int flags)
         }
     }
     return 0;
-}
-
-int kernel_ftruncate(int descriptor, kernel_offset length)
-{
-    return ftruncate(descriptor, length);
-}
-
-int kernel_flock(int descriptor, int operation)
-{
-    return flock(descriptor, operation);
 }
 
 int kernel_fadvise(int descriptor, kernel_offset at, kernel_offset length, int advice)
@@ -313,11 +247,6 @@ int kernel_mkdir(const char *path, kernel_mode mode)
     return mkdir(path, (embed_u16)mode);
 }
 
-int kernel_unlink(const char *path)
-{
-    return unlink(path);
-}
-
 int kernel_fsync(int descriptor)
 {
     return fsync(descriptor);
@@ -326,21 +255,6 @@ int kernel_fsync(int descriptor)
 int kernel_shm_open(const char *name, int flags, kernel_mode mode)
 {
     return shm_open(name, flags, (embed_u16)mode);
-}
-
-int kernel_shm_unlink(const char *name)
-{
-    return shm_unlink(name);
-}
-
-int kernel_rmdir(const char *path)
-{
-    return rmdir(path);
-}
-
-int kernel_rename(const char *from, const char *to)
-{
-    return rename(from, to);
 }
 
 int kernel_chmod(const char *path, kernel_mode mode)
@@ -381,11 +295,6 @@ char *kernel_getcwd(char *bytes, embed_word capacity)
     (void)capacity;
     (void)kernel_refused();
     return EMBED_NULL;
-}
-
-int kernel_chdir(const char *path)
-{
-    return chdir(path);
 }
 
 // ---- folders ----
@@ -450,26 +359,6 @@ void kernel_folder_closed(KernelFolder *folder)
 
 // ---- memory ----
 
-void *kernel_mmap(void *address, embed_word bytes, int protection, int flags, int descriptor, kernel_offset offset)
-{
-    return mmap(address, bytes, protection, flags, descriptor, offset);
-}
-
-int kernel_munmap(void *address, embed_word bytes)
-{
-    return munmap(address, bytes);
-}
-
-int kernel_mprotect(void *address, embed_word bytes, int protection)
-{
-    return mprotect(address, bytes, protection);
-}
-
-int kernel_madvise(void *address, embed_word bytes, int advice)
-{
-    return madvise(address, bytes, advice);
-}
-
 // ---- time ----
 
 int kernel_clock_gettime(int clock, KernelTime *now)
@@ -483,21 +372,6 @@ int kernel_nanosleep(const KernelTime *span)
 }
 
 // ---- processes ----
-
-kernel_pid kernel_getpid(void)
-{
-    return getpid();
-}
-
-unsigned int kernel_getuid(void)
-{
-    return getuid();
-}
-
-int kernel_kill(kernel_pid process, int signal)
-{
-    return kill(process, signal);
-}
 
 void kernel_exit(int code)
 {
@@ -559,11 +433,6 @@ int kernel_bind(int socket, const void *address, kernel_socklen length)
     return bind(socket, address, length);
 }
 
-int kernel_listen(int socket, int backlog)
-{
-    return listen(socket, backlog);
-}
-
 int kernel_accept(int socket, void *address, kernel_socklen *length)
 {
     return playstation_socket_marked(accept(socket, address, length));
@@ -577,26 +446,6 @@ int kernel_connect(int socket, const void *address, kernel_socklen length)
 kernel_ssize kernel_send(int socket, const void *bytes, embed_word count, int flags)
 {
     return send(socket, bytes, count, flags | KERNEL_MSG_NOSIGNAL);
-}
-
-kernel_ssize kernel_recv(int socket, void *bytes, embed_word count, int flags)
-{
-    return recv(socket, bytes, count, flags);
-}
-
-int kernel_shutdown(int socket, int how)
-{
-    return shutdown(socket, how);
-}
-
-int kernel_setsockopt(int socket, int level, int name, const void *value, kernel_socklen length)
-{
-    return setsockopt(socket, level, name, value, length);
-}
-
-int kernel_getsockopt(int socket, int level, int name, void *value, kernel_socklen *length)
-{
-    return getsockopt(socket, level, name, value, length);
 }
 
 int kernel_getsockname(int socket, void *address, kernel_socklen *length)
@@ -725,11 +574,6 @@ long kernel_thread_id(void)
 {
     // the record of a live thread has an address of its own
     return (long)(embed_address)pthread_self();
-}
-
-void kernel_yield(void)
-{
-    (void)sched_yield();
 }
 
 int kernel_frame_readable(const void *at)
