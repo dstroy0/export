@@ -223,6 +223,8 @@ EMBED_INLINE void net_log_run(const NetCtx *args)
         return;
     }
     unsigned long long size = platform_file_sized_read(path, (unsigned char *)line.out, line.capacity - 1ULL);
+    // a log that is there and does not read keeps its lines, and the new line goes on its end
+    const int unread = (size == PLATFORM_UNREAD) && (log_size != 0ULL);
     line.at = (size == PLATFORM_UNREAD) ? 0ULL : size;
     mmgr_line_put(&line, "{\"at\":");
     mmgr_line_decimal(&line, wall_milliseconds(), 1u);
@@ -235,6 +237,12 @@ EMBED_INLINE void net_log_run(const NetCtx *args)
     mmgr_line_put(&line, "}\n");
     if (!mmgr_line_ok(&line))
     {
+        g_platform_guard->buf_release(line.out, g_machine_owner);
+        return;
+    }
+    if (unread)
+    {
+        (void)platform_file_appended(path, line.out, line.at);
         g_platform_guard->buf_release(line.out, g_machine_owner);
         return;
     }

@@ -2,6 +2,7 @@
 
 /*=======Automagically Detected Files To Include=====*/
 #include "unity.h"
+#include "platform/platform.h"
 #include "program/machine/report.h"
 #include "program/program_names.h"
 #include "utils/test/support/suite.h"
@@ -15,6 +16,8 @@ extern void test_a_fingerprint_ignores_numbers(void);
 extern void test_a_fingerprint_differs_by_category(void);
 extern void test_a_category_is_one_the_template_names_and_the_reporters_answer_is_stored(void);
 extern void test_a_root_past_the_room_of_a_path_lets_the_text_go(void);
+extern void test_the_answer_of_the_reporter_keeps_the_settings(void);
+extern void test_settings_that_do_not_read_are_not_written_over(void);
 
 
 /*=======Mock Management=====*/
@@ -96,18 +99,24 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
       UNITY_PRINT_EOL();
       UnityPrint("  test_a_root_past_the_room_of_a_path_lets_the_text_go");
       UNITY_PRINT_EOL();
+      UnityPrint("  test_the_answer_of_the_reporter_keeps_the_settings");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_settings_that_do_not_read_are_not_written_over");
+      UNITY_PRINT_EOL();
       return 0;
     }
     return parse_status;
   }
 #endif
   UnityBegin("utils/test/includes/program/machine/test_report/test_report.c");
-  run_test(test_a_path_is_scrubbed_whatever_its_case, "test_a_path_is_scrubbed_whatever_its_case", 21);
-  run_test(test_the_recent_list_holds_the_newest_twenty_errors_scrubbed, "test_the_recent_list_holds_the_newest_twenty_errors_scrubbed", 31);
-  run_test(test_a_fingerprint_ignores_numbers, "test_a_fingerprint_ignores_numbers", 53);
-  run_test(test_a_fingerprint_differs_by_category, "test_a_fingerprint_differs_by_category", 64);
-  run_test(test_a_category_is_one_the_template_names_and_the_reporters_answer_is_stored, "test_a_category_is_one_the_template_names_and_the_reporters_answer_is_stored", 75);
-  run_test(test_a_root_past_the_room_of_a_path_lets_the_text_go, "test_a_root_past_the_room_of_a_path_lets_the_text_go", 93);
+  run_test(test_a_path_is_scrubbed_whatever_its_case, "test_a_path_is_scrubbed_whatever_its_case", 22);
+  run_test(test_the_recent_list_holds_the_newest_twenty_errors_scrubbed, "test_the_recent_list_holds_the_newest_twenty_errors_scrubbed", 32);
+  run_test(test_a_fingerprint_ignores_numbers, "test_a_fingerprint_ignores_numbers", 54);
+  run_test(test_a_fingerprint_differs_by_category, "test_a_fingerprint_differs_by_category", 65);
+  run_test(test_a_category_is_one_the_template_names_and_the_reporters_answer_is_stored, "test_a_category_is_one_the_template_names_and_the_reporters_answer_is_stored", 76);
+  run_test(test_a_root_past_the_room_of_a_path_lets_the_text_go, "test_a_root_past_the_room_of_a_path_lets_the_text_go", 94);
+  run_test(test_the_answer_of_the_reporter_keeps_the_settings, "test_the_answer_of_the_reporter_keeps_the_settings", 143);
+  run_test(test_settings_that_do_not_read_are_not_written_over, "test_settings_that_do_not_read_are_not_written_over", 159);
 
   return UNITY_END();
 }

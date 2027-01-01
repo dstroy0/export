@@ -4,10 +4,11 @@
 // settings kept as they are. Also what identifies the reporter, struck from a report, an error's fingerprint, and the
 // run's recent errors
 #include "report.h"
-#include "state.h"
 #include "../../base/job_ring/job_ring.h"
 #include "../../base/system_calls/command_line_base_calls.h"
 #include "embed_types.h"
+#include "state.h"
+#include "state_internal.h"
 
 #include "../../base/pool/pool.h"
 #include "../../base/rings/rings.h"
@@ -26,12 +27,9 @@ static void report_run(void (*run)(void *context), void *context)
     job_ring_run(&s_report_jobs, run, context);
 }
 
-// the latest errors kept for a report that requests them, and the max bytes of each. The nodes and the bytes of texts
-// that a tree of the settings keeps over for the answer, beyond its copy of the settings. Also the extra bytes that the
-// code takes for the written settings and a struck text
+// the latest errors kept for a report that requests them, and the max bytes of each. Also the extra bytes that the code
+// takes for a struck text
 #define REPORT_ERROR (1u << 16u)
-#define REPORT_ANSWER_NODES 4u
-#define REPORT_ANSWER_TEXT 64ULL
 #define REPORT_STRUCK_MORE 64ULL
 
 // the run's recent errors, movable cells each of its error's bytes with their end. They are the segments of MMgr's
@@ -42,8 +40,6 @@ EMBED_STATIC_ASSERT(MMGR_RING_POW2(REPORT_RETAIN_RING) && (REPORT_RETAIN_RING >=
 static mmgr_ring s_errors_ring;
 static const CarcerMovableEntry **s_errors;
 static int s_errors_positioned;
-
-// settings.json read and written whole, in a job of the reports
 
 int report_category_know(const ReportCategoryTextCfg *args)
 {
@@ -61,8 +57,6 @@ int report_category_know(const ReportCategoryTextCfg *args)
 typedef struct
 {
     char *path;
-    Json *json;
-    int copied;
     int *on;
     char character;
     const char *text;
@@ -85,63 +79,19 @@ EMBED_INLINE int settings_path(const ReportCtx *args)
     return mmgr_line_finish(&line) != 0ULL;
 }
 
-// settings.json read, in a job of the reports, into a tree of its own sized to it. Where `copied` is 1, the tree has
-// capacity over for a copy of it and the answer. Its object, or JSON_NONE where it is not there or does not read.
-// Then the tree keeps capacity for the answer alone where `copied` is 1. The code releases the tree through
-// buf_release
-EMBED_INLINE unsigned int machine_settings(const ReportCtx *args)
-{
-    Json *json = args->json;
-    EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = json, .node_json_node_pointer = EMBED_NULL,
-               .nodes_max = 0u, .text_out = EMBED_NULL, .text_max = 0ULL);
-    char path[PATH_MAX_LEN];
-    unsigned long long size = 0ULL;
-    const unsigned char *const bytes = EMBED_CALL(settings_path, ReportCtx, .path = path)
-                                           ? EMBED_CALL(path_internal.file_alloc, CommandLinePathCtx, .path = path,
-                                                        .size_pointer = &size, .owner = g_machine_owner)
-                                           : EMBED_NULL;
-    // the code reads the file's bytes as its text
-    const char *const text = (const char *)bytes;
-    const unsigned int tokens =
-        (args->copied && (bytes != EMBED_NULL))
-            ? EMBED_CALL(json_tree_text.json_tokens_count, JsonTreeTextCfg, .text = text, .size = size)
-            : 0u;
-    char why[NAME_MAX_LEN];
-    VerbaLinea reason = {why, EMBED_SIZEOF(why), 0ULL};
-    unsigned int read;
-    if (bytes != EMBED_NULL)
-    {
-        read = EMBED_CALL(json_tree_text_size_err_msg.json_alloc, JsonTreeTextSizeErrMsgCfg, .json = json, .text = text,
-                          .size = size, .nodes_more = args->copied ? (tokens + REPORT_ANSWER_NODES) : 0u,
-                          .text_more = args->copied ? (size + REPORT_ANSWER_TEXT) : 0ULL, .err_msg = &reason,
-                          .owner = g_machine_owner);
-    }
-    else
-    {
-        read = JSON_NONE;
-    }
-    g_platform_guard->buf_release((void *)(embed_word)bytes, g_machine_owner);
-    const unsigned int root = EMBED_CALL(json_tree_node_type.json_is, JsonTreeNodeTypeCfg, .json_read = json,
-                                         .node = read, .type = CFG_JSON_OBJECT)
-                                  ? read
-                                  : JSON_NONE;
-    if (args->copied && (root == JSON_NONE))
-    {
-        g_platform_guard->buf_release(json->node, mmgr_owner_of_buf(platform_pool_series(), json->node));
-        EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = json,
-                   .node_json_node_pointer = EMBED_NULL, .nodes_max = 0u, .text_out = EMBED_NULL, .text_max = 0ULL);
-        (void)EMBED_CALL(json_tree_nodes_max.json_reserve, JsonTreeNodesMaxCfg, .json = json,
-                         .nodes_max = REPORT_ANSWER_NODES, .text_max = REPORT_ANSWER_TEXT, .owner = g_machine_owner);
-    }
-    return root;
-}
-
 // the reporter's answer: 1 with it into `on`, or 0 where they have not answered
 EMBED_INLINE int machine_answer(const ReportCtx *args)
 {
     int *on = args->on;
     Json json;
-    const unsigned int root = EMBED_CALL(machine_settings, ReportCtx, .json = &json, .copied = 0);
+    char path[PATH_MAX_LEN];
+    EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = &json, .node_json_node_pointer = EMBED_NULL,
+               .nodes_max = 0u, .text_out = EMBED_NULL, .text_max = 0ULL);
+    // settings.json as the state reads it, with comments and a comma after the last entry
+    const unsigned int root = EMBED_CALL(settings_path, ReportCtx, .path = path)
+                                  ? EMBED_CALL(state_json_internal.map_read, StateJsonCtx, .json = &json, .path = path,
+                                               .nodes_more = 0u, .text_more = 0ULL)
+                                  : JSON_NONE;
     const unsigned int answer = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = &json,
                                            .object = root, .name = "auto_report");
     const int answered = EMBED_CALL(json_tree_node_type.json_is, JsonTreeNodeTypeCfg, .json_read = &json,
@@ -257,59 +207,18 @@ void report_prompt_once(void)
 
 static int report_set_auto_run(const ReportOnCfg *args)
 {
-    char path[PATH_MAX_LEN];
-    if (!EMBED_CALL(settings_path, ReportCtx, .path = path))
+    char home[PATH_MAX_LEN];
+    if (!EMBED_CALL(folder_internal.home_folder, FolderCtx, .folder_out = home))
     {
         mmgr_line_put(args->err_msg, command_line_message("report.cannot-find-settings"));
         return 0;
     }
-    if (!state_folder_made(path, args->err_msg))
-    {
-        return 0;
-    }
-    Json json;
-    const unsigned int settings_node = EMBED_CALL(machine_settings, ReportCtx, .json = &json, .copied = 1);
-    // the answer first, then the window's own settings as they are
-    const unsigned int made =
-        EMBED_CALL(json_tree_type.json_init, JsonTreeTypeCfg, .json = &json, .type = CFG_JSON_OBJECT);
-    EMBED_CALL(json_tree_object_name.json_set, JsonTreeObjectNameCfg, .json = &json, .object = made,
-               .name = "auto_report",
-               .value = EMBED_CALL(json_tree_type.json_init, JsonTreeTypeCfg, .json = &json,
-                                   .type = args->on ? CFG_JSON_TRUE : CFG_JSON_FALSE));
-    for (unsigned int member = (settings_node != JSON_NONE) ? json.node[settings_node].first : JSON_NONE;
-         member != JSON_NONE; member = json.node[member].next)
-    {
-        const char *const key = json.text + json.node[member].key;
-        if (!cellul.eq(&(CatenaFinitaCfg){.src = key, .other = "auto_report", .cap = POOL_BYTES}))
-        {
-            EMBED_CALL(json_tree_object_name.json_set, JsonTreeObjectNameCfg, .json = &json, .object = made,
-                       .name = key,
-                       .value = EMBED_CALL(json_tree.json_copy, JsonTreeCfg, .json = &json, .node = member));
-        }
-    }
-    const unsigned long long out_capacity =
-        EMBED_CALL(json_tree_node_out.json_pretty_capacity, JsonTreeNodeOutCfg, .json_read = &json, .indent = 2u);
-    char *const out_cell = g_platform_guard->temporary_buf_alloc(out_capacity, g_machine_owner);
-    VerbaLinea out = mmgr_line_over(out_cell, out_capacity);
-    const int begun = out.out != EMBED_NULL;
-    EMBED_CALL(json_tree_node_out.json_write, JsonTreeNodeOutCfg, .json_read = &json, .node = made, .out = &out,
-               .indent = 2u, .sorted = 0);
-    const int written = begun && !json.full && mmgr_line_ok(&out) &&
-                        EMBED_CALL(query_path_bytes_size_internal.file_write, QueryPathBytesSizeCtx, .path = path,
-                                   .bytes = out.out, .size = out.at);
-    g_platform_guard->buf_release(out.out, g_machine_owner);
-    g_platform_guard->buf_release(json.node, mmgr_owner_of_buf(platform_pool_series(), json.node));
-    EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = (&json),
-               .node_json_node_pointer = EMBED_NULL, .nodes_max = 0u, .text_out = EMBED_NULL, .text_max = 0ULL);
-    if (!written)
-    {
-        command_line_message_put(&(MessageCfg){.id = "deploy-tar.cannot-write",
-                                               .out = args->err_msg,
-                                               .names = (const char *const[]){"path"},
-                                               .values = (const char *const[]){path},
-                                               .count = 1u});
-    }
-    return written;
+    // the save of the state keeps each other setting of the file, and it refuses a file that it cannot read whole
+    return state_file_entry_saved(&(StateFileEntryCfg){.folder = home,
+                                                       .name = "settings.json",
+                                                       .key = "auto_report",
+                                                       .value = args->on ? "true" : "false",
+                                                       .err_msg = args->err_msg});
 }
 
 // One call of report_set_auto as a job of the report: its arguments, and its result as the job ends
@@ -381,9 +290,7 @@ EMBED_INLINE void strike(const ReportCtx *args)
     char forms[3][PATH_MAX_LEN];
     for (unsigned int form = 0u; form < 3u; form += 1u)
     {
-        memor.cpy(&(MemoriaCfg){.dst = forms[form],
-                                .src = args->found,
-                                .bytes = found_length + 1u});
+        memor.cpy(&(MemoriaCfg){.dst = forms[form], .src = args->found, .bytes = found_length + 1u});
         if (form != 0u)
         {
             EMBED_CALL(text_size_from.swap, TextSizeFromCfg, .text_out = forms[form],

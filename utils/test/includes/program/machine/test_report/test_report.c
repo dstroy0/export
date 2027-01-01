@@ -5,6 +5,7 @@
 // includes/program/machine/report.c
 //
 // The scrub of a path takes any case. The recent list has the newest twenty, and a fingerprint ignores numbers
+#include "platform/platform.h"
 #include "program/machine/report.h"
 #include "program/program_names.h"
 #include "utils/test/support/suite.h"
@@ -96,7 +97,8 @@ void test_a_root_past_the_room_of_a_path_lets_the_text_go(void)
     memor.set(&(MemoriaCfg){.dst = s_root, .val = 'r', .bytes = sizeof(s_root) - 1u});
     char scrubbed[256];
     VerbaLinea line = mmgr_line_over(scrubbed, sizeof(scrubbed));
-    EMBED_CALL(machine_report_text.scrub, ReportTextCfg, .text = "a text with a name in it", .root = s_root, .out = &line);
+    EMBED_CALL(machine_report_text.scrub, ReportTextCfg, .text = "a text with a name in it", .root = s_root,
+               .out = &line);
     (void)mmgr_line_finish(&line);
     // the code cannot strike such a root, and thus nothing of the text goes out
     TEST_ASSERT_EQUAL_STRING("", scrubbed);
@@ -106,4 +108,62 @@ void test_a_root_past_the_room_of_a_path_lets_the_text_go(void)
     EMBED_CALL(machine_report_text.scrub, ReportTextCfg, .text = "plain", .root = s_root, .out = &line);
     (void)mmgr_line_finish(&line);
     TEST_ASSERT_EQUAL_STRING("plain", scrubbed);
+}
+
+static char s_answer_home[PATH_MAX_LEN];
+static char s_answer_why[ERR_MSG_MAX_LEN];
+
+// settings.json of a home of its own with `settings`, and then the answer `on`: what the call gives
+static int answered(const char *settings, int on)
+{
+    cli_unity_folder("report_answer", s_answer_home);
+    TEST_ASSERT_EQUAL_INT(1, platform_environment_set(PROGRAM_SETTING "_HOME", s_answer_home));
+    if (settings != EMBED_NULL)
+    {
+        cli_unity_file(s_answer_home, "settings.json", settings);
+    }
+    VerbaLinea err_msg = mmgr_line_over(s_answer_why, sizeof(s_answer_why));
+    const int saved = report_set_auto(&(ReportOnCfg){.on = on, .err_msg = &err_msg});
+    (void)mmgr_line_finish(&err_msg);
+    return saved;
+}
+
+// the text of settings.json after the answer
+static const char *settings_left(void)
+{
+    static char s_left[1024];
+    char path[PATH_MAX_LEN];
+    unsigned long long size = 0ULL;
+    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = s_answer_home, .relative = "settings.json", .joined = path);
+    TEST_ASSERT_EQUAL_INT(1, platform_file_read(path, s_left, sizeof(s_left) - 1u, &size));
+    s_left[size] = '\0';
+    return s_left;
+}
+
+void test_the_answer_of_the_reporter_keeps_the_settings(void)
+{
+    TEST_ASSERT_EQUAL_INT_MESSAGE(1, answered("{\"zoom\": 2, \"auto_report\": false}", 1), s_answer_why);
+    CLI_TEST_ASSERT_CONTAINS("\"zoom\": 2", settings_left());
+    CLI_TEST_ASSERT_CONTAINS("\"auto_report\": true", settings_left());
+    TEST_ASSERT_EQUAL_INT(1, report_auto());
+    TEST_ASSERT_EQUAL_INT(1, report_prompt());
+    // the settings can have comments, and a comma after the last of them
+    TEST_ASSERT_EQUAL_INT_MESSAGE(1, answered("{ // mine\n  \"zoom\": 2, /* and */ \"theme\": \"Night\",\n}\n", 0),
+                                  s_answer_why);
+    CLI_TEST_ASSERT_CONTAINS("\"zoom\": 2", settings_left());
+    CLI_TEST_ASSERT_CONTAINS("\"theme\": \"Night\"", settings_left());
+    TEST_ASSERT_EQUAL_INT(0, report_auto());
+    TEST_ASSERT_EQUAL_INT(1, report_prompt());
+}
+
+void test_settings_that_do_not_read_are_not_written_over(void)
+{
+    static const char s_fault[] = "{\"zoom\": 2, \"theme\": ";
+    TEST_ASSERT_EQUAL_INT(0, answered(s_fault, 1));
+    CLI_TEST_ASSERT_CONTAINS("settings.json", s_answer_why);
+    TEST_ASSERT_EQUAL_STRING(s_fault, settings_left());
+    TEST_ASSERT_EQUAL_INT(0, report_prompt());
+    // with no settings there, the answer makes the file
+    TEST_ASSERT_EQUAL_INT_MESSAGE(1, answered(EMBED_NULL, 1), s_answer_why);
+    CLI_TEST_ASSERT_CONTAINS("\"auto_report\": true", settings_left());
 }

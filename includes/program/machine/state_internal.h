@@ -43,6 +43,20 @@ unsigned int state_map_read(const StateJsonCtx *args);
 // the JSON files of `folder` into `files`, by name, in order, with the cell that holds them given back
 void state_json_files(const StateFolderCtx *args);
 
+// one entry of the file `name` in `folder`: its key, and its value as the text of JSON
+typedef struct
+{
+    const char *folder;
+    const char *name;
+    const char *key;
+    const char *value;
+    VerbaLinea *err_msg;
+} StateFileEntryCfg;
+
+// The entry saved in its file, which keeps each other entry. The call makes a file that is not there. 1, or 0 with why
+// given where the code cannot read the file whole or cannot write it. The file then stays as it was (state_save.c)
+int state_file_entry_saved(const StateFileEntryCfg *args);
+
 struct StateJsonCtx
 {
     Json *json;

@@ -6,6 +6,8 @@
 #include "program/machine/net.h"
 #include "program/program_names.h"
 #include "utils/test/support/suite.h"
+#include "platform/posix/linux/linux_kernel.h"
+#include "platform/posix/posix_kernel.h"
 
 /*=======External Functions This Runner Calls=====*/
 extern void setUp(void);
@@ -26,6 +28,7 @@ extern void test_an_address_reached_has_a_line_in_the_log(void);
 extern void test_an_address_is_refused_with_its_purpose_where_the_network_is_off(void);
 extern void test_the_log_keeps_its_last_lines(void);
 extern void test_an_address_with_no_cell_or_no_home_has_no_line(void);
+extern void test_a_log_that_does_not_read_keeps_its_lines(void);
 
 
 /*=======Mock Management=====*/
@@ -127,28 +130,31 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
       UNITY_PRINT_EOL();
       UnityPrint("  test_an_address_with_no_cell_or_no_home_has_no_line");
       UNITY_PRINT_EOL();
+      UnityPrint("  test_a_log_that_does_not_read_keeps_its_lines");
+      UNITY_PRINT_EOL();
       return 0;
     }
     return parse_status;
   }
 #endif
   UnityBegin("utils/test/includes/program/machine/test_net/test_net.c");
-  run_test(test_the_settings_say_whether_the_network_is_off_until_the_window_does, "test_the_settings_say_whether_the_network_is_off_until_the_window_does", 57);
-  run_test(test_host_of_a_url_drops_scheme_port_path_and_query, "test_host_of_a_url_drops_scheme_port_path_and_query", 73);
-  run_test(test_host_of_a_scp_style_ssh_address, "test_host_of_a_scp_style_ssh_address", 78);
-  run_test(test_host_of_an_ssh_url_drops_the_user_and_port, "test_host_of_an_ssh_url_drops_the_user_and_port", 83);
-  run_test(test_host_with_a_port, "test_host_with_a_port", 88);
-  run_test(test_host_of_a_bracketed_ipv6_address, "test_host_of_a_bracketed_ipv6_address", 93);
-  run_test(test_host_of_a_url_on_an_ipv4_address, "test_host_of_a_url_on_an_ipv4_address", 98);
-  run_test(test_loopback_names_are_local, "test_loopback_names_are_local", 103);
-  run_test(test_other_hosts_are_not_local, "test_other_hosts_are_not_local", 111);
-  run_test(test_folders_and_files_on_this_machine_are_paths, "test_folders_and_files_on_this_machine_are_paths", 117);
-  run_test(test_remote_addresses_are_not_paths, "test_remote_addresses_are_not_paths", 129);
-  run_test(test_impero_is_blocked_from_the_network_as_the_window_sets_it_and_let_on_again, "test_impero_is_blocked_from_the_network_as_the_window_sets_it_and_let_on_again", 135);
-  run_test(test_an_address_reached_has_a_line_in_the_log, "test_an_address_reached_has_a_line_in_the_log", 143);
-  run_test(test_an_address_is_refused_with_its_purpose_where_the_network_is_off, "test_an_address_is_refused_with_its_purpose_where_the_network_is_off", 160);
-  run_test(test_the_log_keeps_its_last_lines, "test_the_log_keeps_its_last_lines", 170);
-  run_test(test_an_address_with_no_cell_or_no_home_has_no_line, "test_an_address_with_no_cell_or_no_home_has_no_line", 198);
+  run_test(test_the_settings_say_whether_the_network_is_off_until_the_window_does, "test_the_settings_say_whether_the_network_is_off_until_the_window_does", 61);
+  run_test(test_host_of_a_url_drops_scheme_port_path_and_query, "test_host_of_a_url_drops_scheme_port_path_and_query", 77);
+  run_test(test_host_of_a_scp_style_ssh_address, "test_host_of_a_scp_style_ssh_address", 82);
+  run_test(test_host_of_an_ssh_url_drops_the_user_and_port, "test_host_of_an_ssh_url_drops_the_user_and_port", 87);
+  run_test(test_host_with_a_port, "test_host_with_a_port", 92);
+  run_test(test_host_of_a_bracketed_ipv6_address, "test_host_of_a_bracketed_ipv6_address", 97);
+  run_test(test_host_of_a_url_on_an_ipv4_address, "test_host_of_a_url_on_an_ipv4_address", 102);
+  run_test(test_loopback_names_are_local, "test_loopback_names_are_local", 107);
+  run_test(test_other_hosts_are_not_local, "test_other_hosts_are_not_local", 115);
+  run_test(test_folders_and_files_on_this_machine_are_paths, "test_folders_and_files_on_this_machine_are_paths", 121);
+  run_test(test_remote_addresses_are_not_paths, "test_remote_addresses_are_not_paths", 133);
+  run_test(test_impero_is_blocked_from_the_network_as_the_window_sets_it_and_let_on_again, "test_impero_is_blocked_from_the_network_as_the_window_sets_it_and_let_on_again", 139);
+  run_test(test_an_address_reached_has_a_line_in_the_log, "test_an_address_reached_has_a_line_in_the_log", 147);
+  run_test(test_an_address_is_refused_with_its_purpose_where_the_network_is_off, "test_an_address_is_refused_with_its_purpose_where_the_network_is_off", 164);
+  run_test(test_the_log_keeps_its_last_lines, "test_the_log_keeps_its_last_lines", 174);
+  run_test(test_an_address_with_no_cell_or_no_home_has_no_line, "test_an_address_with_no_cell_or_no_home_has_no_line", 202);
+  run_test(test_a_log_that_does_not_read_keeps_its_lines, "test_a_log_that_does_not_read_keeps_its_lines", 225);
 
   return UNITY_END();
 }

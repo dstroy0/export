@@ -484,6 +484,27 @@ EMBED_INLINE int backup_saved(const StateSaveCtx *args)
     return done;
 }
 
+int state_file_entry_saved(const StateFileEntryCfg *args)
+{
+    Json json;
+    EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = &json, .node_json_node_pointer = EMBED_NULL,
+               .nodes_max = 0u, .text_out = EMBED_NULL, .text_max = 0ULL);
+    unsigned int map = JSON_NONE;
+    const unsigned long long length = cellul.len(&(CatenaFinitaCfg){.src = args->value, .cap = POOL_BYTES});
+    const unsigned long long key_length = cellul.len(&(CatenaFinitaCfg){.src = args->key, .cap = POOL_BYTES});
+    char path[PATH_MAX_LEN];
+    EMBED_CALL(executables_in, StateSaveCtx, .folder = args->folder, .name = args->name, .out = path);
+    // the entry has a node for each 2 bytes of its text at most, and its key and its text are its bytes
+    const int saved = EMBED_CALL(map_changed, StateSaveCtx, .json = &json, .map = &map, .folder = args->folder,
+                                 .name = args->name, .key = args->key, .text = args->value, .length = length,
+                                 .nodes_more = (unsigned int)(length / 2ULL) + 2u,
+                                 .text_more = length + key_length + 4ULL, .err_msg = args->err_msg) &&
+                      EMBED_CALL(machine_map_write, StateSaveCtx, .path = path, .json = &json, .object = map,
+                                 .err_msg = args->err_msg);
+    g_platform_guard->buf_release(json.node, mmgr_owner_of_buf(platform_pool_series(), json.node));
+    return saved;
+}
+
 int state_save(const StateFolderCfg *args)
 {
     Json supplied;

@@ -12,6 +12,10 @@
 #include "program/machine/net.h"
 #include "program/program_names.h"
 #include "utils/test/support/suite.h"
+#if defined(__linux__)
+#include "platform/posix/linux/linux_kernel.h"
+#include "platform/posix/posix_kernel.h"
+#endif
 
 // the host parsed from `address` is `required`
 static void assert_host(const char *required, const char *address)
@@ -209,4 +213,31 @@ void test_an_address_with_no_cell_or_no_home_has_no_line(void)
     TEST_ASSERT_TRUE(EMBED_CALL(net_host.local, NetHostCfg, .host_read = " \t"));
     TEST_ASSERT_TRUE(EMBED_CALL(net_host.local, NetHostCfg, .host_read = "0.0.0.0"));
     TEST_ASSERT_TRUE(EMBED_CALL(net_host.local, NetHostCfg, .host_read = " LocalHost "));
+}
+
+#if defined(__linux__)
+static int child_without_reads(void)
+{
+    return reached("https://example.com/second") ? 0 : 1;
+}
+#endif
+
+void test_a_log_that_does_not_read_keeps_its_lines(void)
+{
+#if defined(__linux__)
+    unsigned long long size = 0ULL;
+    const CliUnityRefusal reads = {.call = LINUX_CALL_READ, .error = KERNEL_EIO};
+    home_made();
+    EMBED_CALL(machine_net.disable, NetCfg, .off = 0);
+    TEST_ASSERT_EQUAL_INT(1, reached("https://example.com/first"));
+    TEST_ASSERT_EQUAL_INT(0, cli_unity_refused(&reads, 1u, child_without_reads));
+    char *const log = (char *)EMBED_CALL(path_internal.file_alloc, CommandLinePathCtx, .path = s_log,
+                                         .size_pointer = &size, .owner = g_platform_owner);
+    TEST_ASSERT_NOT_NULL(log);
+    CLI_TEST_ASSERT_CONTAINS("example.com/first", log);
+    CLI_TEST_ASSERT_CONTAINS("example.com/second", log);
+    g_platform_guard->buf_release(log, g_platform_owner);
+#else
+    TEST_IGNORE_MESSAGE("the kernel of Linux alone takes a list of calls to refuse");
+#endif
 }
