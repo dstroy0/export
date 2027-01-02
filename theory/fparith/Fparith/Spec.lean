@@ -6,9 +6,10 @@ rules on whole numbers, where a number of `part` bits below the point counts par
 
 - `roundEven`. `round_fixed`: the nearest number, and the even one of the two at a tie.
 - `roundDown`. `fixed_truncate`: the bits below the form cut, which rounds down on both sides of 0.
+- `Style`, `quotientBy`, `roundBy`. The round that a call asks for, on a quotient by any number and by a power of 2. The
+  others are `roundTowardZero` and `roundTowardPositive` of IEEE Std 754, and the nearest number with a tie up.
 - `saturated`, `wrapped`. `fixed_saturate` and `fixed_wrap`, for a form of `bits` bits.
-- `roundEven_near`, `roundEven_tie`, `roundEven_unique`. The rounded number is within a half. At a tie it is even, and
-  no other number is so.
+- `roundEven_near`, `roundEven_tie`. The rounded number is within a half, and at a tie it is even.
 - `saturated_range`, `wrapped_range`. Each result lies in the form, and a number of the form stays as it is.
 -/
 
@@ -22,6 +23,30 @@ def roundEven (n : Int) (down : Nat) : Int :=
   let floor := n / (2 ^ down : Nat)
   let rest := n % (2 ^ down : Nat)
   if 2 * rest > (2 ^ down : Nat) ∨ (2 * rest = (2 ^ down : Nat) ∧ floor % 2 = 1) then floor + 1 else floor
+
+/-- The round of a call. -/
+inductive Style where
+  | nearest
+  | down
+  | zero
+  | up
+  | halfUp
+
+/-- The round of `n / d`. -/
+def quotientBy (style : Style) (n : Int) (d : Nat) : Int :=
+  match style with
+  | .nearest => if 2 * (n % d) > d ∨ (2 * (n % d) = d ∧ n / d % 2 = 1) then n / d + 1 else n / d
+  | .down => n / d
+  | .zero => n.tdiv d
+  | .up => if n % d ≠ 0 then n / d + 1 else n / d
+  | .halfUp => if 2 * (n % d) ≥ d then n / d + 1 else n / d
+
+/-- The round of `n / 2 ^ down`. -/
+def roundBy (style : Style) (n : Int) (down : Nat) : Int := quotientBy style n (2 ^ down)
+
+theorem roundBy_nearest (n : Int) (down : Nat) : roundBy .nearest n down = roundEven n down := rfl
+
+theorem roundBy_down (n : Int) (down : Nat) : roundBy .down n down = roundDown n down := rfl
 
 /-- The greatest number of a form of `bits` bits, and its least number, in place of a number past them. -/
 def saturated (n : Int) (bits : Nat) : Int :=

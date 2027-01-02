@@ -124,8 +124,55 @@ jobs:
           echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
       - name: The proofs
         run: python utils/test/harness.py fparith prove
+      - name: The lines of the model
+        run: python utils/test/harness.py fparith lines --out build/fparith/lean_lines.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: fparith-lines
+          path: build/fparith/lean_lines.txt
+
+  # the C of fparith against those lines, by each toolchain of each system, and its modules through the verify
+  fparith-match:
+    needs: fparith
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            toolchains: --toolchain clang --toolchain gcc --toolchain gcc-ppc64le --toolchain gcc-ppc64
+          - os: ubuntu-24.04-arm
+            toolchains: --toolchain clang --toolchain gcc
+          - os: macos-latest
+            toolchains: --toolchain clang
+          - os: windows-latest
+            toolchains: --toolchain clang --toolchain gcc --toolchain clang-cl --toolchain msvc
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: true
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Linux toolchains
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential clang lld llvm cmake ninja-build ruby
+      - name: PowerPC and its emulator
+        if: matrix.os == 'ubuntu-latest'
+        run: sudo apt-get install -y gcc-powerpc64le-linux-gnu g++-powerpc64le-linux-gnu gcc-powerpc64-linux-gnu g++-powerpc64-linux-gnu qemu-user-static
+      - uses: actions/download-artifact@v4
+        with:
+          name: fparith-lines
+          path: build/fparith
       - name: The C against the model
-        run: python utils/test/harness.py fparith match
+        shell: bash
+        run: python utils/test/harness.py fparith match --lines build/fparith/lean_lines.txt ${{ matrix.toolchains }}
+      - name: The behavior and the lowering of each toolchain
+        if: runner.os != 'macOS'
+        shell: bash
+        run: python utils/test/harness.py verify --module fparith --module fparith_exact --no-ghidra
 
   # iOS in the simulator of Xcode: the sources link with the libraries of iOS, and the suites run on its system
   ios:

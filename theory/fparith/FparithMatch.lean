@@ -10,8 +10,9 @@ Each line has the name of the function, the round and the number, in the order a
 
 open Fparith
 
-/-- The rounds, each a set of inputs. -/
+/-- The rounds, each a set of inputs, and the words of one round. -/
 def rounds : Nat := 4000
+def words : Nat := 12
 
 /-- splitmix64: the next state, and the word. -/
 def nextWord (state : UInt64) : UInt64 × Nat :=
@@ -36,34 +37,73 @@ def numberOf (w pick : Nat) (f : Form) : Int :=
   | 3 => -1
   | _ => wrapped (w : Int) (f.whole + f.part)
 
-def line (name : String) (round : Nat) (n : Int) : String := s!"{name} {round} {n}"
+def styleOf (n : Nat) : Style :=
+  match n with
+  | 0 => .nearest
+  | 1 => .down
+  | 2 => .zero
+  | 3 => .up
+  | _ => .halfUp
+
+def size (n : Int) : Int := n.natAbs
 
 def main : IO Unit := do
+  let out ← IO.getStdout
   let mut state : UInt64 := 0x0123456789ABCDEF
   for round in [0:rounds] do
-    let (s, a) := nextWord state
-    let (s, b) := nextWord s
-    let (s, c) := nextWord s
-    let (s, w) := nextWord s
-    let (s, v) := nextWord s
-    let (s, pick) := nextWord s
-    state := s
-    let fx := formOf a
-    let fy := formOf b
-    let to := formOf c
-    let x := numberOf w pick fx
-    let y := numberOf v (pick / 16) fy
-    let truncates := pick / 256 % 2 == 1
-    let wraps := pick / 512 % 2 == 1
-    IO.println (line "resized" round (fresized x fx to truncates wraps))
-    IO.println (line "sum" round (fsum x y fx fy to truncates wraps))
-    IO.println (line "difference" round (fdifference x y fx fy to truncates wraps))
-    IO.println (line "product" round (fproduct x y fx fy to truncates wraps))
-    IO.println (line "quotient" round (fquotient x y fx fy to truncates wraps))
-    -- the narrow product takes two numbers of 32 bits, in forms from 16.16 to 2.30
-    let one : Form := ⟨16 - a % 15, 16 + a % 15⟩
-    let other : Form := ⟨16 - b % 15, 16 + b % 15⟩
-    let result : Form := ⟨16 - c % 15, 16 + c % 15⟩
-    let x := numberOf w pick one
-    let y := numberOf v (pick / 16) other
-    IO.println (line "narrow" round (fnarrowProduct x y (one.part + other.part - result.part) result))
+    let mut word : Array Nat := #[]
+    for _ in [0:words] do
+      let (s, next) := nextWord state
+      state := s
+      word := word.push next
+    let line := fun (name : String) (n : Int) => out.putStr s!"{name} {round} {n}\n"
+    let at_ := fun (i : Nat) => word[i]!
+    let style := styleOf (at_ 5 / 256 % 5)
+    let wraps := at_ 5 / 2048 % 2 == 1
+    let fx := formOf (at_ 0)
+    let fy := formOf (at_ 1)
+    let to := formOf (at_ 2)
+    let x := numberOf (at_ 3) (at_ 5) fx
+    let y := numberOf (at_ 4) (at_ 5 / 16) fy
+    line "resized" (fresized x fx to style wraps)
+    line "sum" (fsum x y fx fy to style wraps)
+    line "difference" (fdifference x y fx fy to style wraps)
+    line "product" (fproduct x y fx fy to style wraps)
+    line "quotient" (fquotient x y fx fy to style wraps)
+    line "root" (froot x.natAbs fx.part to style wraps)
+    line "root_quarters" (rootQuarters x)
+    let one : Form := ⟨16 - at_ 0 % 15, 16 + at_ 0 % 15⟩
+    let other : Form := ⟨16 - at_ 1 % 15, 16 + at_ 1 % 15⟩
+    let result : Form := ⟨16 - at_ 2 % 15, 16 + at_ 2 % 15⟩
+    line "narrow" (fnarrowProduct (numberOf (at_ 3) (at_ 5) one) (numberOf (at_ 4) (at_ 5 / 16) other)
+      (one.part + other.part - result.part) result)
+    let z := numberOf (at_ 6) (at_ 9) (formOf (at_ 10))
+    let w := numberOf (at_ 7) (at_ 9 / 16) (formOf (at_ 11))
+    let under := numberOf (at_ 8) (at_ 9 / 256) (formOf (at_ 2))
+    let shift := at_ 9 / 4096 % 64
+    line "scaled" (scaled x y shift style wraps)
+    line "dot" (exactShifted (dotExact x y z w) shift style wraps)
+    line "cross" (exactShifted (crossExact x y z w) shift style wraps)
+    line "dot_over" (exactDivided (dotExact x y z w) under style wraps)
+    line "cross_over" (exactDivided (crossExact x y z w) under style wraps)
+    line "ratio" (exactDivided (exactProduct x y) under style wraps)
+    line "inverse" (exactDivided (power (at_ 9 / 262144 % 127)) under style wraps)
+    line "order" (order x y z w)
+    line "order_swapped" (order x y y x)
+    line "between" (if between x y z w under x then 1 else 0)
+    let a := x.tdiv 4
+    let b := y.tdiv 4
+    let c := z.tdiv 4
+    line "dot_three" (exactShifted (dotThreeExact a b c (w.tdiv 4) (under.tdiv 4) (x.tdiv 4)) shift style wraps)
+    line "length" (flength a b)
+    line "length_three" (flengthThree a b c)
+    let way := funit a b style wraps
+    line "unit" way.length
+    line "unit_x" way.x
+    line "unit_y" way.y
+    let foot := triangle (size a) (size b) (size c) style wraps
+    line "foot" foot.1
+    line "height" foot.2
+    let part := if fx.part > to.part then fx.part else to.part
+    line "brought" (brought x part to style wraps)
+    line "unwound" (unwound a b (size c / 8 + 1))

@@ -31,10 +31,31 @@ typedef struct
 #define FPARITH_32_32 ((FparithForm){32u, 32u})
 
 // The style of a resize. FPARITH_IEEE has the defaults of the standard. FPARITH_TRUNCATES cuts the bits below the form,
-// which rounds down. FPARITH_WRAPS keeps the low bits of a result past the form
+// which rounds down. FPARITH_WRAPS keeps the low bits of a result past the form. FPARITH_TOWARD_ZERO cuts the bits of
+// the magnitude, as a division of C does. It has the rule of `roundTowardZero` of IEEE Std 754.
+//
+// FPARITH_UP goes to the number above, `roundTowardPositive`. FPARITH_HALF_UP goes to the nearest number, and a tie
+// goes to the one above. Thus a grid of pixels rounds the same way at each pixel. A call takes one round at most, and
+// FPARITH_WRAPS goes with each
 #define FPARITH_IEEE 0u
+#define FPARITH_NEAREST FPARITH_IEEE
 #define FPARITH_TRUNCATES 1u
+#define FPARITH_DOWN FPARITH_TRUNCATES
 #define FPARITH_WRAPS 2u
+#define FPARITH_TOWARD_ZERO 4u
+#define FPARITH_UP 8u
+#define FPARITH_HALF_UP 16u
+// the rounds that look at the sign alone
+#define FPARITH_DIRECTED (FPARITH_TRUNCATES | FPARITH_TOWARD_ZERO | FPARITH_UP)
+
+// 1 where the round of `style` takes the magnitude up. `below` is 1 for a number below 0, and `odd` is 1 for an odd
+// magnitude. `some`, `half` and `past` are 1 where a bit went, where they were a half, and where they were more
+EMBED_INLINE embed_u64 fparith_round_up(int below, int odd, int some, int half, int past, unsigned int style)
+{
+    const int away = ((style & FPARITH_TRUNCATES) != 0u) ? below : (((style & FPARITH_UP) != 0u) && !below);
+    const int tie = ((style & FPARITH_HALF_UP) != 0u) ? !below : odd;
+    return (((style & FPARITH_DIRECTED) != 0u) ? (away && some) : (past || (half && tie))) ? 1ULL : 0ULL;
+}
 
 // A number and its form
 typedef struct

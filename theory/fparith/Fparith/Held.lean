@@ -5,7 +5,7 @@ import Fparith.Round
 
 - `held`, `held_saturated`, `held_wrapped`. `wide_held` gives the saturated number, or the wrapped one.
 - `Form`, `resize`. A form, and the `resize` of the standard on an exact number.
-- `resized`, `resized_value`. `wide_resized` gives the `resize` of the standard, for each of the four styles.
+- `resized`, `resized_value`. `wide_resized` gives the `resize` of the standard, for each style.
 -/
 
 namespace Fparith
@@ -145,14 +145,14 @@ def Form.Right (f : Form) : Prop := 1 ≤ f.whole ∧ 2 ≤ f.whole + f.part ∧
 
 /-- The `resize` of the standard. `n` counts parts of `2 ^ part`. It rounds to the form or cuts to it, and it saturates
 or wraps. -/
-def resize (n : Int) (part : Nat) (to : Form) (truncates wraps : Bool) : Int :=
+def resize (n : Int) (part : Nat) (to : Form) (style : Style) (wraps : Bool) : Int :=
   let raisedNumber := n * (2 ^ (to.part - part) : Nat)
-  let roundedNumber := if truncates then roundDown raisedNumber (part - to.part) else roundEven raisedNumber (part - to.part)
+  let roundedNumber := roundBy style raisedNumber (part - to.part)
   if wraps then wrapped roundedNumber (to.whole + to.part) else saturated roundedNumber (to.whole + to.part)
 
 /-- `wide_resized`. -/
-def resized (w : Wide) (isBelow : Bool) (part : Nat) (to : Form) (truncates wraps : Bool) : Int :=
-  held (rounded (raised w (to.part - part)) (part - to.part) isBelow truncates) isBelow (to.whole + to.part - 1) wraps
+def resized (w : Wide) (isBelow : Bool) (part : Nat) (to : Form) (style : Style) (wraps : Bool) : Int :=
+  held (rounded (raised w (to.part - part)) (part - to.part) isBelow style) isBelow (to.whole + to.part - 1) wraps
 
 /-- The sign goes over a product with a magnitude. -/
 theorem signed_mul (isBelow : Bool) (m k : Nat) : signed isBelow (k * m) = signed isBelow m * (k : Int) := by
@@ -162,28 +162,21 @@ theorem signed_mul (isBelow : Bool) (m k : Nat) : signed isBelow (k * m) = signe
   · simp only [signed, ↓reduceIte]
     rw [Int.natCast_mul, Int.mul_comm (k : Int) m, Int.neg_mul]
 
-/-- `wide_resized` gives the `resize` of the standard, in each of the four styles. -/
+/-- `wide_resized` gives the `resize` of the standard, in each style. -/
 theorem resized_value (w : Wide) (hw : w.Words) (isBelow : Bool) (part : Nat) (to : Form) (ht : to.Right)
-    (truncates wraps : Bool)
+    (style : Style) (wraps : Bool)
     (room : 2 ^ (to.part - part) * w.value < 3138550867693340381917894711603833208051177722232017256448) :
-    resized w isBelow part to truncates wraps = resize (signed isBelow w.value) part to truncates wraps := by
-  obtain ⟨up, upWords⟩ := raised_value w hw (to.part - part) room
+    resized w isBelow part to style wraps = resize (signed isBelow w.value) part to style wraps := by
+  obtain ⟨up, upWords⟩ := raised_value w hw (to.part - part) (Nat.le_of_lt room)
   rw [← up] at room
   have bits : to.whole + to.part - 1 + 1 = to.whole + to.part := by obtain ⟨_, _, _⟩ := ht; omega
   have top : to.whole + to.part - 1 ≤ 63 := by obtain ⟨_, _, _⟩ := ht; omega
   unfold resized resize
   simp only
   rw [← signed_mul, ← up]
-  cases truncates with
-  | false =>
-    obtain ⟨value, words⟩ := rounded_even _ upWords (part - to.part) isBelow room
-    cases wraps
-    · rw [held_saturated _ words _ _ top, value, bits]; simp
-    · rw [held_wrapped _ words _ _ top, value, bits]; simp
-  | true =>
-    obtain ⟨value, words⟩ := rounded_down _ upWords (part - to.part) isBelow room
-    cases wraps
-    · rw [held_saturated _ words _ _ top, value, bits]; simp
-    · rw [held_wrapped _ words _ _ top, value, bits]; simp
+  obtain ⟨value, words⟩ := rounded_by _ upWords (part - to.part) isBelow style room
+  cases wraps
+  · rw [held_saturated _ words _ _ top, value, bits]; simp
+  · rw [held_wrapped _ words _ _ top, value, bits]; simp
 
 end Fparith

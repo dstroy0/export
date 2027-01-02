@@ -8,8 +8,7 @@ import Fparith.Spec
 - `shifted`, `shifted_state`. The loop of `wide_rounded`. It halves the magnitude, and its two bits tell whether what went
   is none, below a half, a half, or above it.
 - `signed`. The number of a magnitude and a sign.
-- `rounded`, `rounded_even`, `rounded_down`. `wide_rounded` gives the number that the standard rounds to, on both sides
-  of 0.
+- `rounded`, `rounded_by`. `wide_rounded` gives the number that the round of the call asks for, on both sides of 0.
 -/
 
 namespace Fparith
@@ -28,7 +27,7 @@ theorem room_of (w : Wide) (hw : w.Words)
 
 /-- The magnitude `k` bits up is the magnitude times `2 ^ k`. -/
 theorem raised_value (w : Wide) (hw : w.Words) : ∀ k : Nat,
-    2 ^ k * w.value < 3138550867693340381917894711603833208051177722232017256448 →
+    2 ^ k * w.value ≤ 3138550867693340381917894711603833208051177722232017256448 →
     (raised w k).value = 2 ^ k * w.value ∧ (raised w k).Words
   | 0, _ => by simp [raised, hw]
   | k + 1, h => by
@@ -109,12 +108,18 @@ theorem shifted_state (w : Wide) (hw : w.Words) : ∀ k : Nat,
 /-- The number of a magnitude, with its sign. -/
 def signed (isBelow : Bool) (m : Nat) : Int := if isBelow then -(m : Int) else m
 
-/-- `wide_rounded`: the nearest of the magnitude, or with `truncates` the next one where a number below 0 lost a bit. -/
-def rounded (w : Wide) (down : Nat) (isBelow truncates : Bool) : Wide :=
+/-- `wide_rounded`: the nearest of the magnitude, or the next one where a number below 0 lost a bit,
+or the magnitude as it is. -/
+def rounded (w : Wide) (down : Nat) (isBelow : Bool) (style : Style) : Wide :=
   let s := shifted w down
   let nearest := if s.half = 1 ∧ (s.sticky = 1 ∨ s.wide.a % 2 = 1) then 1 else 0
   let cut := if isBelow = true ∧ (s.half = 1 ∨ s.sticky = 1) then 1 else 0
-  next s.wide (if truncates then cut else nearest)
+  next s.wide (match style with
+    | .nearest => nearest
+    | .down => cut
+    | .zero => 0
+    | .up => if isBelow = false ∧ (s.half = 1 ∨ s.sticky = 1) then 1 else 0
+    | .halfUp => if s.half = 1 ∧ (s.sticky = 1 ∨ isBelow = false) then 1 else 0)
 
 /-- The quotient and the rest of a number below 0, from those of its magnitude. -/
 theorem negative_parts (v p : Nat) (pos : 0 < p) :
@@ -140,8 +145,8 @@ theorem negative_parts (v p : Nat) (pos : 0 < p) :
 /-- With the rounding of the standard, `wide_rounded` gives the nearest number, and the even one at a tie. -/
 theorem rounded_even (w : Wide) (hw : w.Words) (down : Nat) (isBelow : Bool)
     (room : w.value < 3138550867693340381917894711603833208051177722232017256448) :
-    signed isBelow (rounded w down isBelow false).value = roundEven (signed isBelow w.value) down ∧
-      (rounded w down isBelow false).Words := by
+    signed isBelow (rounded w down isBelow .nearest).value = roundEven (signed isBelow w.value) down ∧
+      (rounded w down isBelow .nearest).Words := by
   obtain ⟨value, words, half, sticky, above, tie, none⟩ := shifted_state w hw down
   have pos : 0 < 2 ^ down := Nat.two_pow_pos down
   have less : w.value / 2 ^ down ≤ w.value := Nat.div_le_self _ _
@@ -150,7 +155,7 @@ theorem rounded_even (w : Wide) (hw : w.Words) (down : Nat) (isBelow : Bool)
     (if (shifted w down).half = 1 ∧ ((shifted w down).sticky = 1 ∨ (shifted w down).wide.a % 2 = 1) then 1 else 0)
     words (by split <;> omega) (room_of _ words (by omega))
   have parts := negative_parts w.value (2 ^ down) pos
-  simp only [rounded, Bool.false_eq_true, ↓reduceIte]
+  simp only [rounded]
   refine ⟨?_, step.2⟩
   rw [step.1, value]
   rw [bit, value] at *
@@ -177,8 +182,8 @@ theorem rounded_even (w : Wide) (hw : w.Words) (down : Nat) (isBelow : Bool)
 /-- With `fixed_truncate`, `wide_rounded` gives the number that the cut of the bits gives. -/
 theorem rounded_down (w : Wide) (hw : w.Words) (down : Nat) (isBelow : Bool)
     (room : w.value < 3138550867693340381917894711603833208051177722232017256448) :
-    signed isBelow (rounded w down isBelow true).value = roundDown (signed isBelow w.value) down ∧
-      (rounded w down isBelow true).Words := by
+    signed isBelow (rounded w down isBelow .down).value = roundDown (signed isBelow w.value) down ∧
+      (rounded w down isBelow .down).Words := by
   obtain ⟨value, words, half, sticky, above, tie, none⟩ := shifted_state w hw down
   have pos : 0 < 2 ^ down := Nat.two_pow_pos down
   have less : w.value / 2 ^ down ≤ w.value := Nat.div_le_self _ _
@@ -186,7 +191,7 @@ theorem rounded_down (w : Wide) (hw : w.Words) (down : Nat) (isBelow : Bool)
     (if isBelow = true ∧ ((shifted w down).half = 1 ∨ (shifted w down).sticky = 1) then 1 else 0)
     words (by split <;> omega) (room_of _ words (by omega))
   have parts := negative_parts w.value (2 ^ down) pos
-  simp only [rounded, ↓reduceIte]
+  simp only [rounded]
   refine ⟨?_, step.2⟩
   rw [step.1, value]
   unfold roundDown signed
@@ -198,5 +203,84 @@ theorem rounded_down (w : Wide) (hw : w.Words) (down : Nat) (isBelow : Bool)
     generalize w.value % 2 ^ down = r at *
     generalize w.value / 2 ^ down = q at *
     by_cases h : r = 0 <;> simp only [h, ↓reduceIte] <;> split <;> omega
+
+/-- `wide_rounded` gives the round of the call. -/
+theorem rounded_by (w : Wide) (hw : w.Words) (down : Nat) (isBelow : Bool) (style : Style)
+    (room : w.value < 3138550867693340381917894711603833208051177722232017256448) :
+    signed isBelow (rounded w down isBelow style).value = roundBy style (signed isBelow w.value) down ∧
+      (rounded w down isBelow style).Words := by
+  cases style with
+  | nearest => exact rounded_even w hw down isBelow room
+  | down => exact rounded_down w hw down isBelow room
+  | zero =>
+    obtain ⟨value, words, _⟩ := shifted_state w hw down
+    have less : w.value / 2 ^ down ≤ w.value := Nat.div_le_self _ _
+    have step := next_value (shifted w down).wide 0 words (by omega) (room_of _ words (by omega))
+    simp only [rounded]
+    refine ⟨?_, step.2⟩
+    rw [step.1, value, Nat.add_zero]
+    have cast : ((w.value / 2 ^ down : Nat) : Int) = (w.value : Int).tdiv ((2 ^ down : Nat) : Int) := rfl
+    cases isBelow
+    · simp only [signed, roundBy, quotientBy, Bool.false_eq_true, ↓reduceIte]; exact cast
+    · simp only [signed, roundBy, quotientBy, ↓reduceIte]; rw [Int.neg_tdiv, cast]
+  | up =>
+    obtain ⟨value, words, half, sticky, above, tie, none⟩ := shifted_state w hw down
+    have pos : 0 < 2 ^ down := Nat.two_pow_pos down
+    have less : w.value / 2 ^ down ≤ w.value := Nat.div_le_self _ _
+    have step := next_value (shifted w down).wide
+      (if isBelow = false ∧ ((shifted w down).half = 1 ∨ (shifted w down).sticky = 1) then 1 else 0)
+      words (by split <;> omega) (room_of _ words (by omega))
+    have parts := negative_parts w.value (2 ^ down) pos
+    have rest := Nat.mod_lt w.value pos
+    have e1 : ((w.value : Int) / ((2 ^ down : Nat) : Int)) = ((w.value / 2 ^ down : Nat) : Int) := rfl
+    have e2 : ((w.value : Int) % ((2 ^ down : Nat) : Int)) = ((w.value % 2 ^ down : Nat) : Int) := rfl
+    simp only [rounded]
+    refine ⟨?_, step.2⟩
+    rw [step.1, value]
+    unfold roundBy quotientBy signed
+    cases isBelow with
+    | false =>
+      simp only [Bool.false_eq_true, ↓reduceIte, true_and]
+      rw [e1, e2]
+      generalize w.value % 2 ^ down = r at *
+      generalize w.value / 2 ^ down = q at *
+      split <;> split <;> omega
+    | true =>
+      simp only [↓reduceIte, reduceCtorEq, false_and, Nat.add_zero]
+      rw [parts.1, parts.2]
+      generalize w.value % 2 ^ down = r at *
+      generalize w.value / 2 ^ down = q at *
+      generalize 2 ^ down = p at *
+      by_cases h : r = 0 <;> simp only [h, ↓reduceIte] <;> split <;> omega
+  | halfUp =>
+    obtain ⟨value, words, half, sticky, above, tie, none⟩ := shifted_state w hw down
+    have pos : 0 < 2 ^ down := Nat.two_pow_pos down
+    have less : w.value / 2 ^ down ≤ w.value := Nat.div_le_self _ _
+    have step := next_value (shifted w down).wide
+      (if (shifted w down).half = 1 ∧ ((shifted w down).sticky = 1 ∨ isBelow = false) then 1 else 0)
+      words (by split <;> omega) (room_of _ words (by omega))
+    have parts := negative_parts w.value (2 ^ down) pos
+    have rest := Nat.mod_lt w.value pos
+    have e1 : ((w.value : Int) / ((2 ^ down : Nat) : Int)) = ((w.value / 2 ^ down : Nat) : Int) := rfl
+    have e2 : ((w.value : Int) % ((2 ^ down : Nat) : Int)) = ((w.value % 2 ^ down : Nat) : Int) := rfl
+    simp only [rounded]
+    refine ⟨?_, step.2⟩
+    rw [step.1, value]
+    unfold roundBy quotientBy signed
+    cases isBelow with
+    | false =>
+      simp only [Bool.false_eq_true, ↓reduceIte, or_true, and_true]
+      rw [e1, e2]
+      generalize w.value % 2 ^ down = r at *
+      generalize w.value / 2 ^ down = q at *
+      generalize 2 ^ down = p at *
+      split <;> split <;> omega
+    | true =>
+      simp only [↓reduceIte, reduceCtorEq, or_false]
+      rw [parts.1, parts.2]
+      generalize w.value % 2 ^ down = r at *
+      generalize w.value / 2 ^ down = q at *
+      generalize 2 ^ down = p at *
+      by_cases h : r = 0 <;> simp only [h, ↓reduceIte] <;> split <;> split <;> omega
 
 end Fparith

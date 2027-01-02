@@ -3,3 +3,9 @@ import Fparith.Spec
 import Fparith.Round
 import Fparith.Held
 import Fparith.Operations
+import Fparith.Exact
+import Fparith.Root
+import Fparith.Ways
+import Fparith.Types
+import Fparith.Rows
+import Fparith.Any

@@ -3,6 +3,7 @@
 // test_fparith.c: the cases of signed fixed point (includes/base/fparith/fparith.c). Each case has numbers whose result
 // by IEEE Std 1076 is plain. theory/fparith proves the rule for all of them
 #include "base/fparith/fparith.h"
+#include "base/fparith/fparith_types.h"
 #include "utils/test/support/suite.h"
 
 #define ONE_16 65536LL
@@ -153,4 +154,50 @@ void test_the_narrow_product_is_the_product(void)
                                 fparith_narrow_product(one, other, 30u, FPARITH_2_30));
     }
     TEST_ASSERT_EQUAL_INT64(ONE_30, fparith_narrow_product(LEAST_32, LEAST_32, 32u, (FparithForm){32u, 0u}));
+}
+
+// A row of the table of products: its function against fparith_product in the form of the row. The factors are the ends
+// of their forms and numbers between them
+#define PRODUCT_ROW(one_, other_, product_)                                                                            \
+    for (unsigned int at = 0u; at < 64u; at += 1u)                                                                     \
+    {                                                                                                                  \
+        const unsigned int bits = (unsigned int)EMBED_SIZEOF(fparith_##one_) * 8u;                                     \
+        const embed_i64 least = -(1LL << (bits - 1u));                                                                 \
+        const embed_i64 spread = (1LL << bits) - 1LL;                                                                  \
+        const embed_i64 one = least + ((spread * (embed_i64)(at % 8u)) / 7LL);                                         \
+        const embed_i64 other = least + ((spread * (embed_i64)(at / 8u)) / 7LL);                                       \
+        const embed_i64 product = fparith_##one_##_by_##other_((fparith_##one_)one, (fparith_##other_)other);          \
+        TEST_ASSERT_EQUAL_INT64(one * other, product);                                                                 \
+        TEST_ASSERT_EQUAL_INT64(fparith_product((Fparith){one, FPARITH_FORM(one_)},                                    \
+                                                (Fparith){other, FPARITH_FORM(other_)}, FPARITH_FORM(product_),        \
+                                                FPARITH_NEAREST),                                                      \
+                                product);                                                                              \
+    }
+
+void test_each_product_of_the_table_has_each_bit(void){FPARITH_PRODUCTS(PRODUCT_ROW)}
+
+#define FORM_ROW(name_, whole_, part_, bits_, usual_)                                                                  \
+    TEST_ASSERT_EQUAL_INT(1, fparith_form_whole(FPARITH_FORM(name_)));                                                 \
+    TEST_ASSERT_EQUAL_INT64(bits_, EMBED_SIZEOF(fparith_##name_) * 8u);
+
+void test_each_form_of_the_table_fills_its_word(void)
+{
+    FPARITH_FORMS(FORM_ROW)
+}
+
+void test_a_product_comes_to_its_form_with_one_round(void)
+{
+    // 100.5 by 0.75 in 18.46, and the sum of two such products before the round
+    const fparith_18_46 product = fparith_16_16_by_2_30((100 * 65536) + 32768, 3 << 28u);
+    TEST_ASSERT_EQUAL_INT64(4939776, fparith_brought(product, FPARITH_PART_18_46, FPARITH_16_16, FPARITH_NEAREST));
+    TEST_ASSERT_EQUAL_INT64(9879552,
+                            fparith_brought(product + product, FPARITH_PART_18_46, FPARITH_16_16, FPARITH_NEAREST));
+    TEST_ASSERT_EQUAL_INT64(75, fparith_brought(product, 46u, (FparithForm){32u, 0u}, FPARITH_NEAREST));
+    TEST_ASSERT_EQUAL_INT64(76, fparith_brought(product, 46u, (FparithForm){32u, 0u}, FPARITH_UP));
+    TEST_ASSERT_EQUAL_INT64(-76, fparith_brought(-product, 46u, (FparithForm){32u, 0u}, FPARITH_DOWN));
+    TEST_ASSERT_EQUAL_INT64(-75, fparith_brought(-product, 46u, (FparithForm){32u, 0u}, FPARITH_TOWARD_ZERO));
+    TEST_ASSERT_EQUAL_INT64(GREATEST_32, fparith_brought(product, 46u, FPARITH_2_30, FPARITH_NEAREST));
+    TEST_ASSERT_EQUAL_INT64(3, fparith_brought(5, 1u, (FparithForm){32u, 0u}, FPARITH_HALF_UP));
+    TEST_ASSERT_EQUAL_INT64(-2, fparith_brought(-5, 1u, (FparithForm){32u, 0u}, FPARITH_HALF_UP));
+    TEST_ASSERT_EQUAL_INT64(-128, fparith_brought(128, 0u, (FparithForm){8u, 0u}, FPARITH_WRAPS));
 }

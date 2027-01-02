@@ -47,12 +47,12 @@ theorem power_le (k : Nat) (h : k ≤ 63) : 2 ^ k ≤ 9223372036854775808 :=
   Nat.pow_le_pow_right (by decide) h
 
 /-- `fparith_resized`. -/
-def fresized (n : Int) (fromForm to : Form) (truncates wraps : Bool) : Int :=
-  resized (wideOf n) (decide (n < 0)) fromForm.part to truncates wraps
+def fresized (n : Int) (fromForm to : Form) (style : Style) (wraps : Bool) : Int :=
+  resized (wideOf n) (decide (n < 0)) fromForm.part to style wraps
 
 /-- `fparith_resized` gives the `resize` of the standard. -/
-theorem fresized_standard (n : Int) (h : Number n) (fromForm to : Form) (ht : to.Right) (truncates wraps : Bool) :
-    fresized n fromForm to truncates wraps = resize n fromForm.part to truncates wraps := by
+theorem fresized_standard (n : Int) (h : Number n) (fromForm to : Form) (ht : to.Right) (style : Style) (wraps : Bool) :
+    fresized n fromForm to style wraps = resize n fromForm.part to style wraps := by
   obtain ⟨value, words, small⟩ := wideOf_value n h
   have up := power_le (to.part - fromForm.part) (by have := ht.part_le; omega)
   have room : 2 ^ (to.part - fromForm.part) * (wideOf n).value ≤ 9223372036854775808 * 9223372036854775808 := by
@@ -61,8 +61,8 @@ theorem fresized_standard (n : Int) (h : Number n) (fromForm to : Form) (ht : to
   rw [resized_value _ words _ _ _ ht _ _ (by omega), value, signed_natAbs]
 
 /-- `fparith_product`. -/
-def fproduct (x y : Int) (fx fy to : Form) (truncates wraps : Bool) : Int :=
-  resized (product (wideOf x).a (wideOf y).a) (decide (x < 0) != decide (y < 0)) (fx.part + fy.part) to truncates wraps
+def fproduct (x y : Int) (fx fy to : Form) (style : Style) (wraps : Bool) : Int :=
+  resized (product (wideOf x).a (wideOf y).a) (decide (x < 0) != decide (y < 0)) (fx.part + fy.part) to style wraps
 
 /-- The sign of a product is below 0 where the signs of its factors differ. -/
 theorem signed_product (x y : Int) :
@@ -78,8 +78,8 @@ theorem signed_product (x y : Int) :
 
 /-- `fparith_product` gives the exact product, resized by the standard. -/
 theorem fproduct_standard (x y : Int) (hx : Number x) (hy : Number y) (fx fy to : Form) (ht : to.Right)
-    (truncates wraps : Bool) :
-    fproduct x y fx fy to truncates wraps = resize (x * y) (fx.part + fy.part) to truncates wraps := by
+    (style : Style) (wraps : Bool) :
+    fproduct x y fx fy to style wraps = resize (x * y) (fx.part + fy.part) to style wraps := by
   obtain ⟨_, _, sx⟩ := wideOf_value x hx
   obtain ⟨_, _, sy⟩ := wideOf_value y hy
   have whole := product_value x.natAbs y.natAbs (by omega) (by omega)
@@ -92,21 +92,21 @@ theorem fproduct_standard (x y : Int) (hx : Number x) (hy : Number y) (fx fy to 
   rw [resized_value _ whole.2 _ _ _ ht _ _ (by rw [whole.1]; omega), whole.1, signed_product]
 
 /-- `fparith_signed_sum`. -/
-def fsignedSum (x : Int) (xBelow : Bool) (y : Int) (yBelow : Bool) (fx fy to : Form) (truncates wraps : Bool) : Int :=
+def fsignedSum (x : Int) (xBelow : Bool) (y : Int) (yBelow : Bool) (fx fy to : Form) (style : Style) (wraps : Bool) : Int :=
   let part := if fx.part > fy.part then fx.part else fy.part
   let first := raised (wideOf x) (part - fx.part)
   let second := raised (wideOf y) (part - fy.part)
-  if xBelow = yBelow then resized (sum first second) xBelow part to truncates wraps
-  else if below first second then resized (less second first) yBelow part to truncates wraps
-  else resized (less first second) xBelow part to truncates wraps
+  if xBelow = yBelow then resized (sum first second) xBelow part to style wraps
+  else if below first second then resized (less second first) yBelow part to style wraps
+  else resized (less first second) xBelow part to style wraps
 
 /-- The sum of two magnitudes with their signs, each at the finer point, resized by the standard. -/
 theorem fsignedSum_value (x : Int) (xBelow : Bool) (y : Int) (yBelow : Bool) (hx : Number x) (hy : Number y)
-    (fx fy to : Form) (hfx : fx.Right) (hfy : fy.Right) (ht : to.Right) (truncates wraps : Bool) :
-    fsignedSum x xBelow y yBelow fx fy to truncates wraps =
+    (fx fy to : Form) (hfx : fx.Right) (hfy : fy.Right) (ht : to.Right) (style : Style) (wraps : Bool) :
+    fsignedSum x xBelow y yBelow fx fy to style wraps =
       resize (signed xBelow x.natAbs * (2 ^ ((if fx.part > fy.part then fx.part else fy.part) - fx.part) : Nat) +
         signed yBelow y.natAbs * (2 ^ ((if fx.part > fy.part then fx.part else fy.part) - fy.part) : Nat))
-        (if fx.part > fy.part then fx.part else fy.part) to truncates wraps := by
+        (if fx.part > fy.part then fx.part else fy.part) to style wraps := by
   obtain ⟨vx, wx, sx⟩ := wideOf_value x hx
   obtain ⟨vy, wy, sy⟩ := wideOf_value y hy
   have px := hfx.part_le
@@ -166,30 +166,30 @@ theorem fsignedSum_value (x : Int) (xBelow : Bool) (y : Int) (yBelow : Bool) (hx
         | omega
 
 /-- `fparith_sum`. -/
-def fsum (x y : Int) (fx fy to : Form) (truncates wraps : Bool) : Int :=
-  fsignedSum x (decide (x < 0)) y (decide (y < 0)) fx fy to truncates wraps
+def fsum (x y : Int) (fx fy to : Form) (style : Style) (wraps : Bool) : Int :=
+  fsignedSum x (decide (x < 0)) y (decide (y < 0)) fx fy to style wraps
 
 /-- `fparith_difference`. -/
-def fdifference (x y : Int) (fx fy to : Form) (truncates wraps : Bool) : Int :=
-  fsignedSum x (decide (x < 0)) y (decide (y ≥ 0)) fx fy to truncates wraps
+def fdifference (x y : Int) (fx fy to : Form) (style : Style) (wraps : Bool) : Int :=
+  fsignedSum x (decide (x < 0)) y (decide (y ≥ 0)) fx fy to style wraps
 
 /-- `fparith_sum` gives the exact sum at the finer point, resized by the standard. -/
 theorem fsum_standard (x y : Int) (hx : Number x) (hy : Number y) (fx fy to : Form) (hfx : fx.Right)
-    (hfy : fy.Right) (ht : to.Right) (truncates wraps : Bool) :
-    fsum x y fx fy to truncates wraps =
+    (hfy : fy.Right) (ht : to.Right) (style : Style) (wraps : Bool) :
+    fsum x y fx fy to style wraps =
       resize (x * (2 ^ ((if fx.part > fy.part then fx.part else fy.part) - fx.part) : Nat) +
         y * (2 ^ ((if fx.part > fy.part then fx.part else fy.part) - fy.part) : Nat))
-        (if fx.part > fy.part then fx.part else fy.part) to truncates wraps := by
+        (if fx.part > fy.part then fx.part else fy.part) to style wraps := by
   unfold fsum
   rw [fsignedSum_value x _ y _ hx hy fx fy to hfx hfy ht, signed_natAbs, signed_natAbs]
 
 /-- `fparith_difference` gives the exact difference at the finer point, resized by the standard. -/
 theorem fdifference_standard (x y : Int) (hx : Number x) (hy : Number y) (fx fy to : Form) (hfx : fx.Right)
-    (hfy : fy.Right) (ht : to.Right) (truncates wraps : Bool) :
-    fdifference x y fx fy to truncates wraps =
+    (hfy : fy.Right) (ht : to.Right) (style : Style) (wraps : Bool) :
+    fdifference x y fx fy to style wraps =
       resize (x * (2 ^ ((if fx.part > fy.part then fx.part else fy.part) - fx.part) : Nat) -
         y * (2 ^ ((if fx.part > fy.part then fx.part else fy.part) - fy.part) : Nat))
-        (if fx.part > fy.part then fx.part else fy.part) to truncates wraps := by
+        (if fx.part > fy.part then fx.part else fy.part) to style wraps := by
   have turned : signed (decide (y ≥ 0)) y.natAbs = -y := by
     unfold signed
     by_cases h : y ≥ 0
@@ -274,37 +274,51 @@ theorem ones_value : ∀ k : Nat, k ≤ 127 → (ones k).value + 1 = 2 ^ k ∧ (
     omega
 
 /-- `fparith_quotient`. -/
-def fquotient (x y : Int) (fx fy to : Form) (truncates wraps : Bool) : Int :=
+def fquotient (x y : Int) (fx fy to : Form) (style : Style) (wraps : Bool) : Int :=
   let part := fx.part + fy.whole - 1
   let own := fx.whole + fx.part + fy.whole + fy.part
   let bits := fy.whole + fy.part + 3 - 1
-  if y = 0 then resized (ones (own - 1)) false part to truncates wraps
+  if y = 0 then resized (ones (own - 1)) false part to style wraps
   else
     let isBelow := decide (x < 0) != decide (y < 0)
-    resized (rounded (divided (wideOf x).a (wideOf y).a bits).quotient 3 isBelow truncates) isBelow part to truncates wraps
+    resized (rounded (divided (wideOf x).a (wideOf y).a bits).quotient 3 isBelow style) isBelow part to style wraps
 
 /-- The division of the standard. A quotient by 0 is the greatest number of the quotient's own form. Else the standard
 cuts the quotient toward 0 at 3 bits below that form, `fixed_guard_bits`, rounds it to the form, and resizes it. -/
-def divide (x y : Int) (fx fy to : Form) (truncates wraps : Bool) : Int :=
+def divide (x y : Int) (fx fy to : Form) (style : Style) (wraps : Bool) : Int :=
   let part := fx.part + fy.whole - 1
   let cut := (x * (2 ^ (fy.whole + fy.part + 2) : Nat)).tdiv y
-  if y = 0 then resize ((2 ^ (fx.whole + fx.part + fy.whole + fy.part - 1) : Nat) - 1) part to truncates wraps
-  else resize (if truncates then roundDown cut 3 else roundEven cut 3) part to truncates wraps
+  if y = 0 then resize ((2 ^ (fx.whole + fx.part + fy.whole + fy.part - 1) : Nat) - 1) part to style wraps
+  else resize (roundBy style cut 3) part to style wraps
 
 /-- A rounded magnitude is one above its quotient at most. -/
-theorem rounded_bound (w : Wide) (hw : w.Words) (down : Nat) (isBelow truncates : Bool)
+theorem rounded_bound (w : Wide) (hw : w.Words) (down : Nat) (isBelow : Bool) (style : Style)
     (room : w.value < 3138550867693340381917894711603833208051177722232017256448) :
-    (rounded w down isBelow truncates).value ≤ w.value / 2 ^ down + 1 := by
+    (rounded w down isBelow style).value ≤ w.value / 2 ^ down + 1 := by
   obtain ⟨value, words, _⟩ := shifted_state w hw down
   have less : w.value / 2 ^ down ≤ w.value := Nat.div_le_self _ _
   have fits := room_of (shifted w down).wide words (by omega)
-  unfold rounded
-  simp only
-  generalize hm : (if truncates = true then _ else _) = more
-  have small : more ≤ 1 := by
-    rw [← hm]; split <;> split <;> omega
-  rw [(next_value (shifted w down).wide more words small fits).1, value]
-  omega
+  cases style with
+  | nearest =>
+    simp only [rounded]
+    rw [(next_value (shifted w down).wide _ words (by split <;> omega) fits).1, value]
+    split <;> omega
+  | down =>
+    simp only [rounded]
+    rw [(next_value (shifted w down).wide _ words (by split <;> omega) fits).1, value]
+    split <;> omega
+  | zero =>
+    simp only [rounded]
+    rw [(next_value (shifted w down).wide 0 words (by omega) fits).1, value]
+    omega
+  | up =>
+    simp only [rounded]
+    rw [(next_value (shifted w down).wide _ words (by split <;> omega) fits).1, value]
+    split <;> omega
+  | halfUp =>
+    simp only [rounded]
+    rw [(next_value (shifted w down).wide _ words (by split <;> omega) fits).1, value]
+    split <;> omega
 
 /-- The quotient of the magnitudes, with the sign of the quotient, is the quotient cut toward 0. -/
 theorem signed_quotient (x y : Int) (k : Nat) :
@@ -322,8 +336,8 @@ theorem signed_quotient (x y : Int) (k : Nat) :
 
 /-- `fparith_quotient` gives the division of the standard. -/
 theorem fquotient_standard (x y : Int) (hx : Number x) (hy : Number y) (fx fy to : Form) (hfx : fx.Right)
-    (hfy : fy.Right) (ht : to.Right) (truncates wraps : Bool) :
-    fquotient x y fx fy to truncates wraps = divide x y fx fy to truncates wraps := by
+    (hfy : fy.Right) (ht : to.Right) (style : Style) (wraps : Bool) :
+    fquotient x y fx fy to style wraps = divide x y fx fy to style wraps := by
   obtain ⟨_, _, sx⟩ := wideOf_value x hx
   obtain ⟨_, _, sy⟩ := wideOf_value y hy
   have pt := ht.part_le
@@ -356,31 +370,24 @@ theorem fquotient_standard (x y : Int) (hx : Number x) (hy : Number y) (fx fy to
       Nat.div_le_self _ _
     have room : (divided x.natAbs y.natAbs (fy.whole + fy.part + 2)).quotient.value <
         3138550867693340381917894711603833208051177722232017256448 := by rw [value]; omega
-    have bound := rounded_bound _ words 3 (decide (x < 0) != decide (y < 0)) truncates room
+    have bound := rounded_bound _ words 3 (decide (x < 0) != decide (y < 0)) style room
     have bound2 : (rounded (divided x.natAbs y.natAbs (fy.whole + fy.part + 2)).quotient 3
-        (decide (x < 0) != decide (y < 0)) truncates).value ≤ 2 ^ 126 + 1 := by omega
+        (decide (x < 0) != decide (y < 0)) style).value ≤ 2 ^ 126 + 1 := by omega
     have fits := Nat.mul_le_mul up bound2
-    cases truncates with
-    | false =>
-      obtain ⟨v, w⟩ := rounded_even _ words 3 (decide (x < 0) != decide (y < 0)) room
-      rw [resized_value _ w _ _ _ ht _ _ (by omega), v, value, signed_quotient]
-      simp
-    | true =>
-      obtain ⟨v, w⟩ := rounded_down _ words 3 (decide (x < 0) != decide (y < 0)) room
-      rw [resized_value _ w _ _ _ ht _ _ (by omega), v, value, signed_quotient]
-      simp
+    obtain ⟨v, w⟩ := rounded_by _ words 3 (decide (x < 0) != decide (y < 0)) style room
+    rw [resized_value _ w _ _ _ ht _ _ (by omega), v, value, signed_quotient]
 
 /-- A product that its form has room for lies within a half of the last bit of the exact product. -/
 theorem product_nearest (x y : Int) (hx : Number x) (hy : Number y) (fx fy to : Form) (ht : to.Right)
     (finer : to.part ≤ fx.part + fy.part)
     (low : -(2 ^ (to.whole + to.part - 1) : Nat) ≤ roundEven (x * y) (fx.part + fy.part - to.part))
     (high : roundEven (x * y) (fx.part + fy.part - to.part) ≤ (2 ^ (to.whole + to.part - 1) : Nat) - 1) :
-    2 * ((2 ^ (fx.part + fy.part - to.part) : Nat) * fproduct x y fx fy to false false - x * y) ≤
+    2 * ((2 ^ (fx.part + fy.part - to.part) : Nat) * fproduct x y fx fy to .nearest false - x * y) ≤
         (2 ^ (fx.part + fy.part - to.part) : Nat) ∧
-      2 * (x * y - (2 ^ (fx.part + fy.part - to.part) : Nat) * fproduct x y fx fy to false false) ≤
+      2 * (x * y - (2 ^ (fx.part + fy.part - to.part) : Nat) * fproduct x y fx fy to .nearest false) ≤
         (2 ^ (fx.part + fy.part - to.part) : Nat) := by
   have up : to.part - (fx.part + fy.part) = 0 := by omega
-  have same : fproduct x y fx fy to false false = roundEven (x * y) (fx.part + fy.part - to.part) := by
+  have same : fproduct x y fx fy to .nearest false = roundEven (x * y) (fx.part + fy.part - to.part) := by
     rw [fproduct_standard x y hx hy fx fy to ht]
     unfold resize
     simp only [up, Nat.pow_zero, Int.natCast_one, Int.mul_one, Bool.false_eq_true, ↓reduceIte]
@@ -402,10 +409,10 @@ def fnarrowProduct (x y : Int) (shift : Nat) (to : Form) : Int :=
 /-- `fparith_narrow_product` gives the product of the standard. -/
 theorem fnarrowProduct_standard (x y : Int) (hx : Number x) (hy : Number y) (fx fy to : Form) (ht : to.Right)
     (finer : to.part ≤ fx.part + fy.part) :
-    fnarrowProduct x y (fx.part + fy.part - to.part) to = fproduct x y fx fy to false false := by
+    fnarrowProduct x y (fx.part + fy.part - to.part) to = fproduct x y fx fy to .nearest false := by
   have up : to.part - (fx.part + fy.part) = 0 := by omega
   rw [fproduct_standard x y hx hy fx fy to ht]
-  unfold fnarrowProduct resize roundEven saturated
+  unfold fnarrowProduct resize roundBy quotientBy saturated
   simp only [up, Nat.pow_zero, Int.natCast_one, Int.mul_one, Bool.false_eq_true, ↓reduceIte]
   have parts := Int.mul_ediv_add_emod (x * y) ((2 ^ (fx.part + fy.part - to.part) : Nat) : Int)
   rw [Int.mul_comm] at parts

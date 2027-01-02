@@ -250,7 +250,7 @@ def link_words(root):
     for name in ("ld.lld", "ld.lld-21", "ld.lld-20", "ld.lld-19", "ld.lld-18", "ld.lld-17"):
         found = toolchain_where.where("llvm", name, quiet=True)
         if found:
-            return words + ["-fuse-ld=" + found, "-Wl,--thinlto-cache-dir=" + cache, "-Wl,--thinlto-cache-policy=cache_size_bytes=8g", "-Wl,--thinlto-jobs=1", "-Wl,--threads=1"]
+            return words + ["--ld-path=" + found, "-Wl,--thinlto-cache-dir=" + cache, "-Wl,--thinlto-cache-policy=cache_size_bytes=8g", "-Wl,--thinlto-jobs=1", "-Wl,--threads=1"]
     return words
 
 
@@ -307,7 +307,7 @@ def plain_words(root):
     """The compile and link flags of a suite, as the library is bitcode that a suite links through LTO. The check of the
     calls of MMgr is off there, as lto_words.sh has it."""
     if os.environ.get("ORIOR_SUITES_TARGET"):
-        return ["-O1", "-g", *target_words(), *(word for word in link_words(root) if word.startswith("-fuse-ld="))]
+        return ["-O1", "-g", *target_words(), *(word for word in link_words(root) if word.startswith(("-fuse-ld=", "--ld-path=")))]
     return ["-O1", "-g", "-flto=thin", "-DMMGR_CALL_CHECKS=0", *link_words(root)]
 
 

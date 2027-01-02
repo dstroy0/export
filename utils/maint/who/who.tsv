@@ -627,3 +627,9 @@ number	source
 0x0272	utils/test/includes/base/fparith/prove/fparith_values.c
 0x0273	utils/test/includes/base/fparith/test_fparith/test_fparith.c
 0x0274	utils/test/includes/base/fparith/test_fparith/unity_runner.c
+0x0275	includes/base/fparith/fparith_exact.c
+0x0276	includes/base/fparith/fparith_exact.h
+0x0277	includes/base/fparith/fparith_types.h
+0x0278	includes/base/fparith/fparith_wide.h
+0x0279	utils/test/includes/base/fparith/test_fparith_exact/test_fparith_exact.c
+0x027a	utils/test/includes/base/fparith/test_fparith_exact/unity_runner.c

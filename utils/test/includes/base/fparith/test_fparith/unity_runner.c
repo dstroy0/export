@@ -3,6 +3,7 @@
 /*=======Automagically Detected Files To Include=====*/
 #include "unity.h"
 #include "base/fparith/fparith.h"
+#include "base/fparith/fparith_types.h"
 #include "utils/test/support/suite.h"
 
 /*=======External Functions This Runner Calls=====*/
@@ -15,6 +16,9 @@ extern void test_a_sum_and_a_difference_take_two_forms(void);
 extern void test_a_product_takes_a_place_by_a_share(void);
 extern void test_a_quotient_rounds_from_three_bits_below_its_form(void);
 extern void test_the_narrow_product_is_the_product(void);
+extern void test_each_product_of_the_table_has_each_bit(void);
+extern void test_each_form_of_the_table_fills_its_word(void);
+extern void test_a_product_comes_to_its_form_with_one_round(void);
 
 
 /*=======Mock Management=====*/
@@ -98,19 +102,28 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
       UNITY_PRINT_EOL();
       UnityPrint("  test_the_narrow_product_is_the_product");
       UNITY_PRINT_EOL();
+      UnityPrint("  test_each_product_of_the_table_has_each_bit");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_each_form_of_the_table_fills_its_word");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_product_comes_to_its_form_with_one_round");
+      UNITY_PRINT_EOL();
       return 0;
     }
     return parse_status;
   }
 #endif
   UnityBegin("utils/test/includes/base/fparith/test_fparith/test_fparith.c");
-  run_test(test_a_form_has_a_sign_and_2_to_64_bits, "test_a_form_has_a_sign_and_2_to_64_bits", 33);
-  run_test(test_a_resize_goes_to_the_nearest_and_a_tie_to_the_even_one, "test_a_resize_goes_to_the_nearest_and_a_tie_to_the_even_one", 47);
-  run_test(test_a_result_past_its_form_saturates_or_wraps, "test_a_result_past_its_form_saturates_or_wraps", 69);
-  run_test(test_a_sum_and_a_difference_take_two_forms, "test_a_sum_and_a_difference_take_two_forms", 86);
-  run_test(test_a_product_takes_a_place_by_a_share, "test_a_product_takes_a_place_by_a_share", 100);
-  run_test(test_a_quotient_rounds_from_three_bits_below_its_form, "test_a_quotient_rounds_from_three_bits_below_its_form", 114);
-  run_test(test_the_narrow_product_is_the_product, "test_the_narrow_product_is_the_product", 137);
+  run_test(test_a_form_has_a_sign_and_2_to_64_bits, "test_a_form_has_a_sign_and_2_to_64_bits", 34);
+  run_test(test_a_resize_goes_to_the_nearest_and_a_tie_to_the_even_one, "test_a_resize_goes_to_the_nearest_and_a_tie_to_the_even_one", 48);
+  run_test(test_a_result_past_its_form_saturates_or_wraps, "test_a_result_past_its_form_saturates_or_wraps", 70);
+  run_test(test_a_sum_and_a_difference_take_two_forms, "test_a_sum_and_a_difference_take_two_forms", 87);
+  run_test(test_a_product_takes_a_place_by_a_share, "test_a_product_takes_a_place_by_a_share", 101);
+  run_test(test_a_quotient_rounds_from_three_bits_below_its_form, "test_a_quotient_rounds_from_three_bits_below_its_form", 115);
+  run_test(test_the_narrow_product_is_the_product, "test_the_narrow_product_is_the_product", 138);
+  run_test(test_each_product_of_the_table_has_each_bit, "test_each_product_of_the_table_has_each_bit", 177);
+  run_test(test_each_form_of_the_table_fills_its_word, "test_each_form_of_the_table_fills_its_word", 183);
+  run_test(test_a_product_comes_to_its_form_with_one_round, "test_a_product_comes_to_its_form_with_one_round", 188);
 
   return UNITY_END();
 }
