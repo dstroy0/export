@@ -9,6 +9,7 @@
 #include "../../base/system_calls/system_calls.h"
 
 #if !defined(_WIN32)
+#include "posix_kernel.h"
 
 // ---- the system's facts (posix_system.c; linux/linux_system.c, macos/macos_system.c) ----
 
@@ -40,7 +41,13 @@
 // The ending that a name on the PATH answers to, none, and the folders that hold the reader's settings, XDG's first.
 // Each is a table of the file that takes it, as it stands in the record of the system
 #define POSIX_PROGRAM_ENDS ((const char *const[1]){""})
+#if defined(KERNEL_IOS)
+// a program of iOS writes in some folders under its home alone, and its settings go into this one
+#define POSIX_CONFIG_FOLDERS                                                                                           \
+    ((const SystemFolder[2]){{"XDG_CONFIG_HOME", ""}, {"HOME", "/Library/Application Support"}})
+#else
 #define POSIX_CONFIG_FOLDERS ((const SystemFolder[2]){{"XDG_CONFIG_HOME", ""}, {"HOME", "/.config"}})
+#endif
 
 // The facts of a POSIX system, the same on each but for the system's own. They are its name, the program that opens a
 // file or a link, and 1 where zsh is the reader's shell. Then come the three folders of its fonts, Go's name of it,

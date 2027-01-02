@@ -14,7 +14,7 @@
 #include "../platform_posix.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 
-#if defined(__APPLE__)
+#if defined(__APPLE__) && !defined(KERNEL_IOS)
 #include <fcntl.h>
 #include <sandbox.h>
 #include <signal.h>

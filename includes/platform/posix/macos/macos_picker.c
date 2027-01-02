@@ -3,8 +3,9 @@
 // macos_picker.c: the system's picker on macOS, the system's own chooser through osascript
 #include "../../../base/system_calls/system_calls.h"
 #include "../../../text/text.h"
+#include "../posix_kernel.h"
 
-#if defined(__APPLE__)
+#if defined(__APPLE__) && !defined(KERNEL_IOS)
 int platform_file_pick(const PathCapacityCtx *args)
 {
     static const char *const s_scripts[3] = {"POSIX path of (choose file)", "POSIX path of (choose folder)",

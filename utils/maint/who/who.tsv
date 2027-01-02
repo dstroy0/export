@@ -592,3 +592,8 @@ number	source
 0x024f	utils/test/includes/base/system_calls/test_programs/unity_runner.c
 0x0250	utils/test/includes/platform/posix/test_posix_refusals/test_posix_refusals.c
 0x0251	utils/test/includes/platform/posix/test_posix_refusals/unity_runner.c
+0x0252	includes/platform/posix/macos/macos_library.h
+0x0253	includes/text/file_paging/file_paging_shadow.c
+0x0254	utils/test/includes/platform/posix/macos/test_macos_library/test_macos_library.c
+0x0255	utils/test/includes/platform/posix/macos/test_macos_library/unity_runner.c
+0x0256	utils/test/ios/simulator_start.c

@@ -3,12 +3,17 @@
 // posix_resolver.c: the address of the internet of a host, with no C library. A dotted address is its own address. A
 // name comes from /etc/hosts, or from the first server of names of /etc/resolv.conf that answers. The question is one
 // of DNS over UDP for a record of type A, as RFC 1035 lays them
+//
+// iOS gives a program no list of servers, and the system finds each name there
 #if !defined(_WIN32)
 
 #include "../platform.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "memoria_operor/memoria_operor.h"
 #include "posix_kernel.h"
+#if defined(KERNEL_IOS)
+#include "macos/macos_library.h"
+#endif
 
 // the bytes of the largest file of hosts or of servers that the resolver reads, and of a message of DNS over UDP
 #define RESOLVER_FILE_BYTES 65536u
@@ -62,6 +67,7 @@ static int resolver_dotted(const char *text, embed_word length, embed_u32 *addre
     return 1;
 }
 
+#if !defined(KERNEL_IOS)
 // the bytes of the file at `path` into `bytes` of RESOLVER_FILE_BYTES, terminated: their count, or 0
 static embed_word resolver_file_read(const char *path, char *bytes)
 {
@@ -238,8 +244,8 @@ static int resolver_answer_read(const unsigned char *answer, embed_word count, e
     return 0;
 }
 
-// The question `id` for `host` sent through `socket`, and its answer read. The socket has a server of names at its far end.
-// 1 with the address, or 0 where the server gave no answer in time
+// The question `id` for `host` sent through `socket`, and its answer read. The socket has a server of names at its far
+// end. 1 with the address, or 0 where the server gave no answer in time
 static int resolver_talked(int socket, const char *host, embed_word length, embed_u16 id, embed_u32 *address)
 {
     unsigned char message[RESOLVER_MESSAGE_BYTES];
@@ -280,14 +286,14 @@ static int resolver_asked(embed_u32 server, const char *host, embed_word length,
     // the port of DNS, in the order of the network
     to.sin_port = kernel_htons(53u);
     to.sin_addr.s_addr = server;
-    const int found = (kernel_connect(socket, &to, EMBED_SIZEOF(to)) == 0) &&
-                      resolver_talked(socket, host, length, id, address);
+    const int found =
+        (kernel_connect(socket, &to, EMBED_SIZEOF(to)) == 0) && resolver_talked(socket, host, length, id, address);
     (void)kernel_close(socket);
     return found;
 }
 
-// The address of `host` from the first server of the file of servers at `path` that answers: 1, or 0 where none does. The
-// call asks at most RESOLVER_SERVERS_MOST of them
+// The address of `host` from the first server of the file of servers at `path` that answers: 1, or 0 where none does.
+// The call asks at most RESOLVER_SERVERS_MOST of them
 static int resolver_servers(const char *path, const char *host, embed_word length, embed_u32 *address)
 {
     static char s_servers[RESOLVER_FILE_BYTES];
@@ -319,6 +325,24 @@ static int resolver_servers(const char *path, const char *host, embed_word lengt
     }
     return 0;
 }
+#else
+// The address of `host` that the system finds: 1, or 0 where it finds none. The system reads its own settings of names,
+// and the call takes the first address of the internet that it gives
+static int resolver_system(const char *host, embed_u32 *address)
+{
+    const MacosAddress asked = {.family = KERNEL_AF_INET, .kind = KERNEL_SOCK_STREAM};
+    MacosAddress *found = EMBED_NULL;
+    if ((getaddrinfo(host, EMBED_NULL, &asked, &found) != 0) || (found == EMBED_NULL))
+    {
+        return 0;
+    }
+    // Explicit cast reads the address as the one of the family that the call asked for
+    const KernelAddressIp *const first = (const KernelAddressIp *)found->address;
+    *address = first->sin_addr.s_addr;
+    freeaddrinfo(found);
+    return 1;
+}
+#endif
 
 int kernel_address_found(const char *host, embed_u32 *address)
 {
@@ -327,8 +351,12 @@ int kernel_address_found(const char *host, embed_u32 *address)
     {
         return -1;
     }
+#if defined(KERNEL_IOS)
+    const int found = resolver_dotted(host, length, address) || resolver_system(host, address);
+#else
     const int found = resolver_dotted(host, length, address) || resolver_hosts("/etc/hosts", host, length, address) ||
                       resolver_servers("/etc/resolv.conf", host, length, address);
+#endif
     return found ? 0 : -1;
 }
 

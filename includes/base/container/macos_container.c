@@ -1,6 +1,6 @@
 // export - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
-// macos_container.c: the command line's calls on macOS. The calls list the system's processes through
+// macos_container.c: the command line's calls on macOS and on iOS. On macOS, the calls list the system's processes through
 // proc_listpids. They read this program's path and the words that started it, as the system saved them. osascript runs
 // a program with the reader's rights raised
 #if defined(__APPLE__)
@@ -19,6 +19,9 @@
 
 #if defined(__APPLE__)
 #include "../../platform/posix/posix_kernel.h"
+
+// a program of iOS has no other one to list and no rights to raise (platform_console.c)
+#if !defined(KERNEL_IOS)
 #include <crt_externs.h>
 #include <libproc.h>
 #include <mach-o/dyld.h>
@@ -153,6 +156,7 @@ int raised_run(const RaisedRunCtx *args)
     *args->code = code;
     return 1;
 }
+#endif
 
 int raised_held(void)
 {

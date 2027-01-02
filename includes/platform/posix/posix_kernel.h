@@ -3,8 +3,8 @@
 // posix_kernel.h: the calls of the kernel that the POSIX files of the platform make, with no C library. Each call has
 // the arguments and the answer of the call of POSIX of the same name past its prefix. A call that fails answers -1, or
 // EMBED_NULL for a pointer, and leaves the number of its error for kernel_error_last. Linux makes each call through the
-// instruction of the system call (linux_calls.c). macOS makes it through the wrapper of the system call in libSystem
-// (macos_calls.c). PlayStation 4 and 5 make it through the name of the call in libkernel (playstation_calls.c). The
+// instruction of the system call (linux_calls.c). macOS and iOS make it through the wrapper in libSystem
+// (macos_calls.c). PlayStation 4 and 5 make it through the name in libkernel (playstation_calls.c). The
 // constants and the structures are those of the kernel of each system
 #ifndef POSIX_KERNEL_H
 #define POSIX_KERNEL_H
@@ -29,6 +29,17 @@
 #define KERNEL_CONSOLE 1
 #endif
 
+// iOS and the other systems of Apple that are not macOS. The compiler gives the oldest version of macOS that a build for
+// macOS runs on, and no such word for the others. They have the calls of macOS (macos/macos_library.h)
+#if defined(__APPLE__) && !defined(__ENVIRONMENT_MAC_OS_X_VERSION_MIN_REQUIRED__)
+#define KERNEL_IOS 1
+#endif
+
+// a system that runs one program of a maker: the program starts no other, and it has no terminal of its own
+#if defined(KERNEL_CONSOLE) || defined(KERNEL_IOS)
+#define KERNEL_ALONE 1
+#endif
+
 EMBED_BEGIN_DECLS
 
 typedef long kernel_ssize;
@@ -46,7 +57,7 @@ typedef struct
     long tv_nsec;
 } KernelTime;
 
-#if defined(KERNEL_CONSOLE)
+#if defined(KERNEL_ALONE)
 // -1, with KERNEL_ENOSYS as the error: the answer of a call that the system does not give a program
 int kernel_refused(void);
 #endif

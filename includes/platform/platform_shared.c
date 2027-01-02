@@ -7,16 +7,11 @@
 #include "embed_atomic.h"
 #include "memoria_operor/memoria_operor.h"
 #include "platform_internal.h"
+#include "posix/posix_kernel.h"
 
 // Whether the system lets a program start another. iOS and the consoles let none, and every other system that the
 // platform builds for does
-#if defined(__APPLE__) && defined(__has_include)
-#if __has_include(<TargetConditionals.h>)
-#include <TargetConditionals.h>
-#endif
-#endif
-#if (defined(TARGET_OS_IPHONE) && TARGET_OS_IPHONE) || defined(__ORBIS__) || defined(__PROSPERO__) || \
-    defined(__SWITCH__)
+#if defined(KERNEL_ALONE)
 #define PLATFORM_STARTS_PROGRAMS 0
 #else
 #define PLATFORM_STARTS_PROGRAMS 1

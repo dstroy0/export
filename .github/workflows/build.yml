@@ -95,9 +95,22 @@ jobs:
           sudo apt-get install -y clang lld llvm
           pip install unicorn==2.1.4 pyelftools==0.33
       - name: Each name of a phone or a console that no source defines
-        run: python utils/test/names_alone.py aarch64-linux-android30 x86_64-linux-android30 x86_64-scei-ps4 x86_64-sie-ps5 aarch64-none-elf
+        run: python utils/test/names_alone.py arm64-apple-ios17.4 aarch64-linux-android30 x86_64-linux-android30 x86_64-scei-ps4 x86_64-sie-ps5 aarch64-none-elf
       - name: The consoles on their hosts
         run: python utils/test/harness.py consoles
+
+  # iOS in the simulator of Xcode: the sources link with the libraries of iOS, and the suites run on its system
+  ios:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: true
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: The suites in the simulator
+        run: bash utils/test/ios/ios_suites.sh
 
   # the entry of a program of Windows on an arm64 processor, whose stack probe and thread storage are its own
   windows-arm64:

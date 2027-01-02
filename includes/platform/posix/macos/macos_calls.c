@@ -1,61 +1,27 @@
 // export - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
-// macos_calls.c: the calls of posix_kernel.h on macOS. macOS keeps no stable interface of system calls, and Apple
-// supports only the wrappers of libSystem. Each call here is the wrapper of the same name, with the arguments and the
-// answer that posix_kernel.h gives it. A failed call leaves errno, which kernel_error_last reads. The constants of
-// posix_kernel.h are those of macOS, and thus a flag passes through as it is. Where a type of the kernel mirrors one of
-// the system, a static assertion holds the two to the same layout
+// macos_calls.c: the calls of posix_kernel.h on macOS and on iOS. Neither keeps a stable interface of system calls, and
+// Apple supports only the wrappers of libSystem. Each call here is the wrapper of the same name, with the arguments and
+// the answer that posix_kernel.h gives it. A failed call leaves the error that kernel_error_last reads. The constants
+// of posix_kernel.h are those of macOS, and thus a flag passes through as it is.
+//
+// macos_library.h declares the wrappers and their records. The calls that iOS gives no program are in
+// ../console_calls.c
 #if defined(__APPLE__)
-// openpty, login_tty, dladdr and pthread_threadid_np are the system's, outside strict C11
-#define _DARWIN_C_SOURCE
-#include "../posix_kernel.h"
 #include "cellularum_laboro/cellularum_laboro.h"
+#include "macos_library.h"
 #include "memoria_operor/memoria_operor.h"
-
-#include <dirent.h>
-#include <dlfcn.h>
-#include <errno.h>
-#include <fcntl.h>
-#include <mach-o/dyld.h>
-#include <netinet/in.h>
-#include <poll.h>
-#include <pthread.h>
-#include <sched.h>
-#include <signal.h>
-#include <stdint.h>
-#include <sys/file.h>
-#include <sys/ioctl.h>
-#include <sys/mman.h>
-#include <sys/resource.h>
-#include <sys/socket.h>
-#include <sys/stat.h>
-#include <sys/time.h>
-#include <sys/uio.h>
-#include <sys/un.h>
-#include <sys/wait.h>
-#include <time.h>
-#include <unistd.h>
-#include <util.h>
-
-EMBED_STATIC_ASSERT(EMBED_SIZEOF(KernelTime) == EMBED_SIZEOF(struct timespec), "KernelTime must lay out as timespec");
-EMBED_STATIC_ASSERT(EMBED_SIZEOF(KernelWait) == EMBED_SIZEOF(struct pollfd), "KernelWait must lay out as pollfd");
-EMBED_STATIC_ASSERT(EMBED_SIZEOF(KernelWindow) == EMBED_SIZEOF(struct winsize), "KernelWindow must lay out as winsize");
-EMBED_STATIC_ASSERT(EMBED_SIZEOF(KernelChild) >= EMBED_SIZEOF(siginfo_t), "KernelChild must hold a siginfo_t");
-EMBED_STATIC_ASSERT(EMBED_SIZEOF(KernelAddressLocal) == EMBED_SIZEOF(struct sockaddr_un),
-                    "KernelAddressLocal is sockaddr_un");
-EMBED_STATIC_ASSERT(EMBED_SIZEOF(KernelAddressIp) == EMBED_SIZEOF(struct sockaddr_in),
-                    "KernelAddressIp is sockaddr_in");
 
 // ---- errors ----
 
 int kernel_error_last(void)
 {
-    return errno;
+    return *__error();
 }
 
 void kernel_error_set(int number)
 {
-    errno = number;
+    *__error() = number;
 }
 
 // ---- descriptors and their files ----
@@ -66,7 +32,7 @@ static int macos_marked(int made)
 {
     if (made >= 0)
     {
-        (void)fcntl(made, F_SETFD, FD_CLOEXEC);
+        (void)fcntl(made, KERNEL_F_SETFD, KERNEL_FD_CLOEXEC);
     }
     return made;
 }
@@ -74,13 +40,13 @@ static int macos_marked(int made)
 int kernel_open(const char *path, int flags, kernel_mode mode)
 {
     // Explicit cast carries the permissions as the mode of the wrapper
-    return open(path, flags | O_CLOEXEC, (mode_t)mode);
+    return open(path, flags | KERNEL_O_CLOEXEC, (unsigned int)(embed_u16)mode);
 }
 
 int kernel_openat(int folder, const char *path, int flags, kernel_mode mode)
 {
     // Explicit cast carries the permissions as the mode of the wrapper
-    return openat(folder, path, flags | O_CLOEXEC, (mode_t)mode);
+    return openat(folder, path, flags | KERNEL_O_CLOEXEC, (unsigned int)(embed_u16)mode);
 }
 
 int kernel_fcntl(int descriptor, int command, long argument)
@@ -91,7 +57,7 @@ int kernel_fcntl(int descriptor, int command, long argument)
 
 int kernel_dup(int descriptor)
 {
-    return fcntl(descriptor, F_DUPFD_CLOEXEC, 0);
+    return fcntl(descriptor, KERNEL_F_DUPFD_CLOEXEC, 0);
 }
 
 int kernel_dup2(int descriptor, int target)
@@ -99,7 +65,7 @@ int kernel_dup2(int descriptor, int target)
     // dup2 leaves a descriptor that it gives to itself as it is, with the mark of an exec
     if (descriptor == target)
     {
-        return (fcntl(descriptor, F_SETFD, 0) < 0) ? -1 : target;
+        return (fcntl(descriptor, KERNEL_F_SETFD, 0) < 0) ? -1 : target;
     }
     return dup2(descriptor, target);
 }
@@ -114,15 +80,16 @@ int kernel_pipe2(int ends[2], int flags)
     }
     for (unsigned int end = 0u; end < 2u; end += 1u)
     {
-        const int closes = ((flags & KERNEL_O_CLOEXEC) == 0) || (fcntl(ends[end], F_SETFD, FD_CLOEXEC) == 0);
+        const int closes =
+            ((flags & KERNEL_O_CLOEXEC) == 0) || (fcntl(ends[end], KERNEL_F_SETFD, KERNEL_FD_CLOEXEC) == 0);
         const int waits = ((flags & KERNEL_O_NONBLOCK) == 0) ||
-                          (fcntl(ends[end], F_SETFL, fcntl(ends[end], F_GETFL) | O_NONBLOCK) == 0);
+                          (fcntl(ends[end], KERNEL_F_SETFL, fcntl(ends[end], KERNEL_F_GETFL) | KERNEL_O_NONBLOCK) == 0);
         if (!closes || !waits)
         {
-            const int error = errno;
-            (void)close(ends[0]);
-            (void)close(ends[1]);
-            errno = error;
+            const int error = kernel_error_last();
+            (void)kernel_close(ends[0]);
+            (void)kernel_close(ends[1]);
+            kernel_error_set(error);
             return -1;
         }
     }
@@ -135,45 +102,43 @@ int kernel_pipe2(int ends[2], int flags)
 // takes a page that is in the cache already
 int kernel_fadvise(int descriptor, kernel_offset at, kernel_offset length, int advice)
 {
-    struct stat found;
+    MacosFacts found;
     if ((advice != KERNEL_FADV_DONTNEED) || (at != 0) || (length != 0) || (fstat(descriptor, &found) != 0) ||
-        (fcntl(descriptor, F_NOCACHE, 1) != 0))
+        (fcntl(descriptor, MACOS_F_NOCACHE, 1) != 0))
     {
         return -1;
     }
-    if (found.st_size <= 0)
+    if (found.bytes <= 0)
     {
         return 0;
     }
     // Explicit cast takes the size of the file, which is above 0
-    const embed_word bytes = (embed_word)found.st_size;
-    void *const mapped = mmap(EMBED_NULL, bytes, PROT_READ, MAP_SHARED, descriptor, 0);
-    if (mapped == MAP_FAILED)
+    const embed_word bytes = (embed_word)found.bytes;
+    void *const mapped = kernel_mmap(EMBED_NULL, bytes, KERNEL_PROT_READ, KERNEL_MAP_SHARED, descriptor, 0);
+    if (mapped == KERNEL_MAP_FAILED)
     {
         return -1;
     }
-    const int answer = msync(mapped, bytes, MS_SYNC | MS_INVALIDATE);
-    (void)munmap(mapped, bytes);
+    const int answer = msync(mapped, bytes, MACOS_SYNC_WAITS | MACOS_SYNC_DROPS);
+    (void)kernel_munmap(mapped, bytes);
     return answer;
 }
 
 // the facts of a file copied from what stat gives into the fields that the platform reads
-static void macos_facts_copied(const struct stat *found, KernelFacts *facts)
+static void macos_facts_copied(const MacosFacts *found, KernelFacts *facts)
 {
-    facts->st_mode = found->st_mode;
-    facts->st_uid = found->st_uid;
-    facts->st_size = found->st_size;
-    facts->st_dev = (embed_u64)found->st_dev;
-    facts->st_ino = found->st_ino;
-    facts->st_atim.tv_sec = found->st_atimespec.tv_sec;
-    facts->st_atim.tv_nsec = found->st_atimespec.tv_nsec;
-    facts->st_mtim.tv_sec = found->st_mtimespec.tv_sec;
-    facts->st_mtim.tv_nsec = found->st_mtimespec.tv_nsec;
+    facts->st_mode = found->mode;
+    facts->st_uid = found->user;
+    facts->st_size = found->bytes;
+    facts->st_dev = (embed_u64)found->device;
+    facts->st_ino = found->number;
+    facts->st_atim = found->read;
+    facts->st_mtim = found->written;
 }
 
 int kernel_fstat(int descriptor, KernelFacts *facts)
 {
-    struct stat found;
+    MacosFacts found;
     if (fstat(descriptor, &found) != 0)
     {
         return -1;
@@ -184,7 +149,7 @@ int kernel_fstat(int descriptor, KernelFacts *facts)
 
 int kernel_stat(const char *path, KernelFacts *facts)
 {
-    struct stat found;
+    MacosFacts found;
     if (stat(path, &found) != 0)
     {
         return -1;
@@ -195,7 +160,7 @@ int kernel_stat(const char *path, KernelFacts *facts)
 
 int kernel_lstat(const char *path, KernelFacts *facts)
 {
-    struct stat found;
+    MacosFacts found;
     if (lstat(path, &found) != 0)
     {
         return -1;
@@ -214,20 +179,20 @@ int kernel_isatty(int descriptor)
 int kernel_mkdir(const char *path, kernel_mode mode)
 {
     // Explicit cast carries the permissions as the mode of the wrapper
-    return mkdir(path, (mode_t)mode);
+    return mkdir(path, (embed_u16)mode);
 }
 
 int kernel_fsync(int descriptor)
 {
     // fsync of macOS gives the bytes to the drive, which can keep them in a cache of its own. F_FULLFSYNC waits for the
     // disk. A file system that does not have it gets the plain call
-    return (fcntl(descriptor, F_FULLFSYNC) == 0) ? 0 : fsync(descriptor);
+    return (fcntl(descriptor, MACOS_F_FULLFSYNC) == 0) ? 0 : fsync(descriptor);
 }
 
 int kernel_shm_open(const char *name, int flags, kernel_mode mode)
 {
     // Explicit cast carries the permissions as the mode of the wrapper
-    return shm_open(name, flags, (mode_t)mode);
+    return shm_open(name, flags, (unsigned int)(embed_u16)mode);
 }
 
 int kernel_link(const char *from, const char *to)
@@ -248,13 +213,12 @@ kernel_ssize kernel_readlink(const char *path, char *bytes, embed_word capacity)
 int kernel_chmod(const char *path, kernel_mode mode)
 {
     // Explicit cast carries the permissions as the mode of the wrapper
-    return chmod(path, (mode_t)mode);
+    return chmod(path, (embed_u16)mode);
 }
 
 int kernel_utimensat(int folder, const char *path, const KernelTime times[2], int flags)
 {
-    // Explicit cast reads the two times as the timespecs that they lay out as, which the assertion above holds
-    return utimensat(folder, path, (const struct timespec *)(const void *)times, flags);
+    return utimensat(folder, path, times, flags);
 }
 
 char *kernel_getcwd(char *bytes, embed_word capacity)
@@ -266,9 +230,9 @@ char *kernel_getcwd(char *bytes, embed_word capacity)
 
 // The first bytes of the record's buffer hold the folder's stream of libSystem. The call reads the entries through
 // readdir, and the buffer holds no entries here
-static DIR *macos_folder_stream(const KernelFolder *folder)
+static void *macos_folder_stream(const KernelFolder *folder)
 {
-    DIR *stream = EMBED_NULL;
+    void *stream = EMBED_NULL;
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &stream, .src = folder->bytes, .bytes = EMBED_SIZEOF(stream));
     return stream;
 }
@@ -278,17 +242,17 @@ int kernel_folder_opened(const char *path, KernelFolder *folder)
     folder->descriptor = -1;
     folder->at = 0u;
     folder->held = 0u;
-    const int descriptor = open(path, O_RDONLY | O_DIRECTORY | O_CLOEXEC);
+    const int descriptor = open(path, KERNEL_O_RDONLY | KERNEL_O_DIRECTORY | KERNEL_O_CLOEXEC);
     if (descriptor < 0)
     {
         return -1;
     }
-    DIR *const stream = fdopendir(descriptor);
+    void *const stream = fdopendir(descriptor);
     if (stream == EMBED_NULL)
     {
-        const int error = errno;
-        (void)close(descriptor);
-        errno = error;
+        const int error = kernel_error_last();
+        (void)kernel_close(descriptor);
+        kernel_error_set(error);
         return -1;
     }
     folder->descriptor = descriptor;
@@ -298,15 +262,15 @@ int kernel_folder_opened(const char *path, KernelFolder *folder)
 
 const KernelEntry *kernel_folder_next(KernelFolder *folder)
 {
-    DIR *const stream = macos_folder_stream(folder);
-    for (const struct dirent *found = readdir(stream); found != EMBED_NULL; found = readdir(stream))
+    void *const stream = macos_folder_stream(folder);
+    for (const MacosEntry *found = readdir(stream); found != EMBED_NULL; found = readdir(stream))
     {
         const embed_word length =
-            EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = found->d_name, .cap = EMBED_SIZEOF(folder->entry.d_name));
+            EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = found->name, .cap = EMBED_SIZEOF(folder->entry.d_name));
         if (length < EMBED_SIZEOF(folder->entry.d_name))
         {
-            folder->entry.d_type = found->d_type;
-            EMBED_CALL(memor.cpy, MemoriaCfg, .dst = folder->entry.d_name, .src = found->d_name, .bytes = length + 1u);
+            folder->entry.d_type = found->kind;
+            EMBED_CALL(memor.cpy, MemoriaCfg, .dst = folder->entry.d_name, .src = found->name, .bytes = length + 1u);
             return &folder->entry;
         }
     }
@@ -323,20 +287,16 @@ void kernel_folder_closed(KernelFolder *folder)
     folder->descriptor = -1;
 }
 
-// ---- memory ----
-
 // ---- time ----
 
 int kernel_clock_gettime(int clock, KernelTime *now)
 {
-    // Explicit casts carry the clock as the clock of the wrapper, and read the time as the timespec it lays out as
-    return clock_gettime((clockid_t)clock, (struct timespec *)(void *)now);
+    return clock_gettime(clock, now);
 }
 
 int kernel_nanosleep(const KernelTime *span)
 {
-    // Explicit cast reads the span as the timespec that it lays out as
-    return nanosleep((const struct timespec *)(const void *)span, EMBED_NULL);
+    return nanosleep(span, EMBED_NULL);
 }
 
 // ---- processes ----
@@ -347,6 +307,7 @@ void kernel_exit(int code)
     _exit(code);
 }
 
+#if !defined(KERNEL_IOS)
 kernel_pid kernel_fork(void)
 {
     return fork();
@@ -360,8 +321,8 @@ int kernel_execve(const char *path, char *const words[], char *const environment
 kernel_pid kernel_waitpid(kernel_pid process, int *status, int options)
 {
     // a signal breaks the wait, and the wait runs again
-    pid_t answer = waitpid(process, status, options);
-    while ((answer < 0) && (errno == EINTR))
+    kernel_pid answer = waitpid(process, status, options);
+    while ((answer < 0) && (kernel_error_last() == KERNEL_EINTR))
     {
         answer = waitpid(process, status, options);
     }
@@ -370,8 +331,7 @@ kernel_pid kernel_waitpid(kernel_pid process, int *status, int options)
 
 int kernel_waitid(int which, kernel_id id, KernelChild *child, int options)
 {
-    // Explicit casts carry the kind and the number of the child, and read the record as the siginfo_t it holds
-    return waitid((idtype_t)which, (id_t)id, (siginfo_t *)(void *)child, options);
+    return waitid(which, id, child, options);
 }
 
 int kernel_setpgid(kernel_pid process, kernel_pid group)
@@ -383,11 +343,12 @@ kernel_pid kernel_setsid(void)
 {
     return setsid();
 }
+#endif
 
 int kernel_getpriority(int which, unsigned int who)
 {
     // getpriority answers -1 as a priority too: the call clears the error first, and the caller reads it
-    errno = 0;
+    kernel_error_set(0);
     return getpriority(which, who);
 }
 
@@ -398,7 +359,7 @@ int kernel_setpriority(int which, unsigned int who, int priority)
 
 unsigned int kernel_processors(void)
 {
-    const long count = sysconf(_SC_NPROCESSORS_ONLN);
+    const long count = sysconf(MACOS_PROCESSORS);
     // Explicit cast narrows a count of processors, which an unsigned int holds
     return (count > 0L) ? (unsigned int)count : 1u;
 }
@@ -412,17 +373,13 @@ int kernel_gethostname(char *name, embed_word capacity)
 
 KernelHandler kernel_signal(int number, KernelHandler handler)
 {
-    struct sigaction asked;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &asked, .bytes = EMBED_SIZEOF(asked), .val = 0);
-    asked.sa_handler = handler;
-    asked.sa_flags = SA_RESTART;
-    (void)sigemptyset(&asked.sa_mask);
-    struct sigaction before;
+    const MacosSignal asked = {handler, 0u, MACOS_SIGNAL_RESTARTS};
+    MacosSignal before;
     if (sigaction(number, &asked, &before) != 0)
     {
         return KERNEL_SIG_DFL;
     }
-    return before.sa_handler;
+    return before.handler;
 }
 
 // ---- sockets ----
@@ -434,7 +391,7 @@ static int macos_socket_marked(int made)
     const int on = 1;
     if (made >= 0)
     {
-        (void)setsockopt(made, SOL_SOCKET, SO_NOSIGPIPE, &on, EMBED_SIZEOF(on));
+        (void)kernel_setsockopt(made, KERNEL_SOL_SOCKET, KERNEL_SO_NOSIGPIPE, &on, EMBED_SIZEOF(on));
     }
     return macos_marked(made);
 }
@@ -446,8 +403,7 @@ int kernel_socket(int family, int kind, int protocol)
 
 int kernel_bind(int socket, const void *address, kernel_socklen length)
 {
-    // Explicit cast reads the address as the head of an address of a socket
-    return bind(socket, (const struct sockaddr *)address, length);
+    return bind(socket, address, length);
 }
 
 int kernel_socketpair(int family, int kind, int protocol, int ends[2])
@@ -457,21 +413,19 @@ int kernel_socketpair(int family, int kind, int protocol, int ends[2])
     for (unsigned int end = 0u; (made == 0) && (end < 2u); end += 1u)
     {
         // the ends stay open at an exec, and thus they get this setting alone
-        (void)setsockopt(ends[end], SOL_SOCKET, SO_NOSIGPIPE, &on, EMBED_SIZEOF(on));
+        (void)kernel_setsockopt(ends[end], KERNEL_SOL_SOCKET, KERNEL_SO_NOSIGPIPE, &on, EMBED_SIZEOF(on));
     }
     return made;
 }
 
 int kernel_accept(int socket, void *address, kernel_socklen *length)
 {
-    // Explicit cast reads the address as the head of an address of a socket
-    return macos_socket_marked(accept(socket, (struct sockaddr *)address, length));
+    return macos_socket_marked(accept(socket, address, length));
 }
 
 int kernel_connect(int socket, const void *address, kernel_socklen length)
 {
-    // Explicit cast reads the address as the head of an address of a socket
-    return connect(socket, (const struct sockaddr *)address, length);
+    return connect(socket, address, length);
 }
 
 kernel_ssize kernel_send(int socket, const void *bytes, embed_word count, int flags)
@@ -481,102 +435,103 @@ kernel_ssize kernel_send(int socket, const void *bytes, embed_word count, int fl
 
 int kernel_getsockname(int socket, void *address, kernel_socklen *length)
 {
-    // Explicit cast reads the address as the head of an address of a socket
-    return getsockname(socket, (struct sockaddr *)address, length);
+    return getsockname(socket, address, length);
 }
 
 // the descriptors that one message carries at most
 #define MACOS_DESCRIPTORS_CARRIED 16u
+// The bytes of a part of the control with its head, where the part has `bytes_` of data. A part starts at a multiple of
+// 4 bytes, and its data comes right after its head
+#define MACOS_PART_BYTES(bytes_) ((EMBED_SIZEOF(MacosControl) + (bytes_) + 3u) & ~(embed_word)3u)
 
 kernel_ssize kernel_send_descriptors(int socket, const void *bytes, embed_word count, const int *descriptors,
                                      unsigned int descriptor_count, int flags)
 {
     if (descriptor_count > MACOS_DESCRIPTORS_CARRIED)
     {
-        errno = EINVAL;
+        kernel_error_set(KERNEL_EINVAL);
         return -1;
     }
-    // the control at the alignment of a header of the control
-    union {
-        struct cmsghdr head;
-        unsigned char bytes[CMSG_SPACE(EMBED_SIZEOF(int) * MACOS_DESCRIPTORS_CARRIED)];
-    } control;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &control, .bytes = EMBED_SIZEOF(control), .val = 0);
+    unsigned char control[MACOS_PART_BYTES(EMBED_SIZEOF(int) * MACOS_DESCRIPTORS_CARRIED)] = {0u};
     // Explicit cast takes the piece as the bytes of the call, which the kernel only reads
-    struct iovec piece = {(void *)bytes, count};
-    struct msghdr message;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &message, .bytes = EMBED_SIZEOF(message), .val = 0);
-    message.msg_iov = &piece;
-    message.msg_iovlen = 1;
+    KernelPiece piece = {(void *)(embed_address)bytes, count};
+    MacosMessage message = {.pieces = &piece, .piece_count = 1};
     if (descriptor_count > 0u)
     {
-        message.msg_control = control.bytes;
-        // Explicit cast narrows the room of the control, which a socklen_t holds
-        message.msg_controllen = (socklen_t)CMSG_SPACE(EMBED_SIZEOF(int) * descriptor_count);
-        struct cmsghdr *const head = CMSG_FIRSTHDR(&message);
-        head->cmsg_level = SOL_SOCKET;
-        head->cmsg_type = SCM_RIGHTS;
-        // Explicit cast narrows the length of the part, which a socklen_t holds
-        head->cmsg_len = (socklen_t)CMSG_LEN(EMBED_SIZEOF(int) * descriptor_count);
-        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = CMSG_DATA(head), .src = descriptors,
-                   .bytes = EMBED_SIZEOF(int) * descriptor_count);
+        const embed_word data = EMBED_SIZEOF(int) * descriptor_count;
+        // Explicit casts narrow the bytes of the control, which are below 100
+        const MacosControl head = {(embed_u32)(EMBED_SIZEOF(MacosControl) + data), KERNEL_SOL_SOCKET,
+                                   KERNEL_SCM_RIGHTS};
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = control, .src = &head, .bytes = EMBED_SIZEOF(head));
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = control + EMBED_SIZEOF(head), .src = descriptors, .bytes = data);
+        message.control = control;
+        message.control_bytes = (embed_u32)MACOS_PART_BYTES(data);
     }
     kernel_ssize sent = -1;
     do
     {
         sent = sendmsg(socket, &message, flags);
-    } while ((sent < 0) && (errno == EINTR));
+    } while ((sent < 0) && (kernel_error_last() == KERNEL_EINTR));
     return sent;
+}
+
+// The descriptors of the part of the control at `data`, `carried` of them, into `descriptors` up to its `capacity`,
+// each marked to close as a program starts. The call closes the rest
+static void macos_descriptors_taken(const unsigned char *data, embed_word carried, int *descriptors,
+                                    unsigned int capacity, unsigned int *received)
+{
+    for (embed_word one = 0u; one < carried; one += 1u)
+    {
+        int descriptor = -1;
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &descriptor, .src = data + (one * EMBED_SIZEOF(int)),
+                   .bytes = EMBED_SIZEOF(descriptor));
+        if (*received < capacity)
+        {
+            descriptors[*received] = macos_marked(descriptor);
+            *received += 1u;
+        }
+        else
+        {
+            (void)kernel_close(descriptor);
+        }
+    }
 }
 
 kernel_ssize kernel_receive_descriptors(int socket, void *bytes, embed_word count, int *descriptors,
                                         unsigned int capacity, unsigned int *received)
 {
-    union {
-        struct cmsghdr head;
-        unsigned char bytes[CMSG_SPACE(EMBED_SIZEOF(int) * MACOS_DESCRIPTORS_CARRIED)];
-    } control;
-    struct iovec piece = {bytes, count};
-    struct msghdr message;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &message, .bytes = EMBED_SIZEOF(message), .val = 0);
-    message.msg_iov = &piece;
-    message.msg_iovlen = 1;
-    message.msg_control = control.bytes;
-    message.msg_controllen = EMBED_SIZEOF(control.bytes);
+    unsigned char control[MACOS_PART_BYTES(EMBED_SIZEOF(int) * MACOS_DESCRIPTORS_CARRIED)];
+    KernelPiece piece = {bytes, count};
+    MacosMessage message = {
+        .pieces = &piece, .piece_count = 1, .control = control, .control_bytes = EMBED_SIZEOF(control)};
     kernel_ssize read_bytes = -1;
     do
     {
         read_bytes = recvmsg(socket, &message, 0);
-    } while ((read_bytes < 0) && (errno == EINTR));
+    } while ((read_bytes < 0) && (kernel_error_last() == KERNEL_EINTR));
     *received = 0u;
     if (read_bytes < 0)
     {
         return -1;
     }
-    // Each part that holds rights gives its descriptors to the capacity, each marked to close as a program starts. The
-    // call closes the rest. macOS has no MSG_CMSG_CLOEXEC, and the mark comes after the receive
-    for (struct cmsghdr *head = CMSG_FIRSTHDR(&message); head != EMBED_NULL; head = CMSG_NXTHDR(&message, head))
+    // Each part that holds rights gives its descriptors. macOS has no flag that marks them as they come, and the mark
+    // comes after the receive
+    embed_word at = 0u;
+    while ((at + EMBED_SIZEOF(MacosControl)) <= message.control_bytes)
     {
-        if ((head->cmsg_level != SOL_SOCKET) || (head->cmsg_type != SCM_RIGHTS))
+        MacosControl head;
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &head, .src = control + at, .bytes = EMBED_SIZEOF(head));
+        if ((head.bytes < EMBED_SIZEOF(head)) || (head.bytes > (message.control_bytes - at)))
         {
-            continue;
+            break;
         }
-        const embed_word carried = (head->cmsg_len - CMSG_LEN(0)) / EMBED_SIZEOF(int);
-        // Explicit cast reads the data of the part as the descriptors that it carries
-        const int *const fds = (const int *)(const void *)CMSG_DATA(head);
-        for (embed_word one = 0u; one < carried; one += 1u)
+        const embed_word data = head.bytes - EMBED_SIZEOF(head);
+        if ((head.level == KERNEL_SOL_SOCKET) && (head.kind == KERNEL_SCM_RIGHTS))
         {
-            if (*received < capacity)
-            {
-                (void)fcntl(fds[one], F_SETFD, FD_CLOEXEC);
-                descriptors[*received] = fds[one];
-                *received += 1u;
-            }
-            else
-            {
-                (void)close(fds[one]);
-            }
+            macos_descriptors_taken(control + at + EMBED_SIZEOF(head), data / EMBED_SIZEOF(int), descriptors, capacity,
+                                    received);
         }
+        at += MACOS_PART_BYTES(data);
     }
     return read_bytes;
 }
@@ -585,22 +540,21 @@ kernel_ssize kernel_receive_descriptors(int socket, void *bytes, embed_word coun
 
 int kernel_poll(KernelWait *waits, unsigned int count, int milliseconds)
 {
-    // Explicit cast reads the waits as the pollfds that they lay out as, which the assertion above holds
-    return poll((struct pollfd *)(void *)waits, count, milliseconds);
+    return poll(waits, count, milliseconds);
 }
 
 // ---- terminals ----
 
+#if !defined(KERNEL_IOS)
 int kernel_openpty(int *control, int *terminal, const KernelWindow *size)
 {
-    // Explicit cast reads the size as the winsize that it lays out as, which the assertion above holds
-    if (openpty(control, terminal, EMBED_NULL, EMBED_NULL, (struct winsize *)(embed_address)size) != 0)
+    if (openpty(control, terminal, EMBED_NULL, EMBED_NULL, size) != 0)
     {
         return -1;
     }
     // as on Linux, neither end passes to a program that the process starts
-    (void)fcntl(*control, F_SETFD, FD_CLOEXEC);
-    (void)fcntl(*terminal, F_SETFD, FD_CLOEXEC);
+    (void)fcntl(*control, KERNEL_F_SETFD, KERNEL_FD_CLOEXEC);
+    (void)fcntl(*terminal, KERNEL_F_SETFD, KERNEL_FD_CLOEXEC);
     return 0;
 }
 
@@ -611,24 +565,42 @@ int kernel_login_tty(int terminal)
 
 int kernel_window_set(int descriptor, const KernelWindow *size)
 {
-    // Explicit cast takes the size as the word of the request, which the kernel only reads
-    return ioctl(descriptor, TIOCSWINSZ, (void *)(embed_address)size);
+    return ioctl(descriptor, MACOS_WINDOW_SET, size);
 }
+#endif
 
 int kernel_bytes_ready(int descriptor, int *count)
 {
-    return ioctl(descriptor, FIONREAD, count);
+    return ioctl(descriptor, MACOS_BYTES_READY, count);
 }
 
 // ---- threads ----
 
-// The address wait and wake of macOS: compare and wait on 32 bits, and a wake of one or of every sleeper. The limit
-// is in microseconds, where 0 is no end
-extern int __ulock_wait(embed_u32 operation, void *address, embed_u64 value, embed_u32 timeout_us);
-extern int __ulock_wake(embed_u32 operation, void *address, embed_u64 wake_value);
-#define MACOS_ULOCK_COMPARE_AND_WAIT 1u
-#define MACOS_ULOCK_WAKE_ALL 0x00000100u
+#if defined(KERNEL_IOS)
+int kernel_word_wait(volatile embed_u32 *word, embed_u32 expected, long long nanoseconds)
+{
+    // Explicit casts take the address of the word, which the wait only reads
+    void *const address = (void *)(embed_address)word;
+    if (nanoseconds < 0LL)
+    {
+        return (os_sync_wait_on_address(address, expected, EMBED_SIZEOF(*word), MACOS_ADDRESS_PRIVATE) < 0) ? -1 : 0;
+    }
+    // a wait of no time takes the least limit, as the call refuses a limit of 0
+    const embed_u64 limit = (nanoseconds == 0LL) ? 1u : (embed_u64)nanoseconds;
+    return (os_sync_wait_on_address_with_timeout(address, expected, EMBED_SIZEOF(*word), MACOS_ADDRESS_PRIVATE,
+                                                 MACOS_ADDRESS_CLOCK, limit) < 0)
+               ? -1
+               : 0;
+}
 
+void kernel_word_wake(volatile embed_u32 *word, unsigned int count)
+{
+    // Explicit cast takes the address of the word, which the wake only reads
+    void *const address = (void *)(embed_address)word;
+    (void)((count > 1u) ? os_sync_wake_by_address_all(address, EMBED_SIZEOF(*word), MACOS_ADDRESS_PRIVATE)
+                        : os_sync_wake_by_address_any(address, EMBED_SIZEOF(*word), MACOS_ADDRESS_PRIVATE));
+}
+#else
 int kernel_word_wait(volatile embed_u32 *word, embed_u32 expected, long long nanoseconds)
 {
     // A wait of no time on Linux answers at once, and a limit of 0 on macOS has no end. Such a wait takes the least
@@ -647,11 +619,12 @@ void kernel_word_wake(volatile embed_u32 *word, unsigned int count)
     // Explicit cast takes the address of the word, which the wake only reads
     (void)__ulock_wake(operation, (void *)(embed_address)word, 0u);
 }
+#endif
 
 // a thread of libSystem, its work and its context
 struct KernelThread
 {
-    pthread_t handle;
+    MacosHandle handle;
     void (*run)(void *context);
     void *context;
     int detached;
@@ -665,7 +638,7 @@ static void *macos_thread_began(void *argument)
     thread->run(thread->context);
     if (thread->detached != 0)
     {
-        (void)munmap(thread, EMBED_SIZEOF(KernelThread));
+        (void)kernel_munmap(thread, EMBED_SIZEOF(KernelThread));
     }
     return EMBED_NULL;
 }
@@ -683,32 +656,33 @@ int kernel_thread_started(KernelThread **thread, void (*run)(void *context), voi
                           int detached)
 {
     // the record lives in pages of its own, as on Linux, and goes back at the join or as a detached thread ends
-    KernelThread *const record = (KernelThread *)mmap(EMBED_NULL, EMBED_SIZEOF(KernelThread), PROT_READ | PROT_WRITE,
-                                                      MAP_PRIVATE | MAP_ANONYMOUS, -1, 0);
-    if (record == MAP_FAILED)
+    KernelThread *const record =
+        (KernelThread *)kernel_mmap(EMBED_NULL, EMBED_SIZEOF(KernelThread), KERNEL_PROT_READ | KERNEL_PROT_WRITE,
+                                    KERNEL_MAP_PRIVATE | KERNEL_MAP_ANONYMOUS, -1, 0);
+    if (record == KERNEL_MAP_FAILED)
     {
         return -1;
     }
     record->run = run;
     record->context = context;
     record->detached = detached;
-    pthread_attr_t attributes;
+    MacosAttributes attributes;
     int answer = pthread_attr_init(&attributes);
     const embed_word page = (embed_word)getpagesize();
     // Explicit cast takes the page size, which getpagesize answers positive
     const embed_word stack = (stack_bytes + page - 1u) & ~(page - 1u);
     answer = (answer == 0) ? pthread_attr_setstacksize(&attributes, stack) : answer;
     answer =
-        ((answer == 0) && (detached != 0)) ? pthread_attr_setdetachstate(&attributes, PTHREAD_CREATE_DETACHED) : answer;
+        ((answer == 0) && (detached != 0)) ? pthread_attr_setdetachstate(&attributes, MACOS_THREAD_DETACHED) : answer;
     // A detached thread can end and give its record back before the create returns. Its handle goes to a word of the
     // call's own. A joined thread keeps its record until the join, and the handle goes there after the create
-    pthread_t handle;
+    MacosHandle handle;
     answer = (answer == 0) ? pthread_create(&handle, &attributes, macos_thread_began, record) : answer;
     (void)pthread_attr_destroy(&attributes);
     if (answer != 0)
     {
-        (void)munmap(record, EMBED_SIZEOF(KernelThread));
-        errno = answer;
+        (void)kernel_munmap(record, EMBED_SIZEOF(KernelThread));
+        kernel_error_set(answer);
         return -1;
     }
     if (detached == 0)
@@ -722,7 +696,7 @@ int kernel_thread_started(KernelThread **thread, void (*run)(void *context), voi
 void kernel_thread_joined(KernelThread *thread)
 {
     (void)pthread_join(thread->handle, EMBED_NULL);
-    (void)munmap(thread, EMBED_SIZEOF(KernelThread));
+    (void)kernel_munmap(thread, EMBED_SIZEOF(KernelThread));
 }
 
 long kernel_thread_id(void)
@@ -748,26 +722,26 @@ embed_word kernel_program_path(char *path, embed_word capacity)
 
 embed_word kernel_module_path(const void *address, char *path, embed_word capacity, embed_u64 *base)
 {
-    Dl_info found;
-    if ((dladdr(address, &found) == 0) || (found.dli_fname == EMBED_NULL))
+    MacosImage found;
+    if ((dladdr(address, &found) == 0) || (found.path == EMBED_NULL))
     {
         return 0u;
     }
     if (base != EMBED_NULL)
     {
         // Explicit cast reads the address of the image's first byte as a number
-        *base = (embed_u64)(embed_address)found.dli_fbase;
+        *base = (embed_u64)(embed_address)found.base;
     }
     if (path == EMBED_NULL)
     {
         return 1u;
     }
-    const embed_word length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = found.dli_fname, .cap = capacity);
+    const embed_word length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = found.path, .cap = capacity);
     if (length >= capacity)
     {
         return 0u;
     }
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = path, .src = found.dli_fname, .bytes = length + 1u);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = path, .src = found.path, .bytes = length + 1u);
     return length;
 }
 

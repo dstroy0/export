@@ -1,26 +1,13 @@
 // export - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
-// platform_console.c: the calls of the platform that each console has in the same way (platform_posix.h,
-// posix_systems.h). One program runs there. Thus it has no other program to list, to start, to stop or to share memory
-// with, and each such call refuses. It has no terminal and no picker of files either
+// platform_console.c: the calls of the platform that each system with one program of a maker has in the same way
+// (platform_posix.h, posix_systems.h). On iOS and on a console, a program has no other one to list, to start or to
+// stop, and each such call refuses. It has no terminal and no picker of files either. A console also has no memory to
+// share
 #include "platform_posix.h"
 #include "posix_systems.h"
 
-#if defined(KERNEL_CONSOLE)
-
-void platform_pages_discarded(void *at, unsigned long long bytes)
-{
-    // a new mapping of no bytes goes over the span, and the next touch of a page reads zeros
-    (void)kernel_mmap(at, (embed_word)bytes, KERNEL_PROT_READ | KERNEL_PROT_WRITE,
-                      KERNEL_MAP_PRIVATE | KERNEL_MAP_ANONYMOUS | KERNEL_MAP_FIXED, -1, 0);
-}
-
-unsigned long long platform_stat_changed_milliseconds(const KernelFacts *found)
-{
-    // a file's change since 1970 is not negative here
-    return ((unsigned long long)found->st_mtim.tv_sec * 1000ULL) +
-           ((unsigned long long)found->st_mtim.tv_nsec / 1000000ULL);
-}
+#if defined(KERNEL_ALONE)
 
 int platform_file_pick(const PathCapacityCtx *args)
 {
@@ -109,6 +96,23 @@ int platform_socket_handed(int *listening)
 {
     *listening = -1;
     return 0;
+}
+#endif
+
+#if defined(KERNEL_CONSOLE)
+
+void platform_pages_discarded(void *at, unsigned long long bytes)
+{
+    // a new mapping of no bytes goes over the span, and the next touch of a page reads zeros
+    (void)kernel_mmap(at, (embed_word)bytes, KERNEL_PROT_READ | KERNEL_PROT_WRITE,
+                      KERNEL_MAP_PRIVATE | KERNEL_MAP_ANONYMOUS | KERNEL_MAP_FIXED, -1, 0);
+}
+
+unsigned long long platform_stat_changed_milliseconds(const KernelFacts *found)
+{
+    // a file's change since 1970 is not negative here
+    return ((unsigned long long)found->st_mtim.tv_sec * 1000ULL) +
+           ((unsigned long long)found->st_mtim.tv_nsec / 1000000ULL);
 }
 
 int platform_socket_peer_user(int fd, unsigned int *user)

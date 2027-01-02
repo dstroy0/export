@@ -182,6 +182,9 @@ def host_target():
                                                   "-Xlinker", "/MANIFEST:EMBED", "-Xlinker", "/MANIFESTINPUT:" + manifest.replace("\\", "/")]
     machine = os.uname().machine
     if sys.platform == "darwin":
+        # a program of iOS runs in the simulator, which utils/test/ios/ios_suites.sh names
+        if os.environ.get("ORIOR_SUITES_TARGET"):
+            return os.environ["ORIOR_SUITES_TARGET"], "", ["-lpthread", "-lm"]
         return machine + "-apple-darwin", "", ["-lpthread", "-lm", "-framework", "CoreServices", "-framework", "Security"]
     # a program of Linux is static with no C library, as ui/cli/build.sh links it: linux_runtime.c gives its entry
     if os.environ.get("ORIOR_SUITES_TARGET"):

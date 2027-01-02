@@ -11,7 +11,8 @@
 #
 # On Linux, three variables build the library for another processor, into build/suites/<target>. ORIOR_SUITES_TARGET is the
 # target, such as powerpc64le-unknown-linux-gnu. ORIOR_SUITES_HEADERS is the folder of the headers of the kernel for it.
-# ORIOR_SUITES_EMULATOR is the program that runs a program of the target, such as qemu-ppc64le-static.
+# ORIOR_SUITES_EMULATOR is the program that runs a program of the target, such as qemu-ppc64le-static. On macOS, the first
+# and the last of them build the library for iOS and run it in the simulator (utils/test/ios/ios_suites.sh).
 set -u
 TOP="$(cd "${1:-.}" && pwd)"
 SUPPORT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -66,7 +67,9 @@ case "$(uname -s)" in
     Darwin)
         HOST="$(uname -m)-apple-darwin"
         SUFFIX=""
-        LIBRARIES=(-lpthread -lm -framework CoreServices -framework Security) ;;
+        LIBRARIES=(-lpthread -lm -framework CoreServices -framework Security)
+        # iOS has no CoreServices of this kind, and a library for it needs none
+        [[ -z "${ORIOR_SUITES_TARGET:-}" ]] || LIBRARIES=(-lpthread -lm) ;;
     # a program of Linux is static with no C library: linux_runtime.c gives its entry
     *)
         HOST="$(uname -m)-unknown-linux-gnu"
