@@ -616,14 +616,20 @@ void test_a_command_that_comes_during_a_take_waits_for_the_next(void)
 }
 
 #if defined(__linux__)
-// a command for the tree, in a child that cannot make a socket
+// a command for the tree: the answer, with its reason in s_err_msg
+static int command_asked(void)
+{
+    s_err_msg = (VerbaLinea){s_error, EMBED_SIZEOF(s_error), 0ULL};
+    return EMBED_CALL(reach_menu.request_in, ReachMenuCfg, .home = s_home, .root = s_tree, .menu = "file",
+                      .command = "save", .request = EMBED_NULL, .count = 0u, .answer = &s_answer,
+                      .err_msg = &s_err_msg);
+}
+
+// A child that cannot make a socket, where a window is open. The command does not go, and the answer says why. It does
+// not say that no window is there
 static int child_without_sockets(void)
 {
-    return (EMBED_CALL(reach_menu.request_in, ReachMenuCfg, .home = s_home, .root = s_tree, .menu = "file",
-                       .command = "save", .request = EMBED_NULL, .count = 0u, .answer = &s_answer,
-                       .err_msg = &s_err_msg) < 0)
-               ? 0
-               : 1;
+    return ((command_asked() == 0) && (s_err_msg.at != 0ULL)) ? 0 : 1;
 }
 #endif
 
@@ -656,7 +662,8 @@ static int child_without_a_home(void)
                : 1;
 }
 
-// the windows of a home read, with none that answers. No window is there to join, and each file of one goes
+// The windows of a home read, with none that answers. No window is there to join, and each file of one goes. A read
+// that the system or the pool refuses can say why in place of that
 static int swept_run(void)
 {
     for (unsigned int at = 0u; at < 6u; at += 1u)
@@ -664,8 +671,8 @@ static int swept_run(void)
         (void)EMBED_CALL(machine_reach.store_in, ReachCfg, .home = s_home, .process = 2000000u + at, .root = s_tree,
                          .address = "gone", .key = "00", .err_msg = &s_err_msg);
     }
-    s_err_msg.at = 0ULL;
-    return child_without_sockets();
+    const int answered = command_asked();
+    return ((answered < 0) || ((answered == 0) && (s_err_msg.at != 0ULL))) ? 0 : 1;
 }
 #endif
 

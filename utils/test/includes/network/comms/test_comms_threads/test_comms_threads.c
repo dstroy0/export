@@ -74,6 +74,24 @@ static int interface_opened(void)
                       .err_msg = &err_msg);
 }
 
+// Clients that join from this process, which has no thread for the reader of one. 0 where each of them fails with why.
+// The interface itself refuses a client too, where the place of its turn has no thread
+static int clients_refused(void)
+{
+    for (unsigned int turn = 0u; turn < (2u * IPC_JOINED); turn += 1u)
+    {
+        VerbaLinea err_msg = why_begun();
+        const IpcClient *const client =
+            ipc_join(&(IpcErrMsgAddressCfg){.address_read = s_address, .key = s_line, .err_msg = &err_msg});
+        if ((client != EMBED_NULL) || (err_msg.at == 0ULL))
+        {
+            return 5;
+        }
+        platform_paused(5ULL);
+    }
+    return 0;
+}
+
 // Processes that join once the system gives no thread. 0, or the number of the step that is wrong
 static int child_with_no_more_threads(void)
 {
@@ -112,7 +130,7 @@ static int child_with_no_more_threads(void)
         end_closed(&next);
         if (answer == IPC_TYPE_ANSWER)
         {
-            return 0;
+            return clients_refused();
         }
         platform_paused(5ULL);
     }

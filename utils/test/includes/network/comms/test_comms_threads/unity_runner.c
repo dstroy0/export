@@ -91,7 +91,7 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
   }
 #endif
   UnityBegin("utils/test/includes/network/comms/test_comms_threads/test_comms_threads.c");
-  run_test(test_a_process_that_joins_with_no_thread_left_is_refused_and_the_next_one_is_heard, "test_a_process_that_joins_with_no_thread_left_is_refused_and_the_next_one_is_heard", 132);
+  run_test(test_a_process_that_joins_with_no_thread_left_is_refused_and_the_next_one_is_heard, "test_a_process_that_joins_with_no_thread_left_is_refused_and_the_next_one_is_heard", 150);
 
   return UNITY_END();
 }

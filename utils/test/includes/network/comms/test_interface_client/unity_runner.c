@@ -9,6 +9,7 @@
 #include "network/comms/interface.h"
 #include "network/comms/interface_internal.h"
 #include "network/comms/interface_serve.h"
+#include "text/messages/messages.h"
 #include "utils/test/support/suite.h"
 
 /*=======External Functions This Runner Calls=====*/
@@ -161,30 +162,30 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
   }
 #endif
   UnityBegin("utils/test/includes/network/comms/test_interface_client/test_interface_client.c");
-  run_test(test_a_process_joins_by_its_key, "test_a_process_joins_by_its_key", 516);
-  run_test(test_a_process_listens_on_its_channels, "test_a_process_listens_on_its_channels", 524);
-  run_test(test_a_message_on_its_channel_reaches_it, "test_a_message_on_its_channel_reaches_it", 531);
-  run_test(test_a_message_is_received_with_its_speaker, "test_a_message_is_received_with_its_speaker", 538);
-  run_test(test_a_note_is_received_by_both_its_listeners, "test_a_note_is_received_by_both_its_listeners", 549);
-  run_test(test_a_part_may_not_send_where_its_key_does_not_permit, "test_a_part_may_not_send_where_its_key_does_not_permit", 559);
-  run_test(test_a_part_may_not_listen_where_its_key_does_not_permit, "test_a_part_may_not_listen_where_its_key_does_not_permit", 567);
-  run_test(test_a_key_of_another_process_is_refused, "test_a_key_of_another_process_is_refused", 575);
-  run_test(test_a_key_of_no_part_is_refused, "test_a_key_of_no_part_is_refused", 582);
-  run_test(test_a_key_of_the_containers_own_is_refused, "test_a_key_of_the_containers_own_is_refused", 589);
-  run_test(test_a_persistent_key_is_accepted_from_any_process, "test_a_persistent_key_is_accepted_from_any_process", 596);
-  run_test(test_a_persistent_key_sends_on_its_own_channel, "test_a_persistent_key_sends_on_its_own_channel", 604);
-  run_test(test_a_persistent_key_receives_its_answer, "test_a_persistent_key_receives_its_answer", 612);
-  run_test(test_a_persistent_key_is_refused_a_channel_it_does_not_name, "test_a_persistent_key_is_refused_a_channel_it_does_not_name", 620);
-  run_test(test_a_key_not_persistent_is_accepted_from_its_own_process_alone, "test_a_key_not_persistent_is_accepted_from_its_own_process_alone", 626);
-  run_test(test_a_key_of_a_process_is_accepted_from_every_process_under_it, "test_a_key_of_a_process_is_accepted_from_every_process_under_it", 632);
-  run_test(test_a_join_with_no_name_in_its_answer_fails, "test_a_join_with_no_name_in_its_answer_fails", 656);
-  run_test(test_a_join_where_nothing_listens_says_so, "test_a_join_where_nothing_listens_says_so", 667);
-  run_test(test_a_message_that_is_not_whole_stops_none_after_it, "test_a_message_that_is_not_whole_stops_none_after_it", 678);
-  run_test(test_a_long_message_comes_whole, "test_a_long_message_comes_whole", 710);
-  run_test(test_a_message_past_the_queue_is_passed_over, "test_a_message_past_the_queue_is_passed_over", 734);
-  run_test(test_each_answer_of_a_send, "test_each_answer_of_a_send", 758);
-  run_test(test_a_join_past_the_last_client_is_refused, "test_a_join_past_the_last_client_is_refused", 798);
-  run_test(test_every_position_is_released_once_its_process_is_removed, "test_every_position_is_released_once_its_process_is_removed", 853);
+  run_test(test_a_process_joins_by_its_key, "test_a_process_joins_by_its_key", 517);
+  run_test(test_a_process_listens_on_its_channels, "test_a_process_listens_on_its_channels", 525);
+  run_test(test_a_message_on_its_channel_reaches_it, "test_a_message_on_its_channel_reaches_it", 532);
+  run_test(test_a_message_is_received_with_its_speaker, "test_a_message_is_received_with_its_speaker", 539);
+  run_test(test_a_note_is_received_by_both_its_listeners, "test_a_note_is_received_by_both_its_listeners", 550);
+  run_test(test_a_part_may_not_send_where_its_key_does_not_permit, "test_a_part_may_not_send_where_its_key_does_not_permit", 560);
+  run_test(test_a_part_may_not_listen_where_its_key_does_not_permit, "test_a_part_may_not_listen_where_its_key_does_not_permit", 568);
+  run_test(test_a_key_of_another_process_is_refused, "test_a_key_of_another_process_is_refused", 576);
+  run_test(test_a_key_of_no_part_is_refused, "test_a_key_of_no_part_is_refused", 583);
+  run_test(test_a_key_of_the_containers_own_is_refused, "test_a_key_of_the_containers_own_is_refused", 590);
+  run_test(test_a_persistent_key_is_accepted_from_any_process, "test_a_persistent_key_is_accepted_from_any_process", 597);
+  run_test(test_a_persistent_key_sends_on_its_own_channel, "test_a_persistent_key_sends_on_its_own_channel", 605);
+  run_test(test_a_persistent_key_receives_its_answer, "test_a_persistent_key_receives_its_answer", 613);
+  run_test(test_a_persistent_key_is_refused_a_channel_it_does_not_name, "test_a_persistent_key_is_refused_a_channel_it_does_not_name", 621);
+  run_test(test_a_key_not_persistent_is_accepted_from_its_own_process_alone, "test_a_key_not_persistent_is_accepted_from_its_own_process_alone", 627);
+  run_test(test_a_key_of_a_process_is_accepted_from_every_process_under_it, "test_a_key_of_a_process_is_accepted_from_every_process_under_it", 633);
+  run_test(test_a_join_with_no_name_in_its_answer_fails, "test_a_join_with_no_name_in_its_answer_fails", 657);
+  run_test(test_a_join_where_nothing_listens_says_so, "test_a_join_where_nothing_listens_says_so", 673);
+  run_test(test_a_message_that_is_not_whole_stops_none_after_it, "test_a_message_that_is_not_whole_stops_none_after_it", 684);
+  run_test(test_a_long_message_comes_whole, "test_a_long_message_comes_whole", 716);
+  run_test(test_a_message_past_the_queue_is_passed_over, "test_a_message_past_the_queue_is_passed_over", 740);
+  run_test(test_each_answer_of_a_send, "test_each_answer_of_a_send", 764);
+  run_test(test_a_join_past_the_last_client_is_refused, "test_a_join_past_the_last_client_is_refused", 805);
+  run_test(test_every_position_is_released_once_its_process_is_removed, "test_every_position_is_released_once_its_process_is_removed", 860);
 
   return UNITY_END();
 }

@@ -6,14 +6,23 @@
 #include "../../network/comms/interface_internal.h"
 #include "../../text/messages/messages.h"
 
+// the next `size` bytes of the end read into `bytes`: 1, or 0 with why where the end closed before them
+static int frame_bytes_read(const IpcErrMsgEndCtx *args, void *bytes, unsigned long long size)
+{
+    if (!EMBED_CALL(ipc_end_bytes_internal.read, IpcEndBytesCtx, .end = args->end, .bytes = bytes, .size = size))
+    {
+        mmgr_line_put(args->err_msg, command_line_message("interface.interface-s-end-closed"));
+        return 0;
+    }
+    return 1;
+}
+
 int ipc_frame_read(const IpcErrMsgEndCtx *args)
 {
     unsigned long long *size = args->size_pointer;
     unsigned char head[4];
-    if (!EMBED_CALL(ipc_end_bytes_internal.read, IpcEndBytesCtx, .end = args->end, .bytes = head,
-                    .size = EMBED_SIZEOF(head)))
+    if (!frame_bytes_read(args, head, EMBED_SIZEOF(head)))
     {
-        mmgr_line_put(args->err_msg, command_line_message("interface.interface-s-end-closed"));
         return IPC_FRAME_BROKEN;
     }
     const unsigned long long length = (unsigned long long)head[0] | ((unsigned long long)head[1] << 8u) |
@@ -30,17 +39,13 @@ int ipc_frame_read(const IpcErrMsgEndCtx *args)
     }
     if (length <= args->capacity)
     {
-        return EMBED_CALL(ipc_end_bytes_internal.read, IpcEndBytesCtx, .end = args->end, .bytes = args->frame,
-                          .size = length)
-                   ? IPC_FRAME_READ
-                   : IPC_FRAME_BROKEN;
+        return frame_bytes_read(args, args->frame, length) ? IPC_FRAME_READ : IPC_FRAME_BROKEN;
     }
     // the call reads past a frame larger than the capacity that it reads into, a piece at a time
     for (unsigned long long passed = 0ULL; passed < length;)
     {
         const unsigned long long piece = ((length - passed) < args->capacity) ? (length - passed) : args->capacity;
-        if (!EMBED_CALL(ipc_end_bytes_internal.read, IpcEndBytesCtx, .end = args->end, .bytes = args->frame,
-                        .size = piece))
+        if (!frame_bytes_read(args, args->frame, piece))
         {
             return IPC_FRAME_BROKEN;
         }

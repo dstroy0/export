@@ -84,8 +84,10 @@ void reach_held_answer(const ReachCfg *args);
 
 // `command` of `menu`, with `args`, `count` of them, sent to a window open on `root` among those stored in `home`. With
 // no tree named, it goes to the one open window where there is only one. A window that has no such command passes it
-// to the next window of the tree. Where no window takes it, the answer of the last window stays, with `other` 1. Its
-// answer goes into `answer`. 1, 0 with why, or -1 where no window is open there.
+// to the next window of the tree. Where no window takes it, the answer of the last window stays, with `other` 1.
+//
+// Its answer goes into `answer`. 1, 0 with why, or -1 where no window is open there. An open window that this process
+// cannot join gives 0.
 //
 // With `others` 1, the request leaves the window of this process out. The thread of that window cannot answer a request
 // that it waits on

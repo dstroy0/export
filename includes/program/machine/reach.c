@@ -341,6 +341,15 @@ int reach_request_in(const ReachMenuCfg *args)
                        ? g_platform_guard->temporary_buf_alloc(
                              (unsigned long long)read.capacity * EMBED_SIZEOF(ReachEntry), g_machine_owner)
                        : EMBED_NULL;
+    if ((read.entries == EMBED_NULL) && (read.capacity != 0u))
+    {
+        command_line_message_put(&(MessageCfg){.id = "archive-path.not-enough-memory",
+                                               .out = args->err_msg,
+                                               .names = (const char *const[]){"what"},
+                                               .values = (const char *const[]){folder},
+                                               .count = 1u});
+        return 0;
+    }
     if (read.entries == EMBED_NULL)
     {
         return -1;
@@ -350,6 +359,9 @@ int reach_request_in(const ReachMenuCfg *args)
     int answered = -1;
     // 1 once a window answered that the command is none of its own. That answer stays where no other window takes it
     int other = 0;
+    // why the join of an open window failed. The call gives it where no other window answers
+    char unjoined[ERR_MSG_MAX_LEN];
+    unjoined[0] = '\0';
     for (unsigned int at = 0u; (at < read.count) && (answered < 0); at += 1u)
     {
         const ReachEntry *const entry = &read.entries[at];
@@ -370,8 +382,8 @@ int reach_request_in(const ReachMenuCfg *args)
         IpcClient *const client =
             EMBED_CALL(ipc_err_msg_address.join, IpcErrMsgAddressCfg, .address_read = entry->address, .key = entry->key,
                        .absent = &absent, .err_msg = &refused);
-        // The file of a window goes where nothing listens at its address. A join can also fail for a reason of this
-        // process, and the window then lives and keeps its file
+        // The file of a window goes where nothing listens at its address. A join can also fail as the window has no
+        // room, or for a reason of this process. The window then lives and keeps its file
         if (absent)
         {
             char path[PATH_MAX_LEN];
@@ -381,6 +393,10 @@ int reach_request_in(const ReachMenuCfg *args)
         }
         if (client == EMBED_NULL)
         {
+            if (!absent && (mmgr_line_finish(&refused) != 0ULL))
+            {
+                (void)cellul.copy(&(CatenaFinitaCfg){.dst = unjoined, .src = why, .cap = EMBED_SIZEOF(unjoined)});
+            }
             continue;
         }
         answered =
@@ -390,6 +406,11 @@ int reach_request_in(const ReachMenuCfg *args)
         EMBED_CALL(ipc_client.leave, IpcClientCfg, .client = client);
     }
     answered = ((answered < 0) && other) ? 1 : answered;
+    if ((answered < 0) && (unjoined[0] != '\0'))
+    {
+        mmgr_line_put(err_msg, unjoined);
+        answered = 0;
+    }
     g_platform_guard->buf_release(read.entries, g_machine_owner);
     return answered;
 }

@@ -305,14 +305,23 @@ IpcClient *ipc_join(const IpcErrMsgAddressCfg *args)
     mmgr_line_put(&request, args->key);
     mmgr_line_ch(&request, '\0');
     unsigned long long size = 0ULL;
-    int joined =
-        EMBED_CALL(ipc_internal.connect, IpcCtx, .address_read = args->address_read, .end = &client->end,
-                   .absent = told, .err_msg = args->err_msg) &&
-        EMBED_CALL(ipc_end_internal.frame_write, IpcEndCtx, .end = &client->end, .bytes = request.out,
-                   .size = request.at, .region = EMBED_NULL) &&
-        (EMBED_CALL(ipc_err_msg_end_internal.frame_read, IpcErrMsgEndCtx, .end = &client->end, .frame = client->frame,
-                    .capacity = IPC_FRAME, .size_pointer = &size, .err_msg = args->err_msg) == IPC_FRAME_READ) &&
-        (size != 0ULL);
+    const int connected = EMBED_CALL(ipc_internal.connect, IpcCtx, .address_read = args->address_read,
+                                     .end = &client->end, .absent = told, .err_msg = args->err_msg);
+    // An interface that refuses a process answers before it reads, and this write can then fail. The read still gives
+    // the refusal, or says that the end closed. The shut lets no read wait for an answer that never comes
+    if (connected && !EMBED_CALL(ipc_end_internal.frame_write, IpcEndCtx, .end = &client->end, .bytes = request.out,
+                                 .size = request.at, .region = EMBED_NULL))
+    {
+        EMBED_CALL(ipc_internal.shut, IpcCtx, .end = &client->end);
+    }
+    const int answered = connected && (EMBED_CALL(ipc_err_msg_end_internal.frame_read, IpcErrMsgEndCtx,
+                                                  .end = &client->end, .frame = client->frame, .capacity = IPC_FRAME,
+                                                  .size_pointer = &size, .err_msg = args->err_msg) == IPC_FRAME_READ);
+    if (answered && (size == 0ULL))
+    {
+        mmgr_line_put(args->err_msg, command_line_message("interface-client.container-did-not-answer"));
+    }
+    int joined = answered && (size != 0ULL);
     if (joined && (client->frame[0] == IPC_TYPE_REFUSED))
     {
         mmgr_line_put_n(args->err_msg, client->frame + 1, size - 1ULL);
@@ -321,7 +330,12 @@ IpcClient *ipc_join(const IpcErrMsgAddressCfg *args)
     VerbaLinea named = {client->name, EMBED_SIZEOF(client->name), 0ULL};
     mmgr_line_put_n(&named, client->frame + 1, joined ? (size - 1ULL) : 0ULL);
     (void)mmgr_line_finish(&named);
-    if (!joined || (job_workers_started(&s_readers[place], 1u) == 0u))
+    const int read = joined && (job_workers_started(&s_readers[place], 1u) != 0u);
+    if (joined && !read)
+    {
+        mmgr_line_put(args->err_msg, command_line_message("interface-serve.interface-s-thread-did"));
+    }
+    if (!read)
     {
         EMBED_CALL(ipc_internal.close, IpcCtx, .end = &client->end);
         client->answer = EMBED_NULL;
@@ -421,6 +435,11 @@ int ipc_send(const IpcErrMsgCfg *args)
     IpcSendCell *const cell = g_platform_guard->temporary_buf_alloc(EMBED_SIZEOF(*cell), g_comms_owner);
     if (cell == EMBED_NULL)
     {
+        command_line_message_put(&(MessageCfg){.id = "archive-path.not-enough-memory",
+                                               .out = args->err_msg,
+                                               .names = (const char *const[]){"what"},
+                                               .values = (const char *const[]){args->channel},
+                                               .count = 1u});
         return 0;
     }
     // the record starts zero, as the statics that it holds did

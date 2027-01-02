@@ -19,6 +19,7 @@
 #include "network/comms/interface.h"
 #include "network/comms/interface_internal.h"
 #include "network/comms/interface_serve.h"
+#include "text/messages/messages.h"
 #include "utils/test/support/suite.h"
 
 // what a part's listener received: the last channel, speaker and body, and the last body's size
@@ -656,9 +657,14 @@ void test_a_key_of_a_process_is_accepted_from_every_process_under_it(void)
 void test_a_join_with_no_name_in_its_answer_fails(void)
 {
     char why[256];
+    // each failure says why, and the reason of one is not there for the next
+    why[0] = '\0';
     TEST_ASSERT_NULL(server_joined(EMBED_NULL, 0ULL, why));
+    TEST_ASSERT_TRUE(why[0] != '\0');
+    why[0] = '\0';
     TEST_ASSERT_NULL(server_joined("", 0ULL, why));
     server_ended();
+    TEST_ASSERT_EQUAL_STRING(command_line_message("interface-client.container-did-not-answer"), why);
     TEST_ASSERT_NULL(server_joined("Rno", 3ULL, why));
     server_ended();
     TEST_ASSERT_EQUAL_STRING("no", why);
@@ -791,6 +797,7 @@ void test_each_answer_of_a_send(void)
                                                .delivered = &delivered,
                                                .err_msg = &err_msg}));
     (void)cli_unity_take_ended();
+    TEST_ASSERT_TRUE(err_msg.at != 0ULL);
 #endif
     ipc_leave(&(IpcClientCfg){.client = client});
 }
