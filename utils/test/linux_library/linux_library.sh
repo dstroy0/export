@@ -63,7 +63,11 @@ library_checked() {
     fi
     "$CC" -std=c11 -O2 "${MMGR_LIBRARY_WORDS[@]}" -o "$folder/host" "$HERE/linux_library_host.c" -L "$folder" -lplatform \
         -Wl,--allow-shlib-undefined -Wl,-rpath,"$folder" || { echo "  the program did not link"; exit 1; }
-    LINUX_LIBRARY_WORD=given timeout 60 "$folder/host" ${needed:+"$needed" "$call"}
+    # the library has each entry of a long environment, and the program looks for one of them
+    (
+        for entry in $(seq 600); do export "LINUX_LIBRARY_ENTRY_$entry=1"; done
+        LINUX_LIBRARY_WORD=given timeout 60 "$folder/host" ${needed:+"$needed" "$call"}
+    )
     code=$?
     echo "linux library: with ${needed:-no driver}, the program exits with $code"
     [ "$code" -eq 0 ] || FAILED=1

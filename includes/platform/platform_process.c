@@ -29,12 +29,13 @@ EMBED_WEAK unsigned long long EMBED_WEAK_NAME(program_pool_bytes)(int count, cha
 }
 
 // The process stage around program_main: the pool placed, the words of the command line read, and the stage ended.
-// The code of the process, or 1 where the platform could not place the pool
-static int platform_staged(int count, char **words)
+// The return is the code of the process, or 1 where the platform could not place the pool. It is 1 too where `given`
+// is 0, as the system had no room for the environment
+static int platform_staged(int count, char **words, int given)
 {
     // the words come first: a program can size its pool by a word of its command line
     char **const arguments = (words != EMBED_NULL) ? words : platform_arguments_read(&count);
-    if (platform_open(program_pool_bytes(count, arguments)) == 0)
+    if (!given || (platform_open(program_pool_bytes(count, arguments)) == 0))
     {
         static const char refused[] = "  FAILED: the platform places the pool of the program\n";
         platform_terminal_write(1, refused, EMBED_SIZEOF(refused) - 1u);
@@ -52,21 +53,19 @@ int main(int argc, char **argv)
 {
     (void)argc;
     (void)argv;
-    return platform_staged(0, EMBED_NULL);
+    return platform_staged(0, EMBED_NULL, 1);
 }
 #elif defined(__linux__)
 // The program that the entry of the image runs with no C library before it. The kernel gave its words and its
 // environment on the stack of the start (linux_runtime.c)
 int linux_program_run(int count, char **words)
 {
-    kernel_environment_started(linux_start()->environment);
-    return platform_staged(count, words);
+    return platform_staged(count, words, kernel_environment_started(linux_start()->environment));
 }
 #else
 // the entry that the loader of the system calls, with the words and the environment of the process
 int main(int argc, char **argv, char **environment)
 {
-    kernel_environment_started(environment);
-    return platform_staged(argc, argv);
+    return platform_staged(argc, argv, kernel_environment_started(environment));
 }
 #endif

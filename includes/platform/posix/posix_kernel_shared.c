@@ -153,6 +153,9 @@ char *kernel_realpath(const char *path, char *resolved, embed_word capacity)
 // the entries of the environment that a set writes at most, past those that the process started with
 #define POSIX_SETTINGS_MOST 256u
 
+// the entries at the start that the list of the program itself has room for. A longer list takes pages of the system
+#define POSIX_ENTRIES_FEW 256u
+
 // the bytes of one entry that a set writes, its name, its "=", its value and its terminator among them
 #define POSIX_SETTING_BYTES 4096u
 
@@ -162,7 +165,8 @@ char *kernel_realpath(const char *path, char *resolved, embed_word capacity)
 // The list of the environment, with a slot at 0 after the last entry. A slot holds the address of a whole entry. The
 // count goes up after its slot has the entry, and thus a reader on another thread finds no empty slot under the count.
 // One thread at a time sets an entry, the one that made s_environment_sets 1
-static embed_atomic_uptr s_environment[(POSIX_SETTINGS_MOST * 2u) + 1u];
+static embed_atomic_uptr s_environment_few[POSIX_ENTRIES_FEW + POSIX_SETTINGS_MOST + 1u];
+static embed_atomic_uptr *s_environment = s_environment_few;
 static embed_atomic_u32 s_environment_count = EMBED_ATOMIC_INIT(0u);
 static embed_atomic_u32 s_environment_sets = EMBED_ATOMIC_INIT(0u);
 static char s_settings[POSIX_SETTINGS_MOST][POSIX_SETTING_BYTES];
@@ -171,18 +175,39 @@ _Static_assert(EMBED_SIZEOF(s_environment[0]) == EMBED_SIZEOF(char *),
                "posix_kernel_shared.c: the kernel reads the list as an array of pointers");
 
 // The environment that the process started with, given by the entry of the system. The copy runs here, before the
-// process has a second thread, and no later call copies
-void kernel_environment_started(char **environment)
+// process has a second thread, and no later call copies. The pages of a long list last as long as the process, as no
+// pool is open yet to take them from
+int kernel_environment_started(char **environment)
 {
     unsigned int count = 0u;
-    for (char **entry = environment; (entry != EMBED_NULL) && (*entry != EMBED_NULL) && (count < POSIX_SETTINGS_MOST);
-         entry += 1)
+    while ((environment != EMBED_NULL) && (environment[count] != EMBED_NULL))
     {
-        // Explicit casts keep the address of the entry in its slot
-        EMBED_ATOMIC_STORE(&s_environment[count], (embed_atomic_uptr_value)(embed_word)*entry);
         count += 1u;
     }
+    s_environment = s_environment_few;
+    if (count > POSIX_ENTRIES_FEW)
+    {
+        const embed_word bytes =
+            ((embed_word)count + POSIX_SETTINGS_MOST + 1u) * (embed_word)EMBED_SIZEOF(s_environment[0]);
+        void *const pages = kernel_mmap(EMBED_NULL, bytes, KERNEL_PROT_READ | KERNEL_PROT_WRITE,
+                                        KERNEL_MAP_PRIVATE | KERNEL_MAP_ANONYMOUS, -1, 0);
+        if (pages == KERNEL_MAP_FAILED)
+        {
+            EMBED_ATOMIC_STORE(&s_environment[0], (embed_atomic_uptr_value)0u);
+            EMBED_ATOMIC_STORE(&s_environment_count, 0u);
+            return 0;
+        }
+        // the pages start at a multiple of each type, and each byte of them is 0
+        s_environment = (embed_atomic_uptr *)pages;
+    }
+    for (unsigned int at = 0u; at < count; at += 1u)
+    {
+        // Explicit casts keep the address of the entry in its slot
+        EMBED_ATOMIC_STORE(&s_environment[at], (embed_atomic_uptr_value)(embed_word)environment[at]);
+    }
+    EMBED_ATOMIC_STORE(&s_environment[count], (embed_atomic_uptr_value)0u);
     EMBED_ATOMIC_STORE(&s_environment_count, count);
+    return 1;
 }
 
 char *kernel_environment_entry(unsigned int at)

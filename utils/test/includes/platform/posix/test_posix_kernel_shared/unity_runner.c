@@ -5,6 +5,7 @@
 #include "platform/platform.h"
 #include "platform/platform_internal.h"
 #include "utils/test/support/suite.h"
+#include "platform/posix/linux/linux_kernel.h"
 #include "platform/posix/posix_kernel.h"
 
 /*=======External Functions This Runner Calls=====*/
@@ -18,6 +19,7 @@ extern void test_each_word_of_a_frame_has_a_question_of_its_own(void);
 extern void test_a_take_past_the_pool_is_refused_on_each_thread(void);
 extern void test_a_path_resolves_through_each_link(void);
 extern void test_a_program_that_no_folder_has_does_not_start(void);
+extern void test_a_process_has_each_entry_that_it_started_with(void);
 
 
 /*=======Mock Management=====*/
@@ -103,20 +105,23 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
       UNITY_PRINT_EOL();
       UnityPrint("  test_a_program_that_no_folder_has_does_not_start");
       UNITY_PRINT_EOL();
+      UnityPrint("  test_a_process_has_each_entry_that_it_started_with");
+      UNITY_PRINT_EOL();
       return 0;
     }
     return parse_status;
   }
 #endif
   UnityBegin("utils/test/includes/platform/posix/test_posix_kernel_shared/test_posix_kernel_shared.c");
-  run_test(test_a_set_name_gives_its_value, "test_a_set_name_gives_its_value", 81);
-  run_test(test_a_name_or_a_value_out_of_range_refuses, "test_a_name_or_a_value_out_of_range_refuses", 107);
-  run_test(test_threads_read_whole_entries_while_others_set, "test_threads_read_whole_entries_while_others_set", 121);
-  run_test(test_a_walk_of_the_frames_reads_no_pointer_that_is_no_frame, "test_a_walk_of_the_frames_reads_no_pointer_that_is_no_frame", 203);
-  run_test(test_each_word_of_a_frame_has_a_question_of_its_own, "test_each_word_of_a_frame_has_a_question_of_its_own", 244);
-  run_test(test_a_take_past_the_pool_is_refused_on_each_thread, "test_a_take_past_the_pool_is_refused_on_each_thread", 289);
-  run_test(test_a_path_resolves_through_each_link, "test_a_path_resolves_through_each_link", 335);
-  run_test(test_a_program_that_no_folder_has_does_not_start, "test_a_program_that_no_folder_has_does_not_start", 419);
+  run_test(test_a_set_name_gives_its_value, "test_a_set_name_gives_its_value", 84);
+  run_test(test_a_name_or_a_value_out_of_range_refuses, "test_a_name_or_a_value_out_of_range_refuses", 110);
+  run_test(test_threads_read_whole_entries_while_others_set, "test_threads_read_whole_entries_while_others_set", 124);
+  run_test(test_a_walk_of_the_frames_reads_no_pointer_that_is_no_frame, "test_a_walk_of_the_frames_reads_no_pointer_that_is_no_frame", 206);
+  run_test(test_each_word_of_a_frame_has_a_question_of_its_own, "test_each_word_of_a_frame_has_a_question_of_its_own", 247);
+  run_test(test_a_take_past_the_pool_is_refused_on_each_thread, "test_a_take_past_the_pool_is_refused_on_each_thread", 292);
+  run_test(test_a_path_resolves_through_each_link, "test_a_path_resolves_through_each_link", 338);
+  run_test(test_a_program_that_no_folder_has_does_not_start, "test_a_program_that_no_folder_has_does_not_start", 422);
+  run_test(test_a_process_has_each_entry_that_it_started_with, "test_a_process_has_each_entry_that_it_started_with", 492);
 
   return UNITY_END();
 }

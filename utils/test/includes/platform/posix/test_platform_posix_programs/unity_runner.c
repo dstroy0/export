@@ -164,7 +164,7 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
   run_test(test_a_process_in_the_remote_mode_starts_its_link_alone, "test_a_process_in_the_remote_mode_starts_its_link_alone", 754);
   run_test(test_a_signal_cuts_no_output_of_a_program_short, "test_a_signal_cuts_no_output_of_a_program_short", 818);
   run_test(test_a_program_whose_settings_do_not_fit_does_not_start, "test_a_program_whose_settings_do_not_fit_does_not_start", 827);
-  run_test(test_a_program_of_more_entries_than_places_does_not_start, "test_a_program_of_more_entries_than_places_does_not_start", 885);
+  run_test(test_a_program_of_more_entries_than_places_does_not_start, "test_a_program_of_more_entries_than_places_does_not_start", 889);
 
   return UNITY_END();
 }

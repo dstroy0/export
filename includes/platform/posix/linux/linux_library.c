@@ -21,14 +21,10 @@
 // the words of the vector that a read takes at most. A kernel gives about 40, a kind and a value for each entry
 #define LINUX_LIBRARY_VECTOR_WORDS 512u
 
-// the entries of the environment that the platform keeps from the start (posix_kernel_shared.c)
-#define LINUX_LIBRARY_ENTRIES 256u
-
 // the start of the program that loaded the library, as far as the platform reads it
 static LinuxStart s_linux_start;
-// the vector of the kernel, and the entries of the environment, each with a slot at 0 after the last one
+// the vector of the kernel, with an entry at 0 after the last one
 static unsigned long s_vector[LINUX_LIBRARY_VECTOR_WORDS + 2u];
-static char *s_entries[LINUX_LIBRARY_ENTRIES + 1u];
 
 const LinuxStart *linux_start(void)
 {
@@ -60,7 +56,16 @@ static embed_word linux_library_read(const char *path, unsigned char *out, embed
     return count;
 }
 
-// The environment of the process, in pages that last as long as the process. No pool is open yet to take them from
+// `bytes` bytes of pages that last as long as the process, each of them 0, or EMBED_NULL. No pool is open yet to take
+// them from
+static void *linux_library_pages(embed_word bytes)
+{
+    void *const area = kernel_mmap(EMBED_NULL, bytes, KERNEL_PROT_READ | KERNEL_PROT_WRITE,
+                                   KERNEL_MAP_PRIVATE | KERNEL_MAP_ANONYMOUS, -1, 0);
+    return (area != KERNEL_MAP_FAILED) ? area : EMBED_NULL;
+}
+
+// the environment of the process, its text and the list of its entries, with a slot at 0 after the last one
 static void linux_library_environment_read(void)
 {
     static const char s_path[] = "/proc/self/environ";
@@ -69,22 +74,32 @@ static void linux_library_environment_read(void)
     {
         return;
     }
-    void *const area = kernel_mmap(EMBED_NULL, bytes + 1u, KERNEL_PROT_READ | KERNEL_PROT_WRITE,
-                                   KERNEL_MAP_PRIVATE | KERNEL_MAP_ANONYMOUS, -1, 0);
-    if (area == KERNEL_MAP_FAILED)
+    char *const text = (char *)linux_library_pages(bytes + 1u);
+    if (text == EMBED_NULL)
     {
         return;
     }
-    const embed_word read = linux_library_read(s_path, (unsigned char *)area, bytes);
-    char *const text = (char *)area;
-    unsigned int count = 0u;
-    for (embed_word at = 0u; (at < read) && (count < LINUX_LIBRARY_ENTRIES); count += 1u)
+    // Explicit cast reads the text as its bytes
+    const embed_word read = linux_library_read(s_path, (unsigned char *)text, bytes);
+    // the count of the entries comes first, and then their list has a slot for each
+    embed_word count = 0u;
+    for (embed_word at = 0u; at < read; count += 1u)
     {
-        s_entries[count] = text + at;
         at += EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = text + at, .cap = (read - at) + 1u) + 1u;
     }
-    s_linux_start.environment = s_entries;
-    kernel_environment_started(s_entries);
+    char **const entries = (char **)linux_library_pages((count + 1u) * EMBED_SIZEOF(char *));
+    if (entries == EMBED_NULL)
+    {
+        return;
+    }
+    embed_word at = 0u;
+    for (embed_word entry = 0u; entry < count; entry += 1u)
+    {
+        entries[entry] = text + at;
+        at += EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = text + at, .cap = (read - at) + 1u) + 1u;
+    }
+    s_linux_start.environment = entries;
+    (void)kernel_environment_started(entries);
 }
 
 // The loader of the system runs this call as it loads the library, before the program can call the library

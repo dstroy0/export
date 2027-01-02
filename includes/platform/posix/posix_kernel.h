@@ -491,8 +491,9 @@ int kernel_gethostname(char *name, embed_word capacity);
 
 // ---- the environment ----
 
-// the environment that the process started with, which the entry of each system gives once, before program_main
-void kernel_environment_started(char **environment);
+// The environment that the process started with, which the entry of each system gives once, before program_main. The
+// return is 1 with each entry kept, or 0 with none where the system gives no pages for a long list
+int kernel_environment_started(char **environment);
 
 // The environment of the process, each "name=value", EMBED_NULL after the last [BORROWS]. The platform keeps it, and a
 // set changes it for this process and for the programs that it starts from then on. The kernel reads the list as a

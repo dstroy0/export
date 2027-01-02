@@ -857,28 +857,32 @@ void test_a_program_whose_settings_do_not_fit_does_not_start(void)
 #endif
 }
 
-#if !defined(_WIN32)
-// More entries than the environment of a program has places for, in a child of their own. The one that a setting names
-// does not count
+#if defined(__linux__)
+// more entries than the environment of a program has places for, in a child of their own
 static int child_of_many_entries(void)
 {
     static const char *const s_words[] = {"/bin/sh", "-c", ":", EMBED_NULL};
-    for (unsigned int at = 0u; at < 4200u; at += 1u)
+    static char s_one[] = "EXPORT_MANY=1";
+    static char *s_list[4098];
+    for (unsigned int at = 0u; at < 4097u; at += 1u)
     {
-        char name[32];
-        VerbaLinea line = mmgr_line_over(name, sizeof(name));
-        mmgr_line_put(&line, "EXPORT_MANY_");
-        mmgr_line_decimal(&line, at, 1u);
-        if ((mmgr_line_finish(&line) == 0u) || (kernel_setenv(name, "1") != 0))
-        {
-            return 1;
-        }
+        s_list[at] = s_one;
+    }
+    if (!kernel_environment_started(s_list))
+    {
+        return 1;
     }
     PlatformStart start = {.words = s_words, .output = PLATFORM_OUTPUT_NONE};
     PlatformProgram program;
     PlatformRefusal refusal = {0};
     start.refusal = &refusal;
-    return (!begun(&start, &program) && (refusal.code == KERNEL_E2BIG)) ? 0 : 2;
+    if (begun(&start, &program) || (refusal.code != KERNEL_E2BIG))
+    {
+        return 2;
+    }
+    // one entry less fits
+    s_list[4096] = EMBED_NULL;
+    return (kernel_environment_started(s_list) && (code_of(&start) == 0LL)) ? 0 : 3;
 }
 #endif
 
@@ -886,10 +890,7 @@ void test_a_program_of_more_entries_than_places_does_not_start(void)
 {
 #if defined(__linux__)
     TEST_ASSERT_EQUAL_INT(0, cli_unity_refused(EMBED_NULL, 0u, child_of_many_entries));
-#elif !defined(_WIN32)
-    (void)child_of_many_entries;
-    TEST_IGNORE_MESSAGE("the suites start a child on Linux alone");
 #else
-    TEST_IGNORE_MESSAGE("a POSIX call");
+    TEST_IGNORE_MESSAGE("the suites start a child on Linux alone");
 #endif
 }

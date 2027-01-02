@@ -7,6 +7,9 @@
 #include "platform/platform_internal.h"
 #include "utils/test/support/suite.h"
 #if !defined(_WIN32)
+#if defined(__linux__)
+#include "platform/posix/linux/linux_kernel.h"
+#endif
 #include "platform/posix/posix_kernel.h"
 
 // The threads that read and the threads that set. The platform has four records for threads that it lets go. Then the
@@ -403,12 +406,12 @@ static int child_without_a_program(void)
     memor.set(&(MemoriaCfg){.dst = s_path, .val = 'a', .bytes = sizeof(s_path) - 1u});
     memor.cpy(&(MemoriaCfg){.dst = s_path, .src = s_entry, .bytes = sizeof(s_entry) - 1u});
     char *past[2] = {s_path, EMBED_NULL};
-    kernel_environment_started(past);
+    (void)kernel_environment_started(past);
     if ((kernel_execvp(s_word, words) != -1) || (kernel_error_last() != KERNEL_ENOENT))
     {
         return 2;
     }
-    kernel_environment_started(EMBED_NULL);
+    (void)kernel_environment_started(EMBED_NULL);
     return ((kernel_environment_entry(0u) == EMBED_NULL) && (kernel_execvp(s_word, words) == -1) &&
             (kernel_error_last() == KERNEL_ENOENT))
                ? 0
@@ -420,6 +423,78 @@ void test_a_program_that_no_folder_has_does_not_start(void)
 {
 #if defined(__linux__)
     TEST_ASSERT_EQUAL_INT(0, cli_unity_refused(EMBED_NULL, 0u, child_without_a_program));
+#else
+    TEST_IGNORE_MESSAGE("the suites start a child on Linux alone");
+#endif
+}
+
+#if defined(__linux__)
+// more entries than the list of the program itself has room for
+#define ENTRIES_MANY 1000u
+
+// A process that starts with many entries has each of them, and a set adds to them and changes them. A program that it
+// starts has them too
+static int child_of_many_entries(void)
+{
+    static char s_text[ENTRIES_MANY][24];
+    static char *s_list[ENTRIES_MANY + 1u];
+    for (unsigned int at = 0u; at < ENTRIES_MANY; at += 1u)
+    {
+        VerbaLinea line = mmgr_line_over(s_text[at], sizeof(s_text[at]));
+        mmgr_line_put(&line, "ENTRY_");
+        mmgr_line_decimal(&line, at, 1u);
+        mmgr_line_ch(&line, '=');
+        mmgr_line_decimal(&line, at, 1u);
+        (void)mmgr_line_finish(&line);
+        s_list[at] = s_text[at];
+    }
+    if (!kernel_environment_started(s_list))
+    {
+        return 1;
+    }
+    for (unsigned int at = 0u; at < ENTRIES_MANY; at += 1u)
+    {
+        if (kernel_environment_entry(at) != s_list[at])
+        {
+            return 2;
+        }
+    }
+    if ((kernel_environment_entry(ENTRIES_MANY) != EMBED_NULL) || (kernel_setenv("ENTRY_999", "changed") != 0) ||
+        (kernel_setenv("ENTRY_NEW", "new") != 0) || (kernel_environment_entry(ENTRIES_MANY + 1u) != EMBED_NULL) ||
+        (kernel_environment()[ENTRIES_MANY + 1u] != EMBED_NULL))
+    {
+        return 3;
+    }
+    static char s_shell[] = "/bin/sh";
+    static char s_option[] = "-c";
+    static char s_script[] = "[ \"$ENTRY_0 $ENTRY_256 $ENTRY_998 $ENTRY_999 $ENTRY_NEW\" = \"0 256 998 changed new\" ]";
+    char *const words[4] = {s_shell, s_option, s_script, EMBED_NULL};
+    (void)kernel_execvp(s_shell, words);
+    return 4;
+}
+
+// the same with no pages from the system: the process has no entry, and the call says so
+static int child_with_no_pages(void)
+{
+    static char s_one[] = "ONE=1";
+    static char *s_list[ENTRIES_MANY + 1u];
+    for (unsigned int at = 0u; at < ENTRIES_MANY; at += 1u)
+    {
+        s_list[at] = s_one;
+    }
+    return (!kernel_environment_started(s_list) && (kernel_environment_entry(0u) == EMBED_NULL) &&
+            (kernel_environment()[0] == EMBED_NULL))
+               ? 0
+               : 1;
+}
+#endif
+
+void test_a_process_has_each_entry_that_it_started_with(void)
+{
+#if defined(__linux__)
+    TEST_ASSERT_EQUAL_INT(0, cli_unity_refused(EMBED_NULL, 0u, child_of_many_entries));
+    const CliUnityRefusal refused = {.call = LINUX_CALL_MMAP, .error = KERNEL_ENOMEM};
+    TEST_ASSERT_EQUAL_INT(0, cli_unity_refused(&refused, 1u, child_with_no_pages));
 #else
     TEST_IGNORE_MESSAGE("the suites start a child on Linux alone");
 #endif
