@@ -113,11 +113,11 @@ EMBED_INLINE int bundle_files(const LibraryBundleCtx *args)
     static BundleFiles s_files;
     memor.set(&(MemoriaCfg){.dst = &s_files, .val = 0, .bytes = EMBED_SIZEOF(s_files)});
     s_files.end = args->end;
-    EMBED_CALL(query_folder_each_internal.folder_each, QueryFolderEachCtx, .folder = args->folder,
-               .each = bundle_file_each, .context_bytess = &s_files);
+    const int listed = EMBED_CALL(query_folder_each_internal.folder_each, QueryFolderEachCtx, .folder = args->folder,
+                                  .each = bundle_file_each, .context_bytess = &s_files);
     EMBED_CALL(sort_records, SortRecordsCfg, .base = s_files.name, .count = s_files.count, .size = BUNDLE_FILE_NAME,
                .order = bundle_locale_order);
-    if (s_files.refused || (s_files.count == 0u))
+    if (!listed || s_files.refused || (s_files.count == 0u))
     {
         return 0;
     }
@@ -292,8 +292,8 @@ EMBED_INLINE int bundle_messages(const LibraryBundleCtx *args)
 {
     static BundleLocales s_locales;
     memor.set(&(MemoriaCfg){.dst = &s_locales, .val = 0, .bytes = EMBED_SIZEOF(s_locales)});
-    EMBED_CALL(query_folder_each_internal.folder_each, QueryFolderEachCtx, .folder = args->folders[0],
-               .each = bundle_locale_each, .context_bytess = &s_locales);
+    const int listed = EMBED_CALL(query_folder_each_internal.folder_each, QueryFolderEachCtx,
+                                  .folder = args->folders[0], .each = bundle_locale_each, .context_bytess = &s_locales);
     EMBED_CALL(sort_records, SortRecordsCfg, .base = s_locales.tag, .count = s_locales.count, .size = MESSAGES_TAG,
                .order = bundle_locale_order);
     int english = 0;
@@ -301,7 +301,7 @@ EMBED_INLINE int bundle_messages(const LibraryBundleCtx *args)
     {
         english = english || cellul.eq(&(CatenaFinitaCfg){.src = s_locales.tag[at], .other = "en", .cap = 3ULL});
     }
-    if (s_locales.refused || !english)
+    if (!listed || s_locales.refused || !english)
     {
         return 0;
     }

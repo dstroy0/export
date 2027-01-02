@@ -1192,8 +1192,10 @@ int platform_folder_listed(const char *path, PlatformFolderEntry each, void *con
             each(context, name, (entry.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) != 0u);
         }
     } while (FindNextFileW(search, &entry) != 0);
+    // the end of the folder has an error of its own, and a read that fails has another one
+    const int whole = GetLastError() == ERROR_NO_MORE_FILES;
     (void)FindClose(search);
-    return 1;
+    return whole;
 }
 
 unsigned long long platform_process_id(void)

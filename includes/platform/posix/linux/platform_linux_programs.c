@@ -279,8 +279,7 @@ static PlatformTreeProcess *platform_tree_read(kernel_pid root, const PlatformTr
     {
         platform_cell_released(listing.processes, (unsigned int)platform_place_g_program_owner);
         unsigned long long counted = 0ULL;
-        // /proc lists the process that reads it. Thus a list with no process is a read that failed
-        listed = platform_folder_listed("/proc", platform_tree_counted, &counted) && (counted != 0ULL);
+        listed = platform_folder_listed("/proc", platform_tree_counted, &counted);
         listing.capacity = counted;
         listing.count = 0ULL;
         listing.whole = 1;

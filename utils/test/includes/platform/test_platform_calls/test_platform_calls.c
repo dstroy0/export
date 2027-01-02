@@ -637,3 +637,23 @@ void test_folders_with_a_path_past_its_bound_are_not_made(void)
     memor.set(&(MemoriaCfg){.dst = s_long, .val = 'a', .bytes = sizeof(s_long) - 1u});
     TEST_ASSERT_EQUAL_INT(0, platform_folders_made(s_long, 0755u));
 }
+
+#if defined(__linux__)
+static int child_without_entries(void)
+{
+    EntriesCounted counted = {0u, 0u};
+    CHILD_NEEDS(1, !platform_folder_listed(s_folder, entry_counted, &counted));
+    CHILD_NEEDS(2, (counted.files == 0u) && (counted.folders == 0u));
+    return 0;
+}
+#endif
+
+void test_a_folder_that_stops_before_its_last_entry_is_not_listed(void)
+{
+#if defined(__linux__)
+    const CliUnityRefusal entries = {.call = LINUX_CALL_GETDENTS64, .error = KERNEL_EIO};
+    TEST_ASSERT_EQUAL_INT(0, cli_unity_refused(&entries, 1u, child_without_entries));
+#else
+    TEST_IGNORE_MESSAGE("the kernel of Linux alone takes a list of calls to refuse");
+#endif
+}

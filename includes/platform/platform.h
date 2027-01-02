@@ -637,8 +637,9 @@ int platform_folders_made(const char *path, unsigned int mode);
 typedef void (*PlatformFolderEntry)(void *context, const char *name, int folder);
 
 // Each entry of the folder at `path` heard by `each` with `context`, in the order that the system gives them, with
-// "." and ".." left out. An entry with a longer name does not come. The answer is 1, or 0 where `path` is no folder that
-// the system opens
+// "." and ".." left out. An entry with a longer name does not come. The answer is 1, or 0 where `path` is no folder
+// that the system opens. It is 0 too where the system stops before the last entry, and `each` then heard the ones
+// before
 int platform_folder_listed(const char *path, PlatformFolderEntry each, void *context);
 
 // the number of the last error of the system in this thread: errno on POSIX, and the last error of Windows

@@ -802,8 +802,15 @@ int platform_folder_listed(const char *path, PlatformFolderEntry each, void *con
     {
         return 0;
     }
-    for (const KernelEntry *entry = kernel_folder_next(folder); entry != EMBED_NULL; entry = kernel_folder_next(folder))
+    for (;;)
     {
+        // the end of the folder leaves no error, and a read that fails leaves its own
+        kernel_error_set(0);
+        const KernelEntry *const entry = kernel_folder_next(folder);
+        if (entry == EMBED_NULL)
+        {
+            break;
+        }
         const int dot = EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = entry->d_name, .cap = PLATFORM_TEXT_TO_TERMINATOR,
                                    .other = ".", .ci = EMBED_FALSE) ||
                         EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = entry->d_name, .cap = PLATFORM_TEXT_TO_TERMINATOR,
@@ -828,8 +835,9 @@ int platform_folder_listed(const char *path, PlatformFolderEntry each, void *con
         }
         each(context, entry->d_name, is_folder);
     }
+    const int whole = kernel_error_last() == 0;
     kernel_folder_closed(folder);
-    return 1;
+    return whole;
 }
 
 unsigned long long platform_process_id(void)
@@ -954,8 +962,12 @@ long platform_program_run_in(const char *const *arguments, const char *folder, c
     const kernel_pid child = kernel_fork();
     if (child == 0)
     {
-        // the child: its output and its errors to the files, its folder, then the program in its place
-        int failed = ((kernel_dup2(output_file, KERNEL_STDOUT) < 0) || (kernel_dup2(errors_file, KERNEL_STDERR) < 0) ||
+        // the child: its output and its errors to the files, its folder, then the program in its place. Each of its
+        // own descriptors goes past the standard ones first
+        const int report = platform_end_lifted(exec_failure_pipe[1]);
+        const int output_end = platform_end_lifted(output_file);
+        const int errors_end = (errors_file == output_file) ? output_end : platform_end_lifted(errors_file);
+        int failed = ((kernel_dup2(output_end, KERNEL_STDOUT) < 0) || (kernel_dup2(errors_end, KERNEL_STDERR) < 0) ||
                       ((folder != EMBED_NULL) && (kernel_chdir(folder) != 0)))
                          ? kernel_error_last()
                          : 0;
@@ -965,7 +977,7 @@ long platform_program_run_in(const char *const *arguments, const char *folder, c
             (void)kernel_execvp(arguments[0], (char *const *)(embed_address)arguments);
             failed = kernel_error_last();
         }
-        (void)kernel_write(exec_failure_pipe[1], &failed, EMBED_SIZEOF(failed));
+        (void)kernel_write(report, &failed, EMBED_SIZEOF(failed));
         kernel_exit(127);
     }
     (void)kernel_close(exec_failure_pipe[1]);

@@ -208,9 +208,7 @@ static void platform_exec_failed(int report)
     kernel_exit(127);
 }
 
-// The descriptor `descriptor` of a child moved past the three standard ones, or as it is where it lies past them. A
-// process with no standard streams gets their numbers for its pipes, and the streams of the child would cover them
-static int platform_end_lifted(int descriptor)
+int platform_end_lifted(int descriptor)
 {
     const int standard = (descriptor >= 0) && (descriptor <= 2);
     const int lifted = standard ? kernel_fcntl(descriptor, KERNEL_F_DUPFD_CLOEXEC, 3L) : -1;

@@ -1024,7 +1024,28 @@ static int streamless_run(void)
     const int same = written && pipe_says(program.out, "word\n") && pipe_says(program.err, "err\n");
     const long long code = platform_program_waited(&program);
     platform_program_closed(&program);
-    return same ? ((code == 0LL) ? 0 : 6) : 7;
+    if (!same || (code != 0LL))
+    {
+        return 6;
+    }
+    // the run of a program with its output and its errors in two files
+    static const char *const s_apart[] = {"/bin/sh", "-c", "echo out; echo err >&2; exit 3", EMBED_NULL};
+    char errors[PATH_MAX_LEN];
+    char text[16];
+    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = s_folder, .relative = "streamless_errors", .joined = errors);
+    if (platform_program_run_in(s_none, EMBED_NULL, path, errors, 0) != -1L)
+    {
+        return 7;
+    }
+    if (platform_program_run_in(s_apart, EMBED_NULL, path, errors, 0) != 3L)
+    {
+        return 8;
+    }
+    const int out_there = (platform_file_sized_read(path, (unsigned char *)text, sizeof(text)) == 4ULL) &&
+                          (memor.cmp(&(MemoriaCfg){.src = text, .other = "out\n", .bytes = 4u}) == 0);
+    const int err_there = (platform_file_sized_read(errors, (unsigned char *)text, sizeof(text)) == 4ULL) &&
+                          (memor.cmp(&(MemoriaCfg){.src = text, .other = "err\n", .bytes = 4u}) == 0);
+    return (out_there && err_there) ? 0 : 9;
 }
 #endif
 

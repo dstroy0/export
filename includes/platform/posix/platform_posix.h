@@ -26,6 +26,10 @@ void platform_word_woken(embed_atomic_word *word);
 // that it runs. 1, or 0 with both ends -1
 int platform_pipe_made(int ends[2]);
 
+// The descriptor `descriptor` of a child moved past the three standard ones, or as it is where it lies past them. A
+// process with no standard streams gets their numbers for its pipes, and the streams of the child would cover them
+int platform_end_lifted(int descriptor);
+
 // The child of a fork put on the processors and on the policy that `start` asks for, before it runs its program. A
 // system that has no such call leaves the child as it is
 void platform_child_placed(const PlatformStart *start);
