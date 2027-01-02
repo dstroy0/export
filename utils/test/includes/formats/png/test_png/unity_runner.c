@@ -24,6 +24,7 @@ extern void test_a_written_file_reads_back(void);
 extern void test_an_animated_file_has_its_chunks_in_order(void);
 extern void test_an_animated_file_refuses_what_does_not_fit(void);
 extern void test_each_cell_of_a_file_that_the_pool_refuses(void);
+extern void test_an_image_of_many_pieces_reads_back(void);
 
 
 /*=======Mock Management=====*/
@@ -115,6 +116,8 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
       UNITY_PRINT_EOL();
       UnityPrint("  test_each_cell_of_a_file_that_the_pool_refuses");
       UNITY_PRINT_EOL();
+      UnityPrint("  test_an_image_of_many_pieces_reads_back");
+      UNITY_PRINT_EOL();
       return 0;
     }
     return parse_status;
@@ -132,6 +135,7 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
   run_test(test_an_animated_file_has_its_chunks_in_order, "test_an_animated_file_has_its_chunks_in_order", 1402);
   run_test(test_an_animated_file_refuses_what_does_not_fit, "test_an_animated_file_refuses_what_does_not_fit", 1466);
   run_test(test_each_cell_of_a_file_that_the_pool_refuses, "test_each_cell_of_a_file_that_the_pool_refuses", 1524);
+  run_test(test_an_image_of_many_pieces_reads_back, "test_an_image_of_many_pieces_reads_back", 1539);
 
   return UNITY_END();
 }

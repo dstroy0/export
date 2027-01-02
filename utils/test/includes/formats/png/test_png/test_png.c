@@ -1530,3 +1530,50 @@ void test_each_cell_of_a_file_that_the_pool_refuses(void)
     TEST_IGNORE_MESSAGE("the suites refuse one take on Linux alone");
 #endif
 }
+
+// the sides of an image whose rows take more bytes than the writer reads in one piece
+#define LARGE_WIDTH 701u
+#define LARGE_HEIGHT 907u
+#define LARGE_PIXELS (LARGE_WIDTH * LARGE_HEIGHT)
+
+void test_an_image_of_many_pieces_reads_back(void)
+{
+    static Color s_large[LARGE_PIXELS];
+    static Color s_large_back[LARGE_PIXELS];
+    static unsigned char s_large_file[(LARGE_PIXELS * 5u) + ROOM];
+    unsigned int random = 1u;
+    for (unsigned int at = 0u; at < LARGE_PIXELS; at += 1u)
+    {
+        random = (random * 1664525u) + 1013904223u;
+        // a slope in the upper half, and noise in the lower one
+        s_large[at] = 0xff000000u | ((at < (LARGE_PIXELS / 2u)) ? (at % LARGE_WIDTH) : (random >> 8u));
+    }
+    const Raster given = {.width = LARGE_WIDTH, .height = LARGE_HEIGHT, .pixels = s_large};
+    for (unsigned int level = 1u; level <= 9u; level += 4u)
+    {
+        unsigned long long bytes = 0ULL;
+        PngWriteCfg write = {.width = LARGE_WIDTH,
+                             .height = LARGE_HEIGHT,
+                             .raster = &given,
+                             .out = s_large_file,
+                             .size_out = &bytes,
+                             .level = level};
+        write.room = formats_png_write.bound(&write);
+        TEST_ASSERT_TRUE((write.room != 0ULL) && (write.room <= sizeof(s_large_file)));
+        TEST_ASSERT_EQUAL_UINT(PNG_WRITTEN, formats_png_write.written(&write));
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = s_large_back, .val = 0, .bytes = sizeof(s_large_back));
+        Raster back = {.pixels = s_large_back};
+        const PngCfg read = {.bytes = s_large_file,
+                             .size = bytes,
+                             .raster = &back,
+                             .capacity = LARGE_PIXELS,
+                             .width_max = LARGE_WIDTH,
+                             .height_max = LARGE_HEIGHT,
+                             .owner = g_checks_owner};
+        TEST_ASSERT_EQUAL_UINT(PNG_READ, formats_png.read(&read));
+        TEST_ASSERT_EQUAL_UINT(LARGE_WIDTH, back.width);
+        TEST_ASSERT_EQUAL_UINT(LARGE_HEIGHT, back.height);
+        TEST_ASSERT_TRUE(memor.cmp(&(MemoriaCfg){.src = s_large, .other = s_large_back, .bytes = sizeof(s_large)}) ==
+                         0);
+    }
+}

@@ -530,6 +530,13 @@ static int child_without_pipes(void)
     return 0;
 }
 
+static int child_without_files(void)
+{
+    TemporaryFile file;
+    CHILD_NEEDS(1, !command_line_temporary_file_init(&(FileTemporaryFileCtx){.file_temporary_file_pointer = &file}));
+    return 0;
+}
+
 static int child_without_ends(void)
 {
     static const char *const s_words[2] = {"true", EMBED_NULL};
@@ -577,6 +584,7 @@ void test_each_call_gives_the_refusal_of_the_kernel(void)
                                    LINUX_CALL_CLOCK_GETTIME};
     static const long s_pipes[1] = {LINUX_CALL_PIPE2};
     static const long s_ends[1] = {LINUX_CALL_DUP3};
+    static const long s_opens[1] = {LINUX_CALL_OPENAT};
     static const long s_waits[1] = {LINUX_CALL_WAIT4};
     TEST_ASSERT_EQUAL_INT(0, refused(s_reads, 2u, KERNEL_EIO, child_without_reads));
     TEST_ASSERT_EQUAL_INT(0, refused(s_facts, 1u, KERNEL_EACCES, child_without_facts));
@@ -584,6 +592,7 @@ void test_each_call_gives_the_refusal_of_the_kernel(void)
     TEST_ASSERT_EQUAL_INT(0, refused(s_closes, 1u, KERNEL_EIO, child_without_closes));
     TEST_ASSERT_EQUAL_INT(0, refused(s_maps, 4u, KERNEL_EXDEV, child_without_cuts_and_maps));
     TEST_ASSERT_EQUAL_INT(0, refused(s_pipes, 1u, KERNEL_EMFILE, child_without_pipes));
+    TEST_ASSERT_EQUAL_INT(0, refused(s_opens, 1u, KERNEL_EACCES, child_without_files));
     // the output goes to no file, and the end of a program does not come
     TEST_ASSERT_EQUAL_INT(0, refused(s_ends, 1u, KERNEL_EMFILE, child_without_ends));
     TEST_ASSERT_EQUAL_INT(0, refused(s_waits, 1u, KERNEL_ECHILD, child_without_ends));

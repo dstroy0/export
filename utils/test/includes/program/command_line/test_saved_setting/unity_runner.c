@@ -110,7 +110,7 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
   run_test(test_a_language_with_no_catalog_leaves_english, "test_a_language_with_no_catalog_leaves_english", 56);
   run_test(test_a_setting_that_another_program_saved_is_new_until_it_is_passed, "test_a_setting_that_another_program_saved_is_new_until_it_is_passed", 65);
   run_test(test_a_save_that_fails_leaves_no_new_setting, "test_a_save_that_fails_leaves_no_new_setting", 79);
-  run_test(test_a_program_with_no_folder_saves_no_setting, "test_a_program_with_no_folder_saves_no_setting", 106);
+  run_test(test_a_program_with_no_folder_saves_no_setting, "test_a_program_with_no_folder_saves_no_setting", 117);
 
   return UNITY_END();
 }

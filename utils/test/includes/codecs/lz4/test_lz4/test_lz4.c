@@ -166,3 +166,14 @@ void test_a_small_room_and_an_input_past_the_ceiling_refuse(void)
     request.in_bytes = LZ4_INPUT_CEILING + 1ULL;
     TEST_ASSERT_EQUAL_INT64(ENGINE_BYTES_ERROR, lz4_encode(&request));
 }
+
+void test_a_pool_with_no_room_packs_nothing(void)
+{
+    random_filled(5000u, 5u);
+    const EngineBytesRequest request = {
+        .in = s_in, .in_bytes = 5000ULL, .out = s_block, .out_capacity = lz4_bound(5000ULL)};
+    cli_unity_pool_filled(g_checks_owner);
+    const long long bytes = lz4_encode(&request);
+    cli_unity_pool_emptied();
+    TEST_ASSERT_EQUAL_INT64(ENGINE_BYTES_ERROR, bytes);
+}

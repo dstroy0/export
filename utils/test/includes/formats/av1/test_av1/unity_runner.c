@@ -149,19 +149,19 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
   run_test(test_the_setup_has_the_head_of_the_video, "test_the_setup_has_the_head_of_the_video", 151);
   run_test(test_the_bytes_of_the_cell_hold_for_each_count_of_processors, "test_the_bytes_of_the_cell_hold_for_each_count_of_processors", 168);
   run_test(test_a_wrong_side_and_a_short_room_are_refusals, "test_a_wrong_side_and_a_short_room_are_refusals", 177);
-  run_test(test_a_frame_shows_the_colors_that_a_reader_gives, "test_a_frame_shows_the_colors_that_a_reader_gives", 199);
-  run_test(test_the_filter_brings_a_frame_nearer_to_its_raster, "test_the_filter_brings_a_frame_nearer_to_its_raster", 227);
-  run_test(test_a_frame_has_the_same_bytes_for_each_count_of_processors, "test_a_frame_has_the_same_bytes_for_each_count_of_processors", 240);
-  run_test(test_the_edge_of_a_frame_takes_the_half_inside_it, "test_the_edge_of_a_frame_takes_the_half_inside_it", 273);
-  run_test(test_the_least_effort_tries_no_halves, "test_the_least_effort_tries_no_halves", 290);
-  run_test(test_a_scene_has_both_ways_of_the_halves, "test_a_scene_has_both_ways_of_the_halves", 427);
-  run_test(test_whole_videos_go_into_mp4_files, "test_whole_videos_go_into_mp4_files", 448);
-  run_test(test_a_frame_past_the_side_of_a_tile_has_two, "test_a_frame_past_the_side_of_a_tile_has_two", 557);
-  run_test(test_the_tiles_of_each_size_are_inside_their_bounds, "test_the_tiles_of_each_size_are_inside_their_bounds", 563);
-  run_test(test_a_video_has_the_level_of_the_format, "test_a_video_has_the_level_of_the_format", 587);
-  run_test(test_stripes_take_slanted_modes_up_to_the_edges_of_the_frame, "test_stripes_take_slanted_modes_up_to_the_edges_of_the_frame", 618);
-  run_test(test_each_angle_takes_the_pixels_of_its_line, "test_each_angle_takes_the_pixels_of_its_line", 741);
-  run_test(test_each_bound_of_a_video_of_av1, "test_each_bound_of_a_video_of_av1", 769);
+  run_test(test_a_frame_shows_the_colors_that_a_reader_gives, "test_a_frame_shows_the_colors_that_a_reader_gives", 205);
+  run_test(test_the_filter_brings_a_frame_nearer_to_its_raster, "test_the_filter_brings_a_frame_nearer_to_its_raster", 233);
+  run_test(test_a_frame_has_the_same_bytes_for_each_count_of_processors, "test_a_frame_has_the_same_bytes_for_each_count_of_processors", 246);
+  run_test(test_the_edge_of_a_frame_takes_the_half_inside_it, "test_the_edge_of_a_frame_takes_the_half_inside_it", 279);
+  run_test(test_the_least_effort_tries_no_halves, "test_the_least_effort_tries_no_halves", 296);
+  run_test(test_a_scene_has_both_ways_of_the_halves, "test_a_scene_has_both_ways_of_the_halves", 433);
+  run_test(test_whole_videos_go_into_mp4_files, "test_whole_videos_go_into_mp4_files", 454);
+  run_test(test_a_frame_past_the_side_of_a_tile_has_two, "test_a_frame_past_the_side_of_a_tile_has_two", 563);
+  run_test(test_the_tiles_of_each_size_are_inside_their_bounds, "test_the_tiles_of_each_size_are_inside_their_bounds", 569);
+  run_test(test_a_video_has_the_level_of_the_format, "test_a_video_has_the_level_of_the_format", 593);
+  run_test(test_stripes_take_slanted_modes_up_to_the_edges_of_the_frame, "test_stripes_take_slanted_modes_up_to_the_edges_of_the_frame", 624);
+  run_test(test_each_angle_takes_the_pixels_of_its_line, "test_each_angle_takes_the_pixels_of_its_line", 747);
+  run_test(test_each_bound_of_a_video_of_av1, "test_each_bound_of_a_video_of_av1", 775);
 
   return UNITY_END();
 }

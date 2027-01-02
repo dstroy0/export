@@ -144,3 +144,26 @@ void test_a_value_outside_its_range_and_a_small_room_refuse(void)
     TEST_ASSERT_EQUAL_UINT64(0ULL, prores_bound(&(ProresCfg){.width = PRORES_SIDE + 1u, .height = 1u}));
     TEST_ASSERT_TRUE(prores_bound(&(ProresCfg){.width = 1u, .height = 1u}) != 0ULL);
 }
+
+void test_a_frame_with_no_cell_or_with_no_side_refuses(void)
+{
+    const Raster raster = {.width = WIDTH, .height = HEIGHT, .pixels = s_pixels};
+    const Raster none = {.width = WIDTH, .height = 0u, .pixels = s_pixels};
+    unsigned long long size = 5ULL;
+    ProresCfg frame = {.raster = &raster,
+                       .quality = 90u,
+                       .out = s_file,
+                       .room = FILE_BYTES,
+                       .size_out = &size,
+                       .owner = g_checks_owner};
+    slope_drawn();
+    cli_unity_pool_filled(g_checks_owner);
+    const unsigned int answer = prores_frame(&frame);
+    cli_unity_pool_emptied();
+    TEST_ASSERT_EQUAL_UINT(PRORES_NO_CELL, answer);
+    frame.raster = &none;
+    TEST_ASSERT_EQUAL_UINT(PRORES_RANGE, prores_frame(&frame));
+    TEST_ASSERT_EQUAL_UINT64(5ULL, size);
+    TEST_ASSERT_EQUAL_UINT64(0ULL, prores_bound(&(ProresCfg){.width = 0u, .height = 1u}));
+    TEST_ASSERT_EQUAL_UINT64(0ULL, prores_bound(&(ProresCfg){.width = 1u, .height = PRORES_SIDE + 1u}));
+}

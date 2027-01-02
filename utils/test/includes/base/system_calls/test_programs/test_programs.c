@@ -412,3 +412,26 @@ void test_the_clock_has_one_time_in_each_of_its_units(void)
     const unsigned long long last = clock_milliseconds();
     TEST_ASSERT_TRUE((first <= (between / 1000ULL)) && ((between / 1000ULL) <= last));
 }
+
+#if defined(__linux__)
+// a program with no folder of its own has no box for the programs that it starts
+static int child_without_a_home(void)
+{
+    (void)platform_environment_set(PROGRAM_SHARED_SETTING "_HOME", "");
+    (void)platform_environment_set(PROGRAM_SETTING "_HOME", "");
+    (void)platform_environment_set("XDG_CONFIG_HOME", "");
+    (void)platform_environment_set("HOME", "");
+    VerbaLinea err_msg = mmgr_line_over(s_why, sizeof(s_why));
+    const int made = box_made(s_folder, "/bin/sh", "suite", EMBED_NULL, &s_box, &err_msg);
+    return (!made && (mmgr_line_finish(&err_msg) != 0ULL)) ? 0 : 1;
+}
+#endif
+
+void test_a_program_with_no_folder_makes_no_box(void)
+{
+#if defined(__linux__)
+    TEST_ASSERT_EQUAL_INT(0, cli_unity_refused(EMBED_NULL, 0u, child_without_a_home));
+#else
+    TEST_IGNORE_MESSAGE("the suites start a child on Linux alone");
+#endif
+}

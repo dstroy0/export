@@ -26,6 +26,7 @@ extern void test_a_shared_program_needs_a_pipe_and_a_process(void);
 extern void test_a_start_says_what_the_kernel_did_not_give(void);
 extern void test_a_process_gives_its_output_a_piece_at_a_time(void);
 extern void test_the_clock_has_one_time_in_each_of_its_units(void);
+extern void test_a_program_with_no_folder_makes_no_box(void);
 
 
 /*=======Mock Management=====*/
@@ -123,6 +124,8 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
       UNITY_PRINT_EOL();
       UnityPrint("  test_the_clock_has_one_time_in_each_of_its_units");
       UNITY_PRINT_EOL();
+      UnityPrint("  test_a_program_with_no_folder_makes_no_box");
+      UNITY_PRINT_EOL();
       return 0;
     }
     return parse_status;
@@ -143,6 +146,7 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
   run_test(test_a_start_says_what_the_kernel_did_not_give, "test_a_start_says_what_the_kernel_did_not_give", 357);
   run_test(test_a_process_gives_its_output_a_piece_at_a_time, "test_a_process_gives_its_output_a_piece_at_a_time", 381);
   run_test(test_the_clock_has_one_time_in_each_of_its_units, "test_the_clock_has_one_time_in_each_of_its_units", 408);
+  run_test(test_a_program_with_no_folder_makes_no_box, "test_a_program_with_no_folder_makes_no_box", 430);
 
   return UNITY_END();
 }

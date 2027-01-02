@@ -24,6 +24,7 @@ extern void test_a_held_frame_takes_a_bit_for_each_macroblock(void);
 extern void test_a_frame_has_the_same_bytes_for_each_count_of_processors(void);
 extern void test_whole_videos_go_into_an_avi_and_a_mov(void);
 extern void test_a_value_outside_its_range_and_a_small_room_refuse(void);
+extern void test_a_frame_that_stays_needs_the_room_of_its_head(void);
 
 
 /*=======Mock Management=====*/
@@ -111,6 +112,8 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
       UNITY_PRINT_EOL();
       UnityPrint("  test_a_value_outside_its_range_and_a_small_room_refuse");
       UNITY_PRINT_EOL();
+      UnityPrint("  test_a_frame_that_stays_needs_the_room_of_its_head");
+      UNITY_PRINT_EOL();
       return 0;
     }
     return parse_status;
@@ -126,6 +129,7 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
   run_test(test_a_frame_has_the_same_bytes_for_each_count_of_processors, "test_a_frame_has_the_same_bytes_for_each_count_of_processors", 290);
   run_test(test_whole_videos_go_into_an_avi_and_a_mov, "test_whole_videos_go_into_an_avi_and_a_mov", 417);
   run_test(test_a_value_outside_its_range_and_a_small_room_refuse, "test_a_value_outside_its_range_and_a_small_room_refuse", 425);
+  run_test(test_a_frame_that_stays_needs_the_room_of_its_head, "test_a_frame_that_stays_needs_the_room_of_its_head", 464);
 
   return UNITY_END();
 }

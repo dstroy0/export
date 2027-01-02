@@ -457,6 +457,11 @@ void test_the_head_packets_of_a_sound_join_with_their_sizes(void)
     static const unsigned char s_start[5] = {2u, 30u, 255u, 45u, 9u};
     TEST_ASSERT_EQUAL_MEMORY(s_start, s_file, 5u);
     TEST_ASSERT_EQUAL_UINT64(604ULL, size);
+    WebmCfg small = webm;
+    small.room = 603ULL;
+    TEST_ASSERT_EQUAL_UINT(WEBM_LARGE, webm_setup(&small));
+    small.room = 604ULL;
+    TEST_ASSERT_EQUAL_UINT(WEBM_WRITTEN, webm_setup(&small));
 }
 
 // a sound written and read back: its rate, its channels, its quality, and the most that the error can be of the sound

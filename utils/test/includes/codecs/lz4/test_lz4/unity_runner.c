@@ -18,6 +18,7 @@ extern void test_a_match_goes_back_65535_bytes_and_no_farther(void);
 extern void test_a_damaged_block_stays_inside_its_rooms(void);
 extern void test_a_block_that_is_not_valid_refuses(void);
 extern void test_a_small_room_and_an_input_past_the_ceiling_refuse(void);
+extern void test_a_pool_with_no_room_packs_nothing(void);
 
 
 /*=======Mock Management=====*/
@@ -105,6 +106,8 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
       UNITY_PRINT_EOL();
       UnityPrint("  test_a_small_room_and_an_input_past_the_ceiling_refuse");
       UNITY_PRINT_EOL();
+      UnityPrint("  test_a_pool_with_no_room_packs_nothing");
+      UNITY_PRINT_EOL();
       return 0;
     }
     return parse_status;
@@ -120,6 +123,7 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
   run_test(test_a_damaged_block_stays_inside_its_rooms, "test_a_damaged_block_stays_inside_its_rooms", 130);
   run_test(test_a_block_that_is_not_valid_refuses, "test_a_block_that_is_not_valid_refuses", 146);
   run_test(test_a_small_room_and_an_input_past_the_ceiling_refuse, "test_a_small_room_and_an_input_past_the_ceiling_refuse", 159);
+  run_test(test_a_pool_with_no_room_packs_nothing, "test_a_pool_with_no_room_packs_nothing", 170);
 
   return UNITY_END();
 }

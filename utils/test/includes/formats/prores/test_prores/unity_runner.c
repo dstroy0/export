@@ -15,6 +15,7 @@ extern void test_a_frame_has_its_head_and_the_sizes_of_its_slices(void);
 extern void test_the_colors_come_near_and_the_alpha_stays(void);
 extern void test_a_frame_of_one_value_takes_few_bytes(void);
 extern void test_a_value_outside_its_range_and_a_small_room_refuse(void);
+extern void test_a_frame_with_no_cell_or_with_no_side_refuses(void);
 
 
 /*=======Mock Management=====*/
@@ -92,6 +93,8 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
       UNITY_PRINT_EOL();
       UnityPrint("  test_a_value_outside_its_range_and_a_small_room_refuse");
       UNITY_PRINT_EOL();
+      UnityPrint("  test_a_frame_with_no_cell_or_with_no_side_refuses");
+      UNITY_PRINT_EOL();
       return 0;
     }
     return parse_status;
@@ -102,6 +105,7 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
   run_test(test_the_colors_come_near_and_the_alpha_stays, "test_the_colors_come_near_and_the_alpha_stays", 104);
   run_test(test_a_frame_of_one_value_takes_few_bytes, "test_a_frame_of_one_value_takes_few_bytes", 118);
   run_test(test_a_value_outside_its_range_and_a_small_room_refuse, "test_a_value_outside_its_range_and_a_small_room_refuse", 126);
+  run_test(test_a_frame_with_no_cell_or_with_no_side_refuses, "test_a_frame_with_no_cell_or_with_no_side_refuses", 148);
 
   return UNITY_END();
 }

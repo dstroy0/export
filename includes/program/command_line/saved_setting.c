@@ -34,11 +34,9 @@ void saved_setting_save(const SavedSettingCfg *args)
     char folder[PATH_MAX_LEN];
     char why[ERR_MSG_MAX_LEN];
     VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
-    if (!EMBED_CALL(folder_internal.home_folder, FolderCtx, .folder_out = folder))
-    {
-        return;
-    }
-    if (!state_value_save(
+    // a program with no folder has no place for the setting, and the notice then has no reason of a file
+    if (!EMBED_CALL(folder_internal.home_folder, FolderCtx, .folder_out = folder) ||
+        !state_value_save(
             &(StateValueCfg){.folder = folder, .key = args->key, .value = args->value, .err_msg = &err_msg}))
     {
         notice_post(&(NoticesCfg){.text = (mmgr_line_finish(&err_msg) != 0ULL)

@@ -138,6 +138,11 @@ void test_a_watch_with_no_thread_does_not_start(void)
     tree_written("watch_no_thread");
     count_set(&s_folder_calls, 0u);
     TEST_ASSERT_EQUAL_INT(0, cli_unity_refused(&refused, 1u, child_without_a_thread));
+    // the system gives no watch, and then no event for the stop
+    const CliUnityRefusal watches = {.call = LINUX_CALL_INOTIFY_INIT1, .error = KERNEL_EMFILE};
+    const CliUnityRefusal events = {.call = LINUX_CALL_EVENTFD2, .error = KERNEL_EMFILE};
+    TEST_ASSERT_EQUAL_INT(0, cli_unity_refused(&watches, 1u, child_without_a_thread));
+    TEST_ASSERT_EQUAL_INT(0, cli_unity_refused(&events, 1u, child_without_a_thread));
 #else
     TEST_IGNORE_MESSAGE("the kernel of Linux alone takes a list of calls to refuse");
 #endif

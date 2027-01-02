@@ -187,9 +187,15 @@ void test_a_wrong_side_and_a_short_room_are_refusals(void)
     TEST_ASSERT_EQUAL_UINT(
         AV1_RANGE, av1_video_frame(&(Av1Cfg){
                        .video = s_video, .raster = &other, .out = s_file, .room = FILE_BYTES, .size_out = &size}));
-    TEST_ASSERT_EQUAL_UINT(AV1_LARGE,
-                           av1_video_frame(&(Av1Cfg){
-                               .video = s_video, .raster = &raster, .out = s_file, .room = 330ULL, .size_out = &size}));
+    // a room for no head of a frame, and one for the heads alone
+    static const unsigned long long s_rooms[2] = {4ULL, 330ULL};
+    for (unsigned int at = 0u; at < 2u; at += 1u)
+    {
+        TEST_ASSERT_EQUAL_UINT(
+            AV1_LARGE,
+            av1_video_frame(
+                &(Av1Cfg){.video = s_video, .raster = &raster, .out = s_file, .room = s_rooms[at], .size_out = &size}));
+    }
     TEST_ASSERT_EQUAL_UINT64(7ULL, size);
     // the frame after a refusal is a key frame
     (void)frame_put(0u);

@@ -460,3 +460,20 @@ void test_a_value_outside_its_range_and_a_small_room_refuse(void)
     TEST_ASSERT_EQUAL_UINT(MPEG4_LARGE, formats_mpeg4.setup(&wrong));
     TEST_ASSERT_EQUAL_UINT64(7ULL, size);
 }
+
+void test_a_frame_that_stays_needs_the_room_of_its_head(void)
+{
+    const Raster raster = {.width = WIDTH, .height = HEIGHT, .pixels = s_pixels};
+    unsigned long long size = 0ULL;
+    Mpeg4Cfg frame = {.video = s_video, .raster = &raster, .out = s_frame, .room = FRAME_BYTES, .size_out = &size};
+    // no frame stays before the first one
+    TEST_ASSERT_EQUAL_UINT(MPEG4_RANGE, mpeg4_video_held(&frame));
+    TEST_ASSERT_EQUAL_UINT(MPEG4_WRITTEN, mpeg4_video_frame(&frame));
+    size = 7ULL;
+    frame.room = 4ULL;
+    TEST_ASSERT_EQUAL_UINT(MPEG4_LARGE, mpeg4_video_held(&frame));
+    TEST_ASSERT_EQUAL_UINT64(7ULL, size);
+    frame.room = FRAME_BYTES;
+    TEST_ASSERT_EQUAL_UINT(MPEG4_WRITTEN, mpeg4_video_held(&frame));
+    TEST_ASSERT_TRUE((size != 7ULL) && (size < 64ULL));
+}

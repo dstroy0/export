@@ -103,10 +103,10 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
 #endif
   UnityBegin("utils/test/includes/platform/test_folder_watch/test_folder_watch.c");
   run_test(test_a_watch_with_no_thread_does_not_start, "test_a_watch_with_no_thread_does_not_start", 134);
-  run_test(test_a_folder_held_open_calls_on_a_change_under_it_and_calls_none_once_stopped, "test_a_folder_held_open_calls_on_a_change_under_it_and_calls_none_once_stopped", 146);
-  run_test(test_a_burst_of_writes_under_a_folder_held_open_calls_once, "test_a_burst_of_writes_under_a_folder_held_open_calls_once", 164);
-  run_test(test_no_more_watches_start_than_there_are_places, "test_no_more_watches_start_than_there_are_places", 179);
-  run_test(test_a_watch_tells_whether_its_stop_came, "test_a_watch_tells_whether_its_stop_came", 203);
+  run_test(test_a_folder_held_open_calls_on_a_change_under_it_and_calls_none_once_stopped, "test_a_folder_held_open_calls_on_a_change_under_it_and_calls_none_once_stopped", 151);
+  run_test(test_a_burst_of_writes_under_a_folder_held_open_calls_once, "test_a_burst_of_writes_under_a_folder_held_open_calls_once", 169);
+  run_test(test_no_more_watches_start_than_there_are_places, "test_no_more_watches_start_than_there_are_places", 184);
+  run_test(test_a_watch_tells_whether_its_stop_came, "test_a_watch_tells_whether_its_stop_came", 208);
 
   return UNITY_END();
 }

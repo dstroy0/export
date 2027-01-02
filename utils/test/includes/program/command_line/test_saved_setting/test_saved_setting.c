@@ -99,7 +99,18 @@ static int child_without_a_home(void)
     (void)platform_environment_set("XDG_CONFIG_HOME", "");
     (void)platform_environment_set("HOME", "");
     saved_setting_save(&(SavedSettingCfg){.key = "suite-on", .value = "true"});
-    return (!taken() && !saved_setting_on(&(SavedSettingCfg){.key = "suite-on"})) ? 0 : 1;
+    if (taken() || saved_setting_on(&(SavedSettingCfg){.key = "suite-on"}))
+    {
+        return 1;
+    }
+    // the notice tells of the setting
+    char notice[PATH_MAX_LEN] = "";
+    (void)notices_step();
+    return (notice_displayed(&(NoticesCfg){.text_out = notice}) &&
+            cellul.eq(&(CatenaFinitaCfg){
+                .src = notice, .other = command_line_message("window-notice.cannot-save-setting"), .cap = 64u}))
+               ? 0
+               : 2;
 }
 #endif
 

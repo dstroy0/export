@@ -157,15 +157,15 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
   run_test(test_a_frame_has_its_bytes_round_it, "test_a_frame_has_its_bytes_round_it", 390);
   run_test(test_the_clusters_the_sounds_and_the_cues_have_their_sizes, "test_the_clusters_the_sounds_and_the_cues_have_their_sizes", 422);
   run_test(test_the_head_packets_of_a_sound_join_with_their_sizes, "test_the_head_packets_of_a_sound_join_with_their_sizes", 449);
-  run_test(test_two_channels_come_back_each_near_what_it_was, "test_two_channels_come_back_each_near_what_it_was", 575);
-  run_test(test_each_value_of_a_sound_stream_has_its_range, "test_each_value_of_a_sound_stream_has_its_range", 589);
-  run_test(test_a_frame_of_the_alpha_has_it_as_its_luma, "test_a_frame_of_the_alpha_has_it_as_its_luma", 638);
-  run_test(test_a_frame_out_of_its_range_is_a_refusal, "test_a_frame_out_of_its_range_is_a_refusal", 685);
-  run_test(test_a_bit_that_carries_goes_through_the_bytes_before_it, "test_a_bit_that_carries_goes_through_the_bytes_before_it", 715);
-  run_test(test_a_head_of_vp8_past_its_bytes_is_refused, "test_a_head_of_vp8_past_its_bytes_is_refused", 750);
-  run_test(test_each_bound_of_a_head_a_frame_and_a_sound_of_webm, "test_each_bound_of_a_head_a_frame_and_a_sound_of_webm", 789);
-  run_test(test_a_sharper_filter_takes_smaller_steps, "test_a_sharper_filter_takes_smaller_steps", 859);
-  run_test(test_a_video_past_the_bounds_of_vp8_has_no_cell_and_does_not_begin, "test_a_video_past_the_bounds_of_vp8_has_no_cell_and_does_not_begin", 888);
+  run_test(test_two_channels_come_back_each_near_what_it_was, "test_two_channels_come_back_each_near_what_it_was", 580);
+  run_test(test_each_value_of_a_sound_stream_has_its_range, "test_each_value_of_a_sound_stream_has_its_range", 594);
+  run_test(test_a_frame_of_the_alpha_has_it_as_its_luma, "test_a_frame_of_the_alpha_has_it_as_its_luma", 643);
+  run_test(test_a_frame_out_of_its_range_is_a_refusal, "test_a_frame_out_of_its_range_is_a_refusal", 690);
+  run_test(test_a_bit_that_carries_goes_through_the_bytes_before_it, "test_a_bit_that_carries_goes_through_the_bytes_before_it", 720);
+  run_test(test_a_head_of_vp8_past_its_bytes_is_refused, "test_a_head_of_vp8_past_its_bytes_is_refused", 755);
+  run_test(test_each_bound_of_a_head_a_frame_and_a_sound_of_webm, "test_each_bound_of_a_head_a_frame_and_a_sound_of_webm", 794);
+  run_test(test_a_sharper_filter_takes_smaller_steps, "test_a_sharper_filter_takes_smaller_steps", 864);
+  run_test(test_a_video_past_the_bounds_of_vp8_has_no_cell_and_does_not_begin, "test_a_video_past_the_bounds_of_vp8_has_no_cell_and_does_not_begin", 893);
 
   return UNITY_END();
 }
