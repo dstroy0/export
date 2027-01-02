@@ -27,6 +27,8 @@ extern void test_the_entries_of_no_folder_have_nothing(void);
 extern void test_themes_with_no_state_beside_them_stay_at_a_save(void);
 extern void test_more_unread_themes_than_a_read_notes_all_stay(void);
 extern void test_a_theme_that_a_read_did_not_give_stays_at_the_save_after_it(void);
+extern void test_the_entries_load_with_unsaved_texts_of_many_megabytes(void);
+extern void test_a_file_past_the_bound_of_a_read_is_in_no_entry_and_stays(void);
 
 
 /*=======Mock Management=====*/
@@ -132,6 +134,10 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
       UNITY_PRINT_EOL();
       UnityPrint("  test_a_theme_that_a_read_did_not_give_stays_at_the_save_after_it");
       UNITY_PRINT_EOL();
+      UnityPrint("  test_the_entries_load_with_unsaved_texts_of_many_megabytes");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_file_past_the_bound_of_a_read_is_in_no_entry_and_stays");
+      UNITY_PRINT_EOL();
       return 0;
     }
     return parse_status;
@@ -156,6 +162,8 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
   run_test(test_themes_with_no_state_beside_them_stay_at_a_save, "test_themes_with_no_state_beside_them_stay_at_a_save", 507);
   run_test(test_more_unread_themes_than_a_read_notes_all_stay, "test_more_unread_themes_than_a_read_notes_all_stay", 529);
   run_test(test_a_theme_that_a_read_did_not_give_stays_at_the_save_after_it, "test_a_theme_that_a_read_did_not_give_stays_at_the_save_after_it", 602);
+  run_test(test_the_entries_load_with_unsaved_texts_of_many_megabytes, "test_the_entries_load_with_unsaved_texts_of_many_megabytes", 638);
+  run_test(test_a_file_past_the_bound_of_a_read_is_in_no_entry_and_stays, "test_a_file_past_the_bound_of_a_read_is_in_no_entry_and_stays", 669);
 
   return UNITY_END();
 }

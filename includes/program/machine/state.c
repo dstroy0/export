@@ -284,7 +284,15 @@ EMBED_INLINE unsigned long long machine_state_size(const StateCtx *args)
     return EMBED_CALL(path_size_internal.file_size, PathSizeCtx, .path = path, .size_pointer = &size) ? size : 0ULL;
 }
 
-// the bytes of the JSON files of `folder` together
+// The bytes that a read of the file at `path` takes, 0 where it is not there. A file past STATE_BYTES has 0 too, as no
+// read takes such a file
+EMBED_INLINE unsigned long long state_read_size(const StateCtx *args)
+{
+    const unsigned long long size = EMBED_CALL(machine_state_size, StateCtx, .path = args->path);
+    return (size <= STATE_BYTES) ? size : 0ULL;
+}
+
+// the bytes that a read of the JSON files of `folder` takes together
 EMBED_INLINE unsigned long long state_files_size(const StateCtx *args)
 {
     unsigned long long size = 0ULL;
@@ -292,7 +300,7 @@ EMBED_INLINE unsigned long long state_files_size(const StateCtx *args)
     {
         char path[PATH_MAX_LEN];
         EMBED_CALL(executables_in, StateCtx, .folder = args->folder, .name = args->files->name[at], .out = path);
-        size += EMBED_CALL(machine_state_size, StateCtx, .path = path);
+        size += EMBED_CALL(state_read_size, StateCtx, .path = path);
     }
     return size;
 }
@@ -336,19 +344,23 @@ int machine_state_read(const StateOutCfg *args)
     EMBED_CALL(executables_in, StateCtx, .folder = args->folder, .name = "backups", .out = backups);
     JsonFiles backup_files = {EMBED_NULL, 0u};
     (void)EMBED_CALL(state_folder_internal.json_files, StateFolderCtx, .folder = backups, .files = &backup_files);
-    // every read entry is a key and a text of the read files. The entries' tree contains at max as many nodes as their
-    // bytes, and at max twice them in text. A value goes back in place of its text
+    // Every read entry is a key and a text of the read files, and the entries' tree has one node for each. A member of
+    // the settings or of the state takes 4 bytes at least. The themes are one entry together, and each backup is one.
+    // The tree has at max twice the bytes of the files in text. A value goes back in place of its text
     unsigned long long bytes = EMBED_CALL(state_files_size, StateCtx, .folder = themes_folder, .files = &themes_files) +
                                EMBED_CALL(state_files_size, StateCtx, .folder = backups, .files = &backup_files);
+    unsigned int nodes = backup_files.count + 16u;
     for (unsigned int file = 0u; file < 2u; file += 1u)
     {
         EMBED_CALL(executables_in, StateCtx, .folder = args->folder, .name = s_files[file], .out = path);
-        bytes += EMBED_CALL(machine_state_size, StateCtx, .path = path);
+        const unsigned long long size = EMBED_CALL(state_read_size, StateCtx, .path = path);
+        bytes += size;
+        // a quarter of STATE_BYTES at max, which an unsigned int counts
+        nodes += (unsigned int)(size / 4ULL);
     }
-    bytes = (bytes < (STATE_BYTES * 4ULL)) ? bytes : (STATE_BYTES * 4ULL);
     Json entries;
-    if (!EMBED_CALL(json_tree_nodes_max.json_reserve, JsonTreeNodesMaxCfg, .json = &entries,
-                    .nodes_max = (unsigned int)bytes + 16u, .text_max = (2ULL * bytes) + 64ULL, .owner = g_state_owner))
+    if (!EMBED_CALL(json_tree_nodes_max.json_reserve, JsonTreeNodesMaxCfg, .json = &entries, .nodes_max = nodes,
+                    .text_max = (2ULL * bytes) + 64ULL, .owner = g_state_owner))
     {
         g_platform_guard->buf_release(backup_files.name, g_state_owner);
         backup_files.name = EMBED_NULL;
@@ -469,8 +481,9 @@ int machine_state_read(const StateOutCfg *args)
     return 1;
 }
 
-// the max bytes that the entries of the program's folder grow to as the call reads them
-#define STATE_ENTRIES_TEXT (6ULL << 20u)
+// The max bytes that the entries of the program's folder grow to as the call reads them. The texts not saved are
+// among them, each up to STATE_BYTES
+#define STATE_ENTRIES_TEXT (64ULL << 20u)
 
 StateEntries state_entries_alloc(const StateEntriesCfg *args)
 {

@@ -611,3 +611,75 @@ void test_a_theme_that_a_read_did_not_give_stays_at_the_save_after_it(void)
     TEST_IGNORE_MESSAGE("the suites refuse one take on Linux alone");
 #endif
 }
+
+// a file of `bytes` bytes in the folder: `head`, then `fill` again and again, then `tail`
+static char s_filled[(4u << 20u) + 4096u];
+
+static void file_filled(const char *name, const char *head, char fill, const char *tail, unsigned long long bytes)
+{
+    char path[PATH_MAX_LEN];
+    const unsigned long long before = CLI_UNITY_LENGTH(head);
+    const unsigned long long after = CLI_UNITY_LENGTH(tail);
+    TEST_ASSERT_TRUE((bytes <= sizeof(s_filled)) && ((before + after) <= bytes));
+    memor.set(&(MemoriaCfg){.dst = s_filled, .val = fill, .bytes = (embed_word)bytes});
+    memor.cpy(&(MemoriaCfg){.dst = s_filled, .src = head, .bytes = (embed_word)before});
+    memor.cpy(&(MemoriaCfg){.dst = s_filled + (bytes - after), .src = tail, .bytes = (embed_word)after});
+    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = s_folder, .relative = name, .joined = path);
+    TEST_ASSERT_EQUAL_INT(1, platform_file_written(path, s_filled, bytes));
+}
+
+static void folder_within(const char *name)
+{
+    char path[PATH_MAX_LEN];
+    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = s_folder, .relative = name, .joined = path);
+    TEST_ASSERT_TRUE(platform_folder_made(path));
+}
+
+void test_the_entries_load_with_unsaved_texts_of_many_megabytes(void)
+{
+    static const char *const s_names[3] = {"backups/0.json", "backups/1.json", "backups/2.json"};
+    static const char *const s_heads[3] = {"{\"key\": \"backup.0\", \"text\": \"",
+                                           "{\"key\": \"backup.1\", \"text\": \"",
+                                           "{\"key\": \"backup.2\", \"text\": \""};
+    static const char *const s_keys[3] = {"backup.0", "backup.1", "backup.2"};
+    const unsigned long long bytes = 3ULL << 20u;
+    folder_within("backups");
+    cli_unity_file(s_folder, "state.json", "{\"macro.one\": \"keys\", \"a\":1,\"b\":2,\"c\":3}");
+    for (unsigned int at = 0u; at < 3u; at += 1u)
+    {
+        file_filled(s_names[at], s_heads[at], 'a', "\"}", bytes);
+    }
+    StateEntries entries = state_entries_alloc(&(StateEntriesCfg){.folder = s_folder, .owner = g_state_owner});
+    TEST_ASSERT_NOT_NULL(entries.cell);
+    // the setting, the four of the state and the three texts
+    TEST_ASSERT_EQUAL_UINT(8u, entries.count);
+    for (unsigned int at = 0u; at < 3u; at += 1u)
+    {
+        TEST_ASSERT_EQUAL_UINT64(bytes - CLI_UNITY_LENGTH(s_heads[at]) - 2ULL,
+                                 state_entry_size(&(StateEntryCfg){.entries = &entries, .key = s_keys[at]}));
+    }
+    char value[16];
+    TEST_ASSERT_NOT_NULL(state_entry_value(
+        &(StateEntryCfg){.entries = &entries, .key = "macro.one", .out = value, .capacity = sizeof(value)}));
+    TEST_ASSERT_EQUAL_STRING("keys", value);
+    state_entries_release(&(StateEntriesCfg){.entries = &entries, .owner = g_state_owner});
+    TEST_ASSERT_EQUAL_UINT64(0ULL, mmgr_owner_in_use(g_state_owner));
+}
+
+void test_a_file_past_the_bound_of_a_read_is_in_no_entry_and_stays(void)
+{
+    const unsigned long long past = (4ULL << 20u) + 1ULL;
+    folder_within("themes");
+    cli_unity_file(s_folder, "state.json", "{\"macro.one\": \"keys\"}");
+    file_filled("settings.json", "{\"auto_report\": true", ' ', "}", past);
+    file_filled("themes/Large.json", "{\"name\": \"Large\"", ' ', "}", past);
+    cli_unity_file(s_folder, "themes/Night.json", "{\"name\": \"Night\"}");
+    (void)state_read();
+    CLI_TEST_ASSERT_CONTAINS("macro.one", s_read);
+    CLI_TEST_ASSERT_CONTAINS("Night", s_read);
+    CLI_TEST_ASSERT_NOT_CONTAINS("Large", s_read);
+    CLI_TEST_ASSERT_NOT_CONTAINS("auto_report", s_read);
+    TEST_ASSERT_EQUAL_INT_MESSAGE(1, value_saved("themes", "[]"), s_error);
+    TEST_ASSERT_TRUE(file_exists("themes/Large.json"));
+    TEST_ASSERT_FALSE(file_exists("themes/Night.json"));
+}
