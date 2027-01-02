@@ -927,6 +927,18 @@ embed_word platform_program_path(char *path, embed_word room)
     return (room == 0u) ? 0u : kernel_program_path(path, room);
 }
 
+int platform_end_lifted(int descriptor)
+{
+    const int standard = (descriptor >= 0) && (descriptor <= 2);
+    const int lifted = standard ? kernel_fcntl(descriptor, KERNEL_F_DUPFD_CLOEXEC, 3L) : -1;
+    if (lifted < 0)
+    {
+        return descriptor;
+    }
+    kernel_close(descriptor);
+    return lifted;
+}
+
 long platform_program_run(const char *const *arguments, const char *log)
 {
     return platform_program_run_in(arguments, EMBED_NULL, log, EMBED_NULL, 0);

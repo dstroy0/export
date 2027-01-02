@@ -208,18 +208,6 @@ static void platform_exec_failed(int report)
     kernel_exit(127);
 }
 
-int platform_end_lifted(int descriptor)
-{
-    const int standard = (descriptor >= 0) && (descriptor <= 2);
-    const int lifted = standard ? kernel_fcntl(descriptor, KERNEL_F_DUPFD_CLOEXEC, 3L) : -1;
-    if (lifted < 0)
-    {
-        return descriptor;
-    }
-    kernel_close(descriptor);
-    return lifted;
-}
-
 // each descriptor of `ends` moved past the standard ones, in the child
 static PlatformEnds platform_ends_lifted(const PlatformEnds *ends)
 {
