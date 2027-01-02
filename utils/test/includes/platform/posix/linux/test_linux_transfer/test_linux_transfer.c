@@ -6,9 +6,9 @@
 //
 // Its cases come from the first suite test_transfer.
 //
-// test_transfer.c: shared regions: a region passed over contains what was written, a region declared larger than it is
-// is refused, a region shared on Windows reads and cannot be written, and a region on Linux is sealed against every
-// change
+// test_transfer.c: the shared regions. A region that goes over has the bytes of its writer. A region with fewer bytes
+// than its transfer says does not go over. A reader on Windows cannot write a region. The seals of a region on Linux
+// stop each change
 #include "embed_types.h"
 #include "network/transfer/transfer.h"
 #include "utils/test/support/suite.h"
@@ -17,6 +17,7 @@
 #include <windows.h>
 #else
 #include "platform/posix/posix_kernel.h"
+#include "platform/posix/posix_systems.h"
 #endif
 
 #define REGION_BYTES (TRANSFER_SMALL * 3u + 7u)
@@ -61,7 +62,7 @@ void tearDown(void)
 void test_linux_a_sealed_region_cannot_shrink(void)
 {
 #if defined(__linux__)
-    // the region's descriptor is stored in its section, an int's worth
+    // the section of a region on Linux is its descriptor, which fits an int
     TEST_ASSERT_NOT_EQUAL(0, kernel_ftruncate((int)s_region.section, 10));
 #else
     TEST_IGNORE_MESSAGE("a Linux memfd seal");
@@ -71,7 +72,7 @@ void test_linux_a_sealed_region_cannot_shrink(void)
 void test_linux_a_sealed_region_cannot_grow(void)
 {
 #if defined(__linux__)
-    // the region's descriptor is stored in its section, an int's worth
+    // the section of a region on Linux is its descriptor, which fits an int
     TEST_ASSERT_NOT_EQUAL(0, kernel_ftruncate((int)s_region.section, (kernel_offset)REGION_BYTES + 4096));
 #else
     TEST_IGNORE_MESSAGE("a Linux memfd seal");
@@ -81,8 +82,24 @@ void test_linux_a_sealed_region_cannot_grow(void)
 void test_linux_a_sealed_region_cannot_be_written(void)
 {
 #if defined(__linux__)
-    // the region's descriptor is stored in its section, an int's worth
+    // the section of a region on Linux is its descriptor, which fits an int
     TEST_ASSERT_EQUAL_INT(-1, (int)kernel_pwrite((int)s_region.section, s_bytes, 1u, 0));
+#else
+    TEST_IGNORE_MESSAGE("a Linux memfd seal");
+#endif
+}
+
+void test_linux_a_region_with_no_seals_is_not_taken(void)
+{
+#if defined(__linux__)
+    // the process that made it could change it under the reader
+    const int fd = transfer_memory_opened(&s_err_msg);
+    TEST_ASSERT_TRUE(fd >= 0);
+    TEST_ASSERT_EQUAL_INT(0, kernel_ftruncate(fd, (kernel_offset)REGION_BYTES));
+    TEST_ASSERT_FALSE(platform_region_receive(&(TransferRegionCfg){
+        .region = &s_opened, .handle = (unsigned long long)fd, .length = REGION_BYTES, .err_msg = &s_err_msg}));
+    TEST_ASSERT_TRUE(mmgr_line_finish(&s_err_msg) != 0ULL);
+    TEST_ASSERT_FALSE(s_opened.mapped);
 #else
     TEST_IGNORE_MESSAGE("a Linux memfd seal");
 #endif

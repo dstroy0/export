@@ -16,8 +16,8 @@ includes/network/comms/comms.c	comms_listen_run	place.pattern	args->channel	1	bo
 includes/network/comms/comms.c	comms_traffic_get	made.name	args->channel	1	bounded	455c77adf89337b6	the send and the transfer, its two callers, check the channel with comms_channel_fits first
 includes/network/comms/interface_client.c	ipc_next	args->channel_out	entry->channel	1	bounded	ec3d2a3f19266e73	the entry's channel is a bounded line of NAME_MAX_LEN, and interface.h sizes channel_out for NAME_MAX_LEN
 includes/network/comms/interface_client.c	ipc_next	args->from	entry->from	1	bounded	b77bb1ba4d8be2d2	the entry's from is a bounded line of NAME_MAX_LEN, and interface.h sizes from for NAME_MAX_LEN
-includes/network/comms/comms_serve.c	serve_recv	entry->channel	args->channel	1	bounded	b4f2fd06f627db81	the comms' send refuses a channel past a name's room before it calls a listener
-includes/network/comms/comms_serve.c	serve_recv	entry->from	args->from	1	bounded	159ca5cd4820f41c	from is the sender's name, a part's name of NAME_MAX_LEN
+includes/network/comms/comms_serve.c	serve_recv	entry->channel	args->channel	1	bounded	009bb61adbaa749e	the comms' send refuses a channel past a name's room before it calls a listener
+includes/network/comms/comms_serve.c	serve_recv	entry->from	args->from	1	bounded	b7c011d7bcd05b9e	from is the sender's name, a part's name of NAME_MAX_LEN
 includes/network/comms/comms.c	ipc_open_run	args->address	s_ipc_served.address	1	bounded	6c4df229472cb0bb	the source is a PATH_MAX_LEN field, and interface.h sizes address for PATH_MAX_LEN
 includes/network/comms/comms.c	ipc_open_run	args->address	s_ipc_served.address	2	bounded	80e59c597bf23104	the source is a PATH_MAX_LEN field, and interface.h sizes address for PATH_MAX_LEN
 includes/program/machine/report.c	report_scrub	struck	args->text	1	bounded	347e45df3243659f	struck is a cell of length plus 1 bytes, measured from the same text the copy takes

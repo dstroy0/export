@@ -41,9 +41,9 @@ int comms_serve_answer(const InterfaceServeCtx *args)
         }
         EMBED_CALL(wake_internal.wake_wait_seen, WakeCtx, .wake = &joined->queue_wake, .seen = seen);
     }
-    const unsigned long long size = (args->size < IPC_SERVE_ANSWER) ? args->size : IPC_SERVE_ANSWER;
-    memor.cpy(&(MemoriaCfg){.dst = joined->answer, .src = args->bytes, .bytes = (embed_word)size});
-    joined->answer_size = size;
+    // each answer is a name, a count or a reason with its type, and IPC_SERVE_ANSWER has room for the longest
+    memor.cpy(&(MemoriaCfg){.dst = joined->answer, .src = args->bytes, .bytes = (embed_word)args->size});
+    joined->answer_size = args->size;
     EMBED_ATOMIC_STORE(&joined->answer_waits, 1u);
     EMBED_CALL(wake_internal.wake_all, WakeCtx, .wake = &joined->queue_wake);
     return 1;
@@ -59,52 +59,36 @@ int comms_serve_reject(const InterfaceServeCtx *args)
     return EMBED_CALL(comms_serve_answer, InterfaceServeCtx, .joined = args->joined, .bytes = out.out, .size = out.at);
 }
 
-// A message on a channel that the process listens on, which any thread puts in its queue. The code takes a ticket and
-// gets its position before it writes and pushes the entry. Returns 1, 0 where the process no longer exists, or -1
-// where every position is in flight
+// A message on a channel that the process listens on, put in its queue. A job of the comms runs each call, and thus no
+// two calls run at once, and none waits. The return is 1, 0 where the process takes no more messages, or -1 where the
+// queue has no room or the system gives no region. The code takes a ticket only once it can push the entry, as the
+// writer sends the entries in the order of their tickets
 static int serve_recv(const CommsRecvCfg *args)
 {
-    unsigned long long size = args->size;
+    const unsigned long long size = args->size;
+    // Explicit cast reads the context as the joined process that listens
     IpcJoined *const joined = (IpcJoined *)args->context;
-    if (EMBED_ATOMIC_LOAD(&joined->read_state) == 0u)
+    if (EMBED_ATOMIC_LOAD(&joined->sending) == 0u)
     {
         return 0;
     }
-    char why[ERR_MSG_MAX_LEN];
-    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
-    Region region;
-    const int has_region = (size > IPC_ENTRY_BODY);
-    if (has_region && !EMBED_CALL(transfer_region_bytes.region_with, TransferRegionBytesCfg, .region = &region,
-                                  .bytes = args->body, .size = size, .err_msg = &err_msg))
+    const embed_u32 ticket = joined->claimed;
+    IpcEntry *const entry = &joined->entries[ticket & (IPC_ENTRIES - 1u)];
+    if (!ticket_order_room(&joined->ring, ticket))
     {
         return -1;
     }
-    const embed_u32 ticket = EMBED_ATOMIC_ADD_32(&joined->claimed, 1u);
-    const embed_u64 stamp = EMBED_CALL(embed_ticket_stamp, EmbedTicketStampCfg, ticket_order_epoch(), ticket);
-    IpcEntry *const entry = &joined->entries[ticket & (IPC_ENTRIES - 1u)];
-    // Explicit cast carries the entry's address as the pass's entry
-    const embed_atomic_uptr_value address = (embed_atomic_uptr_value)(embed_word)entry;
-    embed_word seen = 0u;
-    // the queue grants the position once it sends and releases the entry a lap before it. This thread sleeps on the
-    // queue's wake until then. The code lets go a message that comes once a thread of the place ended
-    for (;;)
+    char why[ERR_MSG_MAX_LEN];
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
+    entry->has_region = (size > IPC_ENTRY_BODY);
+    if (!entry->has_region)
     {
-        const unsigned int room = EMBED_CALL(wake_internal.wake_read, WakeCtx, .wake = &joined->queue_wake);
-        if (ticket_order_room(&joined->ring, ticket) &&
-            EMBED_CALL(embed_ticket_ring_pass_grant, EmbedTicketRingPassGrantCfg, &joined->turnstiles, address,
-                       &joined->ring, stamp, &seen))
-        {
-            break;
-        }
-        if (EMBED_ATOMIC_LOAD(&joined->going) != 2u)
-        {
-            if (has_region)
-            {
-                EMBED_CALL(transfer_region_bytes.region_close, TransferRegionBytesCfg, .region = &region);
-            }
-            return -1;
-        }
-        EMBED_CALL(wake_internal.wake_wait_seen, WakeCtx, .wake = &joined->queue_wake, .seen = room);
+        memor.cpy(&(MemoriaCfg){.dst = entry->body, .src = args->body, .bytes = (embed_word)size});
+    }
+    else if (!EMBED_CALL(transfer_region_bytes.region_with, TransferRegionBytesCfg, .region = &entry->region,
+                         .bytes = args->body, .size = size, .err_msg = &err_msg))
+    {
+        return -1;
     }
     memor.cpy(&(MemoriaCfg){.dst = entry->channel,
                             .src = args->channel,
@@ -113,15 +97,13 @@ static int serve_recv(const CommsRecvCfg *args)
                             .src = args->from,
                             .bytes = cellul.len(&(CatenaFinitaCfg){.src = args->from, .cap = POOL_BYTES}) + 1u});
     entry->size = size;
-    entry->has_region = has_region;
-    if (has_region)
-    {
-        entry->region = region;
-    }
-    else
-    {
-        memor.cpy(&(MemoriaCfg){.dst = entry->body, .src = args->body, .bytes = (embed_word)size});
-    }
+    joined->claimed = ticket + 1u;
+    const embed_u64 stamp = EMBED_CALL(embed_ticket_stamp, EmbedTicketStampCfg, ticket_order_epoch(), ticket);
+    // Explicit cast carries the entry's address as the pass's entry
+    const embed_atomic_uptr_value address = (embed_atomic_uptr_value)(embed_word)entry;
+    embed_word seen = 0u;
+    (void)EMBED_CALL(embed_ticket_ring_pass_grant, EmbedTicketRingPassGrantCfg, &joined->turnstiles, address,
+                     &joined->ring, stamp, &seen);
     (void)EMBED_CALL(embed_ticket_ring_pass_push, EmbedTicketRingPassPushCfg, &joined->turnstiles, address,
                      &joined->ring, stamp, entry, &seen);
     EMBED_CALL(wake_internal.wake_all, WakeCtx, .wake = &joined->queue_wake);
@@ -149,10 +131,6 @@ int comms_serve_send(const InterfaceServeCtx *args)
     {
         return 0;
     }
-    if (!mmgr_line_ok(&prefix))
-    {
-        return 0;
-    }
     const unsigned long long size = prefix.at + (inline_body ? args->entry->size : 0ULL);
     const unsigned char length[4] = {(unsigned char)(size & 0xffu), (unsigned char)((size >> 8u) & 0xffu),
                                      (unsigned char)((size >> 16u) & 0xffu), (unsigned char)((size >> 24u) & 0xffu)};
@@ -171,11 +149,11 @@ int comms_serve_send(const InterfaceServeCtx *args)
     return sent;
 }
 
-// the end of the process, which takes no more messages: the code lets its reader go, and writes no more
+// The end of the process, which takes no more messages. The code shuts it, and writes no more. Its reader then ends,
+// and lets its channels go as it does
 void comms_serve_end_broken(const InterfaceServeCtx *args)
 {
     EMBED_ATOMIC_STORE(&args->joined->sending, 0u);
-    EMBED_ATOMIC_STORE(&args->joined->read_state, 0u);
     EMBED_CALL(ipc_internal.shut, IpcCtx, .end = &args->joined->end);
     EMBED_CALL(wake_internal.wake_all, WakeCtx, .wake = &args->joined->queue_wake);
 }

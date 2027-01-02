@@ -141,3 +141,27 @@ void test_a_burst_of_writes_under_a_folder_held_open_calls_once(void)
     folder_watch_stop();
     TEST_ASSERT_EQUAL_UINT(1u, count_read(&s_folder_calls));
 }
+
+void test_no_more_watches_start_than_there_are_places(void)
+{
+    static char s_long[PATH_MAX_LEN * 2u];
+    unsigned int started = 0u;
+    tree_written("watch_places");
+    // a deep folder, past the depth that a watch walks
+    char deep[PATH_MAX_LEN];
+    machine_full(&(JupyterRootCtx){.root = s_root, .relative = "1/2/3/4/5/6/7/8/9/10", .joined = deep});
+    TEST_ASSERT_TRUE(EMBED_CALL(query_folder_context_internal.folder_init, QueryFolderContextCtx, .folder = deep));
+    while ((started < 64u) && folder_watch_start(&(FolderWatchCtx){.folder = s_root, .changed = folder_changed}))
+    {
+        started += 1u;
+    }
+    TEST_ASSERT_TRUE((started > 0u) && (started < 64u));
+    folder_watch_stop();
+    // the places come back, and a folder that is none takes no place
+    memor.set(&(MemoriaCfg){.dst = s_long, .val = 'a', .bytes = sizeof(s_long) - 1u});
+    TEST_ASSERT_FALSE(folder_watch_start(&(FolderWatchCtx){.folder = s_long, .changed = folder_changed}));
+    TEST_ASSERT_FALSE(folder_watch_start(&(FolderWatchCtx){.folder = "", .changed = folder_changed}));
+    TEST_ASSERT_TRUE(folder_watch_start(&(FolderWatchCtx){.folder = s_root, .changed = folder_changed}));
+    folder_watch_stop();
+    folder_watch_stop();
+}

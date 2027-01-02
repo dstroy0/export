@@ -14,6 +14,7 @@
 // the max. When a process ends, the cellblock gets back every place that the process joined
 #include "base/callback_cfg/callback_cfg.h"
 #include "base/job_ring/job_ring.h"
+#include "base/job_ring/job_workers.h"
 #include "network/comms/comms.h"
 #include "network/comms/interface.h"
 #include "network/comms/interface_internal.h"
@@ -348,6 +349,154 @@ static void persistent_run_result(void)
     EMBED_CALL(ipc_client.leave, IpcClientCfg, .client = client);
 }
 
+// ---- a server that the suite writes ----
+
+// What the server of a case does next, as a job of its own thread. It takes a join and answers it, or it reads a
+// request and answers that. An answer of no bytes at EMBED_NULL is the end of the connection
+typedef struct
+{
+    IpcListener *listener;
+    const char *answer;
+    unsigned long long size;
+} ServerStep;
+
+static IpcEnd s_server;
+static char s_server_frame[IPC_FRAME];
+static char s_long[100u << 10u];
+
+static int server_stepped(void *job)
+{
+    const ServerStep *const step = job;
+    char why[256];
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
+    int has_peer = 0;
+    unsigned int peer = 0u;
+    unsigned long long size = 0ULL;
+    if (step->listener != EMBED_NULL)
+    {
+        (void)ipc_accept(&(IpcListenerCtx){
+            .listener = step->listener, .end = &s_server, .has_peer = &has_peer, .peer = &peer, .err_msg = &err_msg});
+    }
+    (void)ipc_frame_read(&(IpcErrMsgEndCtx){.end = &s_server,
+                                            .frame = s_server_frame,
+                                            .capacity = EMBED_SIZEOF(s_server_frame),
+                                            .size_pointer = &size,
+                                            .err_msg = &err_msg});
+    if (step->answer != EMBED_NULL)
+    {
+        (void)ipc_frame_write(&(IpcEndCtx){.end = &s_server, .bytes = step->answer, .size = step->size});
+    }
+    else
+    {
+        ipc_shut(&(IpcCtx){.end = &s_server});
+        ipc_close(&(IpcCtx){.end = &s_server});
+    }
+    return 1;
+}
+
+static EmbedTicketRingSlot s_step_slots[2];
+static JobWorkers s_steps = JOB_WORKERS_INIT(server_stepped, s_step_slots, 1u);
+
+// a client that joins the server of the case, which answers the join with `answer`. The reason goes into `why`
+static IpcClient *server_joined(const char *answer, unsigned long long size, char *why)
+{
+    static IpcListener s_listener;
+    static char s_server_address[PATH_MAX_LEN];
+    static int s_listens;
+    VerbaLinea err_msg = {why, 256u, 0ULL};
+    if (!s_listens)
+    {
+        s_listens = 1;
+        TEST_ASSERT_TRUE(ipc_listening(
+            &(IpcListenerAddressCtx){.listener = &s_listener, .address = s_server_address, .err_msg = &err_msg}));
+        TEST_ASSERT_TRUE(job_workers_started(&s_steps, 1u) != 0u);
+    }
+    ServerStep step = {&s_listener, answer, size};
+    const embed_u32 stepped = job_workers_push(&s_steps, &step);
+    IpcClient *const client =
+        ipc_join(&(IpcErrMsgAddressCfg){.address_read = s_server_address, .key = "a key", .err_msg = &err_msg});
+    job_workers_waited(&s_steps, stepped);
+    (void)mmgr_line_finish(&err_msg);
+    return client;
+}
+
+static void server_ended(void)
+{
+    ipc_shut(&(IpcCtx){.end = &s_server});
+    ipc_close(&(IpcCtx){.end = &s_server});
+}
+
+static void server_sent(const char *bytes, unsigned long long size)
+{
+    TEST_ASSERT_TRUE(ipc_frame_write(&(IpcEndCtx){.end = &s_server, .bytes = bytes, .size = size}));
+}
+
+// a send of `{}` by the client, where the server answers it with `answer`: what the send gives
+static int sent_and_answered(IpcClient *client, const char *answer, unsigned long long size,
+                             unsigned long long *delivered, char *why)
+{
+    VerbaLinea err_msg = {why, 256u, 0ULL};
+    ServerStep step = {EMBED_NULL, answer, size};
+    const embed_u32 stepped = job_workers_push(&s_steps, &step);
+    const int sent = ipc_send(&(IpcErrMsgCfg){.client = client,
+                                              .channel = "command",
+                                              .body = "{}",
+                                              .size = 2ULL,
+                                              .delivered = delivered,
+                                              .err_msg = &err_msg});
+    job_workers_waited(&s_steps, stepped);
+    (void)mmgr_line_finish(&err_msg);
+    return sent;
+}
+
+// the next message of the client within `wait` milliseconds: its size, with the body in s_next, or -1 where none came
+static long long next_size(IpcClient *client, unsigned long long wait)
+{
+    char channel[NAME_MAX_LEN];
+    char from[NAME_MAX_LEN];
+    VerbaLinea body = {s_next, EMBED_SIZEOF(s_next), 0ULL};
+    if (!ipc_next(&(IpcClientCfg){
+            .client = client, .wait = wait, .channel_out = channel, .from = from, .body_verba_linea_pointer = &body}))
+    {
+        return -1LL;
+    }
+    // Explicit cast takes the size of a body, at most the bytes of s_next
+    return (long long)body.at;
+}
+
+static void long_filled(void)
+{
+    for (unsigned int at = 0u; at < EMBED_SIZEOF(s_long); at += 1u)
+    {
+        // Explicit cast keeps the low seven bits as a character
+        s_long[at] = (char)((at * 5u) & 127u);
+    }
+}
+
+// the message of `size` bytes of s_long sent by the server, with its body in a region where `in_region`
+static void server_sent_long(unsigned int size, int in_region)
+{
+    static char s_out[sizeof(s_long) + 64u];
+    char why[256];
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
+    VerbaLinea out = {s_out, EMBED_SIZEOF(s_out), 0ULL};
+    Region region;
+    mmgr_line_put_n(&out, in_region ? "Mch\0from\0T" : "Mch\0from\0B", 10u);
+    if (!in_region)
+    {
+        mmgr_line_put_n(&out, s_long, size);
+        server_sent(s_out, out.at);
+        return;
+    }
+    TEST_ASSERT_TRUE(platform_region_with(
+        &(TransferRegionBytesCfg){.region = &region, .bytes = s_long, .size = size, .err_msg = &err_msg}));
+    TEST_ASSERT_TRUE(ipc_dispatch(
+        &(IpcErrMsgRegionCtx){.region = &region, .has_to = 1, .to = process_own(), .out = &out, .err_msg = &err_msg}));
+    TEST_ASSERT_TRUE(
+        ipc_frame_write(&(IpcEndCtx){.end = &s_server, .bytes = s_out, .size = out.at, .region = &region}));
+    platform_region_close(&(TransferRegionBytesCfg){.region = &region});
+}
+
 void setUp(void)
 {
     char why[256];
@@ -502,6 +651,203 @@ void test_a_key_of_a_process_is_accepted_from_every_process_under_it(void)
     TEST_ASSERT_NOT_NULL_MESSAGE(client, why);
     TEST_ASSERT_EQUAL_STRING("terminal", EMBED_CALL(ipc_table.name, IpcCfg, .client_read = client));
     EMBED_CALL(ipc_client.leave, IpcClientCfg, .client = client);
+}
+
+void test_a_join_with_no_name_in_its_answer_fails(void)
+{
+    char why[256];
+    TEST_ASSERT_NULL(server_joined(EMBED_NULL, 0ULL, why));
+    TEST_ASSERT_NULL(server_joined("", 0ULL, why));
+    server_ended();
+    TEST_ASSERT_NULL(server_joined("Rno", 3ULL, why));
+    server_ended();
+    TEST_ASSERT_EQUAL_STRING("no", why);
+}
+
+void test_a_join_where_nothing_listens_says_so(void)
+{
+    char why[256];
+    int absent = 0;
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
+    TEST_ASSERT_NULL(ipc_join(&(IpcErrMsgAddressCfg){
+        .address_read = "no such address", .key = "a key", .absent = &absent, .err_msg = &err_msg}));
+    TEST_ASSERT_EQUAL_INT(1, absent);
+    TEST_ASSERT_TRUE(err_msg.at != 0ULL);
+}
+
+void test_a_message_that_is_not_whole_stops_none_after_it(void)
+{
+    static char s_past[IPC_FRAME + 10u];
+    static const struct
+    {
+        const char *bytes;
+        unsigned int size;
+    } s_wrong[] = {{"M", 1u},
+                   {"Mch", 3u},
+                   {"Mch\0from", 8u},
+                   {"Mch\0from\0", 9u},
+                   {"Mch\0from\0Tabc", 13u},
+                   {"Mch\0from\0T\5\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0", 26u}};
+    char why[256];
+    IpcClient *const client = server_joined("Aname", 5ULL, why);
+    TEST_ASSERT_NOT_NULL_MESSAGE(client, why);
+    TEST_ASSERT_EQUAL_STRING("name", ipc_name(&(IpcCfg){.client_read = client}));
+    for (unsigned int at = 0u; at < (sizeof(s_wrong) / sizeof(s_wrong[0])); at += 1u)
+    {
+        server_sent(s_wrong[at].bytes, s_wrong[at].size);
+    }
+    // the client reads past a frame that is past its room
+    s_past[0] = 'M';
+    server_sent(s_past, EMBED_SIZEOF(s_past));
+    server_sent("Mch\0from\0Bhello", 15ULL);
+    TEST_ASSERT_EQUAL_INT64(5, next_size(client, 5000ULL));
+    TEST_ASSERT_EQUAL_MEMORY("hello", s_next, 5u);
+    TEST_ASSERT_EQUAL_INT64(-1, next_size(client, 0ULL));
+    ipc_leave(&(IpcClientCfg){.client = client});
+    server_ended();
+}
+
+void test_a_long_message_comes_whole(void)
+{
+    char why[256];
+    long_filled();
+    IpcClient *const client = server_joined("Aname", 5ULL, why);
+    TEST_ASSERT_NOT_NULL_MESSAGE(client, why);
+    server_sent_long(IPC_ENTRY_BODY, 0);
+    TEST_ASSERT_EQUAL_INT64(IPC_ENTRY_BODY, next_size(client, 5000ULL));
+    TEST_ASSERT_EQUAL_MEMORY(s_long, s_next, IPC_ENTRY_BODY);
+    if (cli_unity_peers())
+    {
+        server_sent_long(EMBED_SIZEOF(s_long), 1);
+        TEST_ASSERT_EQUAL_INT64(EMBED_SIZEOF(s_long), next_size(client, 5000ULL));
+        TEST_ASSERT_EQUAL_MEMORY(s_long, s_next, EMBED_SIZEOF(s_long));
+    }
+    // a client that leaves gives back what it did not take
+    unsigned long long delivered = 0ULL;
+    server_sent_long(IPC_ENTRY_BODY, 0);
+    server_sent("Mch\0from\0B{}", 12ULL);
+    TEST_ASSERT_TRUE_MESSAGE(sent_and_answered(client, "A1", 2ULL, &delivered, why), why);
+    ipc_leave(&(IpcClientCfg){.client = client});
+    server_ended();
+}
+
+void test_a_message_past_the_queue_is_passed_over(void)
+{
+    char why[256];
+    unsigned long long delivered = 0ULL;
+    IpcClient *const client = server_joined("Aname", 5ULL, why);
+    TEST_ASSERT_NOT_NULL_MESSAGE(client, why);
+    for (unsigned int at = 0u; at < (IPC_RECV_QUEUE + 2u); at += 1u)
+    {
+        server_sent("Mch\0from\0B{}", 12ULL);
+    }
+    server_sent_long(IPC_ENTRY_BODY, 0);
+    // the answer comes after each message, and the client has them all by then
+    TEST_ASSERT_TRUE_MESSAGE(sent_and_answered(client, "A1", 2ULL, &delivered, why), why);
+    for (unsigned int at = 0u; at < IPC_RECV_QUEUE; at += 1u)
+    {
+        TEST_ASSERT_EQUAL_INT64(2, next_size(client, 0ULL));
+    }
+    TEST_ASSERT_EQUAL_INT64(-1, next_size(client, 0ULL));
+    server_sent("Mch\0from\0Bagain", 15ULL);
+    TEST_ASSERT_EQUAL_INT64(5, next_size(client, 5000ULL));
+    ipc_leave(&(IpcClientCfg){.client = client});
+    server_ended();
+}
+
+void test_each_answer_of_a_send(void)
+{
+    static char s_huge[(64u << 10u) + 1u];
+    char why[256];
+    unsigned long long delivered = 0ULL;
+    IpcClient *const client = server_joined("Aname", 5ULL, why);
+    TEST_ASSERT_NOT_NULL_MESSAGE(client, why);
+    TEST_ASSERT_TRUE(sent_and_answered(client, "A7", 2ULL, &delivered, why));
+    TEST_ASSERT_EQUAL_UINT64(7ULL, delivered);
+    // an answer with no count leaves it at 0
+    TEST_ASSERT_TRUE(sent_and_answered(client, "A", 1ULL, &delivered, why));
+    TEST_ASSERT_EQUAL_UINT64(0ULL, delivered);
+    TEST_ASSERT_TRUE(sent_and_answered(client, "", 0ULL, &delivered, why));
+    TEST_ASSERT_TRUE(sent_and_answered(client, s_huge, EMBED_SIZEOF(s_huge), &delivered, why));
+    TEST_ASSERT_EQUAL_UINT64(0ULL, delivered);
+    TEST_ASSERT_FALSE(sent_and_answered(client, "Rno", 3ULL, &delivered, why));
+    TEST_ASSERT_EQUAL_STRING("no", why);
+    // a server that ends and gives no answer, and then one that takes no request
+    TEST_ASSERT_FALSE(sent_and_answered(client, EMBED_NULL, 0ULL, &delivered, why));
+    TEST_ASSERT_TRUE(why[0] != '\0');
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
+    TEST_ASSERT_FALSE(ipc_listen(&(IpcErrMsgCfg){.client = client, .channel = "answer/1", .err_msg = &err_msg}));
+    TEST_ASSERT_TRUE(err_msg.at != 0ULL);
+    TEST_ASSERT_EQUAL_INT64(-1, next_size(client, 5000ULL));
+#if defined(__linux__)
+    // A send with no cell for its request. A build with link-time optimization refuses no cell, and the closed end
+    // then refuses the send
+    cli_unity_take_refused(1u);
+    err_msg.at = 0ULL;
+    TEST_ASSERT_FALSE(ipc_send(&(IpcErrMsgCfg){.client = client,
+                                               .channel = "command",
+                                               .body = "{}",
+                                               .size = 2ULL,
+                                               .delivered = &delivered,
+                                               .err_msg = &err_msg}));
+    (void)cli_unity_take_ended();
+#endif
+    ipc_leave(&(IpcClientCfg){.client = client});
+}
+
+void test_a_join_past_the_last_client_is_refused(void)
+{
+    IpcClient *clients[IPC_CLIENTS];
+    char why[256];
+    persistent_run_result();
+    static const char *const s_answer[1] = {"answer/*"};
+    static const char *const s_command[1] = {"command"};
+    char key[COMMS_KEY];
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
+    TEST_ASSERT_TRUE(comms_register_persistent(&(CommsNameCfg){.name = "command line",
+                                                               .listen = s_answer,
+                                                               .listens = 1u,
+                                                               .send_grant = s_command,
+                                                               .send_grants = 1u,
+                                                               .key_out = key,
+                                                               .err_msg = &err_msg}));
+    for (unsigned int at = 0u; at < IPC_CLIENTS; at += 1u)
+    {
+        clients[at] = ipc_joined(key, why);
+        TEST_ASSERT_NOT_NULL_MESSAGE(clients[at], why);
+    }
+    TEST_ASSERT_NULL(ipc_joined(key, why));
+    TEST_ASSERT_TRUE(why[0] != '\0');
+    // a long body goes to the window, which reads it whole
+    if (cli_unity_peers())
+    {
+        unsigned long long delivered = 0ULL;
+        long_filled();
+        TEST_ASSERT_TRUE_MESSAGE(ipc_send(&(IpcErrMsgCfg){.client = clients[0],
+                                                          .channel = "command",
+                                                          .body = s_long,
+                                                          .size = EMBED_SIZEOF(s_long),
+                                                          .delivered = &delivered,
+                                                          .err_msg = &err_msg}),
+                                 why);
+        TEST_ASSERT_EQUAL_UINT64(1ULL, delivered);
+        TEST_ASSERT_EQUAL_UINT64(EMBED_SIZEOF(s_long), s_received.size);
+        TEST_ASSERT_EQUAL_MEMORY(s_long, s_received.body, 255u);
+    }
+    // a body past the most that a region has does not go
+    unsigned long long none = 0ULL;
+    err_msg.at = 0ULL;
+    TEST_ASSERT_FALSE(ipc_send(&(IpcErrMsgCfg){.client = clients[0],
+                                               .channel = "command",
+                                               .body = s_long,
+                                               .size = TRANSFER_MAX + 1ULL,
+                                               .delivered = &none,
+                                               .err_msg = &err_msg}));
+    TEST_ASSERT_TRUE(err_msg.at != 0ULL);
+    for (unsigned int at = 0u; at < IPC_CLIENTS; at += 1u)
+    {
+        ipc_leave(&(IpcClientCfg){.client = clients[at]});
+    }
 }
 
 void test_every_position_is_released_once_its_process_is_removed(void)

@@ -597,3 +597,5 @@ number	source
 0x0254	utils/test/includes/platform/posix/macos/test_macos_library/test_macos_library.c
 0x0255	utils/test/includes/platform/posix/macos/test_macos_library/unity_runner.c
 0x0256	utils/test/ios/simulator_start.c
+0x0257	utils/test/includes/network/comms/test_comms_serve/test_comms_serve.c
+0x0258	utils/test/includes/network/comms/test_comms_serve/unity_runner.c

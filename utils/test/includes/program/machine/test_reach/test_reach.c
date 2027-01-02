@@ -45,8 +45,9 @@ static int s_listens;
 
 static ReachAnswer s_answer;
 
-// the first byte of the answer of the window
+// the first byte of the answer of the window, and whether the answer has any byte
 static char s_mark;
+static int s_says_nothing;
 
 // The answer of the window to a command, on `answer/` and the id of the command. Its text is the menu, the command and
 // the first word. The bytes of a command are its id, menu, command and words, each with a 0 at its end
@@ -73,7 +74,8 @@ static int command_answered(const CommsRecvCfg *args)
     char why[256];
     VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
     (void)EMBED_CALL(comms_channel_err_msg.send, CommsChannelErrMsgCfg, .key = s_window, .channel = answer_channel,
-                     .body = reply, .size = out.at, .delivered = &delivered, .err_msg = &err_msg);
+                     .body = reply, .size = s_says_nothing ? 0ULL : out.at, .delivered = &delivered,
+                     .err_msg = &err_msg);
     return 1;
 }
 
@@ -149,6 +151,7 @@ void setUp(void)
     cli_unity_folder("reach", s_home);
     EMBED_CALL(root_internal.full, JupyterRootCtx, .root = s_home, .relative = "tree", .joined = s_tree);
     s_mark = REACH_DONE;
+    s_says_nothing = 0;
 }
 
 void tearDown(void)
@@ -369,6 +372,14 @@ void test_the_request_goes_to_no_window_where_the_home_has_none(void)
                 .root = s_tree, .menu = "", .command = "step", .answer = &s_answer, .err_msg = &s_err_msg}));
 }
 
+// a file of the folder `windows` with each of the `count` bytes at `bytes`
+static void bytes_stored(const char *windows, const char *name, const char *bytes, unsigned int count)
+{
+    char path[PATH_MAX_LEN];
+    machine_full(&(JupyterRootCtx){.root = windows, .relative = name, .joined = path});
+    TEST_ASSERT_TRUE(platform_file_written(path, bytes, count));
+}
+
 void test_files_that_are_no_window_are_passed_over(void)
 {
     char windows[PATH_MAX_LEN];
@@ -381,6 +392,14 @@ void test_files_that_are_no_window_are_passed_over(void)
     cli_unity_file(windows, "7.window", "");
     cli_unity_file(windows, ".8.window", "a write that did not end");
     cli_unity_file(windows, "notes.txt", "no window");
+    // a file whose last text has no end, one with bytes after its last text, and windows with no address or no key
+    bytes_stored(windows, "9.window", "9\0/t\0a\0k", 9u);
+    bytes_stored(windows, "10.window", "10\0/t\0a\0k\0more", 15u);
+    bytes_stored(windows, "11.window", "11\0/t\0\0k", 9u);
+    bytes_stored(windows, "12.window", "12\0/t\0a\0", 9u);
+    bytes_stored(windows, "13.window", "13\0\0a\0k", 8u);
+    TEST_ASSERT_TRUE(reach_store_in(
+        &(ReachCfg){.home = s_home, .process = 14u, .address = s_address, .key = "k", .err_msg = &s_err_msg}));
     // windows of other trees, more than the first cell of a read holds
     for (unsigned int at = 20u; at < 30u; at += 1u)
     {
@@ -423,6 +442,14 @@ void test_a_window_that_cannot_be_stored_says_why(void)
         0, reach_store_in(&(ReachCfg){
                .home = s_home, .process = 9u, .root = s_tree, .address = "a", .key = "k", .err_msg = &s_err_msg}));
     TEST_ASSERT_TRUE(mmgr_line_finish(&s_err_msg) != 0u);
+    // a key past the room of the file
+    static char s_long[PATH_MAX_LEN * 4u];
+    memor.set(&(MemoriaCfg){.dst = s_long, .val = 'k', .bytes = sizeof(s_long) - 1u});
+    s_err_msg = (VerbaLinea){s_error, EMBED_SIZEOF(s_error), 0ULL};
+    TEST_ASSERT_EQUAL_INT(
+        0, reach_store_in(&(ReachCfg){
+               .home = s_home, .process = 8u, .root = s_tree, .address = "a", .key = s_long, .err_msg = &s_err_msg}));
+    TEST_ASSERT_TRUE(mmgr_line_finish(&s_err_msg) != 0u);
 }
 
 void test_posix_the_stored_file_is_readable_only_by_its_owner(void)
@@ -455,6 +482,54 @@ void test_posix_the_stored_folder_is_readable_only_by_its_owner(void)
 #endif
 }
 
+void test_an_answer_of_no_bytes_is_not_done(void)
+{
+    window_answering();
+    s_says_nothing = 1;
+    TEST_ASSERT_EQUAL_INT(1, reach_request_in(&(ReachMenuCfg){.home = s_home,
+                                                              .root = s_tree,
+                                                              .menu = "view",
+                                                              .command = "word-wrap",
+                                                              .request = s_on,
+                                                              .count = 1u,
+                                                              .answer = &s_answer,
+                                                              .err_msg = &s_err_msg}));
+    TEST_ASSERT_FALSE(s_answer.done);
+    TEST_ASSERT_FALSE(s_answer.other);
+    TEST_ASSERT_EQUAL_STRING("", s_answer.text);
+}
+
+void test_a_request_for_the_others_passes_the_window_of_this_process(void)
+{
+    TEST_ASSERT_TRUE(reach_store_in(&(ReachCfg){.home = s_home,
+                                                .process = process_own(),
+                                                .root = s_tree,
+                                                .address = s_address,
+                                                .key = s_persistent_key,
+                                                .err_msg = &s_err_msg}));
+    TEST_ASSERT_EQUAL_INT(-1, reach_request_in(&(ReachMenuCfg){.home = s_home,
+                                                               .root = s_tree,
+                                                               .menu = "view",
+                                                               .command = "word-wrap",
+                                                               .answer = &s_answer,
+                                                               .err_msg = &s_err_msg,
+                                                               .others = 1}));
+}
+
+// a message on the channel of the commands that is no command, which the interface lets go at once
+static void no_command_sent(const char *body, unsigned long long size)
+{
+    unsigned long long delivered = 0ULL;
+    TEST_ASSERT_TRUE_MESSAGE(comms_send(&(CommsChannelErrMsgCfg){.key = s_persistent_key,
+                                                                 .channel = "command",
+                                                                 .body = body,
+                                                                 .size = size,
+                                                                 .delivered = &delivered,
+                                                                 .err_msg = &s_err_msg}),
+                             s_error);
+    TEST_ASSERT_EQUAL_UINT64(1ULL, delivered);
+}
+
 // The last case, as an interface that closed does not open again in one process
 void test_a_command_that_comes_during_a_take_waits_for_the_next(void)
 {
@@ -462,6 +537,12 @@ void test_a_command_that_comes_during_a_take_waits_for_the_next(void)
                      .value = s_home);
     TEST_ASSERT_TRUE_MESSAGE(reach_open(&(ReachCfg){.root = s_tree, .woken = window_woken, .err_msg = &s_err_msg}),
                              s_error);
+    static const char s_words[300] = "id\0\0step";
+    no_command_sent("", 0ULL);
+    no_command_sent("id\0menu", 8ULL);
+    no_command_sent("id\0menu\0step", 12ULL);
+    no_command_sent(s_words, sizeof(s_words));
+    TEST_ASSERT_EQUAL_UINT(0u, EMBED_ATOMIC_LOAD(&s_woken));
     TEST_ASSERT_TRUE(EMBED_CALL(thread_internal.thread_start, ThreadCtx, .thread = &s_senders[0]));
     TEST_ASSERT_TRUE(count_reached(&s_woken, 1u));
     TEST_ASSERT_EQUAL_INT(1, reach_take(&(ReachCfg){.run = command_run}));
@@ -475,6 +556,8 @@ void test_a_command_that_comes_during_a_take_waits_for_the_next(void)
     reach_forget();
     TEST_ASSERT_EQUAL_UINT(0u, stored_windows());
     reach_close();
+    // a closed interface lets each command go, and keeps no thread
+    no_command_sent("id\0\0step", 9ULL);
 }
 
 #if defined(__linux__)

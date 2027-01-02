@@ -27,10 +27,11 @@ typedef struct IpcServeErrorCfg IpcServeErrorCfg;
 // among the places, and how many of its two threads go on. Also its end and the process at the other end, its key, and
 // the frame read.
 //
-// Also the messages queued for it on a ticket ring. Any thread takes a ticket and pushes the entry of its place. The
-// writer of the end pops them in the order of their tickets. Then the turnstiles and places of the ring, the next
-// ticket taken and the next popped. Also the answer that its reader has for the writer, whether one waits, and the wake
-// of the two threads. Also whether its reader goes on, whether its end still takes writes, and the listeners it owns.
+// Also the messages queued for it on a ticket ring. A job of the comms takes a ticket and pushes the entry of its
+// place. The writer of the end pops them in the order of their tickets. Then the turnstiles and places of the ring,
+// the next ticket taken, which the jobs of the comms alone read, and the next popped. Also the answer that its reader
+// has for the writer, whether one waits, and the wake of the two threads. Also whether its reader goes on, whether its
+// end still takes writes, and the listeners it owns.
 //
 // The two threads are workers of the job rings of the place (comms.c).
 //
@@ -48,7 +49,7 @@ typedef struct
     IpcEntry entries[IPC_ENTRIES];
     EmbedTurnstiles turnstiles;
     EmbedTicketRing ring;
-    embed_atomic_u32 claimed;
+    embed_u32 claimed;
     embed_u32 taken;
     char *answer;
     unsigned long long answer_size;

@@ -11,6 +11,7 @@
 // The rows of the two tables come from zlib 1.3 and from libdeflate 1.19. Thus each writer has a judge outside of this
 // tree. The reader then takes each stream back to its input
 #include "codecs/deflate/deflate.h"
+#include "codecs/deflate/deflate_internal.h"
 #include "codecs/inflate/inflate.h"
 #include "codecs/zip/zip.h"
 #include "platform/owners.h"
@@ -676,4 +677,172 @@ void test_each_cell_of_the_writers_that_the_pool_refuses(void)
 #else
     TEST_IGNORE_MESSAGE("the suites refuse one take on Linux alone");
 #endif
+}
+
+// The streams that zlib 1.3 writes where the counts of the symbols are 1, 1, 3, 4, 7, 11 and on. Each count is more
+// than the sum of those before the last one. The tree of such counts is a chain, and its last codes pass the most bits
+typedef struct
+{
+    unsigned int symbols;
+    unsigned int level;
+    unsigned int strategy;
+    unsigned int bytes;
+    unsigned int crc;
+} SteepRow;
+
+static const SteepRow s_steep_rows[] = {
+    {16u, 6u, 2u, 1203u, 1499818634u}, {16u, 1u, 2u, 1203u, 1499818634u}, {16u, 9u, 0u, 67u, 88022490u},
+    {18u, 6u, 2u, 3096u, 1509422256u}, {18u, 1u, 2u, 3096u, 1509422256u}, {18u, 9u, 0u, 82u, 4286992643u},
+    {19u, 6u, 2u, 4989u, 1629848178u}, {19u, 1u, 2u, 4989u, 1629848178u}, {19u, 9u, 0u, 94u, 3792530457u},
+};
+
+// the input of `symbols` symbols with the counts 1, 1, 3, 4, 7, 11 and on: its size
+static unsigned int steep_filled(unsigned int symbols)
+{
+    unsigned int before = 2u;
+    unsigned int count = 1u;
+    unsigned int size = 0u;
+    for (unsigned int at = 0u; at < symbols; at += 1u)
+    {
+        // a symbol of the row fits a byte
+        memor.set(&(MemoriaCfg){.dst = s_in + size, .val = (unsigned char)((7u * at) + 3u), .bytes = count});
+        size += count;
+        // the first symbol comes before the chain
+        const unsigned int next = (at == 0u) ? 1u : (before + count);
+        before = (at == 0u) ? 2u : count;
+        count = next;
+    }
+    return size;
+}
+
+void test_a_code_past_the_most_bits_is_repaired_as_zlib_does(void)
+{
+    for (unsigned int at = 0u; at < COUNT_OF(s_steep_rows); at += 1u)
+    {
+        const SteepRow *const row = &s_steep_rows[at];
+        const unsigned int size = steep_filled(row->symbols);
+        const long long bytes = zlib_written(size, (DeflateZlibRecipe){row->level, 8u, 15u, row->strategy});
+        TEST_ASSERT_EQUAL_INT64(row->bytes, bytes);
+        TEST_ASSERT_EQUAL_UINT64(row->crc, zip_crc32(s_stream, (unsigned long long)bytes));
+        stream_reads_back(bytes, size);
+        for (unsigned int level = 1u; level <= DEFLATE_LIBDEFLATE_LEVEL_MOST; level += 1u)
+        {
+            stream_reads_back(libdeflate_made(size, (DeflateLibdeflateRecipe){level, DEFLATE_LIBDEFLATE_RELEASE_1_19}),
+                              size);
+        }
+    }
+}
+
+void test_the_sums_of_two_runs_give_the_sum_of_both(void)
+{
+    static const unsigned int s_lengths[] = {0u, 1u, 2u, 255u, 5552u, 65521u, 70000u};
+    input_filled(KIND_NOISE, 70000u + 300u);
+    for (unsigned int at = 0u; at < COUNT_OF(s_lengths); at += 1u)
+    {
+        const unsigned int after = s_lengths[at];
+        TEST_ASSERT_EQUAL_HEX64(zip_crc32(s_in, 300u + after),
+                                zip_crc32_combined(zip_crc32(s_in, 300u), zip_crc32(s_in + 300u, after), after));
+        TEST_ASSERT_EQUAL_HEX64(zip_adler32(s_in, 300u + after),
+                                zip_adler32_combined(zip_adler32(s_in, 300u), zip_adler32(s_in + 300u, after), after));
+    }
+}
+
+// ---- an input that the caller makes a span at a time ----
+
+#define SPANS_NOISE 0u
+#define SPANS_FEW 1u
+#define SPANS_LETTERS 2u
+#define SPANS_KINDS 3u
+#define SPANS_BYTES ((unsigned int)DEFLATE_PART_BYTES + 70000u)
+#define SPANS_ROOM (SPANS_BYTES + 4096u)
+
+static unsigned char s_spans_stream[SPANS_ROOM];
+static unsigned char s_spans_out[SPANS_ROOM];
+
+// A byte of the input at `at`, which no byte before it gives. Noise has each value, and the few have four. The letters
+// have runs of seven places with one value
+static unsigned char spans_byte(unsigned int kind, unsigned long long at)
+{
+    // Explicit cast keeps the low 32 bits of the place, as the input has fewer bytes
+    embed_u32 mixed = (embed_u32)((kind == SPANS_LETTERS) ? (at / 7ULL) : at);
+    mixed = (mixed ^ (mixed >> 15u)) * 0x2C1B3C6Du;
+    mixed = (mixed ^ (mixed >> 12u)) * 0x297A2D39u;
+    mixed ^= mixed >> 15u;
+    // each value is below 256
+    return (unsigned char)((kind == SPANS_NOISE) ? (mixed & 255u)
+                                                 : ((kind == SPANS_FEW) ? (mixed & 3u) : (97u + (mixed % 26u))));
+}
+
+static void spans_filled(void *context, void *room, unsigned long long from, unsigned long long bytes,
+                         unsigned char *to)
+{
+    // Explicit cast reads the context as the kind that the case gave
+    const unsigned int kind = *(const unsigned int *)context;
+    (void)room;
+    for (unsigned long long at = 0ULL; at < bytes; at += 1ULL)
+    {
+        to[at] = spans_byte(kind, from + at);
+    }
+}
+
+static long long spans_written(unsigned int kind, unsigned int size, unsigned int level, unsigned int *adler)
+{
+    return deflate_raw_encode(&(DeflateRequest){.filled = spans_filled,
+                                                .context = &kind,
+                                                .in_bytes = size,
+                                                .out = s_spans_stream,
+                                                .out_capacity = deflate_raw_bound(size),
+                                                .adler_out = adler,
+                                                .level = level});
+}
+
+void test_an_input_of_more_than_one_part_reads_back(void)
+{
+    static const unsigned int s_sizes[] = {0u, 1u, 70000u, SPANS_BYTES};
+    static const unsigned int s_levels[] = {1u, 0u, DEFLATE_LEVEL_STORED};
+    for (unsigned int kind = 0u; kind < SPANS_KINDS; kind += 1u)
+    {
+        for (unsigned int each = 0u; each < (COUNT_OF(s_sizes) * COUNT_OF(s_levels)); each += 1u)
+        {
+            const unsigned int size = s_sizes[each % COUNT_OF(s_sizes)];
+            unsigned int adler = 0u;
+            TEST_ASSERT_TRUE(deflate_raw_bound(size) <= SPANS_ROOM);
+            const long long bytes = spans_written(kind, size, s_levels[each / COUNT_OF(s_sizes)], &adler);
+            TEST_ASSERT_TRUE(bytes > 0LL);
+            TEST_ASSERT_TRUE((unsigned long long)bytes <= deflate_raw_bound(size));
+            const EngineBytesRequest request = {.in = s_spans_stream,
+                                                .in_bytes = (unsigned long long)bytes,
+                                                .out = s_spans_out,
+                                                .out_capacity = SPANS_ROOM};
+            TEST_ASSERT_EQUAL_INT64(size, inflate_raw_decode(&request));
+            unsigned long long wrong = 0ULL;
+            for (unsigned int at = 0u; at < size; at += 1u)
+            {
+                wrong += (s_spans_out[at] != spans_byte(kind, at)) ? 1ULL : 0ULL;
+            }
+            TEST_ASSERT_EQUAL_UINT64(0ULL, wrong);
+            TEST_ASSERT_EQUAL_HEX64(zip_adler32(s_spans_out, size), adler);
+        }
+    }
+}
+
+void test_an_input_or_a_level_out_of_range_refuses(void)
+{
+    unsigned int adler = 0u;
+    unsigned int kind = SPANS_NOISE;
+    DeflateRequest request = {.filled = spans_filled,
+                              .context = &kind,
+                              .in_bytes = 100ULL,
+                              .out = s_spans_stream,
+                              .out_capacity = deflate_raw_bound(100ULL) - 1ULL,
+                              .adler_out = &adler,
+                              .level = 1u};
+    TEST_ASSERT_EQUAL_INT64(ENGINE_BYTES_ERROR, deflate_raw_encode(&request));
+    request.out_capacity = SPANS_ROOM;
+    request.level = DEFLATE_LEVEL_STORED + 1u;
+    TEST_ASSERT_EQUAL_INT64(ENGINE_BYTES_ERROR, deflate_raw_encode(&request));
+    request.level = 1u;
+    request.in_bytes = DEFLATE_INPUT_CEILING + 1ULL;
+    request.out_capacity = ~0ULL;
+    TEST_ASSERT_EQUAL_INT64(ENGINE_BYTES_ERROR, deflate_raw_encode(&request));
 }

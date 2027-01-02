@@ -1855,10 +1855,12 @@ static void serve_drain(void *context)
     for (;;)
     {
         const unsigned int seen = EMBED_CALL(wake_internal.wake_read, WakeCtx, .wake = &joined->queue_wake);
+        // The reader lets the channels go before it ends. Thus every message of the process is on the ring by then
+        const int ended = (EMBED_ATOMIC_LOAD(&joined->read_state) == 0u);
         if (EMBED_ATOMIC_LOAD(&joined->answer_waits) != 0u)
         {
-            if ((EMBED_ATOMIC_LOAD(&joined->sending) != 0u) &&
-                !EMBED_CALL(ipc_end_internal.frame_write, IpcEndCtx, .end = &joined->end, .bytes = joined->answer,
+            // an end that shut takes no write
+            if (!EMBED_CALL(ipc_end_internal.frame_write, IpcEndCtx, .end = &joined->end, .bytes = joined->answer,
                             .size = joined->answer_size, .region = EMBED_NULL))
             {
                 EMBED_CALL(comms_serve_end_broken, InterfaceServeCtx, .joined = joined);
@@ -1871,12 +1873,13 @@ static void serve_drain(void *context)
         embed_word stamp = 0u;
         void *job = EMBED_NULL;
         embed_word found = 0u;
-        if (ticket_order_pushed(&joined->ring, joined->taken, &stamp) &&
-            // Explicit cast carries the place's address as the pass's entry
-            EMBED_CALL(embed_ticket_ring_pass_pop, EmbedTicketRingPassPopCfg, &joined->turnstiles,
-                       (embed_atomic_uptr_value)(embed_word)joined, &joined->ring, stamp, &job, &found))
+        if (ticket_order_pushed(&joined->ring, joined->taken, &stamp))
         {
-            IpcEntry *const entry = job;
+            // No other thread pops. The place of a ticket gives its entry. Explicit cast carries the
+            // address of the joined process as the entry of the pass
+            (void)EMBED_CALL(embed_ticket_ring_pass_pop, EmbedTicketRingPassPopCfg, &joined->turnstiles,
+                             (embed_atomic_uptr_value)(embed_word)joined, &joined->ring, stamp, &job, &found);
+            IpcEntry *const entry = &joined->entries[joined->taken & (IPC_ENTRIES - 1u)];
             if ((EMBED_ATOMIC_LOAD(&joined->sending) != 0u) &&
                 !EMBED_CALL(comms_serve_send, InterfaceServeCtx, .joined = joined, .entry = entry))
             {
@@ -1889,11 +1892,9 @@ static void serve_drain(void *context)
             (void)EMBED_CALL(embed_ticket_ring_drain_release, EmbedTicketRingDrainReleaseCfg, &joined->turnstiles,
                              &joined->ring, stamp, &found);
             joined->taken += 1u;
-            // a thread that reads and waits for room in the position wakes
-            EMBED_CALL(wake_internal.wake_all, WakeCtx, .wake = &joined->queue_wake);
             continue;
         }
-        if ((EMBED_ATOMIC_LOAD(&joined->read_state) == 0u) && (EMBED_ATOMIC_LOAD(&joined->claimed) == joined->taken))
+        if (ended)
         {
             break;
         }
@@ -2021,34 +2022,7 @@ static int serve_accept_job(void *job)
         embed_word stamp = 0u;
         const unsigned int place = ticket_place_taken(&s_place_ring, &s_place_turnstiles, &s_place_ticket,
                                                       (unsigned char *)s_places, EMBED_SIZEOF(s_places[0]), &stamp);
-        IpcJoined *const joined = (place < IPC_JOINED) ? &s_places[place] : EMBED_NULL;
-        if (joined != EMBED_NULL)
-        {
-            s_stamps[place] = stamp;
-        }
-        if (joined != EMBED_NULL)
-        {
-            memor.set(&(MemoriaCfg){.dst = joined, .val = 0, .bytes = EMBED_SIZEOF(*joined)});
-            joined->frame = s_bytes[place];
-            for (unsigned int at = 0u; at < IPC_ENTRIES; at += 1u)
-            {
-                joined->entries[at].body = joined->frame + IPC_FRAME + ((unsigned long long)at * IPC_ENTRY_BODY);
-            }
-            memor.set(&(MemoriaCfg){.dst = &joined->turnstiles, .val = 0, .bytes = EMBED_SIZEOF(joined->turnstiles)});
-            // the positions of the ring: the run of this place in the joined part of the rings block
-            EmbedTicketRingSlot *const slots =
-                (EmbedTicketRingSlot *)(void *)(EMBED_CALL(command_line_rings.part, RingsPartCfg,
-                                                           .part = RINGS_INTERFACE_JOINED) +
-                                                ((unsigned long long)place * IPC_ENTRIES *
-                                                 EMBED_SIZEOF(EmbedTicketRingSlot)));
-            memor.set(&(MemoriaCfg){
-                .dst = slots, .val = 0, .bytes = (unsigned long long)IPC_ENTRIES * EMBED_SIZEOF(EmbedTicketRingSlot)});
-            EMBED_CALL(embed_ticket_ring_begin, EmbedTicketRingBeginCfg, &joined->ring, slots, IPC_ENTRIES_SHIFT);
-            joined->answer = joined->frame + IPC_FRAME + ((unsigned long long)IPC_ENTRIES * IPC_ENTRY_BODY);
-            joined->place = place;
-            EMBED_ATOMIC_STORE(&joined->going, 2u);
-        }
-        if (joined == EMBED_NULL)
+        if (place == IPC_JOINED)
         {
             char full[ERR_MSG_MAX_LEN + 8u];
             VerbaLinea full_line = {full, EMBED_SIZEOF(full), 0ULL};
@@ -2059,11 +2033,32 @@ static int serve_accept_job(void *job)
             EMBED_CALL(ipc_internal.close, IpcCtx, .end = &end);
             continue;
         }
+        IpcJoined *const joined = &s_places[place];
+        s_stamps[place] = stamp;
+        memor.set(&(MemoriaCfg){.dst = joined, .val = 0, .bytes = EMBED_SIZEOF(*joined)});
+        joined->frame = s_bytes[place];
+        for (unsigned int at = 0u; at < IPC_ENTRIES; at += 1u)
+        {
+            joined->entries[at].body = joined->frame + IPC_FRAME + ((unsigned long long)at * IPC_ENTRY_BODY);
+        }
+        memor.set(&(MemoriaCfg){.dst = &joined->turnstiles, .val = 0, .bytes = EMBED_SIZEOF(joined->turnstiles)});
+        // the positions of the ring: the run of this place in the joined part of the rings block
+        EmbedTicketRingSlot *const slots =
+            (EmbedTicketRingSlot *)(void *)(EMBED_CALL(command_line_rings.part, RingsPartCfg,
+                                                       .part = RINGS_INTERFACE_JOINED) +
+                                            ((unsigned long long)place * IPC_ENTRIES *
+                                             EMBED_SIZEOF(EmbedTicketRingSlot)));
+        memor.set(&(MemoriaCfg){
+            .dst = slots, .val = 0, .bytes = (unsigned long long)IPC_ENTRIES * EMBED_SIZEOF(EmbedTicketRingSlot)});
+        EMBED_CALL(embed_ticket_ring_begin, EmbedTicketRingBeginCfg, &joined->ring, slots, IPC_ENTRIES_SHIFT);
+        joined->answer = joined->frame + IPC_FRAME + ((unsigned long long)IPC_ENTRIES * IPC_ENTRY_BODY);
+        joined->place = place;
+        EMBED_ATOMIC_STORE(&joined->going, 2u);
         joined->end = end;
         joined->has_peer = has_peer;
         joined->peer = peer;
         joined->queue_wake = (Wake)WAKE_INIT;
-        EMBED_ATOMIC_STORE(&joined->claimed, 0u);
+        joined->claimed = 0u;
         joined->taken = 0u;
         EMBED_ATOMIC_STORE(&joined->answer_waits, 0u);
         joined->listens = 0u;

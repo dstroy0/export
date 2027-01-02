@@ -6,6 +6,7 @@
 #include "network/transfer/transfer.h"
 #include "utils/test/support/suite.h"
 #include "platform/posix/posix_kernel.h"
+#include "platform/posix/posix_systems.h"
 
 /*=======External Functions This Runner Calls=====*/
 extern void setUp(void);
@@ -13,6 +14,7 @@ extern void tearDown(void);
 extern void test_linux_a_sealed_region_cannot_shrink(void);
 extern void test_linux_a_sealed_region_cannot_grow(void);
 extern void test_linux_a_sealed_region_cannot_be_written(void);
+extern void test_linux_a_region_with_no_seals_is_not_taken(void);
 
 
 /*=======Mock Management=====*/
@@ -88,15 +90,18 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
       UNITY_PRINT_EOL();
       UnityPrint("  test_linux_a_sealed_region_cannot_be_written");
       UNITY_PRINT_EOL();
+      UnityPrint("  test_linux_a_region_with_no_seals_is_not_taken");
+      UNITY_PRINT_EOL();
       return 0;
     }
     return parse_status;
   }
 #endif
   UnityBegin("utils/test/includes/platform/posix/linux/test_linux_transfer/test_linux_transfer.c");
-  run_test(test_linux_a_sealed_region_cannot_shrink, "test_linux_a_sealed_region_cannot_shrink", 61);
-  run_test(test_linux_a_sealed_region_cannot_grow, "test_linux_a_sealed_region_cannot_grow", 71);
-  run_test(test_linux_a_sealed_region_cannot_be_written, "test_linux_a_sealed_region_cannot_be_written", 81);
+  run_test(test_linux_a_sealed_region_cannot_shrink, "test_linux_a_sealed_region_cannot_shrink", 62);
+  run_test(test_linux_a_sealed_region_cannot_grow, "test_linux_a_sealed_region_cannot_grow", 72);
+  run_test(test_linux_a_sealed_region_cannot_be_written, "test_linux_a_sealed_region_cannot_be_written", 82);
+  run_test(test_linux_a_region_with_no_seals_is_not_taken, "test_linux_a_region_with_no_seals_is_not_taken", 92);
 
   return UNITY_END();
 }

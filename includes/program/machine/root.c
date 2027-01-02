@@ -72,8 +72,8 @@ EMBED_INLINE int mounts_grown(const RootCtx *args)
     {
         return 1;
     }
-    const unsigned long long doubled = (s_mounts_bytes != 0ULL) ? (s_mounts_bytes * 2ULL) : MOUNTS_FIRST;
-    const unsigned long long bytes = (doubled < args->needed) ? args->needed : doubled;
+    // a mount comes one at a time, and twice the bytes have room for one more
+    const unsigned long long bytes = (s_mounts_bytes != 0ULL) ? (s_mounts_bytes * 2ULL) : MOUNTS_FIRST;
     const CarcerMovableEntry *const cell = g_platform_guard->movable_buf_alloc(bytes, g_machine_owner);
     if (cell == EMBED_NULL)
     {
@@ -111,23 +111,17 @@ EMBED_INLINE int tree_above(const RootCtx *args)
             return EMBED_CALL(query_capacity_path_internal.path_full, QueryCapacityPathCtx, .path = folder,
                               .full = args->tree, .capacity = PATH_MAX_LEN);
         }
-        char *slash = EMBED_NULL;
         const unsigned long long slash_end =
             EMBED_CALL(text_at_size_classes.back_any, TextAtSizeClassesCfg, .text = folder,
                        .at = cellul.len(&(CatenaFinitaCfg){.src = folder, .cap = POOL_BYTES}), .set = "/\\");
-        slash = (slash_end != 0ULL) ? (folder + (slash_end - 1ULL)) : slash;
-        // a root is where the path keeps no separator past the separator that ends its top
+        // the top of a whole path ends with a separator, and the top itself is the last folder of the search
         const unsigned long long top = EMBED_CALL(path_internal.top, CommandLinePathCtx, .path = folder);
-        if ((slash == EMBED_NULL) || (slash == folder) || ((top != 0ULL) && (slash == (folder + top - 1ULL))))
+        const unsigned long long end = (slash_end > top) ? (slash_end - 1ULL) : slash_end;
+        if (folder[end] == '\0')
         {
-            if ((slash != EMBED_NULL) && (slash[1] != '\0'))
-            {
-                slash[1] = '\0';
-                continue;
-            }
             return 0;
         }
-        *slash = '\0';
+        folder[end] = '\0';
     }
 }
 
@@ -207,13 +201,14 @@ int command_line_mount(const PathErrMsgNameCtx *args)
     // the last part of the path, each separator in it made `_`
     const unsigned long long whole = cellul.len(&(CatenaFinitaCfg){.src = full, .cap = POOL_BYTES});
     const unsigned long long saved =
-        ((whole != 0ULL) && ((full[whole - 1ULL] == '/') || (full[whole - 1ULL] == '\\'))) ? (whole - 1ULL) : whole;
+        EMBED_CALL(text_at_size_classes.back_end, TextAtSizeClassesCfg, .text = full, .at = whole, .set = "/\\");
     const char *const base =
         full + EMBED_CALL(text_at_size_classes.back_any, TextAtSizeClassesCfg, .text = full, .at = saved, .set = "/\\");
     char stem[NAME_MAX_LEN];
     VerbaLinea stem_line = {stem, EMBED_SIZEOF(stem), 0ULL};
     EMBED_CALL(text_set_table.append_replace, TextSetCfg, .out = &stem_line, .text = base, .set = "/\\", .with = "_");
-    if ((mmgr_line_finish(&stem_line) == 0ULL) || (stem[0] == '\0'))
+    // a name of the system can have more bytes than a name of a mount
+    if (mmgr_line_finish(&stem_line) == 0ULL)
     {
         memor.cpy(&(MemoriaCfg){.dst = stem,
                                 .src = "folder",
@@ -481,6 +476,6 @@ int command_line_path_parent(const PathOutTypeCtx *args)
     }
     const unsigned long long cut = (slash < root) ? root : slash;
     VerbaLinea line = {args->out, PATH_MAX_LEN, 0ULL};
-    mmgr_line_put_n(&line, args->path, (cut > length) ? length : cut);
+    mmgr_line_put_n(&line, args->path, cut);
     return mmgr_line_finish(&line) != 0ULL;
 }

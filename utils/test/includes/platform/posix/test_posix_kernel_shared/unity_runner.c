@@ -16,6 +16,8 @@ extern void test_threads_read_whole_entries_while_others_set(void);
 extern void test_a_walk_of_the_frames_reads_no_pointer_that_is_no_frame(void);
 extern void test_each_word_of_a_frame_has_a_question_of_its_own(void);
 extern void test_a_take_past_the_pool_is_refused_on_each_thread(void);
+extern void test_a_path_resolves_through_each_link(void);
+extern void test_a_program_that_no_folder_has_does_not_start(void);
 
 
 /*=======Mock Management=====*/
@@ -97,6 +99,10 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
       UNITY_PRINT_EOL();
       UnityPrint("  test_a_take_past_the_pool_is_refused_on_each_thread");
       UNITY_PRINT_EOL();
+      UnityPrint("  test_a_path_resolves_through_each_link");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_program_that_no_folder_has_does_not_start");
+      UNITY_PRINT_EOL();
       return 0;
     }
     return parse_status;
@@ -109,6 +115,8 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
   run_test(test_a_walk_of_the_frames_reads_no_pointer_that_is_no_frame, "test_a_walk_of_the_frames_reads_no_pointer_that_is_no_frame", 203);
   run_test(test_each_word_of_a_frame_has_a_question_of_its_own, "test_each_word_of_a_frame_has_a_question_of_its_own", 244);
   run_test(test_a_take_past_the_pool_is_refused_on_each_thread, "test_a_take_past_the_pool_is_refused_on_each_thread", 289);
+  run_test(test_a_path_resolves_through_each_link, "test_a_path_resolves_through_each_link", 335);
+  run_test(test_a_program_that_no_folder_has_does_not_start, "test_a_program_that_no_folder_has_does_not_start", 419);
 
   return UNITY_END();
 }

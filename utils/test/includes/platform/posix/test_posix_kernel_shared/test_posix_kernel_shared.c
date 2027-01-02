@@ -297,3 +297,130 @@ void test_a_take_past_the_pool_is_refused_on_each_thread(void)
     TEST_ASSERT_EQUAL_UINT(2u, EMBED_ATOMIC_LOAD(&s_refused));
 #endif
 }
+
+#if !defined(_WIN32)
+static char s_links[PATH_MAX_LEN];
+
+// a link `name` in the folder of the case, to `target`
+static void link_made(const char *name, const char *target)
+{
+    char path[PATH_MAX_LEN];
+    machine_full(&(JupyterRootCtx){.root = s_links, .relative = name, .joined = path});
+    TEST_ASSERT_EQUAL_INT_MESSAGE(0, kernel_symlink(target, path), name);
+}
+
+// the walk of `name` in the folder of the case gives `wanted` there, or no path where `wanted` is EMBED_NULL
+static void walk_gives(const char *name, const char *wanted)
+{
+    char path[PATH_MAX_LEN * 2u];
+    char whole[PATH_MAX_LEN];
+    char resolved[PATH_MAX_LEN];
+    VerbaLinea line = mmgr_line_over(path, sizeof(path));
+    mmgr_line_put(&line, s_links);
+    mmgr_line_ch(&line, '/');
+    mmgr_line_put(&line, name);
+    TEST_ASSERT_TRUE(mmgr_line_finish(&line) != 0u);
+    char *const answer = kernel_realpath(path, resolved, sizeof(resolved));
+    if (wanted == EMBED_NULL)
+    {
+        TEST_ASSERT_NULL_MESSAGE(answer, name);
+        return;
+    }
+    TEST_ASSERT_NOT_NULL_MESSAGE(answer, name);
+    machine_full(&(JupyterRootCtx){.root = s_links, .relative = wanted, .joined = whole});
+    TEST_ASSERT_EQUAL_STRING_MESSAGE(whole, resolved, name);
+}
+#endif
+
+void test_a_path_resolves_through_each_link(void)
+{
+#if !defined(_WIN32)
+    static char s_long[5000];
+    char folder[PATH_MAX_LEN];
+    char inner[PATH_MAX_LEN];
+    char resolved[PATH_MAX_LEN];
+    cli_unity_folder("links", folder);
+    // the folder of the case can itself be behind a link of the system
+    TEST_ASSERT_NOT_NULL(kernel_realpath(folder, s_links, sizeof(s_links)));
+    machine_full(&(JupyterRootCtx){.root = s_links, .relative = "one/two", .joined = inner});
+    TEST_ASSERT_TRUE(EMBED_CALL(query_folder_context_internal.folder_init, QueryFolderContextCtx, .folder = inner));
+    cli_unity_file(s_links, "one/two/file", "text");
+    link_made("near", "one/two");
+    link_made("whole", inner);
+    link_made("chain", "near");
+    link_made("loop", "loop");
+    link_made("gone", "no/such");
+    link_made("one/up", "../one");
+    walk_gives("one/two/file", "one/two/file");
+    walk_gives("one/./two//file", "one/two/file");
+    walk_gives("one/../near/file", "one/two/file");
+    walk_gives("chain/file", "one/two/file");
+    walk_gives("whole/file", "one/two/file");
+    walk_gives("one/up/two/file", "one/two/file");
+    walk_gives("loop", EMBED_NULL);
+    walk_gives("gone", EMBED_NULL);
+    walk_gives("none", EMBED_NULL);
+    // the top is its own parent
+    TEST_ASSERT_EQUAL_STRING("/", kernel_realpath("/..", resolved, sizeof(resolved)));
+    TEST_ASSERT_NOT_NULL(kernel_realpath(".", resolved, sizeof(resolved)));
+    // a path of no bytes, one past the room, and an answer past its own room
+    TEST_ASSERT_NULL(kernel_realpath("", resolved, sizeof(resolved)));
+    TEST_ASSERT_NULL(kernel_realpath("/", resolved, 1u));
+    TEST_ASSERT_NULL(kernel_realpath(s_links, resolved, 4u));
+    memor.set(&(MemoriaCfg){.dst = s_long, .val = 'a', .bytes = sizeof(s_long) - 1u});
+    TEST_ASSERT_NULL(kernel_realpath(s_long, resolved, sizeof(resolved)));
+    s_long[4000] = '\0';
+    TEST_ASSERT_NULL(kernel_realpath(s_long, resolved, sizeof(resolved)));
+    // the target of a link and the path after it, past the room together
+    char start[PATH_MAX_LEN];
+    machine_full(&(JupyterRootCtx){.root = s_links, .relative = "whole/", .joined = start});
+    const embed_word length = cellul.len(&(CatenaFinitaCfg){.src = start, .cap = PATH_MAX_LEN});
+    memor.set(&(MemoriaCfg){.dst = s_long, .val = 'a', .bytes = sizeof(s_long) - 1u});
+    memor.cpy(&(MemoriaCfg){.dst = s_long, .src = start, .bytes = length});
+    s_long[length] = '/';
+    s_long[4094] = '\0';
+    TEST_ASSERT_NULL(kernel_realpath(s_long, resolved, sizeof(resolved)));
+#else
+    TEST_IGNORE_MESSAGE("a POSIX call");
+#endif
+}
+
+#if defined(__linux__)
+// A program that no folder of PATH has. One folder of the list is empty, one is a file, and one is past the room. Then
+// there is no PATH
+static int child_without_a_program(void)
+{
+    static char s_path[4200];
+    static char s_word[] = "no-such-program";
+    char *const words[2] = {s_word, EMBED_NULL};
+    static const char s_head[] = ":/etc/hostname:/usr/bin:";
+    if ((kernel_setenv("PATH", s_head) != 0) || (kernel_execvp(s_word, words) != -1) ||
+        (kernel_error_last() != KERNEL_ENOENT))
+    {
+        return 1;
+    }
+    static char s_entry[] = "PATH=";
+    memor.set(&(MemoriaCfg){.dst = s_path, .val = 'a', .bytes = sizeof(s_path) - 1u});
+    memor.cpy(&(MemoriaCfg){.dst = s_path, .src = s_entry, .bytes = sizeof(s_entry) - 1u});
+    char *past[2] = {s_path, EMBED_NULL};
+    kernel_environment_started(past);
+    if ((kernel_execvp(s_word, words) != -1) || (kernel_error_last() != KERNEL_ENOENT))
+    {
+        return 2;
+    }
+    kernel_environment_started(EMBED_NULL);
+    return ((kernel_environment_entry(0u) == EMBED_NULL) && (kernel_execvp(s_word, words) == -1) &&
+            (kernel_error_last() == KERNEL_ENOENT))
+               ? 0
+               : 3;
+}
+#endif
+
+void test_a_program_that_no_folder_has_does_not_start(void)
+{
+#if defined(__linux__)
+    TEST_ASSERT_EQUAL_INT(0, cli_unity_refused(EMBED_NULL, 0u, child_without_a_program));
+#else
+    TEST_IGNORE_MESSAGE("the suites start a child on Linux alone");
+#endif
+}

@@ -68,6 +68,32 @@ EMBED_INLINE void client_recv(const InterfaceClientCtx *args)
     {
         return;
     }
+    const char *const rest = args->message + from_end + 1ULL;
+    const unsigned long long rest_size = size - from_end - 1ULL;
+    const int transferred = (args->message[from_end] == IPC_BODY_TRANSFER);
+    const int has_region = transferred || (rest_size >= IPC_ENTRY_BODY);
+    // The region comes before the ticket. A ticket with no push after it would stop each message behind it
+    char why[ERR_MSG_MAX_LEN];
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
+    Region region;
+    if (transferred)
+    {
+        unsigned long long region_length = 0ULL;
+        unsigned long long handle = 0ULL;
+        if (!EMBED_CALL(ipc_err_msg_size_internal.transfer, IpcErrMsgSizeCtx, .transfer = rest, .size = rest_size,
+                        .length_pointer = &region_length, .handle_pointer = &handle, .err_msg = &err_msg) ||
+            !EMBED_CALL(ipc_err_msg_internal.transferred_over, IpcErrMsgCtx, .end = &args->client->end,
+                        .length = region_length, .handle = handle, .has_from = 0, .from = 0u, .region_out = &region,
+                        .err_msg = &err_msg))
+        {
+            return;
+        }
+    }
+    else if (has_region && !EMBED_CALL(transfer_region_bytes.region_with, TransferRegionBytesCfg, .region = &region,
+                                       .bytes = rest, .size = rest_size, .err_msg = &err_msg))
+    {
+        return;
+    }
     // the place of the next ticket granted, which fails while the entry of that place is still queued. The entry is the
     // reader's alone until the reader pushes it
     IpcClient *const client = args->client;
@@ -79,48 +105,28 @@ EMBED_INLINE void client_recv(const InterfaceClientCtx *args)
     if (!EMBED_CALL(embed_ticket_ring_pass_grant, EmbedTicketRingPassGrantCfg, &client->turnstiles, address,
                     &client->ring, stamp, &seen))
     {
+        if (has_region)
+        {
+            EMBED_CALL(transfer_region_bytes.region_close, TransferRegionBytesCfg, .region = &region);
+        }
         return;
     }
     client->ticket += 1u;
-    char why[ERR_MSG_MAX_LEN];
-    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
     VerbaLinea channel = {entry->channel, EMBED_SIZEOF(entry->channel), 0ULL};
     mmgr_line_put(&channel, args->message);
     (void)mmgr_line_finish(&channel);
     VerbaLinea from = {entry->from, EMBED_SIZEOF(entry->from), 0ULL};
     mmgr_line_put(&from, args->message + channel_end);
     (void)mmgr_line_finish(&from);
-    const char *const rest = args->message + from_end + 1ULL;
-    const unsigned long long rest_size = size - from_end - 1ULL;
-    entry->has_region = 0;
-    if (args->message[from_end] == IPC_BODY_TRANSFER)
+    entry->has_region = has_region;
+    if (has_region)
     {
-        unsigned long long region_length = 0ULL;
-        unsigned long long handle = 0ULL;
-        if (!EMBED_CALL(ipc_err_msg_size_internal.transfer, IpcErrMsgSizeCtx, .transfer = rest, .size = rest_size,
-                        .length_pointer = &region_length, .handle_pointer = &handle, .err_msg = &err_msg) ||
-            !EMBED_CALL(ipc_err_msg_internal.transferred_over, IpcErrMsgCtx, .end = &args->client->end,
-                        .length = region_length, .handle = handle, .has_from = 0, .from = 0u,
-                        .region_out = &entry->region, .err_msg = &err_msg))
-        {
-            return;
-        }
-        entry->has_region = 1;
-        entry->size = entry->region.length;
+        entry->region = region;
+        entry->size = region.length;
     }
     else
     {
-        if ((rest_size >= IPC_ENTRY_BODY) &&
-            !EMBED_CALL(transfer_region_bytes.region_with, TransferRegionBytesCfg, .region = &entry->region,
-                        .bytes = rest, .size = rest_size, .err_msg = &err_msg))
-        {
-            return;
-        }
-        entry->has_region = (rest_size >= IPC_ENTRY_BODY);
-        if (!entry->has_region)
-        {
-            memor.cpy(&(MemoriaCfg){.dst = entry->body, .src = rest, .bytes = (embed_word)rest_size});
-        }
+        memor.cpy(&(MemoriaCfg){.dst = entry->body, .src = rest, .bytes = (embed_word)rest_size});
         entry->size = rest_size;
     }
     (void)EMBED_CALL(embed_ticket_ring_pass_push, EmbedTicketRingPassPushCfg, &client->turnstiles, address,
@@ -134,14 +140,15 @@ static int client_popped(IpcClient *client, IpcEntry **entry_out, embed_word *st
 {
     void *job = EMBED_NULL;
     embed_word seen = 0u;
-    // Explicit cast carries the end's address as the pass's entry
-    if (!ticket_order_pushed(&client->ring, client->taken, stamp_out) ||
-        !EMBED_CALL(embed_ticket_ring_pass_pop, EmbedTicketRingPassPopCfg, &client->turnstiles,
-                    (embed_atomic_uptr_value)(embed_word)client, &client->ring, *stamp_out, &job, &seen))
+    if (!ticket_order_pushed(&client->ring, client->taken, stamp_out))
     {
         return 0;
     }
-    *entry_out = job;
+    // No other thread pops. The place of a ticket gives its entry. Explicit cast carries the address of
+    // the client as the entry of the pass
+    (void)EMBED_CALL(embed_ticket_ring_pass_pop, EmbedTicketRingPassPopCfg, &client->turnstiles,
+                     (embed_atomic_uptr_value)(embed_word)client, &client->ring, *stamp_out, &job, &seen);
+    *entry_out = &client->recv_queue[client->taken & (IPC_RECV_QUEUE - 1u)];
     return 1;
 }
 
@@ -261,16 +268,13 @@ IpcClient *ipc_join(const IpcErrMsgAddressCfg *args)
     *told = 0;
     const unsigned int place = ticket_place_taken(&s_place_ring, &s_place_turnstiles, &s_place_ticket,
                                                   (unsigned char *)s_clients, EMBED_SIZEOF(s_clients[0]), &stamp);
-    IpcClient *const client = (place < IPC_CLIENTS) ? &s_clients[place] : EMBED_NULL;
-    if (client != EMBED_NULL)
-    {
-        s_stamps[place] = stamp;
-    }
-    if (client == EMBED_NULL)
+    if (place == IPC_CLIENTS)
     {
         mmgr_line_put(args->err_msg, command_line_message("interface-client.process-maximum-number-interface"));
         return EMBED_NULL;
     }
+    IpcClient *const client = &s_clients[place];
+    s_stamps[place] = stamp;
     // an end's answer, frame and queued bodies are the buffers of the reader's thread. Thus they stay fixed outside the
     // pool, one set for each end, where they punch no hole in the persistent tier
     static char s_answers[IPC_CLIENTS][IPC_ANSWER + IPC_FRAME + (IPC_RECV_QUEUE * IPC_ENTRY_BODY)];

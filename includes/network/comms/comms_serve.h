@@ -54,7 +54,8 @@ int comms_serve_reject(const InterfaceServeCtx *args);
 // a queued message sent to the process, through the transfer layer where its body is long: 1, or 0 where it did not go
 int comms_serve_send(const InterfaceServeCtx *args);
 
-// the end of the process, which takes no more messages: the code lets its reader go, and writes no more
+// The end of the process, which takes no more messages. The code shuts it, and writes no more. Its reader then ends,
+// and lets its channels go as it does
 void comms_serve_end_broken(const InterfaceServeCtx *args);
 
 // whether the process at the other end may take the key's part. That is a persistent part's key from any process, else

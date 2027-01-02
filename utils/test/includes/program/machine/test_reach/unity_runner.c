@@ -27,6 +27,8 @@ extern void test_files_that_are_no_window_are_passed_over(void);
 extern void test_a_window_that_cannot_be_stored_says_why(void);
 extern void test_posix_the_stored_file_is_readable_only_by_its_owner(void);
 extern void test_posix_the_stored_folder_is_readable_only_by_its_owner(void);
+extern void test_an_answer_of_no_bytes_is_not_done(void);
+extern void test_a_request_for_the_others_passes_the_window_of_this_process(void);
 extern void test_a_command_that_comes_during_a_take_waits_for_the_next(void);
 extern void test_a_window_that_this_process_cannot_join_keeps_its_file(void);
 extern void test_a_program_with_no_folder_stores_no_window(void);
@@ -126,6 +128,10 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
       UNITY_PRINT_EOL();
       UnityPrint("  test_posix_the_stored_folder_is_readable_only_by_its_owner");
       UNITY_PRINT_EOL();
+      UnityPrint("  test_an_answer_of_no_bytes_is_not_done");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_request_for_the_others_passes_the_window_of_this_process");
+      UNITY_PRINT_EOL();
       UnityPrint("  test_a_command_that_comes_during_a_take_waits_for_the_next");
       UNITY_PRINT_EOL();
       UnityPrint("  test_a_window_that_this_process_cannot_join_keeps_its_file");
@@ -144,24 +150,26 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
   }
 #endif
   UnityBegin("utils/test/includes/program/machine/test_reach/test_reach.c");
-  run_test(test_a_window_on_the_tree_answers, "test_a_window_on_the_tree_answers", 163);
-  run_test(test_a_command_of_another_program_is_none_of_the_window, "test_a_command_of_another_program_is_none_of_the_window", 175);
-  run_test(test_no_window_answers_on_another_tree, "test_no_window_answers_on_another_tree", 191);
-  run_test(test_the_only_window_answers_with_no_tree_named, "test_the_only_window_answers_with_no_tree_named", 201);
-  run_test(test_a_window_is_stored, "test_a_window_is_stored", 211);
-  run_test(test_a_window_whose_ipc_is_closed_does_not_answer, "test_a_window_whose_ipc_is_closed_does_not_answer", 217);
-  run_test(test_a_window_whose_ipc_is_closed_is_forgotten, "test_a_window_whose_ipc_is_closed_is_forgotten", 225);
-  run_test(test_the_request_goes_to_no_window_where_the_home_has_none, "test_the_request_goes_to_no_window_where_the_home_has_none", 363);
-  run_test(test_files_that_are_no_window_are_passed_over, "test_files_that_are_no_window_are_passed_over", 372);
-  run_test(test_a_window_that_cannot_be_stored_says_why, "test_a_window_that_cannot_be_stored_says_why", 407);
-  run_test(test_posix_the_stored_file_is_readable_only_by_its_owner, "test_posix_the_stored_file_is_readable_only_by_its_owner", 428);
-  run_test(test_posix_the_stored_folder_is_readable_only_by_its_owner, "test_posix_the_stored_folder_is_readable_only_by_its_owner", 443);
-  run_test(test_a_command_that_comes_during_a_take_waits_for_the_next, "test_a_command_that_comes_during_a_take_waits_for_the_next", 459);
-  run_test(test_a_window_that_this_process_cannot_join_keeps_its_file, "test_a_window_that_this_process_cannot_join_keeps_its_file", 492);
-  run_test(test_a_program_with_no_folder_stores_no_window, "test_a_program_with_no_folder_stores_no_window", 534);
-  run_test(test_each_refusal_of_a_read_of_the_windows, "test_each_refusal_of_a_read_of_the_windows", 543);
-  run_test(test_each_call_of_a_read_of_the_windows_that_the_kernel_refuses, "test_each_call_of_a_read_of_the_windows_that_the_kernel_refuses", 552);
-  run_test(test_a_command_past_its_room_is_refused, "test_a_command_past_its_room_is_refused", 561);
+  run_test(test_a_window_on_the_tree_answers, "test_a_window_on_the_tree_answers", 166);
+  run_test(test_a_command_of_another_program_is_none_of_the_window, "test_a_command_of_another_program_is_none_of_the_window", 178);
+  run_test(test_no_window_answers_on_another_tree, "test_no_window_answers_on_another_tree", 194);
+  run_test(test_the_only_window_answers_with_no_tree_named, "test_the_only_window_answers_with_no_tree_named", 204);
+  run_test(test_a_window_is_stored, "test_a_window_is_stored", 214);
+  run_test(test_a_window_whose_ipc_is_closed_does_not_answer, "test_a_window_whose_ipc_is_closed_does_not_answer", 220);
+  run_test(test_a_window_whose_ipc_is_closed_is_forgotten, "test_a_window_whose_ipc_is_closed_is_forgotten", 228);
+  run_test(test_the_request_goes_to_no_window_where_the_home_has_none, "test_the_request_goes_to_no_window_where_the_home_has_none", 366);
+  run_test(test_files_that_are_no_window_are_passed_over, "test_files_that_are_no_window_are_passed_over", 383);
+  run_test(test_a_window_that_cannot_be_stored_says_why, "test_a_window_that_cannot_be_stored_says_why", 426);
+  run_test(test_posix_the_stored_file_is_readable_only_by_its_owner, "test_posix_the_stored_file_is_readable_only_by_its_owner", 455);
+  run_test(test_posix_the_stored_folder_is_readable_only_by_its_owner, "test_posix_the_stored_folder_is_readable_only_by_its_owner", 470);
+  run_test(test_an_answer_of_no_bytes_is_not_done, "test_an_answer_of_no_bytes_is_not_done", 485);
+  run_test(test_a_request_for_the_others_passes_the_window_of_this_process, "test_a_request_for_the_others_passes_the_window_of_this_process", 502);
+  run_test(test_a_command_that_comes_during_a_take_waits_for_the_next, "test_a_command_that_comes_during_a_take_waits_for_the_next", 534);
+  run_test(test_a_window_that_this_process_cannot_join_keeps_its_file, "test_a_window_that_this_process_cannot_join_keeps_its_file", 575);
+  run_test(test_a_program_with_no_folder_stores_no_window, "test_a_program_with_no_folder_stores_no_window", 617);
+  run_test(test_each_refusal_of_a_read_of_the_windows, "test_each_refusal_of_a_read_of_the_windows", 626);
+  run_test(test_each_call_of_a_read_of_the_windows_that_the_kernel_refuses, "test_each_call_of_a_read_of_the_windows_that_the_kernel_refuses", 635);
+  run_test(test_a_command_past_its_room_is_refused, "test_a_command_past_its_room_is_refused", 644);
 
   return UNITY_END();
 }

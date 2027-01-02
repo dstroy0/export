@@ -220,6 +220,10 @@ void test_a_region_says_which_step_the_kernel_refused(void)
     TEST_ASSERT_EQUAL_INT(0, refused(LINUX_CALL_FTRUNCATE, KERNEL_ENOSPC, child_without_a_region));
     TEST_ASSERT_EQUAL_INT(0, refused(LINUX_CALL_MMAP, KERNEL_ENOMEM, child_without_a_region));
     TEST_ASSERT_EQUAL_INT(0, refused(LINUX_CALL_FCNTL, KERNEL_EPERM, child_without_a_region));
+    // the view that only reads, after the seals
+    const CliUnityRefusal view = {
+        .call = LINUX_CALL_MMAP, .error = KERNEL_ENOMEM, .argument = 3u, .value = KERNEL_PROT_READ};
+    TEST_ASSERT_EQUAL_INT(0, cli_unity_refused(&view, 1u, child_without_a_region));
     TEST_ASSERT_EQUAL_INT(0, cli_unity_refused(EMBED_NULL, 0u, child_with_regions_that_do_not_fit));
     TEST_ASSERT_EQUAL_INT(0, refused(LINUX_CALL_MMAP, KERNEL_ENOMEM, child_with_a_region_that_it_cannot_take));
     TEST_ASSERT_EQUAL_INT(0, refused(LINUX_CALL_SENDMSG, KERNEL_EPERM, child_without_sends));

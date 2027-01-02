@@ -11,6 +11,7 @@ extern void setUp(void);
 extern void tearDown(void);
 extern void test_a_folder_held_open_calls_on_a_change_under_it_and_calls_none_once_stopped(void);
 extern void test_a_burst_of_writes_under_a_folder_held_open_calls_once(void);
+extern void test_no_more_watches_start_than_there_are_places(void);
 
 
 /*=======Mock Management=====*/
@@ -84,6 +85,8 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
       UNITY_PRINT_EOL();
       UnityPrint("  test_a_burst_of_writes_under_a_folder_held_open_calls_once");
       UNITY_PRINT_EOL();
+      UnityPrint("  test_no_more_watches_start_than_there_are_places");
+      UNITY_PRINT_EOL();
       return 0;
     }
     return parse_status;
@@ -92,6 +95,7 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
   UnityBegin("utils/test/includes/platform/test_folder_watch/test_folder_watch.c");
   run_test(test_a_folder_held_open_calls_on_a_change_under_it_and_calls_none_once_stopped, "test_a_folder_held_open_calls_on_a_change_under_it_and_calls_none_once_stopped", 112);
   run_test(test_a_burst_of_writes_under_a_folder_held_open_calls_once, "test_a_burst_of_writes_under_a_folder_held_open_calls_once", 130);
+  run_test(test_no_more_watches_start_than_there_are_places, "test_no_more_watches_start_than_there_are_places", 145);
 
   return UNITY_END();
 }

@@ -131,7 +131,6 @@ typedef struct
     unsigned int match_start;
     unsigned int lookahead;
     unsigned int prev_length;
-    unsigned int insert;
     unsigned int max_chain_length;
     unsigned int max_lazy_match;
     unsigned int good_match;
@@ -852,10 +851,6 @@ static void deflate_zlib_window_filled(DeflateZlibState *s)
             s->match_start -= wsize;
             s->strstart -= wsize;
             s->block_start -= (long long)wsize;
-            if (s->insert > s->strstart)
-            {
-                s->insert = s->strstart;
-            }
             deflate_zlib_slid(s);
             more += wsize;
         }
@@ -868,23 +863,10 @@ static void deflate_zlib_window_filled(DeflateZlibState *s)
         s->in += n;
         s->in_left -= n;
         s->lookahead += n;
-        if ((s->lookahead + s->insert) >= DEFLATE_ZLIB_MIN_MATCH)
+        if (s->lookahead >= DEFLATE_ZLIB_MIN_MATCH)
         {
-            unsigned int str = s->strstart - s->insert;
-            s->ins_h = s->window[str];
-            deflate_zlib_hash_update(s, s->window[str + 1u]);
-            while (s->insert != 0u)
-            {
-                deflate_zlib_hash_update(s, s->window[str + DEFLATE_ZLIB_MIN_MATCH - 1u]);
-                s->prev[str & s->w_mask] = s->head[s->ins_h];
-                s->head[s->ins_h] = (unsigned short)str;
-                str += 1u;
-                s->insert -= 1u;
-                if ((s->lookahead + s->insert) < DEFLATE_ZLIB_MIN_MATCH)
-                {
-                    break;
-                }
-            }
+            s->ins_h = s->window[s->strstart];
+            deflate_zlib_hash_update(s, s->window[s->strstart + 1u]);
         }
     } while ((s->lookahead < DEFLATE_ZLIB_MIN_LOOKAHEAD) && (s->in_left != 0ULL));
     // zlib zeroes the bytes past the data that a match may read, and keeps a mark of how far it has
@@ -1023,7 +1005,6 @@ static unsigned int deflate_zlib_fast(DeflateZlibState *s)
             return 0u;
         }
     }
-    s->insert = (s->strstart < (DEFLATE_ZLIB_MIN_MATCH - 1u)) ? s->strstart : (DEFLATE_ZLIB_MIN_MATCH - 1u);
     return deflate_zlib_flushed(s, 1u);
 }
 
@@ -1106,7 +1087,6 @@ static unsigned int deflate_zlib_slow(DeflateZlibState *s)
         (void)deflate_zlib_literal(s, s->window[s->strstart - 1u]);
         s->match_available = 0u;
     }
-    s->insert = (s->strstart < (DEFLATE_ZLIB_MIN_MATCH - 1u)) ? s->strstart : (DEFLATE_ZLIB_MIN_MATCH - 1u);
     return deflate_zlib_flushed(s, 1u);
 }
 
@@ -1164,7 +1144,6 @@ static unsigned int deflate_zlib_rle(DeflateZlibState *s)
             return 0u;
         }
     }
-    s->insert = 0u;
     return deflate_zlib_flushed(s, 1u);
 }
 
@@ -1190,7 +1169,6 @@ static unsigned int deflate_zlib_huff(DeflateZlibState *s)
             return 0u;
         }
     }
-    s->insert = 0u;
     return deflate_zlib_flushed(s, 1u);
 }
 
@@ -1255,8 +1233,8 @@ static DeflateZlibState *deflate_zlib_begun(const DeflateZlibRecipe *recipe)
     return s;
 }
 
-// The stream of `request`. Where `raw` is 1, the stream has no zlib header and no Adler-32, as zlib writes it under a
-// window below 0 in deflateInit2. zlib refuses a raw window of 8 bits, and so this writer refuses it too
+// The stream of `request`. Where `raw` is 1, the stream has no zlib header and no Adler-32. A window below 0 in
+// deflateInit2 asks zlib for the same. This writer refuses a raw window of 8 bits, as zlib does
 static long long deflate_zlib_written(const DeflateZlibRequest *request, unsigned int raw)
 {
     const DeflateZlibRecipe *const recipe = (request != EMBED_NULL) ? &request->recipe : EMBED_NULL;
@@ -1411,8 +1389,8 @@ int deflate_zlib_raw_found(const unsigned char *in, unsigned long long in_bytes,
 int deflate_zlib_found(const unsigned char *in, unsigned long long in_bytes, const unsigned char *stream,
                        unsigned long long stream_bytes, DeflateZlibRecipe *recipe)
 {
-    // The header names the window and the flags of the level (RFC 1950, Section 2.2). zlib writes a window of 8 bits
-    // as one of 9, and so the window of 9 stands for both
+    // RFC 1950, Section 2.2: the header names the window and the flags of the level. zlib writes a window of 8 bits as
+    // one of 9. The window of 9 thus stands for both
     if ((stream == EMBED_NULL) || (stream_bytes < 6ULL) || ((stream[0] & 0x0Fu) != 8u))
     {
         return 0;

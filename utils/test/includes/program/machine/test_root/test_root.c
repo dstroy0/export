@@ -9,6 +9,7 @@
 // The name of a mount beside the tree gives its folder or its file, and a path may not leave a mount
 #include "platform/platform.h"
 #include "program/program_names.h"
+#include "text/text.h"
 #include "utils/test/support/suite.h"
 #if defined(__linux__)
 #include "platform/posix/posix_kernel.h"
@@ -368,4 +369,120 @@ void test_mounts_grow_until_no_cell_is_left(void)
         1, command_line_mount(&(PathErrMsgNameCtx){.path = names[0], .err_msg = &err_msg, .name_out = name}));
     TEST_ASSERT_EQUAL_STRING("m0", name);
     unmounted_all();
+}
+
+// `path` under the tree of the case, written from the tree, is `wanted`, each separator of it a slash
+static void written_is(const char *path, const char *wanted)
+{
+    char back[PATH_MAX_LEN];
+    char slashed[PATH_MAX_LEN];
+    VerbaLinea line = mmgr_line_over(slashed, sizeof(slashed));
+    (void)text_append_swap(&(TextFromCfg){.out = &line, .text = wanted, .from = '\\', .to = '/'});
+    (void)mmgr_line_finish(&line);
+    command_line_relative(&(PathRootCtx){.root = s_tree, .path = path, .relative_out = back});
+    TEST_ASSERT_EQUAL_STRING(slashed, back);
+}
+
+void test_a_path_beside_the_tree_is_not_of_the_tree(void)
+{
+    char path[PATH_MAX_LEN];
+    VerbaLinea line = mmgr_line_over(path, sizeof(path));
+    written_is(s_tree, "");
+    written_is("/no/mount/has/this", "/no/mount/has/this");
+    // a folder whose name starts with the name of the tree
+    mmgr_line_put(&line, s_tree);
+    mmgr_line_put(&line, "s/a.txt");
+    TEST_ASSERT_TRUE(mmgr_line_finish(&line) != 0u);
+    written_is(path, path);
+    line = mmgr_line_over(path, sizeof(path));
+    mmgr_line_put(&line, s_tree);
+    mmgr_line_put(&line, "\\a.txt");
+    TEST_ASSERT_TRUE(mmgr_line_finish(&line) != 0u);
+    written_is(path, "a.txt");
+}
+
+void test_a_path_belongs_to_the_deepest_mount_over_it(void)
+{
+    char wanted[PATH_MAX_LEN];
+    char inner[PATH_MAX_LEN];
+    char path[PATH_MAX_LEN];
+    char name[NAME_MAX_LEN];
+    char again[NAME_MAX_LEN];
+    VerbaLinea err_msg = mmgr_line_over(s_error, sizeof(s_error));
+    mounted_path(wanted, s_folder, "");
+    // the path as the system writes it
+    TEST_ASSERT_TRUE(resolved(wanted, path));
+    written_is(path, wanted);
+    mounted_path(wanted, s_folder, "/sub/a.txt");
+    TEST_ASSERT_TRUE(resolved(wanted, inner));
+    TEST_ASSERT_TRUE(EMBED_CALL(query_capacity_path_internal.path_full, QueryCapacityPathCtx, .path = inner,
+                                .full = path, .capacity = sizeof(path)));
+    // the inner folder before the outer one, and then after it
+    command_line_unmount(&(ErrMsgNameCtx){.name = s_folder});
+    machine_full(&(JupyterRootCtx){.root = s_other, .relative = "sub", .joined = inner});
+    TEST_ASSERT_TRUE(command_line_mount(&(PathErrMsgNameCtx){.path = inner, .name_out = name, .err_msg = &err_msg}));
+    TEST_ASSERT_TRUE(
+        command_line_mount(&(PathErrMsgNameCtx){.path = s_other, .name_out = s_folder, .err_msg = &err_msg}));
+    mounted_path(wanted, name, "/a.txt");
+    written_is(path, wanted);
+    command_line_unmount(&(ErrMsgNameCtx){.name = name});
+    TEST_ASSERT_TRUE(command_line_mount(&(PathErrMsgNameCtx){.path = inner, .name_out = again, .err_msg = &err_msg}));
+    mounted_path(wanted, again, "/a.txt");
+    written_is(path, wanted);
+    command_line_unmount(&(ErrMsgNameCtx){.name = again});
+}
+
+void test_each_part_of_a_path_of_a_mount(void)
+{
+    char relative[PATH_MAX_LEN];
+    char plain[PATH_MAX_LEN];
+    char reached[PATH_MAX_LEN];
+    mounted_path(relative, s_folder, "/sub/a.txt");
+    TEST_ASSERT_TRUE(resolved(relative, plain));
+    mounted_path(relative, s_folder, "/./sub//a.txt");
+    TEST_ASSERT_TRUE(resolved(relative, reached));
+    TEST_ASSERT_EQUAL_STRING(plain, reached);
+    // names of one and two bytes, each with or without a dot
+    static const char *const s_names[] = {"/a", "/.a", "/a.", "/ab"};
+    for (unsigned int at = 0u; at < (sizeof(s_names) / sizeof(s_names[0])); at += 1u)
+    {
+        mounted_path(relative, s_folder, s_names[at]);
+        TEST_ASSERT_TRUE_MESSAGE(resolved(relative, reached), s_names[at]);
+    }
+    // a root of its own after the mount
+    mounted_path(relative, s_folder, "//etc");
+    TEST_ASSERT_FALSE(resolved(relative, reached));
+}
+
+void test_the_parent_of_each_path(void)
+{
+    static const struct
+    {
+        const char *path;
+        const char *parent;
+    } s_cases[] = {{"/a/b", "/a"}, {"/a/b/", "/a"}, {"/a", "/"}, {"a/b", "a"}, {"/a//b//", "/a/"},
+                   {"", 0},        {"/", 0},        {"a", 0},    {"a/", 0}};
+    for (unsigned int at = 0u; at < (sizeof(s_cases) / sizeof(s_cases[0])); at += 1u)
+    {
+        char out[PATH_MAX_LEN];
+        const int there = command_line_path_parent(&(PathOutTypeCtx){.path = s_cases[at].path, .out = out});
+        TEST_ASSERT_EQUAL_INT_MESSAGE(s_cases[at].parent != EMBED_NULL, there, s_cases[at].path);
+        if (there)
+        {
+            TEST_ASSERT_EQUAL_STRING(s_cases[at].parent, out);
+        }
+    }
+}
+
+void test_a_path_past_its_room_is_no_tree_and_no_mount(void)
+{
+    static char s_long[PATH_MAX_LEN * 2u];
+    static char s_reason[PATH_MAX_LEN * 4u];
+    char name[NAME_MAX_LEN];
+    VerbaLinea err_msg = mmgr_line_over(s_reason, sizeof(s_reason));
+    memor.set(&(MemoriaCfg){.dst = s_long, .val = 'a', .bytes = sizeof(s_long) - 1u});
+    s_long[0] = '/';
+    TEST_ASSERT_FALSE(command_line_is_tree_root(&(WordsErrMsgCtx){.folder = s_long}));
+    TEST_ASSERT_FALSE(command_line_mount(&(PathErrMsgNameCtx){.path = s_long, .name_out = name, .err_msg = &err_msg}));
+    TEST_ASSERT_TRUE(mmgr_line_finish(&err_msg) != 0u);
 }

@@ -115,12 +115,12 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
   UnityBegin("utils/test/includes/platform/posix/test_posix_refusals/test_posix_refusals.c");
   run_test(test_an_interface_says_which_step_the_kernel_refused, "test_an_interface_says_which_step_the_kernel_refused", 135);
   run_test(test_a_region_says_which_step_the_kernel_refused, "test_a_region_says_which_step_the_kernel_refused", 216);
-  run_test(test_a_file_call_gives_the_refusal_of_the_kernel, "test_a_file_call_gives_the_refusal_of_the_kernel", 303);
-  run_test(test_the_facts_of_a_file_are_those_of_the_system, "test_the_facts_of_a_file_are_those_of_the_system", 317);
-  run_test(test_a_thread_with_a_sink_has_no_terminal, "test_a_thread_with_a_sink_has_no_terminal", 337);
-  run_test(test_the_link_of_the_engine_names_its_folder, "test_the_link_of_the_engine_names_its_folder", 356);
-  run_test(test_the_civil_clock_starts_at_1970, "test_the_civil_clock_starts_at_1970", 380);
-  run_test(test_the_folder_of_temporary_files_is_the_readers_own, "test_the_folder_of_temporary_files_is_the_readers_own", 407);
+  run_test(test_a_file_call_gives_the_refusal_of_the_kernel, "test_a_file_call_gives_the_refusal_of_the_kernel", 307);
+  run_test(test_the_facts_of_a_file_are_those_of_the_system, "test_the_facts_of_a_file_are_those_of_the_system", 321);
+  run_test(test_a_thread_with_a_sink_has_no_terminal, "test_a_thread_with_a_sink_has_no_terminal", 341);
+  run_test(test_the_link_of_the_engine_names_its_folder, "test_the_link_of_the_engine_names_its_folder", 360);
+  run_test(test_the_civil_clock_starts_at_1970, "test_the_civil_clock_starts_at_1970", 384);
+  run_test(test_the_folder_of_temporary_files_is_the_readers_own, "test_the_folder_of_temporary_files_is_the_readers_own", 411);
 
   return UNITY_END();
 }
