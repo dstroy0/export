@@ -765,3 +765,26 @@ void test_each_angle_takes_the_pixels_of_its_line(void)
         }
     }
 }
+
+void test_each_bound_of_a_video_of_av1(void)
+{
+    static const unsigned int s_rows[][4] = {{0u, 8u, 0u, 0u},
+                                             {8u, 0u, 0u, 0u},
+                                             {AV1_SIDE + 1u, 8u, 0u, 0u},
+                                             {8u, AV1_SIDE + 1u, 0u, 0u},
+                                             {8u, 8u, AV1_QUALITY_MOST + 1u, 0u},
+                                             {8u, 8u, 0u, AV1_EFFORT_MOST + 1u}};
+    for (unsigned int at = 0u; at < (sizeof(s_rows) / sizeof(s_rows[0])); at += 1u)
+    {
+        const Av1Cfg video = {.width = s_rows[at][0],
+                              .height = s_rows[at][1],
+                              .rate = 30u,
+                              .quality = s_rows[at][2],
+                              .effort = s_rows[at][3]};
+        // the first four have no size
+        TEST_ASSERT_TRUE((at >= 4u) == (av1_bound(&video) != 0ULL));
+        TEST_ASSERT_TRUE((at >= 4u) == (av1_video_bytes(&video) != 0ULL));
+        TEST_ASSERT_EQUAL_UINT(AV1_RANGE, av1_video_begun(&video));
+    }
+    TEST_ASSERT_TRUE(av1_bound(&(Av1Cfg){.width = AV1_SIDE, .height = AV1_SIDE}) != 0ULL);
+}

@@ -785,3 +785,63 @@ void test_a_head_of_vp8_past_its_bytes_is_refused(void)
     coded[3] = 0u;
     TEST_ASSERT_EQUAL_UINT(VP8_UNREAD, vp8_read(&frame));
 }
+
+void test_each_bound_of_a_head_a_frame_and_a_sound_of_webm(void)
+{
+    static const unsigned char s_setup[16] = {0u};
+    unsigned long long size = 7ULL;
+    // each row changes one value: the width, the height, the bytes of the setup and of the coded head, and the alpha
+    static const unsigned int s_heads[][5] = {
+        {0u, 1u, 16u, 0u, 0u},    {1u, 0u, 16u, 0u, 0u},  {16384u, 1u, 16u, 0u, 0u}, {1u, 16384u, 16u, 0u, 0u},
+        {1u, 1u, 65537u, 0u, 0u}, {1u, 1u, 16u, 65u, 0u}, {1u, 1u, 16u, 4u, 1u}};
+    for (unsigned int at = 0u; at < (sizeof(s_heads) / sizeof(s_heads[0])); at += 1u)
+    {
+        TEST_ASSERT_EQUAL_UINT(WEBM_RANGE, webm_head(&(WebmCfg){.width = s_heads[at][0],
+                                                                .height = s_heads[at][1],
+                                                                .setup = s_setup,
+                                                                .setup_bytes = s_heads[at][2],
+                                                                .coded = s_setup,
+                                                                .coded_bytes = s_heads[at][3],
+                                                                .alpha = s_heads[at][4],
+                                                                .out = s_file,
+                                                                .room = FILE_BYTES,
+                                                                .size_out = &size}));
+    }
+    WebmCfg frame = {.bytes = 10ULL, .out = s_file, .size_out = &size};
+    // the room of a frame, of a sound, of a cluster and of the cues, and one byte less
+    frame.room = WEBM_FRAME_BEFORE + 10ULL + WEBM_FRAME_AFTER - 1ULL;
+    TEST_ASSERT_EQUAL_UINT(WEBM_LARGE, webm_frame(&frame));
+    frame.room += 1ULL;
+    TEST_ASSERT_EQUAL_UINT(WEBM_WRITTEN, webm_frame(&frame));
+    frame.room = WEBM_SOUND_BEFORE + 10ULL - 1ULL;
+    TEST_ASSERT_EQUAL_UINT(WEBM_LARGE, webm_sound(&frame));
+    frame.room += 1ULL;
+    TEST_ASSERT_EQUAL_UINT(WEBM_WRITTEN, webm_sound(&frame));
+    TEST_ASSERT_EQUAL_UINT64(frame.room, size);
+    frame.room = WEBM_CLUSTER_BYTES - 1ULL;
+    TEST_ASSERT_EQUAL_UINT(WEBM_LARGE, webm_cluster(&frame));
+    frame.room += 1ULL;
+    TEST_ASSERT_EQUAL_UINT(WEBM_WRITTEN, webm_cluster(&frame));
+    static const WebmCue s_cue = {.time = 1ULL, .place = 100ULL};
+    frame.cues = &s_cue;
+    frame.count = 1u;
+    frame.room = WEBM_CUES_BYTES + WEBM_CUE_BYTES - 1ULL;
+    TEST_ASSERT_EQUAL_UINT(WEBM_LARGE, webm_cues(&frame));
+    frame.room += 1ULL;
+    TEST_ASSERT_EQUAL_UINT(WEBM_WRITTEN, webm_cues(&frame));
+    TEST_ASSERT_EQUAL_UINT64(frame.room, size);
+    // the last time of a cluster, and the first one past it
+    frame.room = FILE_BYTES;
+    frame.time = WEBM_CLUSTER_TIME;
+    TEST_ASSERT_EQUAL_UINT(WEBM_WRITTEN, webm_frame(&frame));
+    TEST_ASSERT_EQUAL_UINT(WEBM_WRITTEN, webm_sound(&frame));
+    frame.time = WEBM_CLUSTER_TIME + 1ULL;
+    TEST_ASSERT_EQUAL_UINT(WEBM_RANGE, webm_frame(&frame));
+    TEST_ASSERT_EQUAL_UINT(WEBM_RANGE, webm_sound(&frame));
+    frame.time = 0ULL;
+    frame.gone = WEBM_CLUSTER_TIME + 1u;
+    TEST_ASSERT_EQUAL_UINT(WEBM_RANGE, webm_frame(&frame));
+    frame.gone = 0u;
+    frame.lasts = 0x100000000ULL;
+    TEST_ASSERT_EQUAL_UINT(WEBM_RANGE, webm_frame(&frame));
+}

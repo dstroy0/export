@@ -32,6 +32,7 @@ extern void test_the_tiles_of_each_size_are_inside_their_bounds(void);
 extern void test_a_video_has_the_level_of_the_format(void);
 extern void test_stripes_take_slanted_modes_up_to_the_edges_of_the_frame(void);
 extern void test_each_angle_takes_the_pixels_of_its_line(void);
+extern void test_each_bound_of_a_video_of_av1(void);
 
 
 /*=======Mock Management=====*/
@@ -135,6 +136,8 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
       UNITY_PRINT_EOL();
       UnityPrint("  test_each_angle_takes_the_pixels_of_its_line");
       UNITY_PRINT_EOL();
+      UnityPrint("  test_each_bound_of_a_video_of_av1");
+      UNITY_PRINT_EOL();
       return 0;
     }
     return parse_status;
@@ -158,6 +161,7 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
   run_test(test_a_video_has_the_level_of_the_format, "test_a_video_has_the_level_of_the_format", 587);
   run_test(test_stripes_take_slanted_modes_up_to_the_edges_of_the_frame, "test_stripes_take_slanted_modes_up_to_the_edges_of_the_frame", 618);
   run_test(test_each_angle_takes_the_pixels_of_its_line, "test_each_angle_takes_the_pixels_of_its_line", 741);
+  run_test(test_each_bound_of_a_video_of_av1, "test_each_bound_of_a_video_of_av1", 769);
 
   return UNITY_END();
 }

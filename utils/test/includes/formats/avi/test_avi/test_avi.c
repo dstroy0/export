@@ -389,3 +389,61 @@ void test_a_value_outside_its_range_a_small_room_and_a_file_past_4_gib_refuse(vo
     TEST_ASSERT_EQUAL_UINT(AVI_LARGE, formats_avi.end(&call));
     TEST_ASSERT_TRUE(size == 7ULL);
 }
+
+void test_each_bound_of_a_head_and_of_a_raw_frame(void)
+{
+    static const unsigned int s_sounds[FRAMES] = {4u, 4u, 4u, 4u, 4u};
+    unsigned long long size = 0ULL;
+    s_size = 0ULL;
+    for (unsigned int frame = 0u; frame < FRAMES; frame += 1u)
+    {
+        s_sizes[frame] = 100u;
+    }
+    AviCfg call = avi_call(AVI_JPEG, &size);
+    call.sounds = s_sounds;
+    call.sound_rate = 48000u;
+    // each row changes one value: the width, the height, the rate, the rate of the sound and its kind
+    static const struct
+    {
+        unsigned int width;
+        unsigned int height;
+        unsigned int rate;
+        unsigned int sound_rate;
+        unsigned int sound_kind;
+        unsigned int answer;
+    } s_rows[] = {{AVI_SIDE_MAX, AVI_SIDE_MAX, AVI_RATE_MAX, AVI_SOUND_RATE_MAX, AVI_SOUND_PCM, AVI_WRITTEN},
+                  {1u, 1u, 1u, 1u, AVI_SOUND_PCM, AVI_WRITTEN},
+                  {0u, 1u, 1u, 1u, AVI_SOUND_PCM, AVI_RANGE},
+                  {1u, 0u, 1u, 1u, AVI_SOUND_PCM, AVI_RANGE},
+                  {AVI_SIDE_MAX + 1u, 1u, 1u, 1u, AVI_SOUND_PCM, AVI_RANGE},
+                  {1u, AVI_SIDE_MAX + 1u, 1u, 1u, AVI_SOUND_PCM, AVI_RANGE},
+                  {1u, 1u, AVI_RATE_MAX + 1u, 1u, AVI_SOUND_PCM, AVI_RANGE},
+                  {1u, 1u, 1u, 0u, AVI_SOUND_PCM, AVI_RANGE},
+                  {1u, 1u, 1u, AVI_SOUND_RATE_MAX + 1u, AVI_SOUND_PCM, AVI_RANGE},
+                  {1u, 1u, 1u, 1u, AVI_SOUNDS, AVI_RANGE}};
+    for (unsigned int at = 0u; at < (sizeof(s_rows) / sizeof(s_rows[0])); at += 1u)
+    {
+        call.width = s_rows[at].width;
+        call.height = s_rows[at].height;
+        call.rate = s_rows[at].rate;
+        call.sound_rate = s_rows[at].sound_rate;
+        call.sound_kind = s_rows[at].sound_kind;
+        size = 7ULL;
+        TEST_ASSERT_EQUAL_UINT(s_rows[at].answer, formats_avi.head(&call));
+        // a refusal writes no count
+        TEST_ASSERT_TRUE((s_rows[at].answer == AVI_WRITTEN) == (size != 7ULL));
+    }
+    static const unsigned int s_sides[][2] = {{0u, 1u}, {1u, 0u}, {AVI_SIDE_MAX + 1u, 1u}, {1u, AVI_SIDE_MAX + 1u}};
+    Color pixel = 0u;
+    for (unsigned int at = 0u; at < 4u; at += 1u)
+    {
+        const Raster raster = {.width = s_sides[at][0], .height = s_sides[at][1], .pixels = &pixel};
+        call.raster = &raster;
+        TEST_ASSERT_EQUAL_UINT(AVI_RANGE, formats_avi.raw(&call));
+    }
+    call.bytes = 0u;
+    TEST_ASSERT_EQUAL_UINT(AVI_RANGE, formats_avi.frame(&call));
+    call.bytes = 1u;
+    call.encoding = AVI_ENCODINGS;
+    TEST_ASSERT_EQUAL_UINT(AVI_RANGE, formats_avi.frame(&call));
+}

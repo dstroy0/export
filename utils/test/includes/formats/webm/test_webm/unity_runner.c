@@ -31,6 +31,7 @@ extern void test_a_frame_of_the_alpha_has_it_as_its_luma(void);
 extern void test_a_frame_out_of_its_range_is_a_refusal(void);
 extern void test_a_bit_that_carries_goes_through_the_bytes_before_it(void);
 extern void test_a_head_of_vp8_past_its_bytes_is_refused(void);
+extern void test_each_bound_of_a_head_a_frame_and_a_sound_of_webm(void);
 
 
 /*=======Mock Management=====*/
@@ -132,6 +133,8 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
       UNITY_PRINT_EOL();
       UnityPrint("  test_a_head_of_vp8_past_its_bytes_is_refused");
       UNITY_PRINT_EOL();
+      UnityPrint("  test_each_bound_of_a_head_a_frame_and_a_sound_of_webm");
+      UNITY_PRINT_EOL();
       return 0;
     }
     return parse_status;
@@ -154,6 +157,7 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
   run_test(test_a_frame_out_of_its_range_is_a_refusal, "test_a_frame_out_of_its_range_is_a_refusal", 685);
   run_test(test_a_bit_that_carries_goes_through_the_bytes_before_it, "test_a_bit_that_carries_goes_through_the_bytes_before_it", 715);
   run_test(test_a_head_of_vp8_past_its_bytes_is_refused, "test_a_head_of_vp8_past_its_bytes_is_refused", 750);
+  run_test(test_each_bound_of_a_head_a_frame_and_a_sound_of_webm, "test_each_bound_of_a_head_a_frame_and_a_sound_of_webm", 789);
 
   return UNITY_END();
 }

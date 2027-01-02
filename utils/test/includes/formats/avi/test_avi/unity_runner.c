@@ -21,6 +21,7 @@ extern void test_a_file_with_sound_has_a_second_stream_whose_chunks_follow_the_f
 extern void test_a_file_of_mpeg4_marks_its_key_frames_in_the_index(void);
 extern void test_a_sound_of_ac3_has_its_own_head(void);
 extern void test_a_value_outside_its_range_a_small_room_and_a_file_past_4_gib_refuse(void);
+extern void test_each_bound_of_a_head_and_of_a_raw_frame(void);
 
 
 /*=======Mock Management=====*/
@@ -106,6 +107,8 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
       UNITY_PRINT_EOL();
       UnityPrint("  test_a_value_outside_its_range_a_small_room_and_a_file_past_4_gib_refuse");
       UNITY_PRINT_EOL();
+      UnityPrint("  test_each_bound_of_a_head_and_of_a_raw_frame");
+      UNITY_PRINT_EOL();
       return 0;
     }
     return parse_status;
@@ -120,6 +123,7 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
   run_test(test_a_file_of_mpeg4_marks_its_key_frames_in_the_index, "test_a_file_of_mpeg4_marks_its_key_frames_in_the_index", 277);
   run_test(test_a_sound_of_ac3_has_its_own_head, "test_a_sound_of_ac3_has_its_own_head", 307);
   run_test(test_a_value_outside_its_range_a_small_room_and_a_file_past_4_gib_refuse, "test_a_value_outside_its_range_a_small_room_and_a_file_past_4_gib_refuse", 351);
+  run_test(test_each_bound_of_a_head_and_of_a_raw_frame, "test_each_bound_of_a_head_and_of_a_raw_frame", 393);
 
   return UNITY_END();
 }
