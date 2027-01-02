@@ -823,3 +823,73 @@ void test_a_signal_cuts_no_output_of_a_program_short(void)
     TEST_IGNORE_MESSAGE("the suites break one call on Linux on x86-64 alone");
 #endif
 }
+
+void test_a_program_whose_settings_do_not_fit_does_not_start(void)
+{
+    CLI_UNITY_NEEDS_PROGRAMS();
+#if !defined(_WIN32)
+    static const char *const s_words[] = {"/bin/sh", "-c", "echo ${#EXPORT_A} ${#EXPORT_B}", EMBED_NULL};
+    static char s_value[30001];
+    memor.set(&(MemoriaCfg){.dst = s_value, .val = 'v', .bytes = sizeof(s_value) - 1u});
+    const PlatformSetting settings[3] = {{"EXPORT_A", s_value}, {"EXPORT_B", s_value}, {"EXPORT_C", s_value}};
+    // two of them fit the 64 KiB of the settings, and the program has both whole
+    PlatformStart start = {
+        .words = s_words, .output = PLATFORM_OUTPUT_ALONE, .settings = settings, .setting_count = 2u};
+    TEST_ASSERT_EQUAL_INT64(0LL, code_of(&start));
+    TEST_ASSERT_EQUAL_STRING("30000 30000\n", s_said);
+    // three of them do not, and no program starts with a part of its settings
+    PlatformProgram program;
+    PlatformRefusal refusal = {0};
+    start.setting_count = 3u;
+    start.refusal = &refusal;
+    TEST_ASSERT_EQUAL_INT(0, begun(&start, &program));
+    TEST_ASSERT_EQUAL_UINT64(KERNEL_E2BIG, refusal.code);
+    start.refusal = EMBED_NULL;
+    TEST_ASSERT_EQUAL_INT(0, begun(&start, &program));
+    TEST_ASSERT_EQUAL_STRING("the program could not be run, error 7", s_why);
+    VerbaLinea why = mmgr_line_over(s_why, sizeof(s_why));
+    long long code = -5LL;
+    start.err_msg = &why;
+    TEST_ASSERT_EQUAL_INT(0, platform_program_shared(&start, &code));
+    TEST_ASSERT_EQUAL_INT64(-5LL, code);
+#else
+    TEST_IGNORE_MESSAGE("a POSIX call");
+#endif
+}
+
+#if !defined(_WIN32)
+// More entries than the environment of a program has places for, in a child of their own. The one that a setting names
+// does not count
+static int child_of_many_entries(void)
+{
+    static const char *const s_words[] = {"/bin/sh", "-c", ":", EMBED_NULL};
+    for (unsigned int at = 0u; at < 4200u; at += 1u)
+    {
+        char name[32];
+        VerbaLinea line = mmgr_line_over(name, sizeof(name));
+        mmgr_line_put(&line, "EXPORT_MANY_");
+        mmgr_line_decimal(&line, at, 1u);
+        if ((mmgr_line_finish(&line) == 0u) || (kernel_setenv(name, "1") != 0))
+        {
+            return 1;
+        }
+    }
+    PlatformStart start = {.words = s_words, .output = PLATFORM_OUTPUT_NONE};
+    PlatformProgram program;
+    PlatformRefusal refusal = {0};
+    start.refusal = &refusal;
+    return (!begun(&start, &program) && (refusal.code == KERNEL_E2BIG)) ? 0 : 2;
+}
+#endif
+
+void test_a_program_of_more_entries_than_places_does_not_start(void)
+{
+#if defined(__linux__)
+    TEST_ASSERT_EQUAL_INT(0, cli_unity_refused(EMBED_NULL, 0u, child_of_many_entries));
+#elif !defined(_WIN32)
+    (void)child_of_many_entries;
+    TEST_IGNORE_MESSAGE("the suites start a child on Linux alone");
+#else
+    TEST_IGNORE_MESSAGE("a POSIX call");
+#endif
+}

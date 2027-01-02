@@ -38,28 +38,39 @@ static int platform_entry_named(const PlatformStart *start, const char *entry)
     return 0;
 }
 
+// the environment of a child that passes a bound: no program starts with a part of its settings
+static char **platform_settings_refused(void)
+{
+    kernel_error_set(KERNEL_E2BIG);
+    return EMBED_NULL;
+}
+
 // The environment that a child runs its program in, made in the child before it runs, which the exec takes. It holds
 // the entries of this process less those that the settings name, then each setting with a value as name=value. The
-// call drops an entry past the bounds. The tables are static: only the child of a fork writes them, and it runs
-// nothing else
+// return is EMBED_NULL with the error KERNEL_E2BIG where an entry passes the bounds.
+//
+// The tables are static: only the child of a fork writes them, and it runs nothing else
 static char **platform_settings_made(const PlatformStart *start)
 {
     static char *s_entries[PLATFORM_ENVIRONMENT_ENTRIES + 1u];
     static char s_pairs[PLATFORM_SETTING_PAIRS];
     unsigned int entries = 0u;
     unsigned int at_entry = 0u;
-    for (char *entry = kernel_environment_entry(0u); (entry != EMBED_NULL) && (entries < PLATFORM_ENVIRONMENT_ENTRIES);
-         entry = kernel_environment_entry(at_entry))
+    for (char *entry = kernel_environment_entry(0u); entry != EMBED_NULL; entry = kernel_environment_entry(at_entry))
     {
         if (!platform_entry_named(start, entry))
         {
+            if (entries == PLATFORM_ENVIRONMENT_ENTRIES)
+            {
+                return platform_settings_refused();
+            }
             s_entries[entries] = entry;
             entries += 1u;
         }
         at_entry += 1u;
     }
     VerbaLinea pairs = mmgr_line_over(s_pairs, EMBED_SIZEOF(s_pairs));
-    for (unsigned int at = 0u; (at < start->setting_count) && (entries < PLATFORM_ENVIRONMENT_ENTRIES); at += 1u)
+    for (unsigned int at = 0u; at < start->setting_count; at += 1u)
     {
         if (start->settings[at].value == EMBED_NULL)
         {
@@ -70,9 +81,9 @@ static char **platform_settings_made(const PlatformStart *start)
         mmgr_line_ch(&pairs, '=');
         mmgr_line_put(&pairs, start->settings[at].value);
         mmgr_line_ch(&pairs, '\0');
-        if (!mmgr_line_ok(&pairs))
+        if (!mmgr_line_ok(&pairs) || (entries == PLATFORM_ENVIRONMENT_ENTRIES))
         {
-            break;
+            return platform_settings_refused();
         }
         s_entries[entries] = s_pairs + begun;
         entries += 1u;
@@ -248,7 +259,8 @@ static void platform_child_run(const PlatformStart *start, const PlatformEnds *e
     platform_process_priority(start->priority);
     char **const environment = platform_settings_made(start);
     // the confinement comes last, since the child forks no more, and the exec that follows still runs
-    const int ready = ((start->folder == EMBED_NULL) || (kernel_chdir(start->folder) == 0)) &&
+    const int ready = (environment != EMBED_NULL) &&
+                      ((start->folder == EMBED_NULL) || (kernel_chdir(start->folder) == 0)) &&
                       (!start->confined || platform_child_confined(start));
     if (ready)
     {
@@ -315,7 +327,7 @@ int platform_program_shared(const PlatformStart *start, long long *code)
     if (child == 0)
     {
         char **const environment = platform_settings_made(start);
-        if ((start->folder == EMBED_NULL) || (kernel_chdir(start->folder) == 0))
+        if ((environment != EMBED_NULL) && ((start->folder == EMBED_NULL) || (kernel_chdir(start->folder) == 0)))
         {
             // exec takes its words as its declaration has them, and it writes to none of them
             kernel_execvpe(start->words[0], (char *const *)(embed_address)start->words, environment);
@@ -472,7 +484,7 @@ int platform_program_terminal(const PlatformStart *start, unsigned int cols, uns
             kernel_exit(127);
         }
         char **const environment = platform_settings_made(start);
-        if ((start->folder != EMBED_NULL) && (kernel_chdir(start->folder) != 0))
+        if ((environment == EMBED_NULL) || ((start->folder != EMBED_NULL) && (kernel_chdir(start->folder) != 0)))
         {
             kernel_exit(127);
         }

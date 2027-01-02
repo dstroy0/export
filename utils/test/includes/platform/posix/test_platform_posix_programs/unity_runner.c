@@ -28,6 +28,8 @@ extern void test_a_tree_of_programs_ends_whole(void);
 extern void test_a_program_has_a_terminal_of_the_size_that_it_gets(void);
 extern void test_a_process_in_the_remote_mode_starts_its_link_alone(void);
 extern void test_a_signal_cuts_no_output_of_a_program_short(void);
+extern void test_a_program_whose_settings_do_not_fit_does_not_start(void);
+extern void test_a_program_of_more_entries_than_places_does_not_start(void);
 
 
 /*=======Mock Management=====*/
@@ -133,6 +135,10 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
       UNITY_PRINT_EOL();
       UnityPrint("  test_a_signal_cuts_no_output_of_a_program_short");
       UNITY_PRINT_EOL();
+      UnityPrint("  test_a_program_whose_settings_do_not_fit_does_not_start");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_program_of_more_entries_than_places_does_not_start");
+      UNITY_PRINT_EOL();
       return 0;
     }
     return parse_status;
@@ -157,6 +163,8 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
   run_test(test_a_program_has_a_terminal_of_the_size_that_it_gets, "test_a_program_has_a_terminal_of_the_size_that_it_gets", 707);
   run_test(test_a_process_in_the_remote_mode_starts_its_link_alone, "test_a_process_in_the_remote_mode_starts_its_link_alone", 754);
   run_test(test_a_signal_cuts_no_output_of_a_program_short, "test_a_signal_cuts_no_output_of_a_program_short", 818);
+  run_test(test_a_program_whose_settings_do_not_fit_does_not_start, "test_a_program_whose_settings_do_not_fit_does_not_start", 827);
+  run_test(test_a_program_of_more_entries_than_places_does_not_start, "test_a_program_of_more_entries_than_places_does_not_start", 885);
 
   return UNITY_END();
 }
