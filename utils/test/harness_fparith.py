@@ -184,8 +184,11 @@ def commands(name, compiler, chain, folder):
         base += ["/I" + one for one in folders] + ["/D" + one for one in [*settings, "_CRT_SECURE_NO_WARNINGS"]]
         rows = []
         for level in ("O2", "Od"):
+            # cl puts the objects of more than one source in a folder, whose name ends in a separator
+            objects = os.path.join(folder, level)
+            os.makedirs(objects, exist_ok=True)
             program = os.path.join(folder, level + ".exe")
-            rows.append((level, [[*base, "/" + level, *SOURCES, "/Fe" + program, "/Fo" + folder + os.sep + level + "_"]], program))
+            rows.append((level, [[*base, "/" + level, *SOURCES, "/Fe" + program, "/Fo" + objects + os.sep]], program))
         return rows
     suffix = ".exe" if os.name == "nt" else ""
     base = [compiler, *chain.extra, *harness_arith.MATCH_FLAGS]
