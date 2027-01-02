@@ -578,26 +578,21 @@ static int block_there(const FilePaged *paged, unsigned long long from, unsigned
 
 FilePageAnswer file_paging_block_read(const FilePagingBlockCfg *args)
 {
-    unsigned long long *const block_max = args->block_max;
     unsigned long long *const to = args->to;
-    for (;;)
+    *to = ((args->from + *args->block_max) < args->total) ? (args->from + *args->block_max) : args->total;
+    const FilePageAnswer answer = EMBED_CALL(file_paging_lines_get, FilePagingReadCfg, .paged = args->paged,
+                                             .from = args->from, .to = *to, .lines = args->lines);
+    if (answer != FILE_PAGE_DONE)
     {
-        *to = ((args->from + *block_max) < args->total) ? (args->from + *block_max) : args->total;
-        const FilePageAnswer answer = EMBED_CALL(file_paging_lines_get, FilePagingReadCfg, .paged = args->paged,
-                                                 .from = args->from, .to = *to, .lines = args->lines);
-        if (answer != FILE_PAGE_DONE)
-        {
-            return answer;
-        }
-        if (!args->lines->full)
-        {
-            return block_there(args->paged, args->from, *to) ? FILE_PAGE_DONE : FILE_PAGE_UNREAD;
-        }
-        if (*block_max == 1ULL)
-        {
-            *args->line = args->from + 1ULL;
-            return FILE_PAGE_LINE_LONGER;
-        }
-        *block_max /= 2ULL;
+        return answer;
     }
+    if (args->lines->full && (args->lines->count == 0ULL))
+    {
+        *to = args->from;
+        *args->line = args->from + 1ULL;
+        return FILE_PAGE_LINE_LONGER;
+    }
+    // a read that is full has the first of the lines with none left out
+    *to = args->lines->full ? (args->from + args->lines->count) : *to;
+    return block_there(args->paged, args->from, *to) ? FILE_PAGE_DONE : FILE_PAGE_UNREAD;
 }

@@ -1919,13 +1919,12 @@ static void long_lines_opened(const char *name, unsigned int first, unsigned int
     TEST_ASSERT_EQUAL_UINT64(4ULL, total_whole());
 }
 
-void test_two_lines_that_one_read_does_not_hold_go_out_in_two(void)
+// the lines of the file `name` written one by one to a file with the same bytes
+static void lines_written_same(const char *name)
 {
-    // each line fits a read of 16 MiB, and the two together do not
-    long_lines_opened("long.txt", 40u, 30u);
     char from[PLATFORM_PATH_BYTES];
     char out[PLATFORM_PATH_BYTES];
-    path_joined("long.txt", from);
+    path_joined(name, from);
     path_joined("long_out.txt", out);
     TEST_ASSERT_EQUAL_INT(FILE_PAGE_DONE,
                           EMBED_CALL(file_paging_lines_write, FilePagingOpenCfg, .paged = &s_paged, .path = out));
@@ -1937,35 +1936,188 @@ void test_two_lines_that_one_read_does_not_hold_go_out_in_two(void)
                      (memor.cmp(&(MemoriaCfg){.src = bytes, .other = out_bytes, .bytes = (embed_word)size}) == 0);
     g_platform_guard->buf_release(bytes, g_checks_owner);
     g_platform_guard->buf_release(out_bytes, g_checks_owner);
-    TEST_ASSERT_EQUAL_UINT64((70ULL << 18u) + 6ULL, size);
     TEST_ASSERT_TRUE(same);
 }
 
-void test_a_line_longer_than_a_read_is_named_and_not_cut(void)
+void test_a_line_of_any_length_goes_out_as_it_is(void)
 {
+    // each line fits a read, and the two together do not
+    long_lines_opened("long.txt", 40u, 30u);
+    lines_written_same("long.txt");
+    EMBED_CALL(file_paging_close, FilePagingCfg, .paged = &s_paged);
+    // no read holds the second line
     long_lines_opened("longer.txt", 1u, 65u);
+    lines_written_same("longer.txt");
+}
+
+void test_a_read_of_a_block_stops_before_a_line_that_it_does_not_hold(void)
+{
+    long_lines_opened("block.txt", 1u, 65u);
     FilePageLines lines = {0};
     lines.owner = g_checks_owner;
     unsigned long long block = FILE_PAGE_BLOCK;
     unsigned long long to = 0ULL;
     unsigned long long longer = 0ULL;
-    // the line before it comes alone
-    TEST_ASSERT_EQUAL_INT(FILE_PAGE_DONE,
-                          EMBED_CALL(file_paging_block_read, FilePagingBlockCfg, .paged = &s_paged, .from = 0ULL,
-                                     .total = 4ULL, .block_max = &block, .to = &to, .line = &longer, .lines = &lines));
-    TEST_ASSERT_EQUAL_UINT64(1ULL, to);
-    TEST_ASSERT_EQUAL_UINT64(1ULL, lines.count);
-    TEST_ASSERT_EQUAL_UINT64(1ULL << 18u, lines.length[0]);
-    TEST_ASSERT_EQUAL_INT(FILE_PAGE_LINE_LONGER,
-                          EMBED_CALL(file_paging_block_read, FilePagingBlockCfg, .paged = &s_paged, .from = 1ULL,
-                                     .total = 4ULL, .block_max = &block, .to = &to, .line = &longer, .lines = &lines));
-    // the lines count from 1 for a reader
+    static const unsigned long long s_to[3] = {1ULL, 1ULL, 4ULL};
+    for (unsigned int from = 0u; from < 3u; from += 1u)
+    {
+        // the line before the long one, the long one, and the two after it in one read
+        const FilePageAnswer answer =
+            EMBED_CALL(file_paging_block_read, FilePagingBlockCfg, .paged = &s_paged, .from = from, .total = 4ULL,
+                       .block_max = &block, .to = &to, .line = &longer, .lines = &lines);
+        TEST_ASSERT_EQUAL_INT((from == 1u) ? FILE_PAGE_LINE_LONGER : FILE_PAGE_DONE, answer);
+        TEST_ASSERT_EQUAL_UINT64(s_to[from], to);
+    }
     TEST_ASSERT_EQUAL_UINT64(2ULL, longer);
+    TEST_ASSERT_EQUAL_UINT64(FILE_PAGE_BLOCK, block);
     EMBED_CALL(file_paging_lines_free, FilePagingLinesCfg, .lines = &lines);
-    char out[PLATFORM_PATH_BYTES];
-    path_joined("longer_out.txt", out);
-    TEST_ASSERT_EQUAL_INT(FILE_PAGE_LINE_LONGER,
-                          EMBED_CALL(file_paging_lines_write, FilePagingOpenCfg, .paged = &s_paged, .path = out));
+}
+
+// `want` is what a read of `size` bytes of the line `line` from its byte `offset` gives, and `length` its whole length
+static void part_is(unsigned long long line, unsigned long long offset, unsigned long long size, const char *want,
+                    unsigned long long length)
+{
+    char bytes[32];
+    unsigned long long got = 99ULL;
+    unsigned long long whole = 99ULL;
+    TEST_ASSERT_EQUAL_INT(FILE_PAGE_DONE,
+                          EMBED_CALL(file_paging_line_read, FilePagingLineCfg, .paged = &s_paged, .line = line,
+                                     .offset = offset, .bytes = bytes, .size = size, .got = &got, .length = &whole));
+    TEST_ASSERT_EQUAL_UINT64(length, whole);
+    TEST_ASSERT_EQUAL_UINT64(CLI_UNITY_LENGTH(want), got);
+    if (got != 0ULL)
+    {
+        TEST_ASSERT_EQUAL_MEMORY(want, bytes, got);
+    }
+}
+
+// the answer of a read of the line `line` that gives no byte
+static FilePageAnswer part_refused(unsigned long long line)
+{
+    char bytes[4];
+    unsigned long long got = 99ULL;
+    unsigned long long whole = 99ULL;
+    const FilePageAnswer answer =
+        EMBED_CALL(file_paging_line_read, FilePagingLineCfg, .paged = &s_paged, .line = line, .offset = 0ULL,
+                   .bytes = bytes, .size = sizeof(bytes), .got = &got, .length = &whole);
+    TEST_ASSERT_EQUAL_UINT64(0ULL, got);
+    return answer;
+}
+
+void test_a_line_reads_by_offset(void)
+{
+    file_opened("offset.txt", "one\r\n\r\nthree\nfo\rur", 18ULL);
+    part_is(0ULL, 0ULL, 32ULL, "one", 3ULL);
+    part_is(0ULL, 1ULL, 1ULL, "n", 3ULL);
+    part_is(0ULL, 2ULL, 32ULL, "e", 3ULL);
+    // an offset at the end of a line or past it does not go on into the next line
+    part_is(0ULL, 3ULL, 32ULL, "", 3ULL);
+    part_is(0ULL, 6ULL, 32ULL, "", 3ULL);
+    part_is(0ULL, 0ULL, 0ULL, "", 3ULL);
+    part_is(1ULL, 0ULL, 32ULL, "", 0ULL);
+    part_is(2ULL, 2ULL, 32ULL, "ree", 5ULL);
+    part_is(3ULL, 0ULL, 32ULL, "fo\rur", 5ULL);
+    TEST_ASSERT_EQUAL_INT(FILE_PAGE_PAST_TEXT, part_refused(4ULL));
+    // lines of the shadow, where a carriage return is a part of the line
+    TEST_ASSERT_EQUAL_INT(FILE_PAGE_DONE, put(1ULL, 2ULL, "put\r\n\nlast\n"));
+    part_is(0ULL, 0ULL, 32ULL, "one", 3ULL);
+    part_is(1ULL, 1ULL, 32ULL, "ut\r", 4ULL);
+    part_is(2ULL, 0ULL, 32ULL, "", 0ULL);
+    part_is(3ULL, 2ULL, 32ULL, "st", 4ULL);
+    part_is(4ULL, 0ULL, 32ULL, "three", 5ULL);
+    TEST_ASSERT_EQUAL_INT(FILE_PAGE_PAST_TEXT, part_refused(6ULL));
+    // another program cuts the file and the shadow
+    char path[PLATFORM_PATH_BYTES];
+    path_joined("offset.txt", path);
+    TEST_ASSERT_TRUE(platform_file_written(path, "on", 2ULL));
+    TEST_ASSERT_EQUAL_INT(FILE_PAGE_UNREAD, part_refused(0ULL));
+    TEST_ASSERT_EQUAL_INT(FILE_PAGE_UNREAD, part_refused(4ULL));
+    path_joined("shadow.~", path);
+    TEST_ASSERT_TRUE(platform_file_written(path, "pu", 2ULL));
+    for (unsigned long long line = 1ULL; line < 4ULL; line += 1ULL)
+    {
+        TEST_ASSERT_EQUAL_INT(FILE_PAGE_SHADOW_UNREAD, part_refused(line));
+    }
+}
+
+void test_each_line_of_a_long_text_reads_by_offset_as_a_read_of_it_gives(void)
+{
+    file_opened("offsets.txt", s_text, lines_written(9000u));
+    for (unsigned int line = 0u; line < 9000u; line += 89u)
+    {
+        char want[32];
+        model_line(line, want);
+        part_is(line, 3ULL, 32ULL, want + 3u, CLI_UNITY_LENGTH(want));
+    }
+    EMBED_CALL(file_paging_close, FilePagingCfg, .paged = &s_paged);
+    // the ends of a line that no read holds, and the line after it
+    long_lines_opened("parts.txt", 1u, 65u);
+    const unsigned long long size = 65ULL << 18u;
+    part_is(1ULL, 0ULL, 3ULL, "bbb", size);
+    part_is(1ULL, size / 2ULL, 3ULL, "bbb", size);
+    part_is(1ULL, size - 2ULL, 32ULL, "bb", size);
+    part_is(1ULL, size, 32ULL, "", size);
+    part_is(2ULL, 0ULL, 32ULL, "end", 3ULL);
+    part_is(3ULL, 0ULL, 32ULL, "", 0ULL);
+    // after its close, a text has no line
+    EMBED_CALL(file_paging_close, FilePagingCfg, .paged = &s_paged);
+    s_open = 0;
+    TEST_ASSERT_EQUAL_INT(FILE_PAGE_PAST_TEXT, part_refused(0ULL));
+}
+
+// a part put into the shadow, where a later read finds it
+static unsigned long long s_part_at[4];
+static unsigned long long s_part_size[4];
+
+static FilePageAnswer part_noted(const FilePagingPartCfg *part)
+{
+    TEST_ASSERT_TRUE(s_parts < 4u);
+    const FilePageAnswer answer = EMBED_CALL(file_paging_shadow_put, FilePagingShadowCfg, .paged = &s_paged,
+                                             .text = part->text, .size = part->size, .at_out = part->at_out);
+    s_part_at[s_parts] = *part->at_out;
+    s_part_size[s_parts] = part->size;
+    s_parts += 1u;
+    return answer;
+}
+
+void test_a_span_with_a_line_of_any_length_goes_into_the_shadow(void)
+{
+    long_lines_opened("span.txt", 1u, 65u);
+    path_joined("span.~", s_paged.shadow);
+    FilePaged copy;
+    TEST_ASSERT_EQUAL_INT(FILE_PAGE_DONE,
+                          EMBED_CALL(file_paging_copy, FilePagingCopyCfg, .paged_read = &s_paged, .copy = &copy));
+    s_parts = 0u;
+    FilePageTable table = {.at = FILE_PAGE_SCATTERED, .opened = 1};
+    const FilePageAnswer answer = file_paging_table_lines(&(FilePagingSpanCfg){
+        .table = &table, .copy = &copy, .from = 0ULL, .to = 3ULL, .put = part_noted, .owner = g_checks_owner});
+    file_paging_table_free(&(FilePagingTableCfg){.table = &table, .owner = g_checks_owner});
+    EMBED_CALL(file_paging_copy_free, FilePagingCopyCfg, .copy = &copy);
+    TEST_ASSERT_EQUAL_INT(FILE_PAGE_DONE, answer);
+    // the line before, the long line as one part, and the line after
+    TEST_ASSERT_EQUAL_UINT(3u, s_parts);
+    TEST_ASSERT_EQUAL_UINT64((1ULL << 18u) + 1ULL, s_part_size[0]);
+    TEST_ASSERT_EQUAL_UINT64((65ULL << 18u) + 1ULL, s_part_size[1]);
+    TEST_ASSERT_EQUAL_UINT64(4ULL, s_part_size[2]);
+    char from[PLATFORM_PATH_BYTES];
+    path_joined("span.txt", from);
+    unsigned long long size = 0ULL;
+    unsigned long long shadow_size = 0ULL;
+    char *const bytes = file_whole(from, &size);
+    char *const shadow = file_whole(s_paged.shadow, &shadow_size);
+    unsigned long long at = 0ULL;
+    int same = 1;
+    for (unsigned int part = 0u; part < s_parts; part += 1u)
+    {
+        same = same && (memor.cmp(&(MemoriaCfg){.src = bytes + at,
+                                                .other = shadow + s_part_at[part],
+                                                .bytes = (embed_word)s_part_size[part]}) == 0);
+        at += s_part_size[part];
+    }
+    g_platform_guard->buf_release(bytes, g_checks_owner);
+    g_platform_guard->buf_release(shadow, g_checks_owner);
+    TEST_ASSERT_TRUE(same);
+    TEST_ASSERT_EQUAL_UINT64(size, at);
 }
 
 void test_a_list_with_a_range_past_the_text_has_the_lines_before_it(void)

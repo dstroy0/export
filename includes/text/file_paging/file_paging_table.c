@@ -181,6 +181,30 @@ static FilePageAnswer span_line(const FilePagingSpanCfg *args, VerbaLinea *stage
     return answer;
 }
 
+// The line `line` of the copy put into the shadow after the lines of the stage. Another edit can put bytes there
+// between two parts, and a piece has whole lines. Thus the line goes as one part, from a cell of its size
+static FilePageAnswer span_long_line(const FilePagingSpanCfg *args, VerbaLinea *stage, unsigned long long line)
+{
+    FilePageLinePlace place = {0};
+    FilePageAnswer answer = span_put(args, stage->out, stage->at);
+    stage->at = 0ULL;
+    answer = (answer == FILE_PAGE_DONE) ? file_paging_line_found(args->copy, line, &place) : answer;
+    if (answer != FILE_PAGE_DONE)
+    {
+        return answer;
+    }
+    char *const cell = g_platform_guard->temporary_buf_alloc((embed_word)(place.size + 1ULL), args->owner);
+    if (cell == EMBED_NULL)
+    {
+        return FILE_PAGE_NO_ROOM;
+    }
+    answer = file_paging_line_part(args->copy, &place, 0ULL, cell, place.size);
+    cell[place.size] = '\n';
+    answer = (answer == FILE_PAGE_DONE) ? span_put(args, cell, place.size + 1ULL) : answer;
+    g_platform_guard->buf_release(cell, args->owner);
+    return answer;
+}
+
 // the lines of the copy from `from` to before `to` read, and put into the shadow through the stage
 static FilePageAnswer span_copied(const FilePagingSpanCfg *args, VerbaLinea *stage, unsigned long long from,
                                   unsigned long long to)
@@ -194,6 +218,12 @@ static FilePageAnswer span_copied(const FilePagingSpanCfg *args, VerbaLinea *sta
         unsigned long long next = from;
         answer = EMBED_CALL(file_paging_block_read, FilePagingBlockCfg, .paged = args->copy, .from = from, .total = to,
                             .block_max = &block_max, .to = &next, .line = &line_longer, .lines = &lines);
+        if (answer == FILE_PAGE_LINE_LONGER)
+        {
+            answer = span_long_line(args, stage, from);
+            from += 1ULL;
+            continue;
+        }
         // a read with fewer lines than asked for would lose the others
         answer = ((answer == FILE_PAGE_DONE) && (lines.count != (next - from))) ? FILE_PAGE_UNREAD : answer;
         for (unsigned long long at = 0ULL; (answer == FILE_PAGE_DONE) && (at < lines.count); at += 1ULL)

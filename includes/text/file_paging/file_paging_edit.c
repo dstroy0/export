@@ -434,6 +434,31 @@ FilePageAnswer file_paging_put(const FilePagingPutCfg *args)
     return EMBED_CALL(file_paging_put_each, FilePagingPutEachCfg, .paged = args->paged, .edit = &edit, .count = 1ULL);
 }
 
+// The line `line` of `paged` put after the file at `path` with `ending` bytes of a line end before it. It goes by
+// offset through the stage, and thus its length has no bound
+static FilePageAnswer long_line_written(FilePaged *paged, unsigned long long line, const char *path, VerbaLinea *stage,
+                                        unsigned long long ending)
+{
+    FilePageLinePlace place = {0};
+    FilePageAnswer answer = file_paging_line_found(paged, line, &place);
+    int written = EMBED_CALL(stage_written, FilePagingEditCtx, .path = path, .stage = stage);
+    mmgr_line_put_n(stage, paged->eol, ending);
+    for (unsigned long long offset = 0ULL; written && (answer == FILE_PAGE_DONE) && (offset < place.size);)
+    {
+        const unsigned long long left = place.size - offset;
+        // the stage keeps its last byte for the end of its text
+        const unsigned long long room = stage->capacity - stage->at - 1ULL;
+        const unsigned long long size = (left < room) ? left : room;
+        answer = file_paging_line_part(paged, &place, offset, stage->out + stage->at, size);
+        // the part has `size` bytes, which the room of the stage holds
+        stage->at += (embed_word)size;
+        offset += size;
+        written =
+            (answer != FILE_PAGE_DONE) || EMBED_CALL(stage_written, FilePagingEditCtx, .path = path, .stage = stage);
+    }
+    return ((answer == FILE_PAGE_DONE) && !written) ? FILE_PAGE_UNWRITTEN : answer;
+}
+
 FilePageAnswer file_paging_lines_write(const FilePagingOpenCfg *args)
 {
     FilePaged *const paged = args->paged;
@@ -468,6 +493,11 @@ FilePageAnswer file_paging_lines_write(const FilePagingOpenCfg *args)
         unsigned long long to = from;
         answer = EMBED_CALL(file_paging_block_read, FilePagingBlockCfg, .paged = paged, .from = from, .total = total,
                             .block_max = &block_max, .to = &to, .line = &line_longer, .lines = &lines);
+        if (answer == FILE_PAGE_LINE_LONGER)
+        {
+            answer = long_line_written(paged, from, args->path, &stage, (from > 0ULL) ? eol_size : 0ULL);
+            to = from + 1ULL;
+        }
         for (unsigned long long at = 0ULL; written && (answer == FILE_PAGE_DONE) && (at < lines.count); at += 1ULL)
         {
             const unsigned long long ending = ((from + at) > 0ULL) ? eol_size : 0ULL;

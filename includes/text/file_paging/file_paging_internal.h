@@ -40,6 +40,21 @@ void file_paging_piece_read(const FilePaged *paged, unsigned int at, FilePagePie
 void file_paging_record_before(const FilePaged *paged, unsigned long long line, FilePageRecord *record);
 // the start at the place `record->at_index`: 1, or 0 where the index has none there (file_paging_lines.c)
 int file_paging_record_at(const FilePaged *paged, FilePageRecord *record);
+// A line where it lies: the file that has it, its first byte there, and its bytes with no line end
+typedef struct
+{
+    const char *path;
+    unsigned long long at;
+    unsigned long long size;
+} FilePageLinePlace;
+
+// the place of the line `line` of `paged`, into `place`. FILE_PAGE_PAST_TEXT where the text has no such line
+// (file_paging_line.c)
+FilePageAnswer file_paging_line_found(const FilePaged *paged, unsigned long long line, FilePageLinePlace *place);
+// `size` bytes of the line at `place` from its byte `offset`, all of them in the line, into `bytes`
+// (file_paging_line.c)
+FilePageAnswer file_paging_line_part(const FilePaged *paged, const FilePageLinePlace *place, unsigned long long offset,
+                                     char *bytes, unsigned long long size);
 // the write of file_paging_write a line at a time, each with the end of the first line (file_paging_edit.c)
 FilePageAnswer file_paging_lines_write(const FilePagingOpenCfg *args);
 

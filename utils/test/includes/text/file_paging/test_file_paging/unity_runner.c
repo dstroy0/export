@@ -67,8 +67,11 @@ extern void test_edits_past_the_stage_go_in_whole(void);
 extern void test_a_write_gives_the_ranges_that_it_took_from_the_file(void);
 extern void test_a_write_needs_the_index_and_the_bytes_of_the_file(void);
 extern void test_a_file_cut_short_gives_no_empty_lines_in_place_of_its_own(void);
-extern void test_two_lines_that_one_read_does_not_hold_go_out_in_two(void);
-extern void test_a_line_longer_than_a_read_is_named_and_not_cut(void);
+extern void test_a_line_of_any_length_goes_out_as_it_is(void);
+extern void test_a_read_of_a_block_stops_before_a_line_that_it_does_not_hold(void);
+extern void test_a_line_reads_by_offset(void);
+extern void test_each_line_of_a_long_text_reads_by_offset_as_a_read_of_it_gives(void);
+extern void test_a_span_with_a_line_of_any_length_goes_into_the_shadow(void);
 extern void test_a_list_with_a_range_past_the_text_has_the_lines_before_it(void);
 extern void test_the_lines_that_a_file_lost_read_as_empty(void);
 
@@ -244,9 +247,15 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
       UNITY_PRINT_EOL();
       UnityPrint("  test_a_file_cut_short_gives_no_empty_lines_in_place_of_its_own");
       UNITY_PRINT_EOL();
-      UnityPrint("  test_two_lines_that_one_read_does_not_hold_go_out_in_two");
+      UnityPrint("  test_a_line_of_any_length_goes_out_as_it_is");
       UNITY_PRINT_EOL();
-      UnityPrint("  test_a_line_longer_than_a_read_is_named_and_not_cut");
+      UnityPrint("  test_a_read_of_a_block_stops_before_a_line_that_it_does_not_hold");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_line_reads_by_offset");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_each_line_of_a_long_text_reads_by_offset_as_a_read_of_it_gives");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_span_with_a_line_of_any_length_goes_into_the_shadow");
       UNITY_PRINT_EOL();
       UnityPrint("  test_a_list_with_a_range_past_the_text_has_the_lines_before_it");
       UNITY_PRINT_EOL();
@@ -310,10 +319,13 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
   run_test(test_a_write_gives_the_ranges_that_it_took_from_the_file, "test_a_write_gives_the_ranges_that_it_took_from_the_file", 1819);
   run_test(test_a_write_needs_the_index_and_the_bytes_of_the_file, "test_a_write_needs_the_index_and_the_bytes_of_the_file", 1837);
   run_test(test_a_file_cut_short_gives_no_empty_lines_in_place_of_its_own, "test_a_file_cut_short_gives_no_empty_lines_in_place_of_its_own", 1860);
-  run_test(test_two_lines_that_one_read_does_not_hold_go_out_in_two, "test_two_lines_that_one_read_does_not_hold_go_out_in_two", 1922);
-  run_test(test_a_line_longer_than_a_read_is_named_and_not_cut, "test_a_line_longer_than_a_read_is_named_and_not_cut", 1944);
-  run_test(test_a_list_with_a_range_past_the_text_has_the_lines_before_it, "test_a_list_with_a_range_past_the_text_has_the_lines_before_it", 1971);
-  run_test(test_the_lines_that_a_file_lost_read_as_empty, "test_the_lines_that_a_file_lost_read_as_empty", 1983);
+  run_test(test_a_line_of_any_length_goes_out_as_it_is, "test_a_line_of_any_length_goes_out_as_it_is", 1942);
+  run_test(test_a_read_of_a_block_stops_before_a_line_that_it_does_not_hold, "test_a_read_of_a_block_stops_before_a_line_that_it_does_not_hold", 1953);
+  run_test(test_a_line_reads_by_offset, "test_a_line_reads_by_offset", 2007);
+  run_test(test_each_line_of_a_long_text_reads_by_offset_as_a_read_of_it_gives, "test_each_line_of_a_long_text_reads_by_offset_as_a_read_of_it_gives", 2043);
+  run_test(test_a_span_with_a_line_of_any_length_goes_into_the_shadow, "test_a_span_with_a_line_of_any_length_goes_into_the_shadow", 2083);
+  run_test(test_a_list_with_a_range_past_the_text_has_the_lines_before_it, "test_a_list_with_a_range_past_the_text_has_the_lines_before_it", 2123);
+  run_test(test_the_lines_that_a_file_lost_read_as_empty, "test_the_lines_that_a_file_lost_read_as_empty", 2135);
 
   return UNITY_END();
 }

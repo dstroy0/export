@@ -23,6 +23,7 @@ typedef struct FilePagingLinesCfg FilePagingLinesCfg;
 typedef struct FilePagingReadCfg FilePagingReadCfg;
 typedef struct FilePagingRangesCfg FilePagingRangesCfg;
 typedef struct FilePagingBlockCfg FilePagingBlockCfg;
+typedef struct FilePagingLineCfg FilePagingLineCfg;
 typedef struct FilePagingPutCfg FilePagingPutCfg;
 typedef struct FilePagingPutEachCfg FilePagingPutEachCfg;
 typedef struct FilePagingPieceCfg FilePagingPieceCfg;
@@ -293,11 +294,17 @@ FilePageAnswer file_paging_lines_get(const FilePagingReadCfg *args);
 // lines that it gives are then the first of the list with none left out, and the caller goes on after them
 // (file_paging_lines.c)
 FilePageAnswer file_paging_ranges_get(const FilePagingRangesCfg *args);
-// the lines of `paged` from `from`, up to `*block_max` of them and none past `total`, read whole into `lines`. The
-// call halves `*block_max` while a read of that many is full. It puts the line after the last into `to`. A single
-// line that a read cannot hold gives FILE_PAGE_LINE_LONGER, and its number goes into `line`. Lines of a file with fewer
-// bytes than its index read give FILE_PAGE_UNREAD (file_paging_lines.c)
+// The lines of `paged` from `from`, up to `*block_max` of them and none past `total`, read whole into `lines`. A read
+// that is full gives the lines that it has, and the line after the last goes into `to`. Where the line `from` alone
+// fills the read, the answer is FILE_PAGE_LINE_LONGER, and its number from 1 goes into `line`.
+// file_paging_line_read then reads it by offset. Lines of a file with fewer bytes than its index read give
+// FILE_PAGE_UNREAD (file_paging_lines.c)
 FilePageAnswer file_paging_block_read(const FilePagingBlockCfg *args);
+// Up to `size` bytes of the line `line` of `paged` from its byte `offset`, read into `bytes`. Their count goes into
+// `got`, and the bytes of the whole line into `length`. A line has no bound here, and its line end is no part of it.
+// An offset at the end of the line or past it reads 0 bytes. A line past the text gives FILE_PAGE_PAST_TEXT
+// (file_paging_line.c)
+FilePageAnswer file_paging_line_read(const FilePagingLineCfg *args);
 
 // the lines stored in a cell of `lines_first` lines and `text_first` bytes (file_paging_lines.c)
 FilePageAnswer file_paging_lines_reserve(const FilePagingLinesCfg *args);
@@ -509,6 +516,17 @@ struct FilePagingBlockCfg
     unsigned long long *to;
     unsigned long long *line;
     FilePageLines *lines;
+};
+
+struct FilePagingLineCfg
+{
+    FilePaged *paged;
+    unsigned long long line;
+    unsigned long long offset;
+    char *bytes;
+    unsigned long long size;
+    unsigned long long *got;
+    unsigned long long *length;
 };
 
 struct FilePagingPutCfg

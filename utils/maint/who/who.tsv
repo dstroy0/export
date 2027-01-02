@@ -611,3 +611,4 @@ number	source
 0x0262	utils/test/includes/base/error_frame/test_error_frame/unity_runner.c
 0x0263	utils/test/includes/platform/posix/linux/test_platform_linux/test_platform_linux.c
 0x0264	utils/test/includes/platform/posix/linux/test_platform_linux/unity_runner.c
+0x0265	includes/text/file_paging/file_paging_line.c
