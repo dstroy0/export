@@ -32,7 +32,7 @@ WORDS = ["-std=c11", "-O2", "-w", "-DMMGR_ENABLE_DMA=0", "-DMMGR_ENABLE_EXTRAM=0
 # the names that each program gives: its entry, what its build bundles, its owners and its settings
 GIVEN = re.compile(r"program_main|bundled_\w+|platform_place_\w+")
 # the sources that need words or a kit that this check does not have
-OTHER_KITS = ("_avx2.c", "bar0_driver.c", "lng_lift.c", "tables_intercept.c")
+OTHER_KITS = ("_avx2.c", "_qry_run.c", "_gcov.c", "bar0_driver.c", "lng_lift.c", "tables_intercept.c")
 # The scan of the engine for each vector unit: the processor that it is for, and the words that its build gives it. The
 # check compiles it for that processor alone
 UNITS = {"scan_avx512.c": ("x86_64", ["-mavx512f", "-mavx512bw"]), "scan_neon.c": ("aarch64", []),
@@ -40,6 +40,8 @@ UNITS = {"scan_avx512.c": ("x86_64", ["-mavx512f", "-mavx512bw"]), "scan_neon.c"
 # The phones and the consoles. Each source compiles for them with no header of the system, and no compiler names the Switch
 BARE = ("-android", "-apple-ios", "-scei-ps4", "-sie-ps5", "-none-elf")
 NAMED = {"aarch64-none-elf": ["-D__SWITCH__"]}
+# the TLS of Apple's systems needs the kit of Xcode. The suites of iOS compile and link it there
+KIT_OF = {"-apple-ios": ("tls.c", "tls_macos.c")}
 # the headers that declare the names of a library of the system, which no source here defines
 SYSTEM_HEADERS = ("macos_library.h",)
 # a comment of either kind, in which a word before a bracket declares nothing
@@ -62,7 +64,8 @@ def sources(target):
     for folder in [os.path.join(part, name) for part in PARTS for name in ("includes", "src", "ui")] + [os.path.join(MMGR, "src")]:
         for at, _, names in os.walk(folder):
             found += [os.path.join(at, name) for name in names if name.endswith(".c") and not name.endswith(OTHER_KITS)
-                      and target.startswith(UNITS.get(name, ("", []))[0])]
+                      and target.startswith(UNITS.get(name, ("", []))[0])
+                      and not any(word in target and name in kit for word, kit in KIT_OF.items())]
     return sorted(found)
 
 

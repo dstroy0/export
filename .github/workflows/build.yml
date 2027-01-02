@@ -13,6 +13,8 @@ on:
       - "deps/**"
       - "utils/test/**"
       - "theory/fparith/**"
+      - "theory/exact_types/**"
+      - "theory/crossing/**"
       - ".github/workflows/build.yml"
   workflow_dispatch:
 
@@ -124,6 +126,10 @@ jobs:
           echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
       - name: The proofs
         run: python utils/test/harness.py fparith prove
+      - name: The proofs of the exact types
+        run: python utils/test/harness.py exact_types prove
+      - name: The proofs of the crossings of the device
+        run: bash utils/test/src/platform/crossing_theory_test.sh
       - name: The lines of the model
         run: python utils/test/harness.py fparith lines --out build/fparith/lean_lines.txt
       - uses: actions/upload-artifact@v4

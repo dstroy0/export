@@ -36,6 +36,7 @@ import concurrent.futures
 import hashlib
 import json
 import os
+import platform
 import re
 import shutil
 import subprocess
@@ -70,6 +71,8 @@ SYSTEMS = (("clang-android", "aarch64-linux-android30", ()), ("clang-android-x86
            ("clang-ps4", "x86_64-scei-ps4", ()), ("clang-ps5", "x86_64-sie-ps5", ()),
            ("clang-switch", "aarch64-none-elf", ("-D__SWITCH__", "-mcpu=cortex-a57", "-fPIC", "-ftls-model=local-exec")))
 UNITS = {"aarch64": ("_avx2.c", "_avx512.c"), "x86_64": ("_neon.c", "_sve.c")}
+# the words of the vector unit of a source, for the compilers of GNU and for those of MSVC
+VECTOR_WORDS = {"arm_avx2.c": {"gnu": ["-mavx2"], "msvc": ["/arch:AVX2"]}}
 # The modules that a toolchain compiles and whose suites it does not link, by its name. A weak name of cl has another form
 # than one of clang, and the library then gives its own module beside this one
 NOT_LINKED = {"msvc": ("includes/platform/platform_process.c",)}
@@ -110,7 +113,8 @@ class Toolchain:
 
     def left_out(self, path):
         """why this toolchain does not take the module at `path`, or an empty text where it takes it"""
-        if self.target and path.endswith(UNITS[self.target.split("-")[0]]):
+        own = self.target or {"amd64": "x86_64", "arm64": "aarch64"}.get(platform.machine().lower(), platform.machine())
+        if path.endswith(UNITS.get(own.split("-")[0], ())):
             return "it is for a unit of another processor"
         return NOT_TAKEN.get(self.name, {}).get(path, "")
 
@@ -126,6 +130,7 @@ class Toolchain:
     def compile(self, words, source, out, extra=()):
         """`source` compiled into `out` with the words of the compile database, less the words of clang alone"""
         cxx = "-xc++" in words
+        extra = [*extra, *VECTOR_WORDS.get(os.path.basename(source), {}).get(self.style, [])]
         standard = next(word for word in words if word.startswith("-std="))[len("-std="):]
         folders = [word[2:] for word in words if word.startswith("-I") and len(word) > 2]
         folders += [words[at + 1] for at, word in enumerate(words) if word in ("-I", "-isystem")]
