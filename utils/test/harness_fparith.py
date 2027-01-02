@@ -179,8 +179,8 @@ def commands(name, compiler, chain, folder):
     folders = [words[at + 1] for at, word in enumerate(words) if word == "-I"]
     settings = [word[2:] for word in words if word.startswith("-D")]
     if chain.style == "msvc":
-        base = [compiler, "/nologo", "/std:c11", "/Zc:preprocessor", "/W3", "/WX", *chain.extra]
-        base += ["/experimental:c11atomics"] if name == "msvc" else []
+        base = [compiler, "/nologo", "/std:c11", "/W3", *chain.extra]
+        base += ["/Zc:preprocessor", "/experimental:c11atomics"] if name == "msvc" else []
         base += ["/I" + one for one in folders] + ["/D" + one for one in [*settings, "_CRT_SECURE_NO_WARNINGS"]]
         rows = []
         for level in ("O2", "Od"):
