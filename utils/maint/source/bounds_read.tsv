@@ -23,7 +23,7 @@ includes/network/comms/comms.c	ipc_open_run	args->address	s_ipc_served.address	2
 includes/program/machine/report.c	report_scrub	struck	args->text	1	bounded	347e45df3243659f	struck is a cell of length plus 1 bytes, measured from the same text the copy takes
 includes/program/machine/report_file.c	file_by_gh	url_buf	last + 1	1	bounded	4cf325f6dac69984	last points inside the url, a room of REPORT_URL as url_buf
 includes/program/machine/settings.c	chain_step	full	next	1	bounded	30c1701f962f16c8	full is PATH_MAX_LEN, and next is a PATH_MAX_LEN local that only machine_tidy writes, as a line of PATH_MAX_LEN
-includes/program/machine/state.c	json_file_each	files->name[place]	name	1	bounded	5907223a7579e3c0	json_file_include refuses a name of NAME_MAX_LEN or more, the room of each name
+includes/program/machine/state.c	json_file_each	files->name[place]	name	1	bounded	f9d8aa6a04ba6ecc	json_file_include refuses a name of ENTRY_NAME_MAX_LEN or more, the room of each name
 includes/graphics/font/font_families.c	font_walk_each	walk->found	path	1	bounded	1161ba7b41b85a10	path is a line-checked PATH_MAX_LEN local, and the caller writes found as a line of PATH_MAX_LEN
 includes/base/whole_file/whole_file.c	whole_file_named	out	path	1	bounded	6712316d84ba9b48	the check above keeps both lengths under WHOLE_FILE_PATH_MAX_LEN, the room that the call asks of out
 includes/base/whole_file/whole_file.c	whole_file_named	out + length	suffix	1	bounded	d92c9a4cdc2854ac	the check above keeps both lengths under WHOLE_FILE_PATH_MAX_LEN, the room that the call asks of out, and the end goes after them
