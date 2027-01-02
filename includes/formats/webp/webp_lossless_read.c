@@ -209,23 +209,21 @@ static int webp_code_made(WebpCode *code, const unsigned char *lengths, unsigned
     return 1;
 }
 
-// The symbol of a code longer than the root, a bit at a time. The codes are whole, and thus one length has it
+// The symbol of a code longer than the root, a bit at a time. webp_code_made takes whole codes alone. Thus one length
+// up to WEBP_LENGTH_MOST has the symbol, and the bits are not before the first code of each length up to it
 static unsigned int webp_long_symbol(WebpReader *reader, const WebpCode *code)
 {
-    unsigned int own = 0u;
-    for (unsigned int length = 1u; length <= WEBP_LENGTH_MOST; length += 1u)
+    unsigned int length = 1u;
+    unsigned int own = (unsigned int)(reader->value & 1ULL);
+    while ((own - code->starts[length]) >= code->counts[length])
     {
         // the bit is 0 or 1
-        own = (own << 1u) | (unsigned int)((reader->value >> (length - 1u)) & 1ULL);
-        const unsigned int over = own - code->starts[length];
-        if ((own >= code->starts[length]) && (over < code->counts[length]))
-        {
-            reader->value >>= length;
-            reader->count -= length;
-            return code->symbols[code->places[length] + over];
-        }
+        own = (own << 1u) | (unsigned int)((reader->value >> length) & 1ULL);
+        length += 1u;
     }
-    return 0u;
+    reader->value >>= length;
+    reader->count -= length;
+    return code->symbols[code->places[length] + (own - code->starts[length])];
 }
 
 // the next symbol of `code`. The reader has 15 bits or more
@@ -423,9 +421,10 @@ static int webp_pixels_read(const WebpStream *stream, const WebpGroups *groups, 
         {
             return 0;
         }
-        if ((length > 1u) && (groups->blocks != EMBED_NULL) && ((x & mask) != 0u) && (at < count))
+        if ((length > 1u) && (groups->blocks != EMBED_NULL) && ((x & mask) != 0u))
         {
-            // a copy can end inside a block of another group
+            // A copy can end inside a block of another group. The end of the image is at the start of a row, and it
+            // does not come here
             const Color block =
                 groups->blocks[((unsigned long long)(y >> groups->bits) * groups->across) + (x >> groups->bits)];
             codes = &groups->codes[(unsigned long long)((block >> 8u) & 0xffffu) * WEBP_CODES];

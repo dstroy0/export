@@ -19,6 +19,7 @@
 // is the CRC-32 of the pixels that the library of WebP reads from it, blue first
 #include "formats/vp8/vp8_internal.h"
 #include "formats/webp/webp.h"
+#include "formats/webp/webp_internal.h"
 #include "platform/owners.h"
 #include "utils/test/support/suite.h"
 
@@ -378,6 +379,726 @@ void test_each_cell_of_a_file_that_the_pool_refuses(void)
         s_swept_quality = s_qualities[at];
         cli_unity_takes_swept(g_checks_owner, swept_run);
     }
+#else
+    TEST_IGNORE_MESSAGE("the suites refuse one take on Linux alone");
+#endif
+}
+
+// the bits of an image that a case writes by hand into s_file
+static WebpBits s_bits;
+
+static void bits_begun(void)
+{
+    s_bits = (WebpBits){.out = s_file, .room = FILE_BYTES};
+}
+
+// a code of the symbol `first` alone, or of `first` and `second` with a bit each, where `second` is above 0
+static void simple_put(unsigned int first, unsigned int second)
+{
+    const unsigned int wide = (first > 1u) ? 1u : 0u;
+    webp_bits_put(&s_bits, 1u, 1u);
+    webp_bits_put(&s_bits, (second != 0u) ? 1u : 0u, 1u);
+    webp_bits_put(&s_bits, wide, 1u);
+    webp_bits_put(&s_bits, first, (wide != 0u) ? 8u : 1u);
+    if (second != 0u)
+    {
+        webp_bits_put(&s_bits, second, 8u);
+    }
+}
+
+// The code of the lengths of the symbols `first` and `second`, each of a bit, among `count` symbols. The lengths go
+// through a code of 0, 1, 2 and the run of many zeros, with two bits each
+static void lengths_put(unsigned int first, unsigned int second, unsigned int count)
+{
+    static const unsigned int s_own[5] = {0u, 2u, 2u, 2u, 2u};
+    webp_bits_put(&s_bits, 0u, 1u);
+    webp_bits_put(&s_bits, 1u, 4u);
+    for (unsigned int at = 0u; at < 5u; at += 1u)
+    {
+        webp_bits_put(&s_bits, s_own[at], 3u);
+    }
+    webp_bits_put(&s_bits, 0u, 1u);
+    for (unsigned int symbol = 0u; symbol < count;)
+    {
+        const unsigned int next = (symbol <= first) ? first : ((symbol <= second) ? second : count);
+        const unsigned int zeros = next - symbol;
+        if (zeros >= 11u)
+        {
+            // the code of the run is 11, and a run has 138 zeros at most
+            const unsigned int run = (zeros > 138u) ? 138u : zeros;
+            webp_bits_put(&s_bits, 3u, 2u);
+            webp_bits_put(&s_bits, run - 11u, 7u);
+            symbol += run;
+            continue;
+        }
+        // the code of a 0 is 00, and that of a 1 is 01 with its high bit first
+        webp_bits_put(&s_bits, (zeros != 0u) ? 0u : 2u, 2u);
+        symbol += 1u;
+    }
+}
+
+// the image of s_bits read into s_read
+static unsigned int bits_read(unsigned int width, unsigned int height)
+{
+    webp_bits_ended(&s_bits);
+    return webp_lossless_read(&(WebpLosslessReadCfg){.bytes = s_file,
+                                                     .size = s_bits.at,
+                                                     .width = width,
+                                                     .height = height,
+                                                     .pixels = s_read,
+                                                     .owner = g_checks_owner});
+}
+
+// An image of 12 by 8 pixels with two groups of codes, its blocks of 4 pixels in the groups 0 and 1 in turn. The group
+// 0 has the green 7 and copies, and the group 1 the green 9 alone. `before` greens come before a copy of `length`
+static void groups_put(unsigned int before, unsigned int length)
+{
+    bits_begun();
+    // no transform, no cache, and the groups of the blocks with no cache of their own
+    webp_bits_put(&s_bits, 4u, 3u);
+    webp_bits_put(&s_bits, 0u, 3u);
+    webp_bits_put(&s_bits, 0u, 1u);
+    simple_put(0u, 1u);
+    for (unsigned int code = 1u; code < 5u; code += 1u)
+    {
+        simple_put(0u, 0u);
+    }
+    for (unsigned int block = 0u; block < 6u; block += 1u)
+    {
+        webp_bits_put(&s_bits, block & 1u, 1u);
+    }
+    for (unsigned int group = 0u; group < 2u; group += 1u)
+    {
+        if (group == 0u)
+        {
+            lengths_put(7u, 260u, 280u);
+        }
+        else
+        {
+            simple_put(9u, 0u);
+        }
+        simple_put(0u, 0u);
+        simple_put(0u, 0u);
+        simple_put(255u, 0u);
+        // the code 2 of a distance is the pixel to the left
+        simple_put(1u, 0u);
+    }
+    for (unsigned int at = 0u; at < 96u;)
+    {
+        const unsigned int group = (((at / 12u) / 4u) * 3u + ((at % 12u) / 4u)) & 1u;
+        const int copies = (at == before) || (at == 91u);
+        const unsigned int count = (at == 91u) ? 5u : length;
+        if (group == 0u)
+        {
+            webp_bits_put(&s_bits, copies ? 1u : 0u, 1u);
+        }
+        if ((group == 0u) && copies)
+        {
+            webp_bits_put(&s_bits, count - 5u, 1u);
+            at += count;
+            continue;
+        }
+        at += 1u;
+    }
+}
+
+void test_a_copy_that_ends_in_a_block_of_another_group_takes_its_codes(void)
+{
+    for (unsigned int turn = 0u; turn < 6u; turn += 1u)
+    {
+        const unsigned int before = 1u + (turn % 3u);
+        const unsigned int length = 5u + (turn / 3u);
+        groups_put(before, length);
+        TEST_ASSERT_EQUAL_UINT(WEBP_READ, bits_read(12u, 8u));
+        for (unsigned int at = 0u; at < 96u; at += 1u)
+        {
+            const unsigned int group = (((at / 12u) / 4u) * 3u + ((at % 12u) / 4u)) & 1u;
+            const int copied = (at < (before + length)) || (at >= 91u);
+            TEST_ASSERT_EQUAL_HEX32(RGBA(0u, (copied || (group == 0u)) ? 7u : 9u, 0u, 255u), s_read[at]);
+        }
+    }
+    // the same bytes cut before the last one are no whole image
+    for (unsigned long long size = 0ULL; size < (s_bits.at - 1ULL); size += 1ULL)
+    {
+        TEST_ASSERT_EQUAL_UINT(
+            WEBP_UNREAD,
+            webp_lossless_read(&(WebpLosslessReadCfg){
+                .bytes = s_file, .size = size, .width = 12u, .height = 8u, .pixels = s_read, .owner = g_checks_owner}));
+    }
+}
+
+void test_a_distance_to_no_pixel_before_is_the_pixel_before(void)
+{
+    // In an image of one column, the place one row above and one pixel to the right is the pixel itself. The code of
+    // the place is 4, and the copy has 3 pixels
+    bits_begun();
+    webp_bits_put(&s_bits, 0u, 3u);
+    lengths_put(7u, 258u, 280u);
+    simple_put(0u, 0u);
+    simple_put(0u, 0u);
+    simple_put(255u, 0u);
+    simple_put(3u, 0u);
+    webp_bits_put(&s_bits, 2u, 2u);
+    TEST_ASSERT_EQUAL_UINT(WEBP_READ, bits_read(1u, 4u));
+    for (unsigned int at = 0u; at < 4u; at += 1u)
+    {
+        TEST_ASSERT_EQUAL_HEX32(0xff000700u, s_read[at]);
+    }
+    // a copy before the first pixel, and one past the last
+    bits_begun();
+    webp_bits_put(&s_bits, 0u, 3u);
+    lengths_put(7u, 258u, 280u);
+    simple_put(0u, 0u);
+    simple_put(0u, 0u);
+    simple_put(255u, 0u);
+    simple_put(3u, 0u);
+    webp_bits_put(&s_bits, 1u, 2u);
+    TEST_ASSERT_EQUAL_UINT(WEBP_UNREAD, bits_read(1u, 4u));
+    s_bits = (WebpBits){.out = s_file, .room = FILE_BYTES, .at = s_bits.at - 1ULL};
+    webp_bits_put(&s_bits, 2u, 8u);
+    TEST_ASSERT_EQUAL_UINT(WEBP_UNREAD, bits_read(1u, 3u));
+}
+
+void test_an_image_of_three_bytes_reads(void)
+{
+    bits_begun();
+    webp_bits_put(&s_bits, 0u, 3u);
+    simple_put(1u, 0u);
+    simple_put(0u, 0u);
+    simple_put(1u, 0u);
+    simple_put(1u, 0u);
+    simple_put(0u, 0u);
+    TEST_ASSERT_EQUAL_UINT(WEBP_READ, bits_read(5u, 5u));
+    TEST_ASSERT_EQUAL_UINT64(3ULL, s_bits.at);
+    for (unsigned int at = 0u; at < 25u; at += 1u)
+    {
+        TEST_ASSERT_EQUAL_HEX32(0x01000101u, s_read[at]);
+    }
+}
+
+void test_a_lossless_image_out_of_its_form_is_refused(void)
+{
+    // each row has up to ten numbers with their bits, and zeros after them
+    static const struct
+    {
+        const char *name;
+        unsigned int value[10];
+        unsigned int bits[10];
+    } s_rows[] = {{"a transform two times", {1u, 2u, 1u, 2u}, {1u, 2u, 1u, 2u}},
+                  {"a cache of no bits", {0u, 1u, 0u}, {1u, 1u, 4u}},
+                  {"a cache of twelve bits", {0u, 1u, 12u}, {1u, 1u, 4u}},
+                  {"more lengths than symbols",
+                   {0u, 0u, 1u, 0u, 2u, 2u, 2u, 2u, 15u, 0xffffu},
+                   {3u, 1u, 4u, 3u, 3u, 3u, 3u, 3u, 4u, 16u}},
+                  {"a code of lengths with three of a bit", {0u, 0u, 0u, 1u, 1u, 1u}, {3u, 1u, 4u, 3u, 3u, 3u}},
+                  {"a code of lengths with a free place", {0u, 0u, 0u, 2u, 2u, 2u}, {3u, 1u, 4u, 3u, 3u, 3u}},
+                  {"a symbol past the distances", {0u, 2u, 2u, 2u, 2u, 7u, 40u}, {3u, 4u, 4u, 4u, 4u, 3u, 8u}},
+                  {"a transform with a cache of no bits", {1u, 0u, 0u, 1u, 0u}, {1u, 2u, 3u, 1u, 4u}},
+                  {"groups with a cache of no bits", {4u, 0u, 1u, 0u}, {3u, 3u, 1u, 4u}}};
+    for (unsigned int row = 0u; row < (sizeof(s_rows) / sizeof(s_rows[0])); row += 1u)
+    {
+        bits_begun();
+        for (unsigned int at = 0u; at < 10u; at += 1u)
+        {
+            webp_bits_put(&s_bits, s_rows[row].value[at], s_rows[row].bits[at]);
+        }
+        for (unsigned int zeros = 0u; zeros < 32u; zeros += 1u)
+        {
+            webp_bits_put(&s_bits, 0u, 32u);
+        }
+        TEST_ASSERT_EQUAL_UINT_MESSAGE(WEBP_UNREAD, bits_read(16u, 16u), s_rows[row].name);
+    }
+    // the head of an image: its bytes, its mark and its version
+    unsigned int width = 0u;
+    unsigned int height = 0u;
+    WebpLosslessReadCfg sized = {.bytes = s_lossless + 20u, .size = 5ULL, .width_out = &width, .height_out = &height};
+    TEST_ASSERT_EQUAL_UINT(WEBP_READ, webp_lossless_sized(&sized));
+    TEST_ASSERT_EQUAL_UINT(WIDTH, width);
+    TEST_ASSERT_EQUAL_UINT(HEIGHT, height);
+    sized.size = 4ULL;
+    TEST_ASSERT_EQUAL_UINT(WEBP_UNREAD, webp_lossless_sized(&sized));
+    static const unsigned char s_heads[2][5] = {{0x2eu, 0u, 0u, 0u, 0u}, {0x2fu, 0u, 0u, 0u, 0x20u}};
+    sized.size = 5ULL;
+    for (unsigned int head = 0u; head < 2u; head += 1u)
+    {
+        sized.bytes = s_heads[head];
+        TEST_ASSERT_EQUAL_UINT(WEBP_UNREAD, webp_lossless_sized(&sized));
+    }
+}
+
+// The prediction of a channel under the mode `mode`, as the format says it. It comes from the channel to the left and
+// from three of the row above: at the corner, right above and beyond
+static int channel_predicted(unsigned int mode, int left, int above, int corner, int beyond)
+{
+    const int half = ((left + above) / 2) + ((((left + above) / 2) - corner) / 2);
+    const int full = left + above - corner;
+    const int rows[14] = {0,
+                          left,
+                          above,
+                          beyond,
+                          corner,
+                          (((left + beyond) / 2) + above) / 2,
+                          (left + corner) / 2,
+                          (left + above) / 2,
+                          (corner + above) / 2,
+                          (above + beyond) / 2,
+                          (((left + corner) / 2) + ((above + beyond) / 2)) / 2,
+                          0,
+                          (full < 0) ? 0 : ((full > 255) ? 255 : full),
+                          (half < 0) ? 0 : ((half > 255) ? 255 : half)};
+    return rows[mode];
+}
+
+void test_each_mode_of_a_prediction_gives_the_pixels_of_the_format(void)
+{
+    const unsigned int width = 30u;
+    const unsigned int height = 9u;
+    Color modes[24];
+    static Color s_differences[30u * 9u];
+    for (unsigned int first = 0u; first < 16u; first += 1u)
+    {
+        for (unsigned int tile = 0u; tile < 24u; tile += 1u)
+        {
+            modes[tile] = RGBA(77u, (first + tile) % 16u, 200u, 3u);
+        }
+        for (unsigned int at = 0u; at < (width * height); at += 1u)
+        {
+            s_differences[at] = (random_next() << 8u) ^ random_next();
+            s_read[at] = s_differences[at];
+        }
+        webp_back_put(&(WebpBack){.kind = WEBP_BACK_PREDICTION, .width = width, .bits = 2u, .data = modes}, s_read,
+                      height);
+        for (unsigned int at = 0u; at < (width * height); at += 1u)
+        {
+            const unsigned int x = at % width;
+            const unsigned int y = at / width;
+            const unsigned int given = GREEN_OF(modes[((y / 4u) * 8u) + (x / 4u)]);
+            const unsigned int mode = (y == 0u) ? 1u : ((x == 0u) ? 2u : ((given > 13u) ? 0u : given));
+            const Color left = (x != 0u) ? s_read[at - 1u] : 0u;
+            const Color above = (y != 0u) ? s_read[at - width] : 0u;
+            const Color corner = ((x != 0u) && (y != 0u)) ? s_read[at - width - 1u] : 0u;
+            const Color beyond = (y != 0u) ? s_read[at - width + 1u] : 0u;
+            int apart[2] = {0, 0};
+            for (unsigned int shift = 0u; shift < 32u; shift += 8u)
+            {
+                const int step_down = (int)((above >> shift) & 0xffu) - (int)((corner >> shift) & 0xffu);
+                const int step_across = (int)((left >> shift) & 0xffu) - (int)((corner >> shift) & 0xffu);
+                apart[0] += (step_down < 0) ? -step_down : step_down;
+                apart[1] += (step_across < 0) ? -step_across : step_across;
+            }
+            for (unsigned int shift = 0u; shift < 32u; shift += 8u)
+            {
+                const int near_left = (int)((left >> shift) & 0xffu);
+                const int near_above = (int)((above >> shift) & 0xffu);
+                int guess = channel_predicted((mode == 11u) ? 0u : mode, near_left, near_above,
+                                              (int)((corner >> shift) & 0xffu), (int)((beyond >> shift) & 0xffu));
+                guess = (mode == 11u) ? ((apart[0] < apart[1]) ? near_left : near_above) : guess;
+                guess = (((mode == 0u) || (at == 0u)) && (shift == 24u)) ? 255 : guess;
+                const unsigned int sum = (((s_differences[at] >> shift) & 0xffu) + (unsigned int)guess) & 0xffu;
+                TEST_ASSERT_EQUAL_UINT(sum, (s_read[at] >> shift) & 0xffu);
+            }
+        }
+    }
+}
+
+// a file put together from its chunks, and its bytes
+static unsigned char s_made[FILE_BYTES];
+static unsigned int s_made_bytes;
+
+static void long_put(unsigned int at, unsigned int value)
+{
+    for (unsigned int byte = 0u; byte < 4u; byte += 1u)
+    {
+        // the mask leaves a byte
+        s_made[at + byte] = (unsigned char)((value >> (8u * byte)) & 0xffu);
+    }
+}
+
+static void chunks_begun(void)
+{
+    memor.cpy(&(MemoriaCfg){.dst = s_made, .src = "RIFF\0\0\0\0WEBP", .bytes = 12u});
+    s_made_bytes = 12u;
+}
+
+static void chunk_put(const char *letters, const unsigned char *bytes, unsigned int size)
+{
+    memor.cpy(&(MemoriaCfg){.dst = &s_made[s_made_bytes], .src = letters, .bytes = 4u});
+    long_put(s_made_bytes + 4u, size);
+    if (size != 0u)
+    {
+        memor.cpy(&(MemoriaCfg){.dst = &s_made[s_made_bytes + 8u], .src = bytes, .bytes = size});
+    }
+    s_made_bytes += 8u + size;
+    s_made[s_made_bytes] = 0u;
+    s_made_bytes += size & 1u;
+    long_put(4u, s_made_bytes - 8u);
+}
+
+// the chunk VP8X of a picture of `width` by `height` with the flags `flags`
+static void extended_put(unsigned int flags, unsigned int width, unsigned int height)
+{
+    const unsigned char bytes[10] = {(unsigned char)flags,         0u, 0u, 0u, (unsigned char)(width - 1u), 0u, 0u,
+                                     (unsigned char)(height - 1u), 0u, 0u};
+    chunk_put("VP8X", bytes, 10u);
+}
+
+static unsigned int made_read(void)
+{
+    return file_read(s_made, s_made_bytes, PIXELS);
+}
+
+void test_each_filter_of_an_alpha_comes_off(void)
+{
+    // an opaque lossy image, its chunk after the head and the chunk VP8X
+    for (unsigned int at = 0u; at < (WIDTH * HEIGHT); at += 1u)
+    {
+        s_pixels[at] = RGBA(at % 256u, 90u, 20u, 255u);
+    }
+    (void)file_made(WIDTH, HEIGHT, 60u);
+    const unsigned int colors = s_file[34] | ((unsigned int)s_file[35] << 8u);
+    static unsigned char s_alpha[WIDTH * HEIGHT];
+    static unsigned char s_coded[1u + (WIDTH * HEIGHT)];
+    for (unsigned int at = 0u; at < (WIDTH * HEIGHT); at += 1u)
+    {
+        // the mask leaves a byte
+        s_alpha[at] = (unsigned char)(random_next() & 0xffu);
+    }
+    for (unsigned int filter = 0u; filter < 4u; filter += 1u)
+    {
+        s_coded[0] = (unsigned char)(filter << 2u);
+        for (unsigned int at = 0u; at < (WIDTH * HEIGHT); at += 1u)
+        {
+            const unsigned int x = at % WIDTH;
+            const int left = (x != 0u) ? s_alpha[at - 1u] : 0;
+            const int above = (at >= WIDTH) ? s_alpha[at - WIDTH] : 0;
+            const int corner = ((x != 0u) && (at >= WIDTH)) ? s_alpha[at - WIDTH - 1u] : 0;
+            const int sum = left + above - corner;
+            const int held = (sum < 0) ? 0 : ((sum > 255) ? 255 : sum);
+            const int guesses[4] = {0, left, above, held};
+            // the first row has the byte to the left, and the first column the byte above
+            const int guess = (filter == 0u) ? 0 : ((at < WIDTH) ? left : ((x == 0u) ? above : guesses[filter]));
+            s_coded[1u + at] = (unsigned char)((unsigned int)((int)s_alpha[at] - guess) & 0xffu);
+        }
+        chunks_begun();
+        extended_put(0x10u, WIDTH, HEIGHT);
+        chunk_put("ALPH", s_coded, sizeof(s_coded));
+        chunk_put("VP8 ", &s_file[38], colors);
+        chunk_put("EXIF", s_coded, 9u);
+        TEST_ASSERT_EQUAL_UINT(WEBP_READ, made_read());
+        for (unsigned int at = 0u; at < (WIDTH * HEIGHT); at += 1u)
+        {
+            TEST_ASSERT_EQUAL_UINT(s_alpha[at], ALPHA_OF(s_read[at]));
+        }
+    }
+    // an alpha of no byte, one that is a byte short, and one of a form that the format does not have
+    static const struct
+    {
+        unsigned char head;
+        unsigned int bytes;
+    } s_refused[3] = {{0u, 0u}, {0u, WIDTH * HEIGHT}, {2u, 1u + (WIDTH * HEIGHT)}};
+    for (unsigned int row = 0u; row < 3u; row += 1u)
+    {
+        s_coded[0] = s_refused[row].head;
+        chunks_begun();
+        extended_put(0x10u, WIDTH, HEIGHT);
+        chunk_put("ALPH", s_coded, s_refused[row].bytes);
+        chunk_put("VP8 ", &s_file[38], colors);
+        TEST_ASSERT_EQUAL_UINT(WEBP_UNREAD, made_read());
+    }
+}
+
+void test_the_chunks_of_a_file_give_its_first_image(void)
+{
+    const unsigned char *const image = &s_lossless[20];
+    const unsigned int bytes = (unsigned int)sizeof(s_lossless) - 20u;
+    static const unsigned char s_odd[3] = {1u, 2u, 3u};
+    // a chunk VP8X too small to read, a chunk that no picture needs, and a second image
+    chunks_begun();
+    chunk_put("VP8X", s_odd, 3u);
+    chunk_put("ICCP", s_odd, 3u);
+    chunk_put("VP8L", image, bytes);
+    chunk_put("VP8L", s_odd, 3u);
+    chunk_put("ALPH", s_odd, 3u);
+    TEST_ASSERT_EQUAL_UINT(WEBP_READ, made_read());
+    TEST_ASSERT_EQUAL_UINT64(0xa01b99a0ULL, cli_unity_words_crc(s_read, WIDTH * HEIGHT));
+    // the last chunk with no byte after its odd count, and then a chunk with less than its head or its bytes
+    s_made_bytes -= 1u;
+    TEST_ASSERT_EQUAL_UINT(WEBP_READ, made_read());
+    s_made_bytes -= 8u;
+    TEST_ASSERT_EQUAL_UINT(WEBP_READ, made_read());
+    // a picture of other sides than its image, across and down
+    for (unsigned int side = 0u; side < 2u; side += 1u)
+    {
+        chunks_begun();
+        extended_put(0u, WIDTH + side, HEIGHT + 1u - side);
+        chunk_put("VP8L", image, bytes);
+        TEST_ASSERT_EQUAL_UINT(WEBP_UNREAD, made_read());
+    }
+    // no image at all, and a file of another kind
+    chunks_begun();
+    TEST_ASSERT_EQUAL_UINT(WEBP_UNREAD, made_read());
+    WebpPicture picture = {.width = 5u};
+    TEST_ASSERT_EQUAL_UINT(WEBP_UNREAD,
+                           webp_sized(&(WebpCfg){.file = s_made, .file_bytes = s_made_bytes, .image = &picture}));
+    TEST_ASSERT_EQUAL_UINT(5u, picture.width);
+    s_made[8] = 'X';
+    TEST_ASSERT_EQUAL_UINT(WEBP_UNREAD, made_read());
+    TEST_ASSERT_EQUAL_UINT(WEBP_UNREAD, file_read(EMBED_NULL, 100ULL, PIXELS));
+}
+
+// the animation of a frame of 40 by 30 at (`left`, `top`) in a picture of `width` by `height`, two times, into s_made
+static void animation_made(unsigned int left, unsigned int top, unsigned int width, unsigned int height)
+{
+    slope_made(WIDTH, HEIGHT);
+    const Raster source = {.width = WIDTH, .height = HEIGHT, .pixels = s_pixels};
+    unsigned long long size = 0ULL;
+    TEST_ASSERT_EQUAL_UINT(WEBP_WRITTEN, webp_frame(&(WebpCfg){.width = WIDTH,
+                                                               .height = HEIGHT,
+                                                               .raster = &source,
+                                                               .delay = 40u,
+                                                               .out = s_file,
+                                                               .room = FILE_BYTES,
+                                                               .size_out = &size,
+                                                               .owner = g_checks_owner}));
+    // the place of a frame goes in steps of two pixels
+    s_file[8] = (unsigned char)(left / 2u);
+    s_file[11] = (unsigned char)(top / 2u);
+    chunks_begun();
+    extended_put(0x02u, width, height);
+    chunk_put("ANMF", &s_file[8], (unsigned int)size - 8u);
+    chunk_put("ANMF", &s_file[8], 3u);
+}
+
+void test_a_frame_smaller_than_its_picture_goes_to_its_place(void)
+{
+    animation_made(6u, 10u, 60u, 50u);
+    WebpPicture picture = {0};
+    TEST_ASSERT_EQUAL_UINT(WEBP_READ,
+                           webp_sized(&(WebpCfg){.file = s_made, .file_bytes = s_made_bytes, .image = &picture}));
+    TEST_ASSERT_EQUAL_UINT(60u, picture.width);
+    TEST_ASSERT_EQUAL_UINT(50u, picture.height);
+    TEST_ASSERT_EQUAL_UINT(2u, picture.frames);
+    TEST_ASSERT_EQUAL_UINT(WEBP_READ, made_read());
+    for (unsigned int at = 0u; at < (60u * 50u); at += 1u)
+    {
+        const unsigned int x = at % 60u;
+        const unsigned int y = at / 60u;
+        const int inside = (x >= 6u) && (x < 46u) && (y >= 10u) && (y < 40u);
+        TEST_ASSERT_EQUAL_HEX32(inside ? s_pixels[((y - 10u) * WIDTH) + (x - 6u)] : 0u, s_read[at]);
+    }
+    // a frame that is as wide as the picture and not as high, then a frame past each side
+    animation_made(0u, 2u, WIDTH, HEIGHT + 2u);
+    TEST_ASSERT_EQUAL_UINT(WEBP_READ, made_read());
+    animation_made(22u, 0u, 60u, 50u);
+    TEST_ASSERT_EQUAL_UINT(WEBP_UNREAD, made_read());
+    animation_made(0u, 22u, 60u, 50u);
+    TEST_ASSERT_EQUAL_UINT(WEBP_UNREAD, made_read());
+    // a frame with other sides than its image, at the bytes 6 and 9 of the chunk after its head
+    for (unsigned int side = 0u; side < 2u; side += 1u)
+    {
+        animation_made(0u, 0u, 60u, 50u);
+        s_made[12u + 18u + 8u + 6u + (3u * side)] -= 1u;
+        TEST_ASSERT_EQUAL_UINT(WEBP_UNREAD, made_read());
+    }
+    // a first frame too small for its head
+    chunks_begun();
+    extended_put(0x02u, 60u, 50u);
+    chunk_put("ANMF", s_lossless, 15u);
+    TEST_ASSERT_EQUAL_UINT(WEBP_UNREAD, made_read());
+}
+
+void test_a_write_out_of_its_ranges_or_past_its_room_is_refused(void)
+{
+    slope_made(20u, 12u);
+    const Raster source = {.width = 20u, .height = 12u, .pixels = s_pixels};
+    unsigned long long size = 0ULL;
+    const WebpCfg good = {.width = 20u,
+                          .height = 12u,
+                          .raster = &source,
+                          .effort = 3u,
+                          .quality = 70u,
+                          .out = s_file,
+                          .room = FILE_BYTES,
+                          .size_out = &size,
+                          .owner = g_checks_owner};
+    static const unsigned int s_sides[4][2] = {{0u, 12u}, {20u, 0u}, {WEBP_SIDE + 1u, 12u}, {20u, WEBP_SIDE + 1u}};
+    WebpCfg webp = good;
+    for (unsigned int row = 0u; row < 4u; row += 1u)
+    {
+        webp.width = s_sides[row][0];
+        webp.height = s_sides[row][1];
+        TEST_ASSERT_EQUAL_UINT64(0ULL, webp_bound(&webp));
+        TEST_ASSERT_EQUAL_UINT(WEBP_RANGE, webp_written(&webp));
+        TEST_ASSERT_EQUAL_UINT(WEBP_RANGE, webp_frame(&webp));
+        TEST_ASSERT_EQUAL_UINT(WEBP_RANGE, webp_head(&webp));
+    }
+    webp = good;
+    webp.effort = WEBP_EFFORT_MOST + 1u;
+    TEST_ASSERT_EQUAL_UINT(WEBP_RANGE, webp_written(&webp));
+    webp = good;
+    webp.quality = WEBP_QUALITY_MOST + 1u;
+    TEST_ASSERT_EQUAL_UINT(WEBP_RANGE, webp_written(&webp));
+    webp = good;
+    webp.delay = WEBP_DELAY_MAX + 1u;
+    TEST_ASSERT_EQUAL_UINT(WEBP_RANGE, webp_frame(&webp));
+    webp = good;
+    webp.room = WEBP_HEAD_BYTES - 1u;
+    TEST_ASSERT_EQUAL_UINT(WEBP_LARGE, webp_head(&webp));
+    webp = good;
+    webp.bytes = 0xffffffffULL;
+    TEST_ASSERT_EQUAL_UINT(WEBP_LARGE, webp_head(&webp));
+    TEST_ASSERT_EQUAL_UINT64(0ULL, size);
+    // Each room below the file, and the room of the file itself. First a lossless image, then a lossy one with an
+    // alpha. Then lossy ones with no alpha at a few qualities, whose chunks have an odd count and an even one
+    for (unsigned int kind = 0u; kind < 8u; kind += 1u)
+    {
+        webp = good;
+        webp.lossy = (kind != 0u) ? 1 : 0;
+        webp.quality = 40u + (5u * kind);
+        for (unsigned int at = 0u; (kind == 2u) && (at < 240u); at += 1u)
+        {
+            s_pixels[at] |= 0xff000000u;
+        }
+        TEST_ASSERT_EQUAL_UINT(WEBP_WRITTEN, webp_written(&webp));
+        const unsigned long long whole = size;
+        for (unsigned long long room = 0ULL; room < whole; room += 1ULL)
+        {
+            webp.room = room;
+            TEST_ASSERT_EQUAL_UINT(WEBP_LARGE, webp_written(&webp));
+        }
+        webp.room = whole;
+        TEST_ASSERT_EQUAL_UINT(WEBP_WRITTEN, webp_written(&webp));
+        TEST_ASSERT_EQUAL_UINT64(whole, size);
+    }
+}
+
+void test_an_image_of_one_row_or_one_column_comes_back_at_each_effort(void)
+{
+    static const unsigned int s_shapes[5][2] = {{1u, 1u}, {1u, 60u}, {60u, 1u}, {33u, 17u}, {10u, 9u}};
+    for (unsigned int shape = 0u; shape < 5u; shape += 1u)
+    {
+        const unsigned int width = s_shapes[shape][0];
+        const unsigned int count = width * s_shapes[shape][1];
+        for (unsigned int at = 0u; at < count; at += 1u)
+        {
+            s_pixels[at] = (random_next() << 8u) ^ random_next();
+        }
+        const Raster source = {.width = width, .height = s_shapes[shape][1], .pixels = s_pixels};
+        for (unsigned int effort = 0u; effort <= WEBP_EFFORT_MOST; effort += 1u)
+        {
+            unsigned long long size = 0ULL;
+            TEST_ASSERT_EQUAL_UINT(WEBP_WRITTEN, webp_written(&(WebpCfg){.width = width,
+                                                                         .height = s_shapes[shape][1],
+                                                                         .raster = &source,
+                                                                         .effort = effort,
+                                                                         .out = s_file,
+                                                                         .room = FILE_BYTES,
+                                                                         .size_out = &size,
+                                                                         .owner = g_checks_owner}));
+            TEST_ASSERT_EQUAL_UINT(WEBP_READ, file_read(s_file, size, PIXELS));
+            TEST_ASSERT_TRUE(pixels_same(count));
+        }
+    }
+}
+
+// the pixels of a case larger than the others, and those that come back
+#define LARGE_PIXELS (16383u * 33u)
+static Color s_large[LARGE_PIXELS];
+static Color s_large_read[LARGE_PIXELS];
+
+static void large_checked(unsigned int width, unsigned int height, unsigned int effort)
+{
+    const Raster source = {.width = width, .height = height, .pixels = s_large};
+    Raster back = {.pixels = s_large_read};
+    unsigned long long size = 0ULL;
+    TEST_ASSERT_EQUAL_UINT(WEBP_WRITTEN, webp_written(&(WebpCfg){.width = width,
+                                                                 .height = height,
+                                                                 .raster = &source,
+                                                                 .effort = effort,
+                                                                 .out = s_file,
+                                                                 .room = FILE_BYTES,
+                                                                 .size_out = &size,
+                                                                 .owner = g_checks_owner}));
+    TEST_ASSERT_EQUAL_UINT(
+        WEBP_READ,
+        webp_read(&(WebpCfg){
+            .file = s_file, .file_bytes = size, .picture = &back, .capacity = LARGE_PIXELS, .owner = g_checks_owner}));
+    TEST_ASSERT_TRUE(memor.cmp(&(MemoriaCfg){.src = s_large,
+                                             .other = s_large_read,
+                                             .bytes = (embed_word)width * height * sizeof(Color)}) == 0);
+}
+
+void test_a_large_image_comes_back_with_each_pixel(void)
+{
+    // pixels of chance past the window of the copies, whose keys come again from before it
+    for (unsigned int at = 0u; at < (1100u * 130u); at += 1u)
+    {
+        s_large[at] = 0xff000000u | (random_next() & 0x003f3f3fu);
+    }
+    large_checked(1100u, 130u, 2u);
+    // a long image with more blocks than the least side of a block gives
+    for (unsigned int at = 0u; at < LARGE_PIXELS; at += 1u)
+    {
+        s_large[at] = 0xff000000u | ((at % 16383u) / 100u) | (((at / 16383u) * 5u) << 8u);
+    }
+    large_checked(16383u, 33u, 2u);
+}
+
+void test_a_block_that_has_one_copy_alone_comes_back(void)
+{
+    // Two columns with colors of their own, and then the same rows again. The second half is one copy, and a group of
+    // blocks has its one symbol alone
+    const unsigned int half = 64u * 64u;
+    for (unsigned int at = 0u; at < half; at += 1u)
+    {
+        const unsigned int gray = (((at % 64u) < 32u) ? 0u : 100u) + (random_next() % 16u);
+        s_large[at] = RGBA(gray, gray, gray, 255u);
+        s_large[half + at] = s_large[at];
+    }
+    for (unsigned int effort = 2u; effort <= WEBP_EFFORT_MOST; effort += 1u)
+    {
+        large_checked(64u, 128u, effort);
+    }
+}
+
+#if defined(__linux__)
+// each file of this suite read once, where the read has each cell or none of them
+static int swept_read(void)
+{
+    static const struct
+    {
+        const unsigned char *file;
+        unsigned int bytes;
+    } s_files[] = {{s_lossless, sizeof(s_lossless)},
+                   {s_palette, sizeof(s_palette)},
+                   {s_lossy, sizeof(s_lossy)},
+                   {s_frame, sizeof(s_frame)}};
+    for (unsigned int at = 0u; at < (sizeof(s_files) / sizeof(s_files[0])); at += 1u)
+    {
+        const unsigned int answer = file_read(s_files[at].file, s_files[at].bytes, PIXELS);
+        if ((answer != WEBP_READ) && (answer != WEBP_NO_CELL))
+        {
+            return 1;
+        }
+    }
+    const unsigned int framed = made_read();
+    if ((framed != WEBP_READ) && (framed != WEBP_NO_CELL))
+    {
+        return 2;
+    }
+    const unsigned int grouped = webp_lossless_read(&(WebpLosslessReadCfg){
+        .bytes = s_file, .size = s_bits.at, .width = 12u, .height = 8u, .pixels = s_read, .owner = g_checks_owner});
+    return ((grouped == WEBP_READ) || (grouped == WEBP_NO_CELL)) ? 0 : 3;
+}
+#endif
+
+void test_each_cell_of_a_read_that_the_pool_refuses(void)
+{
+#if defined(__linux__)
+    animation_made(6u, 10u, 60u, 50u);
+    groups_put(3u, 5u);
+    webp_bits_ended(&s_bits);
+    cli_unity_takes_swept(g_checks_owner, swept_read);
 #else
     TEST_IGNORE_MESSAGE("the suites refuse one take on Linux alone");
 #endif

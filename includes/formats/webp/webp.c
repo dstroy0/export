@@ -27,6 +27,9 @@ _Static_assert((WEBP_RIFF_BYTES + (2ULL * WEBP_CHUNK_BYTES) + WEBP_EXTENDED_BYTE
 #define WEBP_FLAG_COVERS 0x02u
 // the most bytes that the head of a RIFF file can give, which is even
 #define WEBP_FILE_MOST 0xfffffff6ULL
+// webp_bound gives below nine bytes for each pixel of the largest image
+_Static_assert((9ULL * (WEBP_SIDE + 1ULL) * (WEBP_SIDE + 1ULL)) < WEBP_FILE_MOST,
+               "webp.c: the chunks of each image must fit the head of a file");
 
 _Static_assert((WEBP_SIDE == VP8_SIDE) && (WEBP_QUALITY_MOST == VP8_QUALITY_MOST) &&
                    (WEBP_EFFORT_MOST == VP8_EFFORT_MOST),
@@ -73,19 +76,23 @@ unsigned long long webp_bound(const WebpCfg *args)
 }
 
 // The head of the chunk `letters` put at `at` of the room, over the `bytes` bytes that stand after it. The answer is
-// the bytes of the chunk, an even count, or 0 where the room or the format does not hold them
+// the bytes of the chunk, an even count, or 0 where the room does not hold them
 static unsigned long long webp_chunk_closed(const WebpCfg *args, unsigned long long at, const char *letters,
                                             unsigned long long bytes)
 {
     const unsigned long long end = at + WEBP_CHUNK_BYTES + bytes;
-    if ((end >= args->room) || (end > (WEBP_FILE_MOST - WEBP_HEAD_BYTES)))
+    const unsigned long long odd = bytes & 1ULL;
+    if ((end + odd) > args->room)
     {
         return 0ULL;
     }
     // the count of the bytes is below 2^32
     webp_chunk_put(args->out + at, letters, (unsigned int)bytes);
-    args->out[end] = 0u;
-    return WEBP_CHUNK_BYTES + bytes + (bytes & 1ULL);
+    if (odd != 0ULL)
+    {
+        args->out[end] = 0u;
+    }
+    return WEBP_CHUNK_BYTES + bytes + odd;
 }
 
 // `raster` put as a lossless image at `at` of the room, with its bytes into `size`

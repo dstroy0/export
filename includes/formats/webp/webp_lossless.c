@@ -52,6 +52,7 @@ _Static_assert(WEBP_SYMBOLS <= DEFLATE_LITERAL_CODES,
 #define WEBP_TOKEN_BITS 20u
 #define WEBP_TOKEN_DISTANCE ((1u << WEBP_TOKEN_BITS) - 1u)
 _Static_assert(WEBP_WINDOW <= WEBP_TOKEN_DISTANCE, "webp_lossless.c: a token must hold each distance");
+_Static_assert(WEBP_SIDE <= WEBP_WINDOW, "webp_lossless.c: a copy must reach the pixel above");
 _Static_assert(((WEBP_COPY_MOST - 1u) >> (32u - WEBP_TOKEN_BITS)) == 0u, "webp_lossless.c: a token must hold a length");
 
 // the codes of the distances that name a pixel near the current one, and the bits that a symbol with no code takes
@@ -71,6 +72,9 @@ _Static_assert(((WEBP_COPY_MOST - 1u) >> (32u - WEBP_TOKEN_BITS)) == 0u, "webp_l
 #define WEBP_BLOCK_BITS_LEAST 4u
 #define WEBP_BLOCK_BITS_MOST 9u
 #define WEBP_BLOCKS 4096u
+_Static_assert((((WEBP_SIDE >> WEBP_BLOCK_BITS_MOST) + 1u) * ((WEBP_SIDE >> WEBP_BLOCK_BITS_MOST) + 1u)) <=
+                   (WEBP_BLOCKS / 2u),
+               "webp_lossless.c: the largest block must put each image below the half of the blocks");
 
 // the forms of the pixels
 #define WEBP_FORM_PALETTE 0u
@@ -273,7 +277,7 @@ static WebpCopy webp_found(const WebpImage *image, unsigned long long at, unsign
     {
         return best;
     }
-    if ((at >= image->width) && (image->width <= WEBP_WINDOW))
+    if (at >= image->width)
     {
         best = (WebpCopy){.length = webp_agreed(pixels, at - image->width, at, limit), .distance = image->width};
     }
@@ -295,9 +299,8 @@ static WebpCopy webp_found(const WebpImage *image, unsigned long long at, unsign
                 best = (WebpCopy){.length = length, .distance = (unsigned int)(at - earlier)};
             }
         }
-        // the links of a chain go down, and one that does not is from a place past the window
-        const embed_u32 link = room->chain[earlier & (WEBP_WINDOW - 1u)];
-        candidate = (link < candidate) ? link : 0u;
+        // the place is inside the window, and the ring still has its link, which goes down
+        candidate = room->chain[earlier & (WEBP_WINDOW - 1u)];
     }
     return (best.length >= WEBP_COPY_LEAST) ? best : (WebpCopy){0u, 0u};
 }
@@ -676,8 +679,7 @@ static unsigned long long webp_image_made(WebpImage *image, int grouped)
         return bits;
     }
     image->block_bits = WEBP_BLOCK_BITS_LEAST;
-    while ((image->block_bits < WEBP_BLOCK_BITS_MOST) &&
-           ((webp_blocks(image, image->width) * webp_blocks(image, image->height)) > (WEBP_BLOCKS / 2u)))
+    while ((webp_blocks(image, image->width) * webp_blocks(image, image->height)) > (WEBP_BLOCKS / 2u))
     {
         image->block_bits += 1u;
     }

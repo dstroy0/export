@@ -4,6 +4,7 @@
 #include "unity.h"
 #include "formats/vp8/vp8_internal.h"
 #include "formats/webp/webp.h"
+#include "formats/webp/webp_internal.h"
 #include "platform/owners.h"
 #include "utils/test/support/suite.h"
 
@@ -22,6 +23,19 @@ extern void test_a_room_too_small_and_a_file_that_is_not_whole_refuse(void);
 extern void test_the_largest_coefficients_give_their_pixels(void);
 extern void test_a_damaged_file_stays_inside_its_room(void);
 extern void test_each_cell_of_a_file_that_the_pool_refuses(void);
+extern void test_a_copy_that_ends_in_a_block_of_another_group_takes_its_codes(void);
+extern void test_a_distance_to_no_pixel_before_is_the_pixel_before(void);
+extern void test_an_image_of_three_bytes_reads(void);
+extern void test_a_lossless_image_out_of_its_form_is_refused(void);
+extern void test_each_mode_of_a_prediction_gives_the_pixels_of_the_format(void);
+extern void test_each_filter_of_an_alpha_comes_off(void);
+extern void test_the_chunks_of_a_file_give_its_first_image(void);
+extern void test_a_frame_smaller_than_its_picture_goes_to_its_place(void);
+extern void test_a_write_out_of_its_ranges_or_past_its_room_is_refused(void);
+extern void test_an_image_of_one_row_or_one_column_comes_back_at_each_effort(void);
+extern void test_a_large_image_comes_back_with_each_pixel(void);
+extern void test_a_block_that_has_one_copy_alone_comes_back(void);
+extern void test_each_cell_of_a_read_that_the_pool_refuses(void);
 
 
 /*=======Mock Management=====*/
@@ -115,24 +129,63 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
       UNITY_PRINT_EOL();
       UnityPrint("  test_each_cell_of_a_file_that_the_pool_refuses");
       UNITY_PRINT_EOL();
+      UnityPrint("  test_a_copy_that_ends_in_a_block_of_another_group_takes_its_codes");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_distance_to_no_pixel_before_is_the_pixel_before");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_an_image_of_three_bytes_reads");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_lossless_image_out_of_its_form_is_refused");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_each_mode_of_a_prediction_gives_the_pixels_of_the_format");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_each_filter_of_an_alpha_comes_off");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_the_chunks_of_a_file_give_its_first_image");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_frame_smaller_than_its_picture_goes_to_its_place");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_write_out_of_its_ranges_or_past_its_room_is_refused");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_an_image_of_one_row_or_one_column_comes_back_at_each_effort");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_large_image_comes_back_with_each_pixel");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_block_that_has_one_copy_alone_comes_back");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_each_cell_of_a_read_that_the_pool_refuses");
+      UNITY_PRINT_EOL();
       return 0;
     }
     return parse_status;
   }
 #endif
   UnityBegin("utils/test/includes/formats/webp/test_webp/test_webp.c");
-  run_test(test_a_lossless_file_of_the_library_reads_to_its_pixels, "test_a_lossless_file_of_the_library_reads_to_its_pixels", 168);
-  run_test(test_a_file_with_a_palette_reads_to_its_pixels, "test_a_file_with_a_palette_reads_to_its_pixels", 173);
-  run_test(test_a_lossy_file_with_an_alpha_reads_to_the_pixels_of_the_library, "test_a_lossy_file_with_an_alpha_reads_to_the_pixels_of_the_library", 178);
-  run_test(test_a_key_frame_with_the_simple_filter_and_four_partitions_reads, "test_a_key_frame_with_the_simple_filter_and_four_partitions_reads", 183);
-  run_test(test_a_lossless_file_comes_back_with_each_pixel, "test_a_lossless_file_comes_back_with_each_pixel", 188);
-  run_test(test_a_lossy_file_comes_back_near_its_colors_with_its_alpha, "test_a_lossy_file_comes_back_near_its_colors_with_its_alpha", 210);
-  run_test(test_a_clear_pixel_of_a_multiplied_image_stays_black, "test_a_clear_pixel_of_a_multiplied_image_stays_black", 229);
-  run_test(test_an_animation_gives_its_first_frame, "test_an_animation_gives_its_first_frame", 262);
-  run_test(test_a_room_too_small_and_a_file_that_is_not_whole_refuse, "test_a_room_too_small_and_a_file_that_is_not_whole_refuse", 287);
-  run_test(test_the_largest_coefficients_give_their_pixels, "test_the_largest_coefficients_give_their_pixels", 301);
-  run_test(test_a_damaged_file_stays_inside_its_room, "test_a_damaged_file_stays_inside_its_room", 317);
-  run_test(test_each_cell_of_a_file_that_the_pool_refuses, "test_each_cell_of_a_file_that_the_pool_refuses", 371);
+  run_test(test_a_lossless_file_of_the_library_reads_to_its_pixels, "test_a_lossless_file_of_the_library_reads_to_its_pixels", 169);
+  run_test(test_a_file_with_a_palette_reads_to_its_pixels, "test_a_file_with_a_palette_reads_to_its_pixels", 174);
+  run_test(test_a_lossy_file_with_an_alpha_reads_to_the_pixels_of_the_library, "test_a_lossy_file_with_an_alpha_reads_to_the_pixels_of_the_library", 179);
+  run_test(test_a_key_frame_with_the_simple_filter_and_four_partitions_reads, "test_a_key_frame_with_the_simple_filter_and_four_partitions_reads", 184);
+  run_test(test_a_lossless_file_comes_back_with_each_pixel, "test_a_lossless_file_comes_back_with_each_pixel", 189);
+  run_test(test_a_lossy_file_comes_back_near_its_colors_with_its_alpha, "test_a_lossy_file_comes_back_near_its_colors_with_its_alpha", 211);
+  run_test(test_a_clear_pixel_of_a_multiplied_image_stays_black, "test_a_clear_pixel_of_a_multiplied_image_stays_black", 230);
+  run_test(test_an_animation_gives_its_first_frame, "test_an_animation_gives_its_first_frame", 263);
+  run_test(test_a_room_too_small_and_a_file_that_is_not_whole_refuse, "test_a_room_too_small_and_a_file_that_is_not_whole_refuse", 288);
+  run_test(test_the_largest_coefficients_give_their_pixels, "test_the_largest_coefficients_give_their_pixels", 302);
+  run_test(test_a_damaged_file_stays_inside_its_room, "test_a_damaged_file_stays_inside_its_room", 318);
+  run_test(test_each_cell_of_a_file_that_the_pool_refuses, "test_each_cell_of_a_file_that_the_pool_refuses", 372);
+  run_test(test_a_copy_that_ends_in_a_block_of_another_group_takes_its_codes, "test_a_copy_that_ends_in_a_block_of_another_group_takes_its_codes", 505);
+  run_test(test_a_distance_to_no_pixel_before_is_the_pixel_before, "test_a_distance_to_no_pixel_before_is_the_pixel_before", 530);
+  run_test(test_an_image_of_three_bytes_reads, "test_an_image_of_three_bytes_reads", 562);
+  run_test(test_a_lossless_image_out_of_its_form_is_refused, "test_a_lossless_image_out_of_its_form_is_refused", 579);
+  run_test(test_each_mode_of_a_prediction_gives_the_pixels_of_the_format, "test_each_mode_of_a_prediction_gives_the_pixels_of_the_format", 652);
+  run_test(test_each_filter_of_an_alpha_comes_off, "test_each_filter_of_an_alpha_comes_off", 750);
+  run_test(test_the_chunks_of_a_file_give_its_first_image, "test_the_chunks_of_a_file_give_its_first_image", 810);
+  run_test(test_a_frame_smaller_than_its_picture_goes_to_its_place, "test_a_frame_smaller_than_its_picture_goes_to_its_place", 872);
+  run_test(test_a_write_out_of_its_ranges_or_past_its_room_is_refused, "test_a_write_out_of_its_ranges_or_past_its_room_is_refused", 910);
+  run_test(test_an_image_of_one_row_or_one_column_comes_back_at_each_effort, "test_an_image_of_one_row_or_one_column_comes_back_at_each_effort", 975);
+  run_test(test_a_large_image_comes_back_with_each_pixel, "test_a_large_image_comes_back_with_each_pixel", 1031);
+  run_test(test_a_block_that_has_one_copy_alone_comes_back, "test_a_block_that_has_one_copy_alone_comes_back", 1047);
+  run_test(test_each_cell_of_a_read_that_the_pool_refuses, "test_each_cell_of_a_read_that_the_pool_refuses", 1095);
 
   return UNITY_END();
 }
