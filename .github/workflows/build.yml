@@ -59,7 +59,7 @@ jobs:
         if: runner.os == 'Linux'
         run: |
           sudo apt-get update
-          sudo apt-get install -y build-essential clang lld llvm cmake ninja-build ruby
+          sudo apt-get install -y build-essential clang lld llvm cmake ninja-build ruby libdeflate0
       # A runner of Ubuntu keeps the namespaces of a user from a program, and the cases of a box of mounts need them
       - name: The namespaces of a user
         if: runner.os == 'Linux'
@@ -67,6 +67,9 @@ jobs:
       - name: The suites
         shell: bash
         run: python utils/test/harness.py cli test
+      - name: The streams of libdeflate
+        if: runner.os == 'Linux'
+        run: python utils/test/libdeflate_judge.py
       - name: A program of Windows with no C runtime
         if: runner.os == 'Windows'
         shell: bash

@@ -212,3 +212,82 @@ void test_a_request_out_of_range_refuses(void)
     small.out_capacity = 100ULL;
     TEST_ASSERT_EQUAL_INT64(ENGINE_BYTES_ERROR, deflate_libdeflate_encode(&small));
 }
+
+// an input whose blocks are all alike, longer than two blocks of the most bytes
+#define STEADY_BYTES 1000000u
+
+static unsigned char s_steady[STEADY_BYTES];
+static unsigned char s_steady_stream[STEADY_BYTES];
+static unsigned char s_steady_out[STEADY_BYTES];
+
+void test_blocks_that_are_alike_read_back(void)
+{
+    // the case leaves the input and a stream for each level. utils/test/libdeflate_judge.py compares them with those of
+    // the library
+    static const char *const s_names[3] = {"deflate_steady.10", "deflate_steady.11", "deflate_steady.12"};
+    s_random = 3u;
+    for (unsigned int at = 0u; at < STEADY_BYTES;)
+    {
+        const unsigned int word = random_next() % 400u;
+        const unsigned int length = 3u + (word % 7u);
+        for (unsigned int letter = 0u; (letter <= length) && (at < STEADY_BYTES); letter += 1u)
+        {
+            // a letter is at most 122
+            s_steady[at] = (letter == length) ? 32u : (unsigned char)(97u + (((word * (letter + 3u)) + letter) % 26u));
+            at += 1u;
+        }
+    }
+    TEST_ASSERT_TRUE(platform_file_written("deflate_steady.bin", s_steady, STEADY_BYTES));
+    for (unsigned int level = 10u; level <= DEFLATE_LIBDEFLATE_LEVEL_MOST; level += 1u)
+    {
+        const long long size =
+            deflate_libdeflate_encode(&(DeflateLibdeflateRequest){.in = s_steady,
+                                                                  .in_bytes = STEADY_BYTES,
+                                                                  .out = s_steady_stream,
+                                                                  .out_capacity = STEADY_BYTES,
+                                                                  .recipe = {level, DEFLATE_LIBDEFLATE_RELEASE_1_19}});
+        TEST_ASSERT_GREATER_THAN_INT64(0LL, size);
+        TEST_ASSERT_EQUAL_INT64(STEADY_BYTES,
+                                inflate_zlib_decode(&(EngineBytesRequest){.in = s_steady_stream,
+                                                                          .in_bytes = (unsigned long long)size,
+                                                                          .out = s_steady_out,
+                                                                          .out_capacity = STEADY_BYTES}));
+        TEST_ASSERT_TRUE(memor.cmp(&(MemoriaCfg){.src = s_steady, .other = s_steady_out, .bytes = STEADY_BYTES}) == 0);
+        TEST_ASSERT_TRUE(platform_file_written(s_names[level - 10u], s_steady_stream, (unsigned long long)size));
+    }
+}
+
+void test_a_stored_block_stops_where_the_stream_differs_or_the_room_ends(void)
+{
+    // the noise of the input, which no level makes shorter
+    const DeflateLibdeflateRecipe recipe = {6u, DEFLATE_LIBDEFLATE_RELEASE_1_19};
+    DeflateLibdeflateRequest request = {
+        .in = &s_in[3u * PART], .in_bytes = SHORT_BYTES, .out = s_stream, .out_capacity = ROOM, .recipe = recipe};
+    const long long size = deflate_libdeflate_encode(&request);
+    TEST_ASSERT_GREATER_THAN_INT64(SHORT_BYTES, size);
+    request.out = EMBED_NULL;
+    request.out_capacity = 0ULL;
+    request.against = s_stream;
+    request.against_bytes = (unsigned long long)size;
+    TEST_ASSERT_EQUAL_INT64(size, deflate_libdeflate_encode(&request));
+    // a stream that ends in the block, and one that ends before it
+    static const unsigned long long s_ends[] = {SHORT_BYTES / 2u, 4u, 1u};
+    for (unsigned int at = 0u; at < (sizeof(s_ends) / sizeof(s_ends[0])); at += 1u)
+    {
+        request.against_bytes = s_ends[at];
+        TEST_ASSERT_EQUAL_INT64(DEFLATE_ZLIB_DIFFERS, deflate_libdeflate_encode(&request));
+    }
+    request.against_bytes = (unsigned long long)size;
+    s_stream[SHORT_BYTES / 2u] ^= 1u;
+    TEST_ASSERT_EQUAL_INT64(DEFLATE_ZLIB_DIFFERS, deflate_libdeflate_encode(&request));
+    // no byte past the room changes
+    request.against = EMBED_NULL;
+    request.out = s_out;
+    for (unsigned int at = 0u; at < (sizeof(s_ends) / sizeof(s_ends[0])); at += 1u)
+    {
+        request.out_capacity = s_ends[at];
+        s_out[s_ends[at]] = 0xa5u;
+        TEST_ASSERT_EQUAL_INT64(ENGINE_BYTES_ERROR, deflate_libdeflate_encode(&request));
+        TEST_ASSERT_EQUAL_HEX8(0xa5u, s_out[s_ends[at]]);
+    }
+}

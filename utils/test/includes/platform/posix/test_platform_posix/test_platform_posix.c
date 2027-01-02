@@ -10,6 +10,7 @@
 // no bytes, and a path with no file does not map
 #include "embed_turnstile.h"
 #include "platform/platform.h"
+#include "platform/platform_internal.h"
 #if !defined(_WIN32)
 #include "platform/posix/posix_kernel.h"
 #endif
@@ -186,5 +187,31 @@ void test_a_send_to_an_end_that_closed_fails_and_ends_nothing(void)
     TEST_ASSERT_EQUAL_INT(0, kernel_close(listening));
 #else
     TEST_IGNORE_MESSAGE("a POSIX call");
+#endif
+}
+
+#if !defined(_WIN32)
+static int s_signal;
+
+static void signal_taken(int number)
+{
+    s_signal = number;
+}
+#endif
+
+void test_a_signal_goes_to_its_handler_and_the_one_before_comes_back(void)
+{
+#if defined(_WIN32)
+    TEST_IGNORE_MESSAGE("a signal of POSIX");
+#else
+    const PlatformSignalHandler before = platform_signal_handled(KERNEL_SIGINT, signal_taken);
+    s_signal = 0;
+    TEST_ASSERT_EQUAL_INT(0, kernel_kill(kernel_getpid(), KERNEL_SIGINT));
+    TEST_ASSERT_EQUAL_INT(KERNEL_SIGINT, s_signal);
+    TEST_ASSERT_TRUE(platform_signal_handled(KERNEL_SIGINT, before) == signal_taken);
+    // the entry of the program gives the words, and this call gives none
+    int count = 99;
+    TEST_ASSERT_NULL(platform_arguments_read(&count));
+    TEST_ASSERT_EQUAL_INT(0, count);
 #endif
 }

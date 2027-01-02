@@ -4,6 +4,7 @@
 #include "unity.h"
 #include "embed_turnstile.h"
 #include "platform/platform.h"
+#include "platform/platform_internal.h"
 #include "platform/posix/posix_kernel.h"
 #include "utils/test/support/suite.h"
 
@@ -18,6 +19,7 @@ extern void test_a_sleep_on_a_word_that_changed_returns_at_once(void);
 extern void test_a_process_has_one_start_time_and_no_process_has_none(void);
 extern void test_a_process_that_ended_has_no_start_time(void);
 extern void test_a_send_to_an_end_that_closed_fails_and_ends_nothing(void);
+extern void test_a_signal_goes_to_its_handler_and_the_one_before_comes_back(void);
 
 
 /*=======Mock Management=====*/
@@ -103,20 +105,23 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
       UNITY_PRINT_EOL();
       UnityPrint("  test_a_send_to_an_end_that_closed_fails_and_ends_nothing");
       UNITY_PRINT_EOL();
+      UnityPrint("  test_a_signal_goes_to_its_handler_and_the_one_before_comes_back");
+      UNITY_PRINT_EOL();
       return 0;
     }
     return parse_status;
   }
 #endif
   UnityBegin("utils/test/includes/platform/posix/test_platform_posix/test_platform_posix.c");
-  run_test(test_a_file_of_many_pages_maps_as_written, "test_a_file_of_many_pages_maps_as_written", 52);
-  run_test(test_a_file_end_a_mebibyte_maps_as_written, "test_a_file_end_a_mebibyte_maps_as_written", 57);
-  run_test(test_an_empty_file_maps_to_no_bytes, "test_an_empty_file_maps_to_no_bytes", 62);
-  run_test(test_a_missing_file_does_not_map, "test_a_missing_file_does_not_map", 75);
-  run_test(test_a_sleep_on_a_word_that_changed_returns_at_once, "test_a_sleep_on_a_word_that_changed_returns_at_once", 91);
-  run_test(test_a_process_has_one_start_time_and_no_process_has_none, "test_a_process_has_one_start_time_and_no_process_has_none", 102);
-  run_test(test_a_process_that_ended_has_no_start_time, "test_a_process_that_ended_has_no_start_time", 112);
-  run_test(test_a_send_to_an_end_that_closed_fails_and_ends_nothing, "test_a_send_to_an_end_that_closed_fails_and_ends_nothing", 149);
+  run_test(test_a_file_of_many_pages_maps_as_written, "test_a_file_of_many_pages_maps_as_written", 53);
+  run_test(test_a_file_end_a_mebibyte_maps_as_written, "test_a_file_end_a_mebibyte_maps_as_written", 58);
+  run_test(test_an_empty_file_maps_to_no_bytes, "test_an_empty_file_maps_to_no_bytes", 63);
+  run_test(test_a_missing_file_does_not_map, "test_a_missing_file_does_not_map", 76);
+  run_test(test_a_sleep_on_a_word_that_changed_returns_at_once, "test_a_sleep_on_a_word_that_changed_returns_at_once", 92);
+  run_test(test_a_process_has_one_start_time_and_no_process_has_none, "test_a_process_has_one_start_time_and_no_process_has_none", 103);
+  run_test(test_a_process_that_ended_has_no_start_time, "test_a_process_that_ended_has_no_start_time", 113);
+  run_test(test_a_send_to_an_end_that_closed_fails_and_ends_nothing, "test_a_send_to_an_end_that_closed_fails_and_ends_nothing", 150);
+  run_test(test_a_signal_goes_to_its_handler_and_the_one_before_comes_back, "test_a_signal_goes_to_its_handler_and_the_one_before_comes_back", 202);
 
   return UNITY_END();
 }

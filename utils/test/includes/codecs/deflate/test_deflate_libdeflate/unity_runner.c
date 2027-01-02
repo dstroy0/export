@@ -18,6 +18,8 @@ extern void test_the_search_finds_settings_that_write_the_stream(void);
 extern void test_the_search_finds_none_for_another_input(void);
 extern void test_a_stream_that_differs_stops_the_writer(void);
 extern void test_a_request_out_of_range_refuses(void);
+extern void test_blocks_that_are_alike_read_back(void);
+extern void test_a_stored_block_stops_where_the_stream_differs_or_the_room_ends(void);
 
 
 /*=======Mock Management=====*/
@@ -101,6 +103,10 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
       UNITY_PRINT_EOL();
       UnityPrint("  test_a_request_out_of_range_refuses");
       UNITY_PRINT_EOL();
+      UnityPrint("  test_blocks_that_are_alike_read_back");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_stored_block_stops_where_the_stream_differs_or_the_room_ends");
+      UNITY_PRINT_EOL();
       return 0;
     }
     return parse_status;
@@ -114,6 +120,8 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
   run_test(test_the_search_finds_none_for_another_input, "test_the_search_finds_none_for_another_input", 173);
   run_test(test_a_stream_that_differs_stops_the_writer, "test_a_stream_that_differs_stops_the_writer", 183);
   run_test(test_a_request_out_of_range_refuses, "test_a_request_out_of_range_refuses", 195);
+  run_test(test_blocks_that_are_alike_read_back, "test_blocks_that_are_alike_read_back", 223);
+  run_test(test_a_stored_block_stops_where_the_stream_differs_or_the_room_ends, "test_a_stored_block_stops_where_the_stream_differs_or_the_room_ends", 260);
 
   return UNITY_END();
 }

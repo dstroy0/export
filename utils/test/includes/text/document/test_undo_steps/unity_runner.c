@@ -22,6 +22,8 @@ extern void test_the_members_of_the_caller_stay_with_their_step(void);
 extern void test_a_step_goes_under_the_undone_steps(void);
 extern void test_an_undone_edit_in_the_lines_of_the_change_stays(void);
 extern void test_past_the_most_steps_the_oldest_goes(void);
+extern void test_the_places_of_the_caller_move_with_the_undone_steps(void);
+extern void test_an_edit_and_an_undo_with_no_room_change_no_step(void);
 
 
 /*=======Mock Management=====*/
@@ -115,6 +117,10 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
       UNITY_PRINT_EOL();
       UnityPrint("  test_past_the_most_steps_the_oldest_goes");
       UNITY_PRINT_EOL();
+      UnityPrint("  test_the_places_of_the_caller_move_with_the_undone_steps");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_an_edit_and_an_undo_with_no_room_change_no_step");
+      UNITY_PRINT_EOL();
       return 0;
     }
     return parse_status;
@@ -133,6 +139,8 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
   run_test(test_a_step_goes_under_the_undone_steps, "test_a_step_goes_under_the_undone_steps", 259);
   run_test(test_an_undone_edit_in_the_lines_of_the_change_stays, "test_an_undone_edit_in_the_lines_of_the_change_stays", 287);
   run_test(test_past_the_most_steps_the_oldest_goes, "test_past_the_most_steps_the_oldest_goes", 298);
+  run_test(test_the_places_of_the_caller_move_with_the_undone_steps, "test_the_places_of_the_caller_move_with_the_undone_steps", 316);
+  run_test(test_an_edit_and_an_undo_with_no_room_change_no_step, "test_an_edit_and_an_undo_with_no_room_change_no_step", 350);
 
   return UNITY_END();
 }

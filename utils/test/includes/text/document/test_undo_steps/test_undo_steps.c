@@ -305,3 +305,62 @@ void test_past_the_most_steps_the_oldest_goes(void)
     TEST_ASSERT_TRUE(s_steps.save_point_lost);
     assert_stepped(0, UNDO_DONE, "4096-4097:a;");
 }
+
+// the line of the caller in a record, which moves as the lines of the change tell
+static void mark_moved(const UndoMovedCfg *args)
+{
+    CheckRecord *const record = args->record;
+    record->mark += (record->mark >= args->after) ? args->lines : 0ULL;
+}
+
+void test_the_places_of_the_caller_move_with_the_undone_steps(void)
+{
+    s_steps.moved = mark_moved;
+    static const unsigned long long s_lines[2] = {1ULL, 10ULL};
+    for (unsigned int at = 0u; at < 2u; at += 1u)
+    {
+        (void)edited(s_lines[at], "a", "b", UNDO_ALONE, 0ULL, 0);
+        s_record.mark = s_lines[at];
+        EMBED_CALL(undo_steps.write, UndoStepsCfg, .steps = &s_steps, .at = at, .record_read = &s_record);
+    }
+    assert_stepped(0, UNDO_DONE, "10-11:a;");
+    assert_stepped(0, UNDO_DONE, "1-2:a;");
+    // a look at the change moves nothing, and the change then moves the places after it
+    TEST_ASSERT_TRUE(moved(4ULL, 5ULL, 3ULL, 0));
+    TEST_ASSERT_TRUE(moved(4ULL, 5ULL, 3ULL, 1));
+    assert_stepped(1, UNDO_DONE, "1-2:b;");
+    TEST_ASSERT_EQUAL_UINT64(1ULL, s_record.mark);
+    assert_stepped(1, UNDO_DONE, "13-14:b;");
+    TEST_ASSERT_EQUAL_UINT64(13ULL, s_record.mark);
+}
+
+// the answer of an edit, with the pool full
+static unsigned int edited_with_no_room(void)
+{
+    int joined = 0;
+    cli_unity_pool_filled(g_checks_owner);
+    const unsigned int answer =
+        EMBED_CALL(undo_steps.added, UndoStepsCfg, .steps = &s_steps, .record = &s_record, .from = {1ULL, 0ULL},
+                   .to = {2ULL, 0ULL}, .end = {2ULL, 0ULL}, .put = "b", .put_length = 1ULL, .taken = "a",
+                   .taken_length = 1ULL, .type = UNDO_ALONE, .joined_out = &joined);
+    cli_unity_pool_emptied();
+    return answer;
+}
+
+void test_an_edit_and_an_undo_with_no_room_change_no_step(void)
+{
+    // the steps have no cell yet, and then a cell with room
+    TEST_ASSERT_EQUAL_UINT(UNDO_NO_STEP, edited_with_no_room());
+    TEST_ASSERT_EQUAL_UINT(0u, s_steps.steps);
+    (void)edited(3ULL, "old", "new", UNDO_ALONE, 0ULL, 0);
+    TEST_ASSERT_EQUAL_UINT(UNDO_NO_EDIT, edited_with_no_room());
+    TEST_ASSERT_EQUAL_UINT(1u, s_steps.steps);
+    TEST_ASSERT_EQUAL_UINT(1u, s_steps.done);
+    cli_unity_pool_filled(g_checks_owner);
+    const unsigned int undone = undo_step_undone(
+        &(UndoStepsCfg){.steps = &s_steps, .record = &s_record, .write = write_taken, .context = &s_line});
+    cli_unity_pool_emptied();
+    TEST_ASSERT_EQUAL_UINT(UNDO_NO_EDIT, undone);
+    TEST_ASSERT_EQUAL_UINT(1u, s_steps.done);
+    assert_stepped(0, UNDO_DONE, "3-4:old;");
+}
