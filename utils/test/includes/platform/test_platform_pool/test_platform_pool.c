@@ -867,3 +867,119 @@ void test_a_pool_that_closes_gives_nothing_and_opens_again(void)
     TEST_ASSERT_NOT_NULL(cell);
     g_platform_guard->buf_release(cell, g_checks_owner);
 }
+
+// the bytes of the text of the spans, more than a stage of a movable text holds
+#define SPANNED 3000u
+
+void test_each_span_of_a_text_reads_and_takes_bytes_or_is_refused(void)
+{
+    static char s_model[SPANNED + 1u];
+    static char s_read[SPANNED + 1u];
+    static const int s_tiers[3] = {PLATFORM_TIER_PERSISTENT, PLATFORM_TIER_TEMPORARY, PLATFORM_TIER_MOVABLE};
+    for (unsigned int tier = 0u; tier < 3u; tier += 1u)
+    {
+        PlatformText text;
+        platform_text_begun(&text, 1ULL << 20u, platform_place_g_checks_owner, s_tiers[tier]);
+        for (unsigned int at = 0u; at < SPANNED; at += 1u)
+        {
+            s_model[at] = (char)('a' + (at % 23u));
+        }
+        mmgr_line_put_n(&text.line, s_model, SPANNED);
+        for (unsigned int offset = 0u; offset <= SPANNED; offset += 125u)
+        {
+            const unsigned int left = SPANNED - offset;
+            const unsigned int counts[5] = {0u, 1u, 600u, left, left + 1u};
+            for (unsigned int each = 0u; each < 5u; each += 1u)
+            {
+                const unsigned int count = counts[each];
+                const int fits = count <= left;
+                s_read[count] = '!';
+                TEST_ASSERT_EQUAL_INT(fits, platform_text_read(&text, offset, s_read, count));
+                if (fits && (count != 0u))
+                {
+                    TEST_ASSERT_EQUAL_MEMORY(s_model + offset, s_read, count);
+                }
+                TEST_ASSERT_EQUAL_INT('!', s_read[count]);
+                // the same span takes other bytes, and the text has the model still
+                memor.set(&(MemoriaCfg){.dst = s_read, .val = 'A' + (int)((offset + each) % 26u), .bytes = count});
+                TEST_ASSERT_EQUAL_INT(fits, platform_text_rewritten(&text, offset, s_read, count));
+                if (fits)
+                {
+                    memor.cpy(&(MemoriaCfg){.dst = s_model + offset, .src = s_read, .bytes = count});
+                }
+            }
+        }
+        TEST_ASSERT_FALSE(platform_text_read(&text, SPANNED + 1u, s_read, 0ULL));
+        TEST_ASSERT_FALSE(platform_text_rewritten(&text, SPANNED + 1u, s_read, 0ULL));
+        TEST_ASSERT_TRUE(platform_text_read(&text, 0ULL, s_read, SPANNED));
+        TEST_ASSERT_EQUAL_MEMORY(s_model, s_read, SPANNED);
+        platform_text_ended(&text);
+    }
+    TEST_ASSERT_EQUAL_UINT64(0ULL, mmgr_owner_in_use(g_checks_owner));
+}
+
+void test_an_array_that_shrinks_has_new_elements_at_zero_again(void)
+{
+    static const int s_tiers[3] = {PLATFORM_TIER_PERSISTENT, PLATFORM_TIER_TEMPORARY, PLATFORM_TIER_MOVABLE};
+    for (unsigned int tier = 0u; tier < 3u; tier += 1u)
+    {
+        PlatformArray array;
+        platform_array_begun(&array, EMBED_SIZEOF(unsigned int), platform_place_g_checks_owner, s_tiers[tier]);
+        for (unsigned int at = 0u; at < 20u; at += 1u)
+        {
+            const unsigned int value = at + 1u;
+            TEST_ASSERT_TRUE(platform_array_appended(&array, &value));
+        }
+        TEST_ASSERT_TRUE(platform_array_counted(&array, 5ULL));
+        TEST_ASSERT_TRUE(platform_array_counted(&array, 5ULL));
+        TEST_ASSERT_TRUE(platform_array_counted(&array, 20ULL));
+        for (unsigned int at = 0u; at < 20u; at += 1u)
+        {
+            unsigned int value = 99u;
+            TEST_ASSERT_TRUE(platform_array_read(&array, at, &value));
+            TEST_ASSERT_EQUAL_UINT((at < 5u) ? (at + 1u) : 0u, value);
+        }
+        platform_array_ended(&array);
+    }
+    // an array whose place names no owner takes no element
+    PlatformArray none;
+    const unsigned int value = 1u;
+    platform_array_begun(&none, EMBED_SIZEOF(value), ~0u, PLATFORM_TIER_TEMPORARY);
+    TEST_ASSERT_FALSE(platform_array_appended(&none, &value));
+    TEST_ASSERT_EQUAL_UINT64(0ULL, none.count);
+    TEST_ASSERT_EQUAL_UINT64(0ULL, mmgr_owner_in_use(g_checks_owner));
+}
+
+void test_a_cell_taken_again_at_another_size_has_its_first_bytes(void)
+{
+    static const unsigned int s_sizes[] = {1u, 50u, 100u, 200u, 5000u};
+    for (unsigned int each = 0u; each < (sizeof(s_sizes) / sizeof(s_sizes[0])); each += 1u)
+    {
+        for (int ephemeral = 0; ephemeral < 2; ephemeral += 1)
+        {
+            unsigned char *const first = platform_cell_taken(100ULL, platform_place_g_checks_owner, ephemeral);
+            // a newer cell of the tier, and thus the first one is not the newest
+            void *const newer = platform_cell_taken(10ULL, platform_place_g_checks_owner, ephemeral);
+            TEST_ASSERT_NOT_NULL(first);
+            TEST_ASSERT_NOT_NULL(newer);
+            for (unsigned int at = 0u; at < 100u; at += 1u)
+            {
+                first[at] = (unsigned char)at;
+            }
+            unsigned char *const again =
+                platform_cell_grown(first, 100ULL, s_sizes[each], platform_place_g_checks_owner, ephemeral);
+            TEST_ASSERT_NOT_NULL(again);
+            for (unsigned int at = 0u; (at < 100u) && (at < s_sizes[each]); at += 1u)
+            {
+                TEST_ASSERT_EQUAL_UINT8(at, again[at]);
+            }
+            platform_cell_released(again, platform_place_g_checks_owner);
+            platform_cell_released(newer, platform_place_g_checks_owner);
+        }
+    }
+    // no cell before it
+    void *const fresh = platform_cell_grown(EMBED_NULL, 0ULL, 64ULL, platform_place_g_checks_owner, 1);
+    TEST_ASSERT_NOT_NULL(fresh);
+    platform_cell_released(fresh, platform_place_g_checks_owner);
+    TEST_ASSERT_EQUAL_UINT64(0ULL, mmgr_owner_in_use(g_checks_owner));
+}

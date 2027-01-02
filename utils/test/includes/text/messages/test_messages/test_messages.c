@@ -83,6 +83,96 @@ static int swept_run(void)
 }
 #endif
 
+#if defined(__linux__)
+// the files of a folder with more catalogs than the table has places for, each with one text
+#define CATALOGS_MANY 40u
+
+// one of the many: its tag has more bytes than a word, so that its lower case takes two
+static void many_named(unsigned int at, char *name, unsigned long long capacity)
+{
+    VerbaLinea line = mmgr_line_over(name, capacity);
+    mmgr_line_put(&line, "Mm-Variant");
+    mmgr_line_decimal(&line, at, 2u);
+    mmgr_line_put(&line, ".json");
+    (void)mmgr_line_finish(&line);
+}
+
+// The first read of a folder of many catalogs. One of them has no object of texts, and a folder has a name that ends as
+// the name of a catalog does. Each locale of the folder gives its own text or English, and never another text
+static int child_many_catalogs(void)
+{
+    unsigned int own = 0u;
+    for (unsigned int at = 0u; at < CATALOGS_MANY; at += 1u)
+    {
+        char tag[32];
+        many_named(at, tag, sizeof(tag));
+        // the tag is the name with no end, in the other case
+        tag[CLI_UNITY_LENGTH(tag) - 5u] = '\0';
+        tag[0] = 'm';
+        tag[1] = 'M';
+        if (!taken(tag))
+        {
+            return 1;
+        }
+        const char *const text = command_line_message("settings.file-not-found");
+        const int is_own = cellul.eq(&(CatenaFinitaCfg){.src = text, .other = "many", .cap = 32u});
+        const int english = cellul.eq(&(CatenaFinitaCfg){.src = messages_tag(), .other = "en", .cap = 8u});
+        if (!is_own && !english)
+        {
+            return 2;
+        }
+        own += is_own ? 1u : 0u;
+    }
+    if ((own == 0u) || (own == CATALOGS_MANY))
+    {
+        return 3;
+    }
+    // a catalog whose texts are a number has none of its own
+    (void)taken("nn");
+    return cellul.eq(&(CatenaFinitaCfg){.src = command_line_message("settings.file-unreadable"),
+                                        .other = "{file}: cannot read the file",
+                                        .cap = 64u})
+               ? 0
+               : 4;
+}
+#endif
+
+void test_a_folder_with_more_catalogs_than_places_gives_those_that_fit(void)
+{
+#if defined(__linux__)
+    char path[PATH_MAX_LEN];
+    char name[32];
+    static const char s_many[] = "{\"messages\": {\"settings.file-not-found\": \"many\"}}";
+    beside_found();
+    (void)platform_folder_made(s_beside);
+    for (unsigned int at = 0u; at < CATALOGS_MANY; at += 1u)
+    {
+        many_named(at, name, sizeof(name));
+        path_beside(name, path);
+        TEST_ASSERT_EQUAL_INT(1, platform_file_written(path, s_many, sizeof(s_many) - 1u));
+    }
+    char folder[PATH_MAX_LEN];
+    char number[PATH_MAX_LEN];
+    path_beside("ff.json", folder);
+    path_beside("nn.json", number);
+    TEST_ASSERT_TRUE(platform_folder_made(folder));
+    TEST_ASSERT_EQUAL_INT(1, platform_file_written(number, "{\"messages\": 5}", 15ULL));
+    const int answer = cli_unity_refused(EMBED_NULL, 0u, child_many_catalogs);
+    // the files go before the judge, as the other cases have their own
+    for (unsigned int at = 0u; at < CATALOGS_MANY; at += 1u)
+    {
+        many_named(at, name, sizeof(name));
+        path_beside(name, path);
+        TEST_ASSERT_EQUAL_INT(1, platform_file_removed(path));
+    }
+    TEST_ASSERT_EQUAL_INT(1, platform_file_removed(number));
+    TEST_ASSERT_TRUE(EMBED_CALL(query_path_seconds_internal.remove, QueryPathSecondsCtx, .path = folder));
+    TEST_ASSERT_EQUAL_INT(0, answer);
+#else
+    TEST_IGNORE_MESSAGE("the suites start a child on Linux alone");
+#endif
+}
+
 void test_a_first_read_that_the_pool_refuses_says_why(void)
 {
 #if defined(__linux__)
