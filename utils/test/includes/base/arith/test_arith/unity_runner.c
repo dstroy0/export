@@ -29,6 +29,7 @@ extern void test_error_of_a_product_and_remainder_of_floats(void);
 extern void test_logarithm_and_exponential_near_zero(void);
 extern void test_angle_of_a_point_in_each_quadrant(void);
 extern void test_scale_into_the_subnormal_range_rounds_once(void);
+extern void test_an_angle_past_the_most_and_a_logarithm_of_no_value(void);
 
 
 /*=======Mock Management=====*/
@@ -140,6 +141,8 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
       UNITY_PRINT_EOL();
       UnityPrint("  test_scale_into_the_subnormal_range_rounds_once");
       UNITY_PRINT_EOL();
+      UnityPrint("  test_an_angle_past_the_most_and_a_logarithm_of_no_value");
+      UNITY_PRINT_EOL();
       return 0;
     }
     return parse_status;
@@ -167,6 +170,7 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
   run_test(test_logarithm_and_exponential_near_zero, "test_logarithm_and_exponential_near_zero", 340);
   run_test(test_angle_of_a_point_in_each_quadrant, "test_angle_of_a_point_in_each_quadrant", 350);
   run_test(test_scale_into_the_subnormal_range_rounds_once, "test_scale_into_the_subnormal_range_rounds_once", 363);
+  run_test(test_an_angle_past_the_most_and_a_logarithm_of_no_value, "test_an_angle_past_the_most_and_a_logarithm_of_no_value", 373);
 
   return UNITY_END();
 }

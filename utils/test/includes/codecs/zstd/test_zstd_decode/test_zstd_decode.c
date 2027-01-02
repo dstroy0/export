@@ -1810,3 +1810,58 @@ void test_a_pool_with_no_cell_decodes_nothing(void)
     TEST_ASSERT_TRUE(zstd_stream_held(1024ULL) > 1024ULL);
     TEST_ASSERT_EQUAL_UINT64(zstd_stream_held(1ULL << 20u) + 1ULL, zstd_stream_held((1ULL << 20u) + 1ULL));
 }
+
+// the answer for a frame of one compressed block with the `size` bytes at `body`, whose head counts 2 bytes of content
+static long long block_decoded(const unsigned char *body, unsigned int size)
+{
+    static const unsigned char s_head[] = {0x28u, 0xB5u, 0x2Fu, 0xFDu, 0x20u, 2u};
+    memor.cpy(&(MemoriaCfg){.dst = s_in, .src = s_head, .bytes = sizeof(s_head)});
+    // the last block, of the compressed kind. The body of each case is shorter than 32 bytes
+    s_in[6] = (unsigned char)(5u | (size << 3u));
+    s_in[7] = 0u;
+    s_in[8] = 0u;
+    memor.cpy(&(MemoriaCfg){.dst = &s_in[9], .src = body, .bytes = size});
+    return decoded(s_in, 9ULL + size, sizeof(s_out));
+}
+
+void test_a_block_that_breaks_a_rule_is_refused(void)
+{
+    typedef struct
+    {
+        unsigned int size;
+        unsigned char body[20];
+    } Body;
+    // two raw literals and no sequence
+    static const unsigned char s_whole[] = {0x10u, 'a', 'b', 0u};
+    TEST_ASSERT_EQUAL_INT64(2LL, block_decoded(s_whole, sizeof(s_whole)));
+    TEST_ASSERT_EQUAL_MEMORY("ab", s_out, 2u);
+    static const Body s_bodies[] = {
+        // no head of the literals, and heads of 2, 3, 3 and 5 bytes that end before that
+        {0u, {0u}},
+        {1u, {0x04u}},
+        {2u, {0x0Cu, 0u}},
+        {2u, {0x02u, 0u}},
+        {4u, {0x0Eu, 0u, 0u, 0u}},
+        // the tree of the literals: none, one of no byte, one past its bytes, and one whose weights are not there
+        {3u, {0x22u, 0u, 0u}},
+        {4u, {0x22u, 0x40u, 0u, 0u}},
+        {4u, {0x22u, 0x40u, 0u, 5u}},
+        {4u, {0x22u, 0x40u, 0u, 0x81u}},
+        // four streams: with no sizes, with fewer literals than streams, and with sizes past the bytes
+        {8u, {0x26u, 0x40u, 0x01u, 0x80u, 0x10u, 0u, 0u, 0u}},
+        {15u, {0x26u, 0u, 0x03u, 0x80u, 0x10u, 1u, 0u, 1u, 0u, 1u, 0u, 1u, 1u, 1u, 1u}},
+        {15u, {0x26u, 0u, 0x03u, 0x80u, 0x10u, 0xFFu, 0xFFu, 0u, 0u, 0u, 0u, 1u, 1u, 1u, 1u}},
+        // the table of the sequences: one symbol past the last, and one that is not there
+        {9u, {0x10u, 'a', 'b', 1u, 0x54u, 200u, 0u, 0u, 1u}},
+        {5u, {0x10u, 'a', 'b', 1u, 0x54u}},
+        // a table of more bits than the format allows, and one whose run of zeros goes past the last symbol
+        {9u, {0x10u, 'a', 'b', 1u, 0x80u, 0x0Fu, 0u, 0u, 0u}},
+        {13u, {0x10u, 'a', 'b', 1u, 0x80u, 0x10u, 0xFEu, 0xFFu, 0xFFu, 0xFFu, 0xFFu, 0xFFu, 0xFFu}}};
+    for (unsigned int at = 0u; at < (sizeof(s_bodies) / sizeof(s_bodies[0])); at += 1u)
+    {
+        TEST_ASSERT_EQUAL_INT64(ENGINE_BYTES_ERROR, block_decoded(s_bodies[at].body, s_bodies[at].size));
+    }
+    // a block of more bytes than the room, in a frame whose head has no count of them
+    static const unsigned char s_alone[] = {0x28u, 0xB5u, 0x2Fu, 0xFDu, 0u, 0u, 0x11u, 0u, 0u, 'a', 'b'};
+    TEST_ASSERT_EQUAL_INT64(ENGINE_BYTES_ERROR, decoded(s_alone, sizeof(s_alone), 1ULL));
+}

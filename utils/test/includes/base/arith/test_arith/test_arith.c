@@ -369,3 +369,18 @@ void test_scale_into_the_subnormal_range_rounds_once(void)
     TEST_ASSERT_EQUAL_UINT64(0ULL, arith_bits(arith_ldexp(1.0, -1076)));
     TEST_ASSERT_EQUAL_UINT64(0x7FE0000000000000ULL, arith_bits(arith_ldexp(0.5, 1024)));
 }
+
+void test_an_angle_past_the_most_and_a_logarithm_of_no_value(void)
+{
+    // an angle with no bits left for its quadrant gives 0
+    static const double s_angles[] = {1e300, -1e300};
+    for (unsigned int at = 0u; at < 2u; at += 1u)
+    {
+        TEST_ASSERT_EQUAL_DOUBLE(0.0, arith_sin(s_angles[at]));
+        TEST_ASSERT_EQUAL_DOUBLE(0.0, arith_cos(s_angles[at]));
+        TEST_ASSERT_EQUAL_DOUBLE(0.0, arith_tan(s_angles[at]));
+    }
+    TEST_ASSERT_EQUAL_DOUBLE(-ARITH_F64_MAX, arith_log2(0.0));
+    TEST_ASSERT_EQUAL_DOUBLE(-ARITH_F64_MAX, arith_log2(-1.0));
+    TEST_ASSERT_EQUAL_DOUBLE(10.0, arith_log2(1024.0));
+}

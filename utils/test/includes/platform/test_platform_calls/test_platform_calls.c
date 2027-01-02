@@ -602,3 +602,38 @@ void test_the_ends_of_a_process_have_their_codes(void)
     TEST_IGNORE_MESSAGE("the case forks the suite");
 #endif
 }
+
+// ---- the calls that each system shares ----
+
+// each item works but the one whose number the context has
+static int item_worked(void *context, unsigned long long item)
+{
+    const unsigned long long *const failing = context;
+    return item != *failing;
+}
+
+void test_a_run_of_items_tells_of_one_that_failed(void)
+{
+    unsigned long long failing = 40ULL;
+    TEST_ASSERT_EQUAL_INT(0, platform_each(100ULL, 1ULL, item_worked, &failing));
+    TEST_ASSERT_EQUAL_INT(0, platform_each(100ULL, 4ULL, item_worked, &failing));
+    failing = 100ULL;
+    TEST_ASSERT_EQUAL_INT(1, platform_each(100ULL, 1ULL, item_worked, &failing));
+    TEST_ASSERT_EQUAL_INT(1, platform_each(100ULL, 4ULL, item_worked, &failing));
+    TEST_ASSERT_EQUAL_INT(1, platform_each(0ULL, 4ULL, item_worked, &failing));
+}
+
+void test_the_seconds_are_those_of_the_microseconds(void)
+{
+    const unsigned long long before = platform_epoch_microseconds() / 1000000ULL;
+    const unsigned long long seconds = platform_epoch_seconds();
+    const unsigned long long after = platform_epoch_microseconds() / 1000000ULL;
+    TEST_ASSERT_TRUE((before <= seconds) && (seconds <= after));
+}
+
+void test_folders_with_a_path_past_its_bound_are_not_made(void)
+{
+    static char s_long[PLATFORM_PATH_BYTES + 8u];
+    memor.set(&(MemoriaCfg){.dst = s_long, .val = 'a', .bytes = sizeof(s_long) - 1u});
+    TEST_ASSERT_EQUAL_INT(0, platform_folders_made(s_long, 0755u));
+}

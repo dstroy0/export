@@ -34,6 +34,9 @@ extern void test_the_process_knows_its_program_and_its_time(void);
 extern void test_each_call_gives_the_refusal_of_the_kernel(void);
 extern void test_a_program_does_not_run_where_the_kernel_makes_no_process(void);
 extern void test_the_ends_of_a_process_have_their_codes(void);
+extern void test_a_run_of_items_tells_of_one_that_failed(void);
+extern void test_the_seconds_are_those_of_the_microseconds(void);
+extern void test_folders_with_a_path_past_its_bound_are_not_made(void);
 
 
 /*=======Mock Management=====*/
@@ -147,6 +150,12 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
       UNITY_PRINT_EOL();
       UnityPrint("  test_the_ends_of_a_process_have_their_codes");
       UNITY_PRINT_EOL();
+      UnityPrint("  test_a_run_of_items_tells_of_one_that_failed");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_the_seconds_are_those_of_the_microseconds");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_folders_with_a_path_past_its_bound_are_not_made");
+      UNITY_PRINT_EOL();
       return 0;
     }
     return parse_status;
@@ -175,6 +184,9 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
   run_test(test_each_call_gives_the_refusal_of_the_kernel, "test_each_call_gives_the_refusal_of_the_kernel", 557);
   run_test(test_a_program_does_not_run_where_the_kernel_makes_no_process, "test_a_program_does_not_run_where_the_kernel_makes_no_process", 578);
   run_test(test_the_ends_of_a_process_have_their_codes, "test_the_ends_of_a_process_have_their_codes", 593);
+  run_test(test_a_run_of_items_tells_of_one_that_failed, "test_a_run_of_items_tells_of_one_that_failed", 615);
+  run_test(test_the_seconds_are_those_of_the_microseconds, "test_the_seconds_are_those_of_the_microseconds", 626);
+  run_test(test_folders_with_a_path_past_its_bound_are_not_made, "test_folders_with_a_path_past_its_bound_are_not_made", 634);
 
   return UNITY_END();
 }

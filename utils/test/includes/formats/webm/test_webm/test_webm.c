@@ -746,3 +746,42 @@ void test_a_bit_that_carries_goes_through_the_bytes_before_it(void)
         TEST_ASSERT_EQUAL_UINT(0u, wrong);
     }
 }
+
+void test_a_head_of_vp8_past_its_bytes_is_refused(void)
+{
+    Color pixels[256];
+    const Raster picture = {.width = 16u, .height = 16u, .pixels = pixels};
+    const Raster larger = {.width = 17u, .height = 16u, .pixels = pixels};
+    unsigned char coded[128] = {0u};
+    // a head of 8 partitions of tokens: no segment, a filter of no strength with no change, and then the 8 as 3
+    Vp8Bits bits;
+    vp8_bits_begun(&bits, &coded[10], 64ULL);
+    vp8_number_put(&bits, 0u, 13u);
+    vp8_number_put(&bits, 1u, 1u);
+    vp8_number_put(&bits, 0u, 1u);
+    vp8_number_put(&bits, 3u, 2u);
+    vp8_bits_ended(&bits);
+    const unsigned int first = (unsigned int)bits.at;
+    static const unsigned char s_mark[] = {0x9du, 0x01u, 0x2au, 16u, 0u, 16u, 0u};
+    memor.cpy(&(MemoriaCfg){.dst = &coded[3], .src = s_mark, .bytes = sizeof(s_mark)});
+    // a key frame that shows, and the size of its first partition, which is below 64
+    const unsigned int tag = 0x10u | (first << 5u);
+    coded[0] = (unsigned char)(tag & 255u);
+    coded[1] = (unsigned char)(tag >> 8u);
+    Vp8Cfg frame = {.coded = coded, .coded_bytes = 10ULL + first, .picture = &picture, .owner = g_checks_owner};
+    // the sizes of the first 7 partitions take 21 bytes, and here are none, and then 20
+    TEST_ASSERT_EQUAL_UINT(VP8_UNREAD, vp8_read(&frame));
+    frame.coded_bytes = 10ULL + first + 20ULL;
+    TEST_ASSERT_EQUAL_UINT(VP8_UNREAD, vp8_read(&frame));
+    // the sizes are there, and the first one is larger than the bytes after them
+    coded[10u + first] = 200u;
+    frame.coded_bytes = 10ULL + first + 21ULL + 8ULL;
+    TEST_ASSERT_EQUAL_UINT(VP8_UNREAD, vp8_read(&frame));
+    // a first partition larger than the frame, a picture of another size, and a frame that is none
+    frame.coded_bytes = 10ULL + first - 1ULL;
+    TEST_ASSERT_EQUAL_UINT(VP8_UNREAD, vp8_read(&frame));
+    frame.picture = &larger;
+    TEST_ASSERT_EQUAL_UINT(VP8_LARGE, vp8_read(&frame));
+    coded[3] = 0u;
+    TEST_ASSERT_EQUAL_UINT(VP8_UNREAD, vp8_read(&frame));
+}

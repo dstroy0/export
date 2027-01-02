@@ -279,3 +279,23 @@ void test_a_container_ends_its_members_and_no_other_process(void)
     }
     TEST_ASSERT_FALSE(inside);
 }
+
+void test_a_death_past_the_largest_maximum_stops_restarts(void)
+{
+    // a maximum past the largest one is the largest one
+    container_restarts_init(&(ContainerRestartsCfg){.restarts = &s_restarts, .max = ~0u, .within = 60000ULL});
+    ContainerRestartsAtCfg death = {.restarts = &s_restarts, .at = 1000ULL};
+    for (unsigned int at = 0u; at < RESTARTS_MAX; at += 1u)
+    {
+        TEST_ASSERT_TRUE(container_restarts_dy(&death));
+        death.at += 1ULL;
+    }
+    for (unsigned int more = 0u; more < 3u; more += 1u)
+    {
+        TEST_ASSERT_FALSE(container_restarts_dy(&death));
+        death.at += 1ULL;
+    }
+    // the deaths go out of the span, and the process can start again
+    death.at += 70000ULL;
+    TEST_ASSERT_TRUE(container_restarts_dy(&death));
+}

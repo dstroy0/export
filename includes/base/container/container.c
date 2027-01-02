@@ -108,7 +108,9 @@ int container_restarts_dy(const ContainerRestartsAtCfg *args)
                       .src = &args->restarts->death[first],
                       .bytes = (embed_word)(args->restarts->deaths - first) * EMBED_SIZEOF(args->restarts->death[0])});
     args->restarts->deaths -= first;
-    if (args->restarts->deaths >= RESTARTS_MAX)
+    // the list has room for the most deaths that a span can have. One more is past each maximum
+    const int full = args->restarts->deaths >= RESTARTS_MAX;
+    if (full)
     {
         memor.move_down(
             &(MemoriaCfg){.dst = &args->restarts->death[0],
@@ -118,7 +120,7 @@ int container_restarts_dy(const ContainerRestartsAtCfg *args)
     }
     args->restarts->death[args->restarts->deaths] = args->at;
     args->restarts->deaths += 1u;
-    return args->restarts->deaths <= args->restarts->max;
+    return !full && (args->restarts->deaths <= args->restarts->max);
 }
 
 unsigned int container_restarts_count(const ContainerAtCfg *args)

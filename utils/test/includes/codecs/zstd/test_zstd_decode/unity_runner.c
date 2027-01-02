@@ -22,6 +22,7 @@ extern void test_a_window_past_the_reach_of_the_pool_has_no_stream(void);
 extern void test_a_stream_gives_the_same_bytes_in_pieces(void);
 extern void test_a_stream_with_no_whole_file_ends_with_an_error(void);
 extern void test_a_pool_with_no_cell_decodes_nothing(void);
+extern void test_a_block_that_breaks_a_rule_is_refused(void);
 
 
 /*=======Mock Management=====*/
@@ -113,6 +114,8 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
       UNITY_PRINT_EOL();
       UnityPrint("  test_a_pool_with_no_cell_decodes_nothing");
       UNITY_PRINT_EOL();
+      UnityPrint("  test_a_block_that_breaks_a_rule_is_refused");
+      UNITY_PRINT_EOL();
       return 0;
     }
     return parse_status;
@@ -130,6 +133,7 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
   run_test(test_a_stream_gives_the_same_bytes_in_pieces, "test_a_stream_gives_the_same_bytes_in_pieces", 1738);
   run_test(test_a_stream_with_no_whole_file_ends_with_an_error, "test_a_stream_with_no_whole_file_ends_with_an_error", 1777);
   run_test(test_a_pool_with_no_cell_decodes_nothing, "test_a_pool_with_no_cell_decodes_nothing", 1799);
+  run_test(test_a_block_that_breaks_a_rule_is_refused, "test_a_block_that_breaks_a_rule_is_refused", 1827);
 
   return UNITY_END();
 }

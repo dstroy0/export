@@ -26,6 +26,7 @@ extern void test_a_process_may_die_three_times_a_minute(void);
 extern void test_a_fourth_death_within_a_minute_stops_restarts_and_is_counted(void);
 extern void test_deaths_long_end_are_not_counted(void);
 extern void test_a_container_ends_its_members_and_no_other_process(void);
+extern void test_a_death_past_the_largest_maximum_stops_restarts(void);
 
 
 /*=======Mock Management=====*/
@@ -119,6 +120,8 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
       UNITY_PRINT_EOL();
       UnityPrint("  test_a_container_ends_its_members_and_no_other_process");
       UNITY_PRINT_EOL();
+      UnityPrint("  test_a_death_past_the_largest_maximum_stops_restarts");
+      UNITY_PRINT_EOL();
       return 0;
     }
     return parse_status;
@@ -137,6 +140,7 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
   run_test(test_a_fourth_death_within_a_minute_stops_restarts_and_is_counted, "test_a_fourth_death_within_a_minute_stops_restarts_and_is_counted", 207);
   run_test(test_deaths_long_end_are_not_counted, "test_deaths_long_end_are_not_counted", 221);
   run_test(test_a_container_ends_its_members_and_no_other_process, "test_a_container_ends_its_members_and_no_other_process", 237);
+  run_test(test_a_death_past_the_largest_maximum_stops_restarts, "test_a_death_past_the_largest_maximum_stops_restarts", 283);
 
   return UNITY_END();
 }
