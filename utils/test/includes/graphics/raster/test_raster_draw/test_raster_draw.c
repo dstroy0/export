@@ -239,17 +239,21 @@ void test_a_stroke_is_the_outer_shape_less_the_inner_one(void)
         const unsigned int radius = 1u + next_of(8u);
         const int stroke = 1 + (int)next_of(4u);
         const Rect rect = {(int)next_of(20u) - 4, (int)next_of(20u) - 4, 18 + (int)next_of(20u), 18 + (int)next_of(20u)};
-        // all corners, the two at the head, or the two at the left
-        const unsigned int way = round % 3u;
-        const unsigned int corners = (way == 0u) ? 0u
-                                     : (way == 1u) ? (RASTER_CORNER_TOP_LEFT | RASTER_CORNER_TOP_RIGHT)
-                                                   : (RASTER_CORNER_TOP_LEFT | RASTER_CORNER_BOTTOM_LEFT);
+        // all corners, or the two at the head, at the left, at the right or at the foot
+        static const unsigned int s_corners[5] = {0u, RASTER_CORNER_TOP_LEFT | RASTER_CORNER_TOP_RIGHT,
+                                                  RASTER_CORNER_TOP_LEFT | RASTER_CORNER_BOTTOM_LEFT,
+                                                  RASTER_CORNER_TOP_RIGHT | RASTER_CORNER_BOTTOM_RIGHT,
+                                                  RASTER_CORNER_BOTTOM_LEFT | RASTER_CORNER_BOTTOM_RIGHT};
+        const unsigned int way = round % 5u;
+        const unsigned int corners = s_corners[way];
         const Color color = color_of();
         raster_round(&(RasterRectColorCfg){.raster = &s_raster, .rect = rect, .color = color, .radius = radius, .corners = corners, .stroke = stroke});
         // the edge with no round corner has no line, and its shape goes on past it there
         const int foot = (way == 1u) ? 0 : stroke;
         const int right = (way == 2u) ? 0 : stroke;
-        const Rect inner = {rect.x + stroke, rect.y + stroke, rect.width - stroke - right, rect.height - stroke - foot};
+        const int left = (way == 3u) ? 0 : stroke;
+        const int head = (way == 4u) ? 0 : stroke;
+        const Rect inner = {rect.x + left, rect.y + head, rect.width - left - right, rect.height - head - foot};
         const unsigned int inner_radius = ((int)radius > stroke) ? (radius - (unsigned int)stroke) : 0u;
         for (int at = 0; at < (SIDE * SIDE); at += 1)
         {
@@ -257,7 +261,10 @@ void test_a_stroke_is_the_outer_shape_less_the_inner_one(void)
             const int y = at / SIDE;
             const int in_foot = y >= (rect.y + rect.height - (int)radius);
             const int in_right = x >= (rect.x + rect.width - (int)radius);
-            const int square = ((way == 1u) && in_foot) || ((way == 2u) && in_right);
+            const int in_left = x < (rect.x + (int)radius);
+            const int in_head = y < (rect.y + (int)radius);
+            const int square = ((way == 1u) && in_foot) || ((way == 2u) && in_right) || ((way == 3u) && in_left) ||
+                               ((way == 4u) && in_head);
             const unsigned int outer_cover = square ? 255u : corner_of(rect, radius, x, y);
             const unsigned int inner_cover = !in(inner, x, y) ? 0u : (square ? 255u : corner_of(inner, inner_radius, x, y));
             const unsigned int cover = (outer_cover > inner_cover) ? (outer_cover - inner_cover) : 0u;

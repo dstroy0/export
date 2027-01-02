@@ -2156,3 +2156,43 @@ void test_the_lines_that_a_file_lost_read_as_empty(void)
     TEST_ASSERT_EQUAL_UINT64(0ULL, lines.length[1]);
     EMBED_CALL(file_paging_lines_free, FilePagingLinesCfg, .lines = &lines);
 }
+
+#if defined(__linux__)
+// a part that the shadow takes with no byte of it written
+static FilePageAnswer part_dropped(const FilePagingPartCfg *part)
+{
+    *part->at_out = 0ULL;
+    return FILE_PAGE_DONE;
+}
+
+// The lines of the open file put into the shadow through a copy. The answer is whole, or it says what the pool refused
+static int span_run(void)
+{
+    FilePaged copy;
+    if (EMBED_CALL(file_paging_copy, FilePagingCopyCfg, .paged_read = &s_paged, .copy = &copy) != FILE_PAGE_DONE)
+    {
+        return 0;
+    }
+    FilePageTable table = {.at = FILE_PAGE_SCATTERED, .opened = 1};
+    const FilePageAnswer answer = file_paging_table_lines(&(FilePagingSpanCfg){
+        .table = &table, .copy = &copy, .from = 0ULL, .to = 3ULL, .put = part_dropped, .owner = g_checks_owner});
+    const unsigned long long size = table.size;
+    file_paging_table_free(&(FilePagingTableCfg){.table = &table, .owner = g_checks_owner});
+    EMBED_CALL(file_paging_copy_free, FilePagingCopyCfg, .copy = &copy);
+    // a window that the pool refuses is a file that does not read
+    const int refused = (answer == FILE_PAGE_NO_ROOM) || (answer == FILE_PAGE_UNREAD);
+    return (refused || ((answer == FILE_PAGE_DONE) && (size == ((73ULL << 18u) + 6ULL)))) ? 0 : 1;
+}
+#endif
+
+void test_each_cell_of_a_copy_of_long_lines_that_the_pool_refuses(void)
+{
+#if defined(__linux__)
+    // a line longer than the stage of the copy, and one longer than a read
+    long_lines_opened("refused.txt", 8u, 65u);
+    TEST_ASSERT_EQUAL_INT(0, span_run());
+    cli_unity_takes_swept(g_checks_owner, span_run);
+#else
+    TEST_IGNORE_MESSAGE("the suites refuse one take on Linux alone");
+#endif
+}

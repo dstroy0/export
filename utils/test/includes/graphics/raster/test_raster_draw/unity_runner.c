@@ -148,18 +148,18 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
   run_test(test_a_fill_blends_each_pixel_of_its_rectangle, "test_a_fill_blends_each_pixel_of_its_rectangle", 193);
   run_test(test_a_round_fill_blends_by_the_share_inside_its_arcs, "test_a_round_fill_blends_by_the_share_inside_its_arcs", 210);
   run_test(test_a_stroke_is_the_outer_shape_less_the_inner_one, "test_a_stroke_is_the_outer_shape_less_the_inner_one", 234);
-  run_test(test_cut_corners_and_a_hole_inside_lay_the_ground_bare, "test_cut_corners_and_a_hole_inside_lay_the_ground_bare", 278);
-  run_test(test_a_notch_is_the_same_at_each_edge, "test_a_notch_is_the_same_at_each_edge", 355);
-  run_test(test_an_outline_is_the_same_at_each_edge, "test_an_outline_is_the_same_at_each_edge", 413);
-  run_test(test_an_outline_leaves_out_each_hole_and_has_a_line_for_each_edge, "test_an_outline_leaves_out_each_hole_and_has_a_line_for_each_edge", 463);
-  run_test(test_a_line_joins_its_ends, "test_a_line_joins_its_ends", 493);
-  run_test(test_a_mask_blends_by_its_cover, "test_a_mask_blends_by_its_cover", 532);
-  run_test(test_the_lanes_of_a_picture_blend_as_its_pixels_do, "test_the_lanes_of_a_picture_blend_as_its_pixels_do", 554);
-  run_test(test_a_row_of_cover_stretches_to_the_mean_of_its_part, "test_a_row_of_cover_stretches_to_the_mean_of_its_part", 597);
-  run_test(test_a_span_and_the_pictures_with_an_alpha_blend_by_their_shares, "test_a_span_and_the_pictures_with_an_alpha_blend_by_their_shares", 635);
-  run_test(test_a_mask_makes_a_picture_and_goes_over_one, "test_a_mask_makes_a_picture_and_goes_over_one", 671);
-  run_test(test_a_grain_blends_by_its_tile_inside_the_round_corners, "test_a_grain_blends_by_its_tile_inside_the_round_corners", 716);
-  run_test(test_a_dot_and_its_stamp_have_the_levels_of_the_definition, "test_a_dot_and_its_stamp_have_the_levels_of_the_definition", 760);
+  run_test(test_cut_corners_and_a_hole_inside_lay_the_ground_bare, "test_cut_corners_and_a_hole_inside_lay_the_ground_bare", 285);
+  run_test(test_a_notch_is_the_same_at_each_edge, "test_a_notch_is_the_same_at_each_edge", 362);
+  run_test(test_an_outline_is_the_same_at_each_edge, "test_an_outline_is_the_same_at_each_edge", 420);
+  run_test(test_an_outline_leaves_out_each_hole_and_has_a_line_for_each_edge, "test_an_outline_leaves_out_each_hole_and_has_a_line_for_each_edge", 470);
+  run_test(test_a_line_joins_its_ends, "test_a_line_joins_its_ends", 500);
+  run_test(test_a_mask_blends_by_its_cover, "test_a_mask_blends_by_its_cover", 539);
+  run_test(test_the_lanes_of_a_picture_blend_as_its_pixels_do, "test_the_lanes_of_a_picture_blend_as_its_pixels_do", 561);
+  run_test(test_a_row_of_cover_stretches_to_the_mean_of_its_part, "test_a_row_of_cover_stretches_to_the_mean_of_its_part", 604);
+  run_test(test_a_span_and_the_pictures_with_an_alpha_blend_by_their_shares, "test_a_span_and_the_pictures_with_an_alpha_blend_by_their_shares", 642);
+  run_test(test_a_mask_makes_a_picture_and_goes_over_one, "test_a_mask_makes_a_picture_and_goes_over_one", 678);
+  run_test(test_a_grain_blends_by_its_tile_inside_the_round_corners, "test_a_grain_blends_by_its_tile_inside_the_round_corners", 723);
+  run_test(test_a_dot_and_its_stamp_have_the_levels_of_the_definition, "test_a_dot_and_its_stamp_have_the_levels_of_the_definition", 767);
 
   return UNITY_END();
 }
