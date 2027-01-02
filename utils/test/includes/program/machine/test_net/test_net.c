@@ -75,6 +75,47 @@ void test_the_settings_say_whether_the_network_is_off_until_the_window_does(void
 }
 
 #if defined(__linux__)
+// a program with no folder of its own: no settings switch the network off, and no log takes a line
+static int child_without_a_home(void)
+{
+    (void)platform_environment_set(PROGRAM_SHARED_SETTING "_HOME", "");
+    (void)platform_environment_set(PROGRAM_SETTING "_HOME", "");
+    (void)platform_environment_set("XDG_CONFIG_HOME", "");
+    (void)platform_environment_set("HOME", "");
+    return (!net_is_disable() && reached("https://example.com/")) ? 0 : 1;
+}
+#endif
+
+#if defined(__linux__)
+// a program whose folder has a path with no room for the name of a file of it
+static int child_with_a_long_home(void)
+{
+    static char s_deep[PATH_MAX_LEN];
+    VerbaLinea line = mmgr_line_over(s_deep, sizeof(s_deep));
+    mmgr_line_put(&line, s_home);
+    while ((line.at + 6ULL) < sizeof(s_deep))
+    {
+        mmgr_line_put(&line, "/.");
+    }
+    (void)mmgr_line_finish(&line);
+    (void)platform_environment_set(PROGRAM_SETTING "_HOME", s_deep);
+    return (!net_is_disable() && reached("https://example.com/")) ? 0 : 1;
+}
+#endif
+
+// before a case that sets the switch for good, as the settings count until then
+void test_a_program_with_no_path_for_its_settings_has_the_network_on(void)
+{
+#if defined(__linux__)
+    home_made();
+    TEST_ASSERT_EQUAL_INT(0, cli_unity_refused(EMBED_NULL, 0u, child_without_a_home));
+    TEST_ASSERT_EQUAL_INT(0, cli_unity_refused(EMBED_NULL, 0u, child_with_a_long_home));
+#else
+    TEST_IGNORE_MESSAGE("the suites start a child on Linux alone");
+#endif
+}
+
+#if defined(__linux__)
 // the settings of the user have the network off, and no refusal of the system or of the pool lets it on
 static int child_network_off(void)
 {
@@ -264,18 +305,6 @@ void test_a_log_that_does_not_read_keeps_its_lines(void)
 #endif
 }
 
-#if defined(__linux__)
-// a program with no folder of its own: no settings switch the network off, and no log takes a line
-static int child_without_a_home(void)
-{
-    (void)platform_environment_set(PROGRAM_SHARED_SETTING "_HOME", "");
-    (void)platform_environment_set(PROGRAM_SETTING "_HOME", "");
-    (void)platform_environment_set("XDG_CONFIG_HOME", "");
-    (void)platform_environment_set("HOME", "");
-    return (!net_is_disable() && reached("https://example.com/")) ? 0 : 1;
-}
-#endif
-
 void test_a_program_with_no_folder_reaches_out_with_no_log(void)
 {
 #if defined(__linux__)
@@ -284,4 +313,59 @@ void test_a_program_with_no_folder_reaches_out_with_no_log(void)
 #else
     TEST_IGNORE_MESSAGE("the suites start a child on Linux alone");
 #endif
+}
+
+// the log, with its NUL
+static char s_logged[64u * 1024u];
+
+static unsigned long long log_read(void)
+{
+    const unsigned long long size = platform_file_sized_read(s_log, (unsigned char *)s_logged, sizeof(s_logged) - 1u);
+    TEST_ASSERT_NOT_EQUAL(PLATFORM_UNREAD, size);
+    s_logged[size] = '\0';
+    return size;
+}
+
+void test_an_address_of_any_length_has_its_line(void)
+{
+    static char s_address[8000];
+    home_made();
+    EMBED_CALL(machine_net.disable, NetCfg, .off = 0);
+    VerbaLinea line = mmgr_line_over(s_address, sizeof(s_address));
+    mmgr_line_put(&line, "https://example.com/");
+    // JSON writes this byte as 6, and a line of it is the longest one
+    while (line.at < 7000ULL)
+    {
+        mmgr_line_put(&line, "\x01");
+    }
+    mmgr_line_put(&line, "last");
+    TEST_ASSERT_TRUE(mmgr_line_finish(&line) != 0u);
+    TEST_ASSERT_EQUAL_INT(1, reached(s_address));
+    TEST_ASSERT_TRUE(log_read() > (6ULL * 6900ULL));
+    CLI_TEST_ASSERT_CONTAINS("last\",\"for\":\"a case\"}\n", s_logged);
+}
+
+void test_a_log_that_no_cell_holds_still_takes_the_line(void)
+{
+    static char s_lines[48u * 1024u];
+    home_made();
+    EMBED_CALL(machine_net.disable, NetCfg, .off = 0);
+    VerbaLinea line = mmgr_line_over(s_lines, sizeof(s_lines));
+    while ((line.at + 64ULL) < sizeof(s_lines))
+    {
+        mmgr_line_put(&line, "{\"address\":\"a line that was in the log\"}\n");
+    }
+    TEST_ASSERT_TRUE(mmgr_line_finish(&line) != 0u);
+    cli_unity_file(s_home, "network.jsonl", s_lines);
+    // the one gap of the pool holds the line and not the log
+    void *const gap = g_platform_guard->temporary_buf_alloc((embed_word)1u << 14u, g_checks_owner);
+    TEST_ASSERT_NOT_NULL(gap);
+    cli_unity_pool_filled(g_checks_owner);
+    g_platform_guard->buf_release(gap, g_checks_owner);
+    const int may = reached("https://example.com/late");
+    cli_unity_pool_emptied();
+    TEST_ASSERT_EQUAL_INT(1, may);
+    TEST_ASSERT_TRUE(log_read() > line.at);
+    TEST_ASSERT_EQUAL_MEMORY(s_lines, s_logged, line.at);
+    CLI_TEST_ASSERT_CONTAINS("https://example.com/late", s_logged);
 }

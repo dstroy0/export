@@ -13,6 +13,9 @@
 #include "program/plugins/plugins.h"
 #include "text/text.h"
 #include "utils/test/support/suite.h"
+#if defined(__linux__)
+#include "platform/posix/posix_kernel.h"
+#endif
 
 #define PAGE 4096ULL
 
@@ -358,4 +361,45 @@ void test_the_bytes_of_a_tree_leave_out_what_it_builds(void)
     cli_unity_pool_emptied();
     TEST_ASSERT_EQUAL_UINT64(0ULL, none);
     TEST_ASSERT_NULL(cell);
+}
+
+void test_a_file_that_is_not_there_has_no_text_and_no_piece(void)
+{
+    unsigned long long size = 7ULL;
+    TEST_ASSERT_NULL(machine_file_alloc_utf8(
+        &(CommandLinePathCtx){.path = "/no/such/file", .size_pointer = &size, .owner = g_checks_owner}));
+    TEST_ASSERT_EQUAL_UINT64(0ULL, size);
+    // a piece of no bytes is a cell of none, whether the file is there or not
+    unsigned char *const piece = machine_file_piece_alloc(&(CommandLinePathCtx){
+        .path = "/no/such/file", .from = 0ULL, .count_u64 = 0ULL, .size_pointer = &size, .owner = g_checks_owner});
+    TEST_ASSERT_NOT_NULL(piece);
+    TEST_ASSERT_EQUAL_UINT64(0ULL, size);
+    g_platform_guard->buf_release(piece, g_checks_owner);
+}
+
+void test_a_tree_leaves_out_a_file_with_no_size_and_a_path_past_its_room(void)
+{
+#if defined(__linux__)
+    char path[PATH_MAX_LEN];
+    char link[PATH_MAX_LEN];
+    char deep[PATH_MAX_LEN];
+    cli_unity_folder("file_cell_deep", path);
+    cli_unity_file(path, "a", "12");
+    cli_unity_file(path, "a name that is long", "12345");
+    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = path, .relative = "gone", .joined = link);
+    (void)kernel_unlink(link);
+    TEST_ASSERT_EQUAL_INT(0, kernel_symlink("/no/such/file", link));
+    TEST_ASSERT_EQUAL_UINT64(7ULL, command_line_tree_bytes(&(PathRootCtx){.root = path}));
+    // the same folder by a path with room for the short name alone
+    VerbaLinea line = mmgr_line_over(deep, sizeof(deep));
+    mmgr_line_put(&line, path);
+    while ((line.at + 5ULL) < sizeof(deep))
+    {
+        mmgr_line_put(&line, "/.");
+    }
+    TEST_ASSERT_TRUE(mmgr_line_finish(&line) != 0u);
+    TEST_ASSERT_EQUAL_UINT64(2ULL, command_line_tree_bytes(&(PathRootCtx){.root = deep}));
+#else
+    TEST_IGNORE_MESSAGE("the case makes a link of the kernel of Linux");
+#endif
 }

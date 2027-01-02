@@ -8,6 +8,7 @@
 #include "program/plugins/plugins.h"
 #include "text/text.h"
 #include "utils/test/support/suite.h"
+#include "platform/posix/posix_kernel.h"
 
 /*=======External Functions This Runner Calls=====*/
 extern void setUp(void);
@@ -32,6 +33,8 @@ extern void test_bytes_that_are_not_utf8_are_refused(void);
 extern void test_bytes_that_are_utf8_are_read(void);
 extern void test_a_file_that_is_no_utf8_gives_no_cell(void);
 extern void test_the_bytes_of_a_tree_leave_out_what_it_builds(void);
+extern void test_a_file_that_is_not_there_has_no_text_and_no_piece(void);
+extern void test_a_tree_leaves_out_a_file_with_no_size_and_a_path_past_its_room(void);
 
 
 /*=======Mock Management=====*/
@@ -141,32 +144,38 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
       UNITY_PRINT_EOL();
       UnityPrint("  test_the_bytes_of_a_tree_leave_out_what_it_builds");
       UNITY_PRINT_EOL();
+      UnityPrint("  test_a_file_that_is_not_there_has_no_text_and_no_piece");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_tree_leaves_out_a_file_with_no_size_and_a_path_past_its_room");
+      UNITY_PRINT_EOL();
       return 0;
     }
     return parse_status;
   }
 #endif
   UnityBegin("utils/test/includes/program/machine/test_file_cell/test_file_cell.c");
-  run_test(test_a_file_of_one_page_ends_where_the_file_ends, "test_a_file_of_one_page_ends_where_the_file_ends", 57);
-  run_test(test_a_file_of_two_pages_ends_where_the_file_ends, "test_a_file_of_two_pages_ends_where_the_file_ends", 62);
-  run_test(test_a_files_size_is_answered, "test_a_files_size_is_answered", 110);
-  run_test(test_a_file_reads_complete_into_a_cell_that_held_other_bytes, "test_a_file_reads_complete_into_a_cell_that_held_other_bytes", 116);
-  run_test(test_a_released_cell_comes_off_the_callers_owner, "test_a_released_cell_comes_off_the_callers_owner", 133);
-  run_test(test_an_empty_file_has_size_zero, "test_an_empty_file_has_size_zero", 143);
-  run_test(test_an_empty_file_reads_no_bytes, "test_an_empty_file_reads_no_bytes", 149);
-  run_test(test_a_missing_file_has_no_size, "test_a_missing_file_has_no_size", 160);
-  run_test(test_a_file_read_complete_is_in_its_cell, "test_a_file_read_complete_is_in_its_cell", 166);
-  run_test(test_a_file_read_complete_is_followed_by_zero_slack, "test_a_file_read_complete_is_followed_by_zero_slack", 175);
-  run_test(test_a_file_read_complete_counts_to_the_named_owner_until_released, "test_a_file_read_complete_counts_to_the_named_owner_until_released", 184);
-  run_test(test_a_piece_contains_the_bytes_requested_for, "test_a_piece_contains_the_bytes_requested_for", 194);
-  run_test(test_a_piece_end_the_end_is_shorter_with_zero_slack, "test_a_piece_end_the_end_is_shorter_with_zero_slack", 204);
-  run_test(test_an_empty_file_read_complete_has_no_bytes, "test_an_empty_file_read_complete_has_no_bytes", 221);
-  run_test(test_a_missing_file_read_complete_is_null_with_size_zero, "test_a_missing_file_read_complete_is_null_with_size_zero", 231);
-  run_test(test_releasing_null_changes_nothing, "test_releasing_null_changes_nothing", 238);
-  run_test(test_bytes_that_are_not_utf8_are_refused, "test_bytes_that_are_not_utf8_are_refused", 245);
-  run_test(test_bytes_that_are_utf8_are_read, "test_bytes_that_are_utf8_are_read", 251);
-  run_test(test_a_file_that_is_no_utf8_gives_no_cell, "test_a_file_that_is_no_utf8_gives_no_cell", 318);
-  run_test(test_the_bytes_of_a_tree_leave_out_what_it_builds, "test_the_bytes_of_a_tree_leave_out_what_it_builds", 335);
+  run_test(test_a_file_of_one_page_ends_where_the_file_ends, "test_a_file_of_one_page_ends_where_the_file_ends", 60);
+  run_test(test_a_file_of_two_pages_ends_where_the_file_ends, "test_a_file_of_two_pages_ends_where_the_file_ends", 65);
+  run_test(test_a_files_size_is_answered, "test_a_files_size_is_answered", 113);
+  run_test(test_a_file_reads_complete_into_a_cell_that_held_other_bytes, "test_a_file_reads_complete_into_a_cell_that_held_other_bytes", 119);
+  run_test(test_a_released_cell_comes_off_the_callers_owner, "test_a_released_cell_comes_off_the_callers_owner", 136);
+  run_test(test_an_empty_file_has_size_zero, "test_an_empty_file_has_size_zero", 146);
+  run_test(test_an_empty_file_reads_no_bytes, "test_an_empty_file_reads_no_bytes", 152);
+  run_test(test_a_missing_file_has_no_size, "test_a_missing_file_has_no_size", 163);
+  run_test(test_a_file_read_complete_is_in_its_cell, "test_a_file_read_complete_is_in_its_cell", 169);
+  run_test(test_a_file_read_complete_is_followed_by_zero_slack, "test_a_file_read_complete_is_followed_by_zero_slack", 178);
+  run_test(test_a_file_read_complete_counts_to_the_named_owner_until_released, "test_a_file_read_complete_counts_to_the_named_owner_until_released", 187);
+  run_test(test_a_piece_contains_the_bytes_requested_for, "test_a_piece_contains_the_bytes_requested_for", 197);
+  run_test(test_a_piece_end_the_end_is_shorter_with_zero_slack, "test_a_piece_end_the_end_is_shorter_with_zero_slack", 207);
+  run_test(test_an_empty_file_read_complete_has_no_bytes, "test_an_empty_file_read_complete_has_no_bytes", 224);
+  run_test(test_a_missing_file_read_complete_is_null_with_size_zero, "test_a_missing_file_read_complete_is_null_with_size_zero", 234);
+  run_test(test_releasing_null_changes_nothing, "test_releasing_null_changes_nothing", 241);
+  run_test(test_bytes_that_are_not_utf8_are_refused, "test_bytes_that_are_not_utf8_are_refused", 248);
+  run_test(test_bytes_that_are_utf8_are_read, "test_bytes_that_are_utf8_are_read", 254);
+  run_test(test_a_file_that_is_no_utf8_gives_no_cell, "test_a_file_that_is_no_utf8_gives_no_cell", 321);
+  run_test(test_the_bytes_of_a_tree_leave_out_what_it_builds, "test_the_bytes_of_a_tree_leave_out_what_it_builds", 338);
+  run_test(test_a_file_that_is_not_there_has_no_text_and_no_piece, "test_a_file_that_is_not_there_has_no_text_and_no_piece", 366);
+  run_test(test_a_tree_leaves_out_a_file_with_no_size_and_a_path_past_its_room, "test_a_tree_leaves_out_a_file_with_no_size_and_a_path_past_its_room", 380);
 
   return UNITY_END();
 }

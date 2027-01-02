@@ -12,7 +12,7 @@
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
 #include "embed_types.h"
 
-// the max addresses logged, and the bytes past the file that the call takes an address's written line with
+// the max addresses logged, and the bytes of a line beside its address and its purpose
 #define NET_LOG_MAX_LINES 1000u
 
 #define NET_LINE_MORE (4ULL << 10u)
@@ -216,56 +216,58 @@ EMBED_INLINE void net_log_run(const NetCtx *args)
         return;
     }
     EMBED_CALL(query_folder_context_internal.folder_init, QueryFolderContextCtx, .folder = folder);
-    unsigned long long log_size = 0ULL;
-    (void)EMBED_CALL(path_size_internal.file_size, PathSizeCtx, .path = path, .size_pointer = &log_size);
-    const unsigned long long line_capacity = log_size + NET_LINE_MORE;
+    // JSON writes a byte as 6 at most, and thus the cell holds the line of each address
+    const unsigned long long address_length = cellul.len(&(CatenaFinitaCfg){.src = args->address, .cap = POOL_BYTES});
+    const unsigned long long purpose_length = cellul.len(&(CatenaFinitaCfg){.src = args->purpose, .cap = POOL_BYTES});
+    const unsigned long long line_capacity = NET_LINE_MORE + (6ULL * (address_length + purpose_length));
     char *const line_cell = g_platform_guard->temporary_buf_alloc(line_capacity, g_machine_owner);
     VerbaLinea line = mmgr_line_over(line_cell, line_capacity);
     if (line.out == EMBED_NULL)
     {
         return;
     }
-    unsigned long long size = platform_file_sized_read(path, (unsigned char *)line.out, line.capacity - 1ULL);
-    // a log that is there and does not read keeps its lines, and the new line goes on its end
-    const int unread = (size == PLATFORM_UNREAD) && (log_size != 0ULL);
-    line.at = (size == PLATFORM_UNREAD) ? 0ULL : size;
     mmgr_line_put(&line, "{\"at\":");
     mmgr_line_decimal(&line, wall_milliseconds(), 1u);
     mmgr_line_put(&line, ",\"address\":");
     EMBED_CALL(json_tree_text_length.json_quote, JsonTreeTextLengthCfg, .out = &line, .text = args->address,
-               .length = cellul.len(&(CatenaFinitaCfg){.src = args->address, .cap = POOL_BYTES}));
+               .length = address_length);
     mmgr_line_put(&line, ",\"for\":");
     EMBED_CALL(json_tree_text_length.json_quote, JsonTreeTextLengthCfg, .out = &line, .text = args->purpose,
-               .length = cellul.len(&(CatenaFinitaCfg){.src = args->purpose, .cap = POOL_BYTES}));
+               .length = purpose_length);
     mmgr_line_put(&line, "}\n");
-    if (!mmgr_line_ok(&line))
+    // the line goes on the end of the log, and the first line makes the log
+    if (!platform_file_appended(path, line.out, line.at) &&
+        !EMBED_CALL(query_path_seconds_internal.is_file, QueryPathSecondsCtx, .path = path))
     {
-        g_platform_guard->buf_release(line.out, g_machine_owner);
-        return;
+        (void)platform_file_written(path, line.out, line.at);
     }
-    if (unread)
+    g_platform_guard->buf_release(line.out, g_machine_owner);
+    // a log that no cell holds, or that does not read, keeps its lines
+    unsigned long long size = 0ULL;
+    char *const log = (char *)EMBED_CALL(path_internal.file_alloc, CommandLinePathCtx, .path = path,
+                                         .size_pointer = &size, .owner = g_machine_owner);
+    if (log == EMBED_NULL)
     {
-        (void)platform_file_appended(path, line.out, line.at);
-        g_platform_guard->buf_release(line.out, g_machine_owner);
         return;
     }
     // the lines counted from the end, the file cut from the NET_LOG_MAX_LINES-th last where it contains more than
     // twice as many
     unsigned long long from = 0ULL;
-    unsigned int lines = 0u;
-    for (unsigned long long at = line.at; at > 0ULL; at -= 1ULL)
+    unsigned int lines = 1u;
+    unsigned long long at = EMBED_CALL(text_at_size_classes.back_any, TextAtSizeClassesCfg, .text = log,
+                                       .at = size - ((size != 0ULL) ? 1ULL : 0ULL), .set = "\n");
+    while (at != 0ULL)
     {
-        if ((line.out[at - 1u] == '\n') && (at != line.at))
-        {
-            lines += 1u;
-            from = (lines == NET_LOG_MAX_LINES) ? at : from;
-        }
+        from = (lines == NET_LOG_MAX_LINES) ? at : from;
+        lines += 1u;
+        at = EMBED_CALL(text_at_size_classes.back_any, TextAtSizeClassesCfg, .text = log, .at = at - 1ULL, .set = "\n");
     }
-    lines += 1u;
-    EMBED_CALL(query_path_bytes_size_internal.file_write, QueryPathBytesSizeCtx, .path = path,
-               .bytes = line.out + ((lines > (2u * NET_LOG_MAX_LINES)) ? from : 0ULL),
-               .size = line.at - ((lines > (2u * NET_LOG_MAX_LINES)) ? from : 0ULL));
-    g_platform_guard->buf_release(line.out, g_machine_owner);
+    if (lines > (2u * NET_LOG_MAX_LINES))
+    {
+        EMBED_CALL(query_path_bytes_size_internal.file_write, QueryPathBytesSizeCtx, .path = path, .bytes = log + from,
+                   .size = size - from);
+    }
+    g_platform_guard->buf_release(log, g_machine_owner);
 }
 
 // One call of net_log as a job of the net: its arguments, and its result as the job ends
