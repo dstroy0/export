@@ -384,7 +384,7 @@ struct RasterXYCfg
 
 // The corners that a rounded fill rounds, a bit each. With no bit on, it rounds all four. A rounded fill with a
 // `stroke` draws a line that many pixels wide, in place of the whole fill. The line runs along each edge that meets a
-// rounded corner, and round those corners
+// rounded corner, and round those corners. With a radius of 0 the same corners are square
 #define RASTER_CORNER_TOP_LEFT 1u
 #define RASTER_CORNER_TOP_RIGHT 2u
 #define RASTER_CORNER_BOTTOM_LEFT 4u

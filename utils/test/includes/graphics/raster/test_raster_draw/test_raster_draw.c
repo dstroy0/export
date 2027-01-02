@@ -236,7 +236,7 @@ void test_a_stroke_is_the_outer_shape_less_the_inner_one(void)
     for (unsigned int round = 0u; round < ROUNDS; round += 1u)
     {
         scene_begun((int)(round & 1u));
-        const unsigned int radius = 1u + next_of(8u);
+        const unsigned int radius = next_of(9u);
         const int stroke = 1 + (int)next_of(4u);
         const Rect rect = {(int)next_of(20u) - 4, (int)next_of(20u) - 4, 18 + (int)next_of(20u), 18 + (int)next_of(20u)};
         // all corners, or the two at the head, at the left, at the right or at the foot
@@ -826,4 +826,88 @@ void test_a_dot_and_its_stamp_have_the_levels_of_the_definition(void)
         TEST_ASSERT_EQUAL_UINT(count, raster_stamp_made(&less));
         TEST_ASSERT_EQUAL_UINT(7u, s_pixels[count - 1u].distance);
     }
+}
+
+void test_a_ground_with_no_pixels_and_a_grain_with_no_tile_are_none(void)
+{
+    static const Raster s_bare = {.width = SIDE, .height = SIDE};
+    const Under color = {.color = 0xff203040u, .over = 0x40ffffffu};
+    Under none = color;
+    none.raster = &s_bare;
+    none.grain = s_bytes;
+    none.grain_color = 0xffffffffu;
+    ground_put();
+    raster_corners_cut(&(RasterRectRadiusBackgroundCfg){
+        .raster = &s_raster, .rect = {4, 4, 30, 30}, .radius = 7u, .background_fill = color});
+    for (unsigned int at = 0u; at < PIXELS; at += 1u)
+    {
+        s_first[at] = s_out[at];
+    }
+    ground_put();
+    raster_corners_cut(&(RasterRectRadiusBackgroundCfg){
+        .raster = &s_raster, .rect = {4, 4, 30, 30}, .radius = 7u, .background_fill = none});
+    TEST_ASSERT_EQUAL_HEX32_ARRAY(s_first, s_out, PIXELS);
+}
+
+void test_an_outline_with_a_hole_two_times_or_beside_it_is_the_same(void)
+{
+    static const Rect s_holes[3] = {{0, 0, 9, 9}, {0, 0, 9, 9}, {60, 60, 9, 9}};
+    static const RasterOutline s_lines = {0xffff0000u, 0xff00ff00u, 0xff0000ffu, 0xffffff00u, 1, 1, 1, 1};
+    RasterRadiusWorkCfg outline = {.raster = &s_raster,
+                                   .work = {0, 0, 48, 48},
+                                   .radius = 4u,
+                                   .inside = {1, 1, 46, 46},
+                                   .lines = &s_lines,
+                                   .holes = s_holes,
+                                   .count = 1u,
+                                   .table = {.color = 0xff111111u},
+                                   .clear = {.color = 0xff222222u}};
+    ground_put();
+    raster_outline(&outline);
+    for (unsigned int at = 0u; at < PIXELS; at += 1u)
+    {
+        s_first[at] = s_out[at];
+    }
+    outline.count = 3u;
+    ground_put();
+    raster_outline(&outline);
+    TEST_ASSERT_EQUAL_HEX32_ARRAY(s_first, s_out, PIXELS);
+}
+
+void test_a_stamp_drawn_at_a_smaller_radius_is_the_smaller_dot(void)
+{
+    static RasterStampPixel s_pixels[400];
+    const unsigned int count = raster_stamp_made(
+        &(RasterStampCfg){.x_f32 = 0.25f, .y_f32 = 0.5f, .radius_f32 = 5.0f, .pixels_out = s_pixels, .capacity = 400u});
+    TEST_ASSERT_TRUE((count != 0u) && (count <= 400u));
+    ground_put();
+    raster_dot(&(RasterColorCfg){
+        .raster = &s_raster, .color = 0xffffffffu, .x_f32 = 20.25f, .y_f32 = 20.5f, .radius_f32 = 2.0f});
+    for (unsigned int at = 0u; at < PIXELS; at += 1u)
+    {
+        s_first[at] = s_out[at];
+    }
+    ground_put();
+    raster_stamp(&(RasterStampCfg){.raster = &s_raster,
+                                   .color = 0xffffffffu,
+                                   .column = 20,
+                                   .row = 20,
+                                   .radius_f32 = 2.0f,
+                                   .pixels = s_pixels,
+                                   .count = count});
+    TEST_ASSERT_EQUAL_HEX32_ARRAY(s_first, s_out, PIXELS);
+    // a dot with its edge before its middle has no pixel
+    scene_begun(0);
+    raster_dot(&(RasterColorCfg){
+        .raster = &s_raster, .color = 0xffffffffu, .x_f32 = 20.5f, .y_f32 = 20.5f, .radius_f32 = -1.0f});
+    TEST_ASSERT_EQUAL_HEX32_ARRAY(s_was, s_out, PIXELS);
+}
+
+void test_a_row_with_no_cover_has_no_pixel(void)
+{
+    int x = 7;
+    TEST_ASSERT_EQUAL_UINT(
+        0u, raster_row_cover(&(RasterWidthCfg){
+                .width = 0u, .cover = s_bytes, .left = 0, .right = 4 << 16, .raster_width = SIDE, .x_pointer = &x}));
+    TEST_ASSERT_EQUAL_INT(0, x);
 }

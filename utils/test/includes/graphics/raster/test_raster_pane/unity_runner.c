@@ -12,6 +12,8 @@ extern void tearDown(void);
 extern void test_each_pixel_is_its_ground_with_the_ink_and_the_grain(void);
 extern void test_round_corners_change_the_squares_of_the_corners_alone(void);
 extern void test_a_pane_of_corners_alone_leaves_each_other_pixel(void);
+extern void test_a_ground_raster_gives_the_pixels_of_its_clip_alone(void);
+extern void test_a_grain_with_no_tile_is_none(void);
 
 
 /*=======Mock Management=====*/
@@ -87,6 +89,10 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
       UNITY_PRINT_EOL();
       UnityPrint("  test_a_pane_of_corners_alone_leaves_each_other_pixel");
       UNITY_PRINT_EOL();
+      UnityPrint("  test_a_ground_raster_gives_the_pixels_of_its_clip_alone");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_grain_with_no_tile_is_none");
+      UNITY_PRINT_EOL();
       return 0;
     }
     return parse_status;
@@ -96,6 +102,8 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
   run_test(test_each_pixel_is_its_ground_with_the_ink_and_the_grain, "test_each_pixel_is_its_ground_with_the_ink_and_the_grain", 106);
   run_test(test_round_corners_change_the_squares_of_the_corners_alone, "test_round_corners_change_the_squares_of_the_corners_alone", 130);
   run_test(test_a_pane_of_corners_alone_leaves_each_other_pixel, "test_a_pane_of_corners_alone_leaves_each_other_pixel", 161);
+  run_test(test_a_ground_raster_gives_the_pixels_of_its_clip_alone, "test_a_ground_raster_gives_the_pixels_of_its_clip_alone", 181);
+  run_test(test_a_grain_with_no_tile_is_none, "test_a_grain_with_no_tile_is_none", 204);
 
   return UNITY_END();
 }

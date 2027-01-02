@@ -420,7 +420,7 @@ void raster_round(const RasterRectColorCfg *args)
     {
         return;
     }
-    if ((args->stroke > 0) && (args->radius != 0u))
+    if (args->stroke > 0)
     {
         raster_ring(args);
         return;
@@ -957,7 +957,8 @@ EMBED_INLINE void raster_corner_outline(const RasterRasterCtx *args)
                          at_bottom ? args->work.y + args->work.height - side : args->work.y, side, side};
     const Rect on = EMBED_CALL(raster_one.rect_intersect, RasterOneCfg, .one = square,
                                .other = EMBED_CALL(raster_rect, RasterRasterCtx, .raster_read = args->raster));
-    const unsigned int inner_radius = (args->radius > 0u) ? args->radius - 1u : 0u;
+    // the caller asks for no corner where the radius is 0
+    const unsigned int inner_radius = args->radius - 1u;
     const Color across = at_bottom ? args->lines->bottom : args->lines->top;
     const Color down = at_right ? args->lines->right : args->lines->left;
     for (int y = on.y; y < on.y + on.height; y += 1)
@@ -1042,7 +1043,8 @@ static void raster_edge_line(const RasterRasterCtx *args)
                        .rect = EMBED_CALL(raster_one.rect_intersect, RasterOneCfg, .one = piece, .other = args->work),
                        .color = color);
         }
-        begin = (next > begin) ? next : begin + 1;
+        // a span that the line leaves out ends past `begin`, and thus each turn goes on
+        begin = next;
     }
 }
 

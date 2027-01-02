@@ -177,3 +177,36 @@ void test_a_pane_of_corners_alone_leaves_each_other_pixel(void)
         TEST_ASSERT_EQUAL_HEX32(corner ? s_other[at] : 0x12345678u, s_out[at]);
     }
 }
+
+void test_a_ground_raster_gives_the_pixels_of_its_clip_alone(void)
+{
+    static const Rect s_clips[4] = {{9, 0, 20, SIDE}, {0, 0, 30, SIDE}, {0, 9, SIDE, 20}, {9, 9, 20, 20}};
+    for (unsigned int way = 0u; way < 4u; way += 1u)
+    {
+        const Rect held = s_clips[way];
+        const Raster under = {.width = SIDE, .height = SIDE, .pixels = s_under, .clip = held};
+        const Under ground = {.raster = &under, .color = 0xff102030u};
+        const Under bare = {.color = 0xff102030u};
+        const Under whole = {.raster = &(const Raster){.width = SIDE, .height = SIDE, .pixels = s_under}, .color = 0u};
+        Raster raster = raster_of(s_out);
+        const Color ink = 0x80405060u;
+        raster_pane(&(RasterRectRadiusBackgroundCfg){
+            .raster = &raster, .background_fill = ground, .rect = {0, 0, SIDE, SIDE}, .inner = ink});
+        for (unsigned int at = 0u; at < (SIDE * SIDE); at += 1u)
+        {
+            const unsigned int x = at % SIDE;
+            const unsigned int y = at / SIDE;
+            TEST_ASSERT_EQUAL_HEX32(pane_of(inside(held, x, y) ? &whole : &bare, ink, x, y), s_out[at]);
+        }
+    }
+}
+
+void test_a_grain_with_no_tile_is_none(void)
+{
+    const Under ground = {.color = 0xff102030u, .grain = s_grain, .grain_color = 0xffffffffu};
+    const Under bare = {.color = 0xff102030u};
+    Raster raster = raster_of(s_out);
+    raster_pane(&(RasterRectRadiusBackgroundCfg){
+        .raster = &raster, .background_fill = ground, .rect = {0, 0, SIDE, SIDE}, .inner = 0x80405060u});
+    TEST_ASSERT_EQUAL_HEX32(pane_of(&bare, 0x80405060u, 3u, 3u), s_out[(3u * SIDE) + 3u]);
+}
