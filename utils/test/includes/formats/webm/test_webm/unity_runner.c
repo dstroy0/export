@@ -29,6 +29,7 @@ extern void test_two_channels_come_back_each_near_what_it_was(void);
 extern void test_each_value_of_a_sound_stream_has_its_range(void);
 extern void test_a_frame_of_the_alpha_has_it_as_its_luma(void);
 extern void test_a_frame_out_of_its_range_is_a_refusal(void);
+extern void test_a_bit_that_carries_goes_through_the_bytes_before_it(void);
 
 
 /*=======Mock Management=====*/
@@ -126,6 +127,8 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
       UNITY_PRINT_EOL();
       UnityPrint("  test_a_frame_out_of_its_range_is_a_refusal");
       UNITY_PRINT_EOL();
+      UnityPrint("  test_a_bit_that_carries_goes_through_the_bytes_before_it");
+      UNITY_PRINT_EOL();
       return 0;
     }
     return parse_status;
@@ -146,6 +149,7 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
   run_test(test_each_value_of_a_sound_stream_has_its_range, "test_each_value_of_a_sound_stream_has_its_range", 589);
   run_test(test_a_frame_of_the_alpha_has_it_as_its_luma, "test_a_frame_of_the_alpha_has_it_as_its_luma", 638);
   run_test(test_a_frame_out_of_its_range_is_a_refusal, "test_a_frame_out_of_its_range_is_a_refusal", 685);
+  run_test(test_a_bit_that_carries_goes_through_the_bytes_before_it, "test_a_bit_that_carries_goes_through_the_bytes_before_it", 715);
 
   return UNITY_END();
 }

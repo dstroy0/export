@@ -13,6 +13,10 @@
 #include "base/callback_cfg/callback_cfg.h"
 #include "base/job_ring/job_ring.h"
 #include "utils/test/support/suite.h"
+#if defined(__linux__)
+#include "platform/posix/linux/linux_kernel.h"
+#include "platform/posix/posix_kernel.h"
+#endif
 
 static char s_root[PATH_MAX_LEN];
 
@@ -107,6 +111,35 @@ static void folder_calls_waited(unsigned int calls, unsigned long long milliseco
         Wake pause = WAKE_INIT;
         (void)EMBED_CALL(wake_internal.wake_wait_for, WakeCtx, .wake = &pause, .milliseconds_u64 = 20ULL);
     }
+}
+
+#if defined(__linux__)
+// a watch in a child that gets no thread. Its place comes back, and thus more starts fail in the same way
+static int child_without_a_thread(void)
+{
+    for (unsigned int at = 0u; at < 6u; at += 1u)
+    {
+        if (folder_watch_start(&(FolderWatchCtx){.folder = s_root, .changed = folder_changed}))
+        {
+            return 1;
+        }
+    }
+    folder_watch_stop();
+    return (count_read(&s_folder_calls) == 0u) ? 0 : 2;
+}
+#endif
+
+// The first case, as the thread of a watch stays for the next watch of its place
+void test_a_watch_with_no_thread_does_not_start(void)
+{
+#if defined(__linux__)
+    const CliUnityRefusal refused = {.call = LINUX_CALL_CLONE, .error = KERNEL_EAGAIN};
+    tree_written("watch_no_thread");
+    count_set(&s_folder_calls, 0u);
+    TEST_ASSERT_EQUAL_INT(0, cli_unity_refused(&refused, 1u, child_without_a_thread));
+#else
+    TEST_IGNORE_MESSAGE("the kernel of Linux alone takes a list of calls to refuse");
+#endif
 }
 
 void test_a_folder_held_open_calls_on_a_change_under_it_and_calls_none_once_stopped(void)

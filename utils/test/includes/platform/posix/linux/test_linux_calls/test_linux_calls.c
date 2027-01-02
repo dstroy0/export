@@ -125,3 +125,23 @@ void test_a_second_name_of_a_file_is_the_same_file(void)
     TEST_IGNORE_MESSAGE("a call of Linux");
 #endif
 }
+
+void test_the_processors_and_the_name_of_the_machine(void)
+{
+#if defined(__linux__)
+    embed_u64 affinity = 0u;
+    TEST_ASSERT_EQUAL_INT(0, kernel_affinity_read(&affinity));
+    TEST_ASSERT_TRUE((affinity != 0u) || (kernel_processors() > 1u));
+    char name[65];
+    TEST_ASSERT_EQUAL_INT(0, kernel_gethostname(name, sizeof(name)));
+    const unsigned int length = CLI_UNITY_LENGTH(name);
+    TEST_ASSERT_TRUE(length > 0u);
+    // a room of the name and its 0 is enough, and one byte less is not
+    char exact[65];
+    TEST_ASSERT_EQUAL_INT(0, kernel_gethostname(exact, length + 1u));
+    TEST_ASSERT_EQUAL_STRING(name, exact);
+    TEST_ASSERT_EQUAL_INT(-1, kernel_gethostname(exact, length));
+#else
+    TEST_IGNORE_MESSAGE("a Linux call");
+#endif
+}

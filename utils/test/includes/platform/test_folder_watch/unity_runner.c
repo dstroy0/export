@@ -5,10 +5,13 @@
 #include "base/callback_cfg/callback_cfg.h"
 #include "base/job_ring/job_ring.h"
 #include "utils/test/support/suite.h"
+#include "platform/posix/linux/linux_kernel.h"
+#include "platform/posix/posix_kernel.h"
 
 /*=======External Functions This Runner Calls=====*/
 extern void setUp(void);
 extern void tearDown(void);
+extern void test_a_watch_with_no_thread_does_not_start(void);
 extern void test_a_folder_held_open_calls_on_a_change_under_it_and_calls_none_once_stopped(void);
 extern void test_a_burst_of_writes_under_a_folder_held_open_calls_once(void);
 extern void test_no_more_watches_start_than_there_are_places(void);
@@ -81,6 +84,8 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
     {
       UnityPrint("utils/test/includes/platform/test_folder_watch/test_folder_watch.");
       UNITY_PRINT_EOL();
+      UnityPrint("  test_a_watch_with_no_thread_does_not_start");
+      UNITY_PRINT_EOL();
       UnityPrint("  test_a_folder_held_open_calls_on_a_change_under_it_and_calls_none_once_stopped");
       UNITY_PRINT_EOL();
       UnityPrint("  test_a_burst_of_writes_under_a_folder_held_open_calls_once");
@@ -93,9 +98,10 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
   }
 #endif
   UnityBegin("utils/test/includes/platform/test_folder_watch/test_folder_watch.c");
-  run_test(test_a_folder_held_open_calls_on_a_change_under_it_and_calls_none_once_stopped, "test_a_folder_held_open_calls_on_a_change_under_it_and_calls_none_once_stopped", 112);
-  run_test(test_a_burst_of_writes_under_a_folder_held_open_calls_once, "test_a_burst_of_writes_under_a_folder_held_open_calls_once", 130);
-  run_test(test_no_more_watches_start_than_there_are_places, "test_no_more_watches_start_than_there_are_places", 145);
+  run_test(test_a_watch_with_no_thread_does_not_start, "test_a_watch_with_no_thread_does_not_start", 133);
+  run_test(test_a_folder_held_open_calls_on_a_change_under_it_and_calls_none_once_stopped, "test_a_folder_held_open_calls_on_a_change_under_it_and_calls_none_once_stopped", 145);
+  run_test(test_a_burst_of_writes_under_a_folder_held_open_calls_once, "test_a_burst_of_writes_under_a_folder_held_open_calls_once", 163);
+  run_test(test_no_more_watches_start_than_there_are_places, "test_no_more_watches_start_than_there_are_places", 178);
 
   return UNITY_END();
 }

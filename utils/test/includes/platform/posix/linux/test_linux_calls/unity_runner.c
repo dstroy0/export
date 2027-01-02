@@ -14,6 +14,7 @@ extern void test_linux_calls_fadvise_refuses_a_closed_descriptor_and_a_pipe(void
 extern void test_a_static_program_opens_no_library(void);
 extern void test_shared_memory_has_a_name_with_one_slash(void);
 extern void test_a_second_name_of_a_file_is_the_same_file(void);
+extern void test_the_processors_and_the_name_of_the_machine(void);
 
 
 /*=======Mock Management=====*/
@@ -93,6 +94,8 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
       UNITY_PRINT_EOL();
       UnityPrint("  test_a_second_name_of_a_file_is_the_same_file");
       UNITY_PRINT_EOL();
+      UnityPrint("  test_the_processors_and_the_name_of_the_machine");
+      UNITY_PRINT_EOL();
       return 0;
     }
     return parse_status;
@@ -104,6 +107,7 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
   run_test(test_a_static_program_opens_no_library, "test_a_static_program_opens_no_library", 55);
   run_test(test_shared_memory_has_a_name_with_one_slash, "test_shared_memory_has_a_name_with_one_slash", 67);
   run_test(test_a_second_name_of_a_file_is_the_same_file, "test_a_second_name_of_a_file_is_the_same_file", 107);
+  run_test(test_the_processors_and_the_name_of_the_machine, "test_the_processors_and_the_name_of_the_machine", 129);
 
   return UNITY_END();
 }

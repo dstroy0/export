@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // test_query_words.c: the cases of the words of a program that a query runs (includes/base/system_calls/query_words.c). A
 // word that does not go in breaks its list, and no program starts from a broken list
+#include "base/system_calls/command_line_base.h"
 #include "base/system_calls/query_calls.h"
 #include "platform/platform_internal.h"
 #include "utils/test/support/suite.h"
@@ -164,4 +165,46 @@ void test_a_list_with_no_word_starts_no_program(void)
 {
     CLI_UNITY_NEEDS_PROGRAMS();
     no_start(s_words.word_text);
+}
+
+void test_the_words_of_a_command_go_in_until_one_does_not_fit(void)
+{
+    static Words s_command;
+    memor.set(&(MemoriaCfg){.dst = &s_command, .val = 0, .bytes = sizeof(s_command)});
+    WordsWordsCtx word = {.words_words_pointer = &s_command, .word_text = "program"};
+    command_line_words_append(&word);
+    word.word_text = "";
+    command_line_words_append(&word);
+    TEST_ASSERT_EQUAL_UINT(2u, s_command.count);
+    TEST_ASSERT_EQUAL_STRING("program", s_command.word_text[0]);
+    TEST_ASSERT_EQUAL_STRING("", s_command.word_text[1]);
+    TEST_ASSERT_NULL(s_command.word_text[2]);
+    // the list takes its most words, and none after them
+    word.word_text = "w";
+    for (unsigned int at = 2u; at < WORDS_MAX; at += 1u)
+    {
+        command_line_words_append(&word);
+    }
+    TEST_ASSERT_EQUAL_UINT(WORDS_MAX, s_command.count);
+    TEST_ASSERT_FALSE(s_command.full);
+    command_line_words_append(&word);
+    TEST_ASSERT_TRUE(s_command.full);
+    TEST_ASSERT_EQUAL_UINT(WORDS_MAX, s_command.count);
+    TEST_ASSERT_NULL(s_command.word_text[WORDS_MAX]);
+    // a word that fills the text to its last byte goes in, and a byte more does not
+    static char s_long[WORDS_TEXT + 1u];
+    memor.set(&(MemoriaCfg){.dst = s_long, .val = 'x', .bytes = WORDS_TEXT});
+    for (unsigned int longer = 0u; longer < 2u; longer += 1u)
+    {
+        memor.set(&(MemoriaCfg){.dst = &s_command, .val = 0, .bytes = sizeof(s_command)});
+        word.word_text = "one";
+        command_line_words_append(&word);
+        // the first word takes 4 bytes, and the long one has a 0 after it
+        s_long[WORDS_TEXT - 5u] = (longer != 0u) ? 'x' : '\0';
+        s_long[WORDS_TEXT - 4u] = '\0';
+        word.word_text = s_long;
+        command_line_words_append(&word);
+        TEST_ASSERT_EQUAL_INT((int)longer, s_command.full);
+        TEST_ASSERT_EQUAL_UINT(2u - longer, s_command.count);
+    }
 }

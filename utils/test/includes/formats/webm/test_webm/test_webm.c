@@ -705,3 +705,44 @@ void test_a_frame_out_of_its_range_is_a_refusal(void)
                                                               .owner = g_checks_owner}));
     }
 }
+
+#define CARRY_BYTES 64u
+#define CARRY_BITS 300u
+
+// The bits that a reader takes from a byte and zeros after it, put into a partition again. The value of such a
+// partition is the first one of a byte. The interval of the coder has that place in it for many bits, with its low end
+// under it. Thus a later bit carries into the bytes that went out, and those are often 255
+void test_a_bit_that_carries_goes_through_the_bytes_before_it(void)
+{
+    static unsigned char s_bits[CARRY_BITS];
+    static unsigned char s_chances[CARRY_BITS];
+    unsigned int state = 5u;
+    for (unsigned int round = 0u; round < 510u; round += 1u)
+    {
+        unsigned char from[CARRY_BYTES] = {0u};
+        unsigned char out[CARRY_BYTES * 2u];
+        // 1 to 255
+        from[0] = (unsigned char)(1u + (round % 255u));
+        Vp8Reader reader;
+        Vp8Bits bits;
+        vp8_reader_begun(&reader, from, CARRY_BYTES);
+        vp8_bits_begun(&bits, out, sizeof(out));
+        for (unsigned int at = 0u; at < CARRY_BITS; at += 1u)
+        {
+            state = (state * 1664525u) + 1013904223u;
+            // an even chance in the first rounds, and then one from 1 to 255
+            s_chances[at] = (unsigned char)((round < 255u) ? 128u : (1u + ((state >> 8u) % 255u)));
+            s_bits[at] = (unsigned char)vp8_bit_read(&reader, s_chances[at]);
+            vp8_bit_put(&bits, s_bits[at], s_chances[at]);
+        }
+        vp8_bits_ended(&bits);
+        TEST_ASSERT_EQUAL_INT(0, bits.overflow);
+        vp8_reader_begun(&reader, out, bits.at);
+        unsigned int wrong = 0u;
+        for (unsigned int at = 0u; at < CARRY_BITS; at += 1u)
+        {
+            wrong += (vp8_bit_read(&reader, s_chances[at]) != s_bits[at]) ? 1u : 0u;
+        }
+        TEST_ASSERT_EQUAL_UINT(0u, wrong);
+    }
+}
