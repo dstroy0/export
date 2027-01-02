@@ -30,8 +30,9 @@ typedef struct IpcServeErrorCfg IpcServeErrorCfg;
 // Also the messages queued for it on a ticket ring. Any thread takes a ticket and pushes the entry of its place. The
 // writer of the end pops them in the order of their tickets. Then the turnstiles and places of the ring, the next
 // ticket taken and the next popped. Also the answer that its reader has for the writer, whether one waits, and the wake
-// of the two threads. Also whether its reader goes on, whether its end still takes writes, the listeners it owns, and
-// its two threads.
+// of the two threads. Also whether its reader goes on, whether its end still takes writes, and the listeners it owns.
+//
+// The two threads are workers of the job rings of the place (comms.c).
 //
 // The end has one writer, the thread that sends the messages, which writes the reader's answers too. Thus a frame never
 // falls inside another
@@ -57,17 +58,14 @@ typedef struct
     embed_atomic_u32 sending;
     unsigned int listeners[IPC_LISTENS];
     unsigned int listens;
-    Thread reader;
-    Thread reporter;
 } IpcJoined;
 
 // The interface's container side: whether it is open, and its address, which only a job of the comms reads and
-// writes. Also the thread that takes the processes that join
+// writes
 typedef struct
 {
     int open;
     char address[PATH_MAX_LEN];
-    Thread accepter;
 } IpcServed;
 
 struct IpcServeCfg

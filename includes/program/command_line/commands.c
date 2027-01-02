@@ -30,8 +30,8 @@
 // The state that more than one of the commands files reads. The file that defines each one describes it
 static const char *s_commands_text;
 static const char **s_commands_string;
-// the token of each menu, in the order the list contains them, in a movable cell of their count
-static const CarcerMovableEntry *s_commands_menu;
+// the token of each menu, in the order the list contains them, in a persistent cell of their count
+static unsigned int *s_commands_menu;
 
 // The reader's menus as menus.json last set them out:
 //
@@ -107,20 +107,21 @@ static void commands_let_go(void)
 {
     menus_close_run(&(MenusCfg){.level = 0u});
     commands_menus_put();
-    if (s_commands_tokens != EMBED_NULL)
+    // the cells go back in the reverse order of their takes
+    if (s_commands_menu != EMBED_NULL)
     {
-        g_platform_guard->buf_release(s_commands_tokens, g_command_line_owner);
-        s_commands_tokens = EMBED_NULL;
+        g_platform_guard->buf_release(s_commands_menu, g_command_line_owner);
+        s_commands_menu = EMBED_NULL;
     }
     if (s_commands_string != EMBED_NULL)
     {
         g_platform_guard->buf_release(s_commands_string, g_command_line_owner);
         s_commands_string = EMBED_NULL;
     }
-    if (s_commands_menu != EMBED_NULL)
+    if (s_commands_tokens != EMBED_NULL)
     {
-        (void)g_platform_guard->movable_buf_release(s_commands_menu, g_command_line_owner);
-        s_commands_menu = EMBED_NULL;
+        g_platform_guard->buf_release(s_commands_tokens, g_command_line_owner);
+        s_commands_tokens = EMBED_NULL;
     }
     s_commands_count = 0u;
     s_commands_menus = 0u;
@@ -128,6 +129,12 @@ static void commands_let_go(void)
     // the order of the bar in menus.json has numbers of the list, and its next read sets it out again
     s_reader.size = 0ULL;
     s_reader.read = 0;
+}
+
+// the token of the menu `menu` of the list, or 0, the list itself, past the last one
+EMBED_INLINE unsigned int commands_menu_token(unsigned int menu)
+{
+    return (menu < s_commands_menus) ? s_commands_menu[menu] : 0u;
 }
 
 static int commands_read_run(const CommandsCfg *args)
@@ -227,7 +234,7 @@ static int commands_read_run(const CommandsCfg *args)
     s_line = ((line != 0u) && (s_commands_tokens[line].type == CFG_JSON_ARRAY)) ? line : 0u;
     s_commands_menu =
         (s_commands_tokens[menus].count != 0u)
-            ? g_platform_guard->movable_buf_alloc(
+            ? g_platform_guard->persistent_buf_alloc(
                   (unsigned long long)s_commands_tokens[menus].count * EMBED_SIZEOF(unsigned int), g_command_line_owner)
             : EMBED_NULL;
     if ((s_commands_menu == EMBED_NULL) && (s_commands_tokens[menus].count != 0u))
@@ -239,11 +246,7 @@ static int commands_read_run(const CommandsCfg *args)
     unsigned int at = menus + 1u;
     for (unsigned int each = 0u; each < s_commands_tokens[menus].count; each += 1u)
     {
-        (void)g_platform_guard->movable_buf_write(
-            &(CarcerMovableCfg){.cell = s_commands_menu,
-                                .offset = (embed_word)s_commands_menus * EMBED_SIZEOF(unsigned int),
-                                .src = &at,
-                                .bytes = EMBED_SIZEOF(unsigned int)});
+        s_commands_menu[s_commands_menus] = at;
         s_commands_menus += 1u;
         at = s_commands_tokens[at].next;
     }
@@ -332,12 +335,7 @@ EMBED_INLINE void command_line_member_text(const CommandsCtx *args)
 
 static void menu_title_run(const CommandsMenuTitleCfg *args)
 {
-    unsigned int menu_token = 0u;
-    (void)g_platform_guard->movable_buf_read(
-        &(CarcerMovableCfg){.cell = s_commands_menu,
-                            .offset = (embed_word)args->menu * EMBED_SIZEOF(unsigned int),
-                            .dst = &menu_token,
-                            .bytes = EMBED_SIZEOF(menu_token)});
+    const unsigned int menu_token = commands_menu_token(args->menu);
     EMBED_CALL(command_line_member_text, CommandsCtx, .object = menu_token, .name = "title", .out = args->title,
                .capacity = LABEL_MAX_LEN);
 }
@@ -364,12 +362,7 @@ void command_line_menu_title(const CommandsMenuTitleCfg *args)
 // of the catalog
 static void menu_word_run(const CommandsMenuWordCfg *args)
 {
-    unsigned int menu_token = 0u;
-    (void)g_platform_guard->movable_buf_read(
-        &(CarcerMovableCfg){.cell = s_commands_menu,
-                            .offset = (embed_word)args->menu * EMBED_SIZEOF(unsigned int),
-                            .dst = &menu_token,
-                            .bytes = EMBED_SIZEOF(menu_token)});
+    const unsigned int menu_token = commands_menu_token(args->menu);
     static const char s_part[] = "menu.";
     char ident[LABEL_MAX_LEN] = "";
     const unsigned int value = cfg_json_member(s_commands_text, s_commands_tokens, menu_token, "title");
@@ -402,12 +395,7 @@ void command_line_menu_word(const CommandsMenuWordCfg *args)
 
 static void menu_split_run(const CommandsMenuSplitCfg *args)
 {
-    unsigned int menu_token = 0u;
-    (void)g_platform_guard->movable_buf_read(
-        &(CarcerMovableCfg){.cell = s_commands_menu,
-                            .offset = (embed_word)args->menu * EMBED_SIZEOF(unsigned int),
-                            .dst = &menu_token,
-                            .bytes = EMBED_SIZEOF(menu_token)});
+    const unsigned int menu_token = commands_menu_token(args->menu);
     EMBED_CALL(command_line_member_text, CommandsCtx, .object = menu_token, .name = "split", .out = args->split,
                .capacity = LABEL_MAX_LEN);
 }
@@ -432,12 +420,7 @@ void command_line_menu_split(const CommandsMenuSplitCfg *args)
 
 static unsigned int menu_groups_run(const CommandsMenuGroupsCfg *args)
 {
-    unsigned int menu_token = 0u;
-    (void)g_platform_guard->movable_buf_read(
-        &(CarcerMovableCfg){.cell = s_commands_menu,
-                            .offset = (embed_word)args->menu * EMBED_SIZEOF(unsigned int),
-                            .dst = &menu_token,
-                            .bytes = EMBED_SIZEOF(menu_token)});
+    const unsigned int menu_token = commands_menu_token(args->menu);
     const unsigned int list = cfg_json_member(s_commands_text, s_commands_tokens, menu_token, "groups");
     if ((list == 0u) || (s_commands_tokens[list].type != CFG_JSON_ARRAY))
     {
@@ -741,12 +724,7 @@ static unsigned int flat_count(const CommandsCtx *args)
 
 static unsigned int menu_items_count_run(const MenusCfg *args)
 {
-    unsigned int menu_token = 0u;
-    (void)g_platform_guard->movable_buf_read(
-        &(CarcerMovableCfg){.cell = s_commands_menu,
-                            .offset = (embed_word)args->menu * EMBED_SIZEOF(unsigned int),
-                            .dst = &menu_token,
-                            .bytes = EMBED_SIZEOF(menu_token)});
+    const unsigned int menu_token = commands_menu_token(args->menu);
     const unsigned int list = cfg_json_member(s_commands_text, s_commands_tokens, menu_token, "items");
     return ((list != 0u) && (s_commands_tokens[list].type == CFG_JSON_ARRAY))
                ? EMBED_CALL(flat_count, CommandsCtx, .list = list)
@@ -941,12 +919,7 @@ static unsigned int menu_list_run(const MenusCfg *args)
     {
         return command_line_reader_list(&(ReaderMenusCfg){.menu = args->menu});
     }
-    unsigned int menu_token = 0u;
-    (void)g_platform_guard->movable_buf_read(
-        &(CarcerMovableCfg){.cell = s_commands_menu,
-                            .offset = (embed_word)args->menu * EMBED_SIZEOF(unsigned int),
-                            .dst = &menu_token,
-                            .bytes = EMBED_SIZEOF(menu_token)});
+    const unsigned int menu_token = commands_menu_token(args->menu);
     const unsigned int list = cfg_json_member(s_commands_text, s_commands_tokens, menu_token, "items");
     return ((list != 0u) && (s_commands_tokens[list].type == CFG_JSON_ARRAY)) ? list : 0u;
 }
@@ -979,12 +952,7 @@ static int menu_displayed_run(const MenusCfg *args)
         return 1;
     }
     const unsigned int list = command_line_menu_list(&(MenusCfg){.menu = args->menu});
-    unsigned int menu_token = 0u;
-    (void)g_platform_guard->movable_buf_read(
-        &(CarcerMovableCfg){.cell = s_commands_menu,
-                            .offset = (embed_word)args->menu * EMBED_SIZEOF(unsigned int),
-                            .dst = &menu_token,
-                            .bytes = EMBED_SIZEOF(menu_token)});
+    const unsigned int menu_token = commands_menu_token(args->menu);
     const unsigned int popup = cfg_json_member(s_commands_text, s_commands_tokens, menu_token, "popup");
     return (list != 0u) && (s_commands_tokens[list].count != 0u) &&
            (cfg_json_member(s_commands_text, s_commands_tokens, menu_token, "strip") == 0u) &&
@@ -1013,12 +981,7 @@ int menu_displayed(const MenusCfg *args)
 
 static unsigned int menu_items_run(const CommandsMenuCapacityCfg *args)
 {
-    unsigned int menu_token = 0u;
-    (void)g_platform_guard->movable_buf_read(
-        &(CarcerMovableCfg){.cell = s_commands_menu,
-                            .offset = (embed_word)args->menu * EMBED_SIZEOF(unsigned int),
-                            .dst = &menu_token,
-                            .bytes = EMBED_SIZEOF(menu_token)});
+    const unsigned int menu_token = commands_menu_token(args->menu);
     const unsigned int list = cfg_json_member(s_commands_text, s_commands_tokens, menu_token, "items");
     // the own keys' text lies after the items of a cell of command_line_items_alloc
     return ((list != 0u) && (s_commands_tokens[list].type == CFG_JSON_ARRAY))
@@ -1050,12 +1013,7 @@ unsigned int command_line_menu_items(const CommandsMenuCapacityCfg *args)
 
 static int menu_command_run(const CommandsMenuCfg *args)
 {
-    unsigned int menu_token = 0u;
-    (void)g_platform_guard->movable_buf_read(
-        &(CarcerMovableCfg){.cell = s_commands_menu,
-                            .offset = (embed_word)args->menu * EMBED_SIZEOF(unsigned int),
-                            .dst = &menu_token,
-                            .bytes = EMBED_SIZEOF(menu_token)});
+    const unsigned int menu_token = commands_menu_token(args->menu);
     const unsigned int list = cfg_json_member(s_commands_text, s_commands_tokens, menu_token, "items");
     return (list != 0u) && (s_commands_tokens[list].type == CFG_JSON_ARRAY) &&
            EMBED_CALL(flat_find, CommandsCtx, .list = list, .word_text = args->word_text, .item = args->item);
@@ -1282,31 +1240,24 @@ const char *command_line_commands_text(const CommandsSizeCfg *args)
 // the menus open, which only the jobs of the menus read and write
 static MenusOpen s_menus_open = {.open = -1};
 
-// The token of the cell of the menus open as the jobs of the menus put them last, and 0 before the first. The atomic
-// word holds the integer of the token's address. A reader reads the cell inside a pass of these turnstiles, and no call
-// writes a cell after its exchange
+// The menus open as the jobs of the menus put them last, in one of two copies. The atomic word holds the integer of the
+// address of that copy, and 0 before the first put. A reader reads the copy inside a pass of these turnstiles
+static MenusOpen s_menus_copies[2];
 static embed_atomic_word s_menus_put;
 static EmbedTurnstiles s_menus_put_turnstiles;
 
-// The menus open put in a new cell, and the new cell exchanged for the one in place. The passes before the exchange
-// drain, and then the old cell goes back. Where the cells cannot meet the new cell, the cell in place stays
+// The menus open written into the copy that no reader reads, and that copy exchanged for the one in place. The passes
+// before the exchange drain, and the next put then writes the copy that they read. Only a job of the menus puts them
 static void commands_menus_put(void)
 {
-    const CarcerMovableEntry *const cell =
-        g_platform_guard->movable_buf_alloc(EMBED_SIZEOF(s_menus_open), g_command_line_owner);
-    if ((cell == EMBED_NULL) ||
-        !g_platform_guard->movable_buf_write(&(CarcerMovableCfg){
-            .cell = cell, .offset = 0ULL, .src = &s_menus_open, .bytes = EMBED_SIZEOF(s_menus_open)}))
-    {
-        (void)g_platform_guard->movable_buf_release(cell, g_command_line_owner);
-        return;
-    }
-    // the token goes through the atomic word as the integer of its address
-    const CarcerMovableEntry *const before = (const CarcerMovableEntry *)(embed_word)EMBED_CALL(
-        embed_atomic_word_exchange, EmbedAtomicWordExchangeCfg, .word = &s_menus_put,
-        .value = (embed_atomic_word_value)(embed_word)cell);
+    static unsigned int s_next;
+    MenusOpen *const copy = &s_menus_copies[s_next];
+    s_next ^= 1u;
+    *copy = s_menus_open;
+    // the address of the copy goes through the atomic word as its integer
+    (void)EMBED_CALL(embed_atomic_word_exchange, EmbedAtomicWordExchangeCfg, .word = &s_menus_put,
+                     .value = (embed_atomic_word_value)(embed_word)copy);
     EMBED_CALL(embed_turnstiles_drain, EmbedTurnstilesDrainCfg, &s_menus_put_turnstiles);
-    (void)g_platform_guard->movable_buf_release(before, g_command_line_owner);
 }
 
 typedef struct
@@ -1316,20 +1267,19 @@ typedef struct
     unsigned long long bytes;
 } CommandsPutCtx;
 
-// The `bytes` at `offset` of the menus open, as the cell in place holds them, read into `dst` inside one pass. Before
+// The `bytes` at `offset` of the menus open, as the copy in place holds them, read into `dst` inside one pass. Before
 // the first put, `dst` keeps what the caller gave it
 EMBED_INLINE void commands_menus_put_read(const CommandsPutCtx *args)
 {
     // Explicit cast carries the address of a local of the caller as the place that the pass enters at
     const unsigned int place = EMBED_CALL(embed_turnstile_enter, EmbedTurnstileEnterCfg, &s_menus_put_turnstiles,
                                           (embed_atomic_uptr_value)(embed_word)args->dst);
-    // the atomic word holds the integer of the token's address
-    const CarcerMovableEntry *const cell = (const CarcerMovableEntry *)(embed_word)EMBED_CALL(
+    // the atomic word holds the integer of the address of the copy
+    const unsigned char *const copy = (const unsigned char *)(embed_word)EMBED_CALL(
         embed_atomic_word_table.load, EmbedAtomicWordLoadCfg, .word = &s_menus_put);
-    if (cell != EMBED_NULL)
+    if (copy != EMBED_NULL)
     {
-        (void)g_platform_guard->movable_buf_read(
-            &(CarcerMovableCfg){.cell = cell, .offset = args->offset, .dst = args->dst, .bytes = args->bytes});
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = args->dst, .src = copy + args->offset, .bytes = args->bytes);
     }
     EMBED_CALL(embed_turnstile_leave, EmbedTurnstileLeaveCfg, &s_menus_put_turnstiles, place);
 }
@@ -1600,12 +1550,7 @@ static const char *menu_title_text_run(const MenusCfg *args)
     {
         return "";
     }
-    unsigned int menu_token = 0u;
-    (void)g_platform_guard->movable_buf_read(
-        &(CarcerMovableCfg){.cell = s_commands_menu,
-                            .offset = (embed_word)args->menu * EMBED_SIZEOF(unsigned int),
-                            .dst = &menu_token,
-                            .bytes = EMBED_SIZEOF(menu_token)});
+    const unsigned int menu_token = commands_menu_token(args->menu);
     return EMBED_CALL(member_string, CommandsCtx, .object = menu_token, .name = "title");
 }
 

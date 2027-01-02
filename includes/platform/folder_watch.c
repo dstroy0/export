@@ -4,6 +4,7 @@
 // A change under a folder calls its `changed` on the watch's own thread once the changes rest
 // FOLDER_WATCH_QUIET_MS. How the changes come is the system's (folder_watch.h)
 #include "folder_watch.h"
+#include "../base/job_ring/job_workers.h"
 #include "../base/system_calls/query_calls.h"
 #include "../base/system_calls/system_calls.h"
 
@@ -128,6 +129,22 @@ void folder_watch_ended(FolderWatch *watch)
     EMBED_CALL(wake_internal.wake_all, WakeCtx, .wake = &watch->wake);
 }
 
+// The job ring of each watch. A watch runs until its stop, and a ring takes no job past a lap while an old one runs.
+// Thus no two watches share a ring
+#define WATCH_RING_SHIFT 1u
+static int folder_watch_job(void *job)
+{
+    folder_watch_run(job);
+    return 1;
+}
+static EmbedTicketRingSlot s_watch_slots[FOLDER_WATCHES][1u << WATCH_RING_SHIFT];
+static JobWorkers s_watch_workers[FOLDER_WATCHES] = {
+    JOB_WORKERS_INIT(folder_watch_job, s_watch_slots[0], WATCH_RING_SHIFT),
+    JOB_WORKERS_INIT(folder_watch_job, s_watch_slots[1], WATCH_RING_SHIFT),
+    JOB_WORKERS_INIT(folder_watch_job, s_watch_slots[2], WATCH_RING_SHIFT),
+    JOB_WORKERS_INIT(folder_watch_job, s_watch_slots[3], WATCH_RING_SHIFT)};
+EMBED_STATIC_ASSERT(FOLDER_WATCHES == 4u, "each watch needs a job ring");
+
 int folder_watch_start(const FolderWatchCtx *args)
 {
     unsigned int at = 0u;
@@ -149,8 +166,7 @@ int folder_watch_start(const FolderWatchCtx *args)
     watch->changed = args->changed;
     FolderWatchJobFlag look = {watch, 0};
     job_ring_run(&s_watches_jobs, folder_watch_stop_set_job, &look);
-    watch->thread = (Thread){folder_watch_run, watch, PLATFORM_PRIORITY_WORK};
-    if (!EMBED_CALL(thread_internal.thread_start, ThreadCtx, .thread = &watch->thread))
+    if (job_workers_started(&s_watch_workers[at], 1u) == 0u)
     {
         // the thread's loop runs here with the stop sent first: it ends at once and closes the system's parts
         look.flag = 1;
@@ -160,6 +176,7 @@ int folder_watch_start(const FolderWatchCtx *args)
         folder_watch_closed(watch);
         return 0;
     }
+    (void)job_workers_push(&s_watch_workers[at], watch);
     watch->running = 1;
     return 1;
 }

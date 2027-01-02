@@ -8,18 +8,18 @@ includes/program/bundle/library_bundle.c	bundle_locale_each	locales->tag[locales
 includes/program/bundle/library_bundle.c	bundle_file_each	files->name[files->count]	args->name	1	bounded	3d58f757116f97c6	the check above refuses a name of BUNDLE_FILE_NAME or more, the room of each name, and the copy leaves out the NUL
 includes/base/system_calls/words.c	command_line_words_append	args->words_words_pointer->text + args->words_words_pointer->used	args->word_text	1	bounded	00c67aa063dd6fa9	the check above refuses a word past WORDS_TEXT, the room of the words' text
 includes/program/command_line/notices.c	notices_built	positioned	args->text	1	bounded	01cce104994c295b	positioned is a cell of size plus the first line plus 2 bytes, measured from the same text the copy takes
-includes/network/comms/comms.c	comms_register_run	part.key	args->key_out	1	bounded	1d62444ea427b525	the call writes key_out just above as a line of COMMS_KEY, the key's room
-includes/network/comms/comms.c	comms_register_run	part.name	args->name	1	bounded	3793fb71a90ccdf6	comms_channel_fits refuses a name past NAME_MAX_LEN, the room of part.name, at the call's start, for each caller
-includes/network/comms/comms.c	comms_register_run	name	grant	1	bounded	fd77baa903b27c53	comms_channel_fits refuses each grant past NAME_MAX_LEN, the room of name, at the call's start, for each caller
-includes/network/comms/comms.c	comms_name_get_run	args->name_out	part.name	1	bounded	b3d6e17f54c191ce	the contract sizes name_out for NAME_MAX_LEN, part.name's own room
-includes/network/comms/comms.c	comms_listen_run	place.pattern	args->channel	1	bounded	cc8e9fbc4e1f96ad	comms_channel_fits refuses a channel past a name's room at the call's start
-includes/network/comms/comms.c	comms_traffic_get	made.name	args->channel	1	bounded	850d9dbd8537946f	the send and the transfer, its two callers, check the channel with comms_channel_fits first
+includes/network/comms/comms.c	comms_register_run	part.key	args->key_out	1	bounded	f72a146574b3acb2	the call writes key_out just above as a line of COMMS_KEY, the key's room
+includes/network/comms/comms.c	comms_register_run	part.name	args->name	1	bounded	53a836fb5c87b97c	comms_channel_fits refuses a name past NAME_MAX_LEN, the room of part.name, at the call's start, for each caller
+includes/network/comms/comms.c	comms_register_run	name	grant	1	bounded	4e9722f1c47bb4e5	comms_channel_fits refuses each grant past NAME_MAX_LEN, the room of name, at the call's start, for each caller
+includes/network/comms/comms.c	comms_name_get_run	args->name_out	part.name	1	bounded	bf17bfee6dfba9c0	the contract sizes name_out for NAME_MAX_LEN, part.name's own room
+includes/network/comms/comms.c	comms_listen_run	place.pattern	args->channel	1	bounded	e83a7efa67cadd19	comms_channel_fits refuses a channel past a name's room at the call's start
+includes/network/comms/comms.c	comms_traffic_get	made.name	args->channel	1	bounded	455c77adf89337b6	the send and the transfer, its two callers, check the channel with comms_channel_fits first
 includes/network/comms/interface_client.c	ipc_next	args->channel_out	entry->channel	1	bounded	ec3d2a3f19266e73	the entry's channel is a bounded line of NAME_MAX_LEN, and interface.h sizes channel_out for NAME_MAX_LEN
 includes/network/comms/interface_client.c	ipc_next	args->from	entry->from	1	bounded	b77bb1ba4d8be2d2	the entry's from is a bounded line of NAME_MAX_LEN, and interface.h sizes from for NAME_MAX_LEN
 includes/network/comms/comms_serve.c	serve_recv	entry->channel	args->channel	1	bounded	b4f2fd06f627db81	the comms' send refuses a channel past a name's room before it calls a listener
 includes/network/comms/comms_serve.c	serve_recv	entry->from	args->from	1	bounded	159ca5cd4820f41c	from is the sender's name, a part's name of NAME_MAX_LEN
 includes/network/comms/comms.c	ipc_open_run	args->address	s_ipc_served.address	1	bounded	6c4df229472cb0bb	the source is a PATH_MAX_LEN field, and interface.h sizes address for PATH_MAX_LEN
-includes/network/comms/comms.c	ipc_open_run	args->address	s_ipc_served.address	2	bounded	e1da11649dfeee55	the source is a PATH_MAX_LEN field, and interface.h sizes address for PATH_MAX_LEN
+includes/network/comms/comms.c	ipc_open_run	args->address	s_ipc_served.address	2	bounded	80e59c597bf23104	the source is a PATH_MAX_LEN field, and interface.h sizes address for PATH_MAX_LEN
 includes/program/machine/report.c	report_scrub	struck	args->text	1	bounded	347e45df3243659f	struck is a cell of length plus 1 bytes, measured from the same text the copy takes
 includes/program/machine/report_file.c	file_by_gh	url_buf	last + 1	1	bounded	4cf325f6dac69984	last points inside the url, a room of REPORT_URL as url_buf
 includes/program/machine/settings.c	chain_step	full	next	1	bounded	30c1701f962f16c8	full is PATH_MAX_LEN, and next is a PATH_MAX_LEN local that only machine_tidy writes, as a line of PATH_MAX_LEN

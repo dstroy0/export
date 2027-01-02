@@ -8,12 +8,16 @@
 #include "network/comms/interface.h"
 #include "network/comms/interface_internal.h"
 #include "network/comms/interface_serve.h"
+#include "platform/platform.h"
+#include "platform/posix/posix_kernel.h"
 #include "utils/test/support/suite.h"
 
 /*=======External Functions This Runner Calls=====*/
 extern void setUp(void);
 extern void tearDown(void);
 extern void test_a_frame_end_the_max_a_frame_accepts_is_not_read(void);
+extern void test_the_interface_of_ios_is_a_port_of_the_loopback(void);
+extern void test_the_kernel_says_whether_a_process_runs(void);
 
 
 /*=======Mock Management=====*/
@@ -85,13 +89,19 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
       UNITY_PRINT_EOL();
       UnityPrint("  test_a_frame_end_the_max_a_frame_accepts_is_not_read");
       UNITY_PRINT_EOL();
+      UnityPrint("  test_the_interface_of_ios_is_a_port_of_the_loopback");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_the_kernel_says_whether_a_process_runs");
+      UNITY_PRINT_EOL();
       return 0;
     }
     return parse_status;
   }
 #endif
   UnityBegin("utils/test/includes/platform/posix/test_posix_interface/test_posix_interface.c");
-  run_test(test_a_frame_end_the_max_a_frame_accepts_is_not_read, "test_a_frame_end_the_max_a_frame_accepts_is_not_read", 83);
+  run_test(test_a_frame_end_the_max_a_frame_accepts_is_not_read, "test_a_frame_end_the_max_a_frame_accepts_is_not_read", 85);
+  run_test(test_the_interface_of_ios_is_a_port_of_the_loopback, "test_the_interface_of_ios_is_a_port_of_the_loopback", 113);
+  run_test(test_the_kernel_says_whether_a_process_runs, "test_the_kernel_says_whether_a_process_runs", 156);
 
   return UNITY_END();
 }

@@ -2,7 +2,11 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // posix_interface.c: the interface on Linux and macOS. The socket is in a folder that only the reader can open. The
 // system reports the process at the other end of each connection. Each descriptor that comes with the bytes goes into
-// a queue for the frame that names it
+// a queue for the frame that names it.
+//
+// iOS gives no other process a way into the folder of a program. There the interface listens at a port of 127.0.0.1
+// alone, and its address is that port, as in 127.0.0.1:5000. The system reports no process for such a connection, and a
+// join rests on its key. No descriptor goes over it, and the interface refuses a body that needs one
 #include "../../base/pool/pool.h"
 #include "../../base/system_calls/system_calls.h"
 #include "../../network/interface/interface_calls.h"
@@ -11,6 +15,7 @@
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "memoria_operor/memoria_operor.h"
 #include "platform_posix.h"
+#include "posix_systems.h"
 
 #if !defined(_WIN32)
 #include "posix_kernel.h"
@@ -44,6 +49,18 @@ EMBED_INLINE void ipc_fail(const PosixInterfaceCtx *args)
                                            .number_count = 1u});
 }
 
+// the option of a stream of the internet that sends each write at once, set on `fd`, as each frame waits for its answer
+EMBED_INLINE void ipc_prompt(const PosixInterfaceCtx *args)
+{
+#if defined(KERNEL_IOS)
+    const int on = 1;
+    (void)kernel_setsockopt(args->fd, KERNEL_IPPROTO_TCP, KERNEL_TCP_NODELAY, &on, EMBED_SIZEOF(on));
+#else
+    (void)args;
+#endif
+}
+
+#if !defined(KERNEL_IOS)
 // the socket address of the path `path` into `address`: 1, or 0 where the path is longer than a socket's name fits
 EMBED_INLINE int ipc_address(const PosixInterfaceCtx *args)
 {
@@ -59,6 +76,8 @@ EMBED_INLINE int ipc_address(const PosixInterfaceCtx *args)
     return 1;
 }
 
+#endif
+
 // an end made of the socket `fd`, marked to close as a program starts
 EMBED_INLINE void ipc_end_init(const PosixInterfaceCtx *args)
 {
@@ -71,8 +90,39 @@ EMBED_INLINE void ipc_end_init(const PosixInterfaceCtx *args)
     memor.set(&(MemoriaCfg){.dst = args->end, .val = 0, .bytes = EMBED_SIZEOF(*args->end)});
     args->end->handle = (unsigned long long)args->fd;
     args->end->open = 1;
+    EMBED_CALL(ipc_prompt, PosixInterfaceCtx, .fd = args->fd);
 }
 
+#if defined(KERNEL_IOS)
+// the start of the address of each interface of iOS, and the most digits of its port
+#define IPC_LOOPBACK "127.0.0.1:"
+#define IPC_PORT_DIGITS 5u
+
+int ipc_listening(const IpcListenerAddressCtx *args)
+{
+    args->address[0] = '\0';
+    KernelAddressIp bound;
+    // the system picks a port that is free, as the port asked for is 0
+    (void)kernel_host_address("127.0.0.1", 0u, &bound);
+    kernel_socklen length = EMBED_SIZEOF(bound);
+    const int fd = kernel_socket(KERNEL_AF_INET, KERNEL_SOCK_STREAM, KERNEL_IPPROTO_TCP);
+    if ((fd < 0) || (kernel_bind(fd, &bound, length) != 0) || (kernel_listen(fd, 128) != 0) ||
+        (kernel_getsockname(fd, &bound, &length) != 0))
+    {
+        EMBED_CALL(ipc_fail, PosixInterfaceCtx, .err_msg = args->err_msg, .what = IPC_LOOPBACK);
+        (void)kernel_close(fd);
+        return 0;
+    }
+    // the address has room for PATH_MAX_LEN bytes
+    VerbaLinea named = {args->address, PATH_MAX_LEN, 0ULL};
+    mmgr_line_put(&named, IPC_LOOPBACK);
+    mmgr_line_decimal(&named, kernel_ntohs(bound.sin_port), 1u);
+    (void)mmgr_line_finish(&named);
+    // a descriptor that opened is not negative
+    args->listener->waiting = (unsigned long long)fd;
+    return 1;
+}
+#else
 int ipc_listening(const IpcListenerAddressCtx *args)
 {
     unsigned char secret[8];
@@ -131,6 +181,8 @@ int ipc_listening(const IpcListenerAddressCtx *args)
     return 1;
 }
 
+#endif
+
 // the process at the other end of the socket `fd`, as the system reports: 1 with it into `peer`, or 0 where it does not
 EMBED_INLINE int ipc_peer(const PosixInterfaceCtx *args)
 {
@@ -158,6 +210,63 @@ int ipc_accept(const IpcListenerCtx *args)
     return 1;
 }
 
+#if defined(KERNEL_IOS)
+// the port of the address `text` of an interface of iOS: 0 where it is no such address
+static unsigned int ipc_port(const char *text)
+{
+    const embed_word start = EMBED_SIZEOF(IPC_LOOPBACK) - 1u;
+    if (!cellul.starts(&(CatenaFinitaCfg){.src = text, .other = IPC_LOOPBACK, .cap = PATH_MAX_LEN}))
+    {
+        return 0u;
+    }
+    const embed_word digits =
+        cellul.span(&(CatenaFinitaCfg){.src = text + start, .cap = PATH_MAX_LEN - start, .other = "0123456789"});
+    if ((digits == 0u) || (digits > IPC_PORT_DIGITS) || (text[start + digits] != '\0'))
+    {
+        return 0u;
+    }
+    const long port = (long)cellul.to_long(&(TransfiguroCfg){.src = text + start, .end = EMBED_NULL});
+    // Explicit cast takes a port, which is above 0 and has 16 bits
+    return ((port > 0L) && (port <= 65535L)) ? (unsigned int)port : 0u;
+}
+
+// a stream to the interface at `text` on iOS: its descriptor, or -1 with the error of the system
+static int ipc_joined(const char *text)
+{
+    const unsigned int port = ipc_port(text);
+    KernelAddressIp joined;
+    if ((port == 0u) || (kernel_host_address("127.0.0.1", port, &joined) != 0))
+    {
+        kernel_error_set(KERNEL_EINVAL);
+        return -1;
+    }
+    const int fd = kernel_socket(KERNEL_AF_INET, KERNEL_SOCK_STREAM, KERNEL_IPPROTO_TCP);
+    if ((fd >= 0) && (kernel_connect(fd, &joined, EMBED_SIZEOF(joined)) != 0))
+    {
+        const int error = kernel_error_last();
+        (void)kernel_close(fd);
+        kernel_error_set(error);
+        return -1;
+    }
+    return fd;
+}
+
+int ipc_connect(const IpcCtx *args)
+{
+    const int fd = ipc_joined(args->address_read);
+    if (fd < 0)
+    {
+        if ((args->absent != EMBED_NULL) && (kernel_error_last() == KERNEL_ECONNREFUSED))
+        {
+            *args->absent = 1;
+        }
+        EMBED_CALL(ipc_fail, PosixInterfaceCtx, .err_msg = args->err_msg, .what = args->address_read);
+        return 0;
+    }
+    EMBED_CALL(ipc_end_init, PosixInterfaceCtx, .end = args->end, .fd = fd);
+    return 1;
+}
+#else
 int ipc_connect(const IpcCtx *args)
 {
     KernelAddressLocal joined;
@@ -191,6 +300,8 @@ int ipc_connect(const IpcCtx *args)
     EMBED_CALL(ipc_end_init, PosixInterfaceCtx, .end = args->end, .fd = fd);
     return 1;
 }
+
+#endif
 
 int ipc_read(const IpcEndBytesCtx *args)
 {
@@ -264,10 +375,17 @@ void ipc_close(const IpcCtx *args)
 
 int ipc_dispatch(const IpcErrMsgRegionCtx *args)
 {
+#if defined(KERNEL_IOS)
+    // a stream of the internet carries no descriptor, and the body does not go
+    (void)kernel_refused();
+    transfer_failed(args->err_msg, command_line_message("transfer.not-made"));
+    return 0;
+#else
     // the region's descriptor goes with the frame, and the transfer names its length alone
     const IpcTransfer transfer = {args->region->length, 0ULL};
     mmgr_line_put_n(args->out, (const char *)&transfer, EMBED_SIZEOF(transfer));
     return 1;
+#endif
 }
 
 int ipc_transferred_over(const IpcErrMsgCtx *args)

@@ -16,7 +16,7 @@
 #define FOLDER_WATCH_READ_MS 2000u
 #define FOLDER_WATCH_DEPTH 8u
 
-// One folder kept open: its path, the call on a change, the thread, and whether it runs. Then whether it must stop,
+// One folder kept open: its path, the call on a change, and whether its thread runs. Then whether it must stop,
 // whether its thread ended, and the wake that the stop and the end go through. Only a job of the ring of the watches
 // reads and writes `stop` and `ended` (folder_watch.c). `notified` and `stopped` are the
 // system's parts of the watch. Each is a handle or a descriptor that the system's file reads as its own. `stamp` is
@@ -25,7 +25,6 @@ typedef struct
 {
     char folder[PATH_MAX_LEN];
     void (*changed)(void);
-    Thread thread;
     int running;
     int stop;
     int ended;

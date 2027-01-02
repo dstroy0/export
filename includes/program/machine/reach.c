@@ -31,12 +31,12 @@ typedef struct
     char key[NAME_MAX_LEN];
 } ReachEntry;
 
-// The windows stored, read from the folder: the entries in a movable cell of this read, which grows with each window
-// read. Also how many there are, and the cell's capacity
+// The windows stored, read from the folder: the entries in a temporary cell of this read, taken once at the count of
+// the files. Also how many of them the read put there, and the cell's capacity
 typedef struct
 {
     const char *folder;
-    const CarcerMovableEntry *entries;
+    ReachEntry *entries;
     unsigned int count;
     unsigned int capacity;
 } ReachRead;
@@ -60,8 +60,6 @@ typedef struct
     unsigned int count;
     ReachAnswer *answer;
     VerbaLinea *err_msg;
-    ReachRead *read;
-    const ReachEntry *entry;
     ReachCommand *message;
     const ReachCommand *message_read;
     embed_word stamp;
@@ -69,45 +67,6 @@ typedef struct
     char mark;
     const char *text;
 } ReachCtx;
-
-// `entry` added to the windows read, the entries' cell grown to twice its capacity where it is full; nothing where
-// the cells refuse the growth
-static void reach_entry_add(const ReachCtx *args)
-{
-    if (args->read->count == args->read->capacity)
-    {
-        const unsigned int capacity = (args->read->capacity != 0u) ? args->read->capacity * 2u : 4u;
-        const CarcerMovableEntry *const grown = g_platform_guard->movable_buf_alloc(
-            (unsigned long long)capacity * EMBED_SIZEOF(ReachEntry), g_machine_owner);
-        if (grown == EMBED_NULL)
-        {
-            return;
-        }
-        for (unsigned int at = 0u; at < args->read->count; at += 1u)
-        {
-            ReachEntry one;
-            memor.set(&(MemoriaCfg){.dst = &one, .val = 0, .bytes = EMBED_SIZEOF(one)});
-            (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){.cell = args->read->entries,
-                                                                         .offset = (embed_word)at * EMBED_SIZEOF(one),
-                                                                         .dst = &one,
-                                                                         .bytes = EMBED_SIZEOF(one)});
-            (void)g_platform_guard->movable_buf_write(&(CarcerMovableCfg){
-                .cell = grown, .offset = (embed_word)at * EMBED_SIZEOF(one), .src = &one, .bytes = EMBED_SIZEOF(one)});
-        }
-        if (args->read->entries != EMBED_NULL)
-        {
-            (void)g_platform_guard->movable_buf_release(args->read->entries, g_machine_owner);
-        }
-        args->read->entries = grown;
-        args->read->capacity = capacity;
-    }
-    (void)g_platform_guard->movable_buf_write(
-        &(CarcerMovableCfg){.cell = args->read->entries,
-                            .offset = (embed_word)args->read->count * EMBED_SIZEOF(*args->entry),
-                            .src = args->entry,
-                            .bytes = EMBED_SIZEOF(*args->entry)});
-    args->read->count += 1u;
-}
 
 // the folder that holds the stored windows, under `home`, into `folder`
 EMBED_INLINE void reach_folder(const ReachCtx *args)
@@ -194,14 +153,28 @@ void reach_forget(void)
     }
 }
 
-// one file of the folder, read where it names a stored window: its name ends in .window and does not start with a dot
+// whether a file of the folder names a stored window: its name ends in .window and does not start with a dot
+static int reach_named(const EachNameIsFolderCfg *args)
+{
+    const embed_word length = cellul.len(&(CatenaFinitaCfg){.src = args->name, .cap = POOL_BYTES});
+    return !args->is_folder && (args->name[0] != '.') && (length >= 7u) &&
+           cellul.eq(&(CatenaFinitaCfg){.src = args->name + length - 7u, .other = ".window", .cap = POOL_BYTES});
+}
+
+// one more file of a stored window counted
+static void reach_counted(const EachNameIsFolderCfg *args)
+{
+    ReachRead *const read = (ReachRead *)args->context;
+    read->capacity += reach_named(args) ? 1u : 0u;
+}
+
+// one file of the folder, read into the next entry where it names a stored window. A window that a program stored after
+// the count has no entry
 static void reach_entry(const EachNameIsFolderCfg *args)
 {
     const char *name = args->name;
     ReachRead *const read = (ReachRead *)args->context;
-    const embed_word length = cellul.len(&(CatenaFinitaCfg){.src = name, .cap = POOL_BYTES});
-    if (args->is_folder || (name[0] == '.') || (length < 7u) ||
-        (!cellul.eq(&(CatenaFinitaCfg){.src = name + length - 7u, .other = ".window", .cap = POOL_BYTES})))
+    if ((read->count == read->capacity) || !reach_named(args))
     {
         return;
     }
@@ -223,9 +196,8 @@ static void reach_entry(const EachNameIsFolderCfg *args)
         fields += 1u;
         at += cellul.len(&(CatenaFinitaCfg){.src = bytes + at, .cap = size - at}) + 1ULL;
     }
-    ReachEntry entry;
-    ReachEntry *const one = &entry;
-    memor.set(&(MemoriaCfg){.dst = one, .val = 0, .bytes = EMBED_SIZEOF(entry)});
+    ReachEntry *const one = &read->entries[read->count];
+    memor.set(&(MemoriaCfg){.dst = one, .val = 0, .bytes = EMBED_SIZEOF(*one)});
     if ((fields == 4u) && (at <= size) && (bytes[size - 1ULL] == '\0'))
     {
         const unsigned long long digits = cellul.len(&(CatenaFinitaCfg){.src = field[0], .cap = size});
@@ -242,7 +214,7 @@ static void reach_entry(const EachNameIsFolderCfg *args)
         if (((mmgr_line_finish(&root) != 0ULL) || !one->has_root) && (mmgr_line_finish(&address) != 0ULL) &&
             (mmgr_line_finish(&key) != 0ULL))
         {
-            EMBED_CALL(reach_entry_add, ReachCtx, .read = read, .entry = one);
+            read->count += 1u;
         }
     }
     g_platform_guard->buf_release((void *)(embed_word)bytes, g_machine_owner);
@@ -363,6 +335,16 @@ int reach_request_in(const ReachMenuCfg *args)
     char folder[PATH_MAX_LEN];
     EMBED_CALL(reach_folder, ReachCtx, .home = args->home, .folder = folder);
     ReachRead read = {folder, EMBED_NULL, 0u, 0u};
+    (void)EMBED_CALL(query_folder_each_internal.folder_each, QueryFolderEachCtx, .folder = folder,
+                     .each = reach_counted, .context_bytess = &read);
+    read.entries = (read.capacity != 0u)
+                       ? g_platform_guard->temporary_buf_alloc(
+                             (unsigned long long)read.capacity * EMBED_SIZEOF(ReachEntry), g_machine_owner)
+                       : EMBED_NULL;
+    if (read.entries == EMBED_NULL)
+    {
+        return -1;
+    }
     (void)EMBED_CALL(query_folder_each_internal.folder_each, QueryFolderEachCtx, .folder = folder, .each = reach_entry,
                      .context_bytess = &read);
     int answered = -1;
@@ -370,14 +352,7 @@ int reach_request_in(const ReachMenuCfg *args)
     int other = 0;
     for (unsigned int at = 0u; (at < read.count) && (answered < 0); at += 1u)
     {
-        ReachEntry read_entry;
-        memor.set(&(MemoriaCfg){.dst = &read_entry, .val = 0, .bytes = EMBED_SIZEOF(read_entry)});
-        (void)g_platform_guard->movable_buf_read(
-            &(CarcerMovableCfg){.cell = read.entries,
-                                .offset = (embed_word)at * EMBED_SIZEOF(read_entry),
-                                .dst = &read_entry,
-                                .bytes = EMBED_SIZEOF(read_entry)});
-        const ReachEntry *const entry = &read_entry;
+        const ReachEntry *const entry = &read.entries[at];
         // a command for a tree goes to the windows open on it; with no tree named, to the one window where there is
         // only one
         const int goes =
@@ -415,10 +390,7 @@ int reach_request_in(const ReachMenuCfg *args)
         EMBED_CALL(ipc_client.leave, IpcClientCfg, .client = client);
     }
     answered = ((answered < 0) && other) ? 1 : answered;
-    if (read.entries != EMBED_NULL)
-    {
-        (void)g_platform_guard->movable_buf_release(read.entries, g_machine_owner);
-    }
+    g_platform_guard->buf_release(read.entries, g_machine_owner);
     return answered;
 }
 

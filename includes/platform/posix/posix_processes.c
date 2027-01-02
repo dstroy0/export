@@ -1,25 +1,22 @@
 // export - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
-// posix_processes.c: whether a process runs on the POSIX systems, as /proc lists it where the system has /proc. The
-// list of the machine's processes, a process's memory and its program's name are the system's
-// (linux/linux_processes.c, macos/macos_processes.c)
+// posix_processes.c: whether a process runs on the POSIX systems, as the kernel answers it
 #include "../../base/callback_cfg/callback_cfg.h"
 #include "../../base/system_calls/query_calls.h"
 #include "../../base/system_calls/system_calls.h"
-#include "../../text/text.h"
 
 #if !defined(_WIN32)
+#include "posix_kernel.h"
+
 int command_line_process_running(const PidCtx *args)
 {
-    if (!EMBED_CALL(query_path_seconds_internal.is_folder, QueryPathSecondsCtx, .path = "/proc"))
+    // 0 names the group of the caller, and a number past an int names no process
+    if ((args->pid == 0u) || (args->pid > 0x7fffffffu))
     {
-        return 1;
+        return 0;
     }
-    char path[64];
-    VerbaLinea named = {path, EMBED_SIZEOF(path), 0ULL};
-    mmgr_line_put(&named, "/proc/");
-    mmgr_line_decimal(&named, args->pid, 1u);
-    (void)mmgr_line_finish(&named);
-    return EMBED_CALL(query_path_seconds_internal.is_folder, QueryPathSecondsCtx, .path = path);
+    // A signal of 0 sends nothing, and the kernel looks for the process all the same. An error that is not the lack of
+    // the process, such as the lack of the right, leaves it as one that runs
+    return (kernel_kill((kernel_pid)args->pid, 0) == 0) || (kernel_error_last() != KERNEL_ESRCH);
 }
 #endif

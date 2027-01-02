@@ -3,6 +3,7 @@
 // interface_client.c: a process's end of the interface, joined by its key. A thread reads what comes, and queues each
 // message on a channel that it listens on. It stores each answer for the thread that waits on it. The end writes what
 // it requests a frame at a time, and passes the region of a long body over with its frame
+#include "../../base/job_ring/job_workers.h"
 #include "../../base/rings/rings.h"
 #include "../../base/system_calls/command_line_base.h"
 #include "../../network/comms/interface_internal.h"
@@ -29,7 +30,6 @@ struct IpcClient
     EmbedTicketRing ring;
     embed_u32 ticket;
     embed_u32 taken;
-    Thread reader;
 };
 static IpcClient s_clients[IPC_CLIENTS];
 
@@ -239,6 +239,20 @@ static int client_request(const InterfaceClientCtx *args)
     return 1;
 }
 
+// The job ring of the reader of each end. A reader runs until its end breaks, and a ring takes no job past a lap while
+// an old one runs. Thus no two ends share a ring. A worker starts with the first join of its end, and takes each later
+// one
+#define CLIENT_RING_SHIFT 1u
+static int client_read_job(void *job)
+{
+    client_read(job);
+    return 1;
+}
+static EmbedTicketRingSlot s_reader_slots[IPC_CLIENTS][1u << CLIENT_RING_SHIFT];
+static JobWorkers s_readers[IPC_CLIENTS] = {JOB_WORKERS_INIT(client_read_job, s_reader_slots[0], CLIENT_RING_SHIFT),
+                                            JOB_WORKERS_INIT(client_read_job, s_reader_slots[1], CLIENT_RING_SHIFT)};
+EMBED_STATIC_ASSERT(IPC_CLIENTS == 2u, "each end needs a job ring for its reader");
+
 IpcClient *ipc_join(const IpcErrMsgAddressCfg *args)
 {
     embed_word stamp = 0u;
@@ -303,14 +317,14 @@ IpcClient *ipc_join(const IpcErrMsgAddressCfg *args)
     VerbaLinea named = {client->name, EMBED_SIZEOF(client->name), 0ULL};
     mmgr_line_put_n(&named, client->frame + 1, joined ? (size - 1ULL) : 0ULL);
     (void)mmgr_line_finish(&named);
-    client->reader = (Thread){client_read, client};
-    if (!joined || !EMBED_CALL(thread_internal.thread_start, ThreadCtx, .thread = &client->reader))
+    if (!joined || (job_workers_started(&s_readers[place], 1u) == 0u))
     {
         EMBED_CALL(ipc_internal.close, IpcCtx, .end = &client->end);
         client->answer = EMBED_NULL;
         ticket_place_given(&s_place_ring, &s_place_turnstiles, s_stamps[place]);
         return EMBED_NULL;
     }
+    (void)job_workers_push(&s_readers[place], client);
     return client;
 }
 

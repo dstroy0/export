@@ -22,8 +22,8 @@ EMBED_STATIC_ASSERT(MMGR_RING_POW2(COMMS_STORED_RING) && (COMMS_STORED_RING >= C
                     "a channel's stored ring has a power of two of segments over the messages stored");
 
 // A part: whether the place is in use, its key, its name, and the process that got its key. Also whether the interface
-// takes its key from any process. Also its grants to listen and to send, both in one movable cell of their count. The
-// grants to listen come first and those to send after them, each NAME_MAX_LEN bytes. Also how many messages it
+// takes its key from any process. Also its grants to listen and to send, both in the span of its place in the tables.
+// The grants to listen come first and those to send after them, each NAME_MAX_LEN bytes. Also how many messages it
 // sent, and how many the layer refused
 typedef struct
 {
@@ -33,7 +33,7 @@ typedef struct
     int has_process;
     unsigned int process;
     int persistent;
-    const CarcerMovableEntry *grants;
+    unsigned char *grants;
     unsigned int listens;
     unsigned int send_grants;
     unsigned long long sent_count;
@@ -85,14 +85,14 @@ typedef struct
 #define COMMS_STORED_BYTES ((unsigned long long)COMMS_STORED_RING * EMBED_SIZEOF(CommsStoredMsg))
 #define COMMS_RING_BYTES ((unsigned long long)COMMS_CHANNELS * COMMS_STORED_BYTES)
 
-// The comms layer: its parts, listeners and channels, the three tables in one movable cell of `*_capacity` places at
-// their max. The cell is EMBED_NULL until the first use. Also each channel's stored ring, COMMS_CHANNELS of them fixed
-// outside the pool and emptied with the tables. The code lays out a ring as it makes its channel's traffic. Also the
-// change stamp, which every register, bind, leave, listen, unlisten, send and transfer moves on. The view compares it
-// with the stamp it last read, and lists the layer again only where the layer moved
+// The comms layer: its parts, listeners and channels, the tables in one persistent cell of `*_capacity` places at their
+// max. The layer takes the cell once, at the first use, and it is EMBED_NULL until then. Also each channel's stored
+// ring, COMMS_CHANNELS of them fixed outside the pool and emptied with the tables. The code lays out a ring as it makes
+// its channel's traffic. Also the change stamp, which every register, bind, leave, listen, unlisten, send and transfer
+// moves on. The view compares it with the stamp it last read, and lists the layer again only where the layer moved
 typedef struct
 {
-    const CarcerMovableEntry *tables;
+    unsigned char *tables;
     CommsStored *stored;
     unsigned int parts_capacity;
     unsigned int listeners_capacity;
@@ -101,11 +101,13 @@ typedef struct
     embed_atomic_u32 stamp;
 } CommsWorkState;
 
-// where each table starts in the tables' movable cell, and the cell's bytes: the parts, the listeners, then each
-// channel's traffic. The code reads and writes a record at its place through the guard
+// Where each table starts in the cell of the tables, and the bytes of the cell. They are the parts, the listeners, the
+// traffic of each channel, and the span of the grants of each part. A part has COMMS_GRANTS of each kind at most
 #define COMMS_PARTS_AT 0ULL
 #define COMMS_LISTENERS_AT (COMMS_PARTS_AT + ((unsigned long long)COMMS_PARTS * EMBED_SIZEOF(CommsPart)))
 #define COMMS_TRAFFIC_AT (COMMS_LISTENERS_AT + ((unsigned long long)COMMS_LISTENERS * EMBED_SIZEOF(CommsListener)))
-#define COMMS_TABLES_BYTES (COMMS_TRAFFIC_AT + ((unsigned long long)COMMS_CHANNELS * EMBED_SIZEOF(CommsTraffic)))
+#define COMMS_GRANTS_AT (COMMS_TRAFFIC_AT + ((unsigned long long)COMMS_CHANNELS * EMBED_SIZEOF(CommsTraffic)))
+#define COMMS_GRANTS_BYTES (2ULL * COMMS_GRANTS * NAME_MAX_LEN)
+#define COMMS_TABLES_BYTES (COMMS_GRANTS_AT + ((unsigned long long)COMMS_PARTS * COMMS_GRANTS_BYTES))
 
 #endif

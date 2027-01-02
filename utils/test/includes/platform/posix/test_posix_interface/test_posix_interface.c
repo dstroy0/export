@@ -18,6 +18,8 @@
 #include "network/comms/interface.h"
 #include "network/comms/interface_internal.h"
 #include "network/comms/interface_serve.h"
+#include "platform/platform.h"
+#include "platform/posix/posix_kernel.h"
 #include "utils/test/support/suite.h"
 
 static char s_address[PATH_MAX_LEN];
@@ -106,4 +108,61 @@ void test_a_frame_end_the_max_a_frame_accepts_is_not_read(void)
     EMBED_CALL(ipc_internal.close, IpcCtx, .end = &client);
     EMBED_CALL(ipc_internal.close, IpcCtx, .end = &s_server);
     TEST_ASSERT_EQUAL_INT(IPC_FRAME_BROKEN, read);
+}
+
+void test_the_interface_of_ios_is_a_port_of_the_loopback(void)
+{
+#if defined(KERNEL_IOS)
+    char address[PATH_MAX_LEN];
+    char why[256];
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
+    IpcListener listener;
+    IpcEnd end;
+    memor.set(&(MemoriaCfg){.dst = &end, .val = 0, .bytes = EMBED_SIZEOF(end)});
+    TEST_ASSERT_EQUAL_INT(
+        1, ipc_listening(&(IpcListenerAddressCtx){.listener = &listener, .address = address, .err_msg = &err_msg}));
+    TEST_ASSERT_EQUAL_STRING_LEN("127.0.0.1:", address, 10u);
+    // the socket takes a join at the loopback alone
+    KernelAddressIp bound;
+    kernel_socklen length = EMBED_SIZEOF(bound);
+    TEST_ASSERT_EQUAL_INT(0, kernel_getsockname((int)listener.waiting, &bound, &length));
+    TEST_ASSERT_EQUAL_HEX32(KERNEL_INADDR_LOOPBACK, kernel_ntohl(bound.sin_addr.s_addr));
+    // once nothing listens there, a join says so
+    TEST_ASSERT_EQUAL_INT(0, kernel_close((int)listener.waiting));
+    int absent = 0;
+    TEST_ASSERT_EQUAL_INT(
+        0, ipc_connect(&(IpcCtx){.address_read = address, .end = &end, .absent = &absent, .err_msg = &err_msg}));
+    TEST_ASSERT_EQUAL_INT(1, absent);
+    static const char *const s_wrong[] = {"",           "127.0.0.1",        "127.0.0.1:",      "127.0.0.1:0",
+                                          "1.2.3.4:80", "127.0.0.1:80/tmp", "127.0.0.1:65536", "127.0.0.1:123456"};
+    for (unsigned int at = 0u; at < (sizeof(s_wrong) / sizeof(s_wrong[0])); at += 1u)
+    {
+        absent = 0;
+        TEST_ASSERT_EQUAL_INT_MESSAGE(
+            0, ipc_connect(&(IpcCtx){.address_read = s_wrong[at], .end = &end, .absent = &absent, .err_msg = &err_msg}),
+            s_wrong[at]);
+        TEST_ASSERT_EQUAL_INT(0, absent);
+    }
+    // a body that needs a descriptor does not go, and the call says why
+    char said[256];
+    VerbaLinea refused = {said, EMBED_SIZEOF(said), 0ULL};
+    TEST_ASSERT_EQUAL_INT(0, ipc_dispatch(&(IpcErrMsgRegionCtx){.err_msg = &refused}));
+    TEST_ASSERT_TRUE(mmgr_line_finish(&refused) != 0ULL);
+#else
+    TEST_IGNORE_MESSAGE("the interface is a port on iOS alone");
+#endif
+}
+
+void test_the_kernel_says_whether_a_process_runs(void)
+{
+#if !defined(_WIN32)
+    // a process number fits an unsigned int
+    TEST_ASSERT_TRUE(command_line_process_running(&(PidCtx){.pid = (unsigned int)platform_process_id()}));
+    TEST_ASSERT_TRUE(command_line_process_running(&(PidCtx){.pid = 1u}));
+    TEST_ASSERT_FALSE(command_line_process_running(&(PidCtx){.pid = 0u}));
+    TEST_ASSERT_FALSE(command_line_process_running(&(PidCtx){.pid = 2000000011u}));
+    TEST_ASSERT_FALSE(command_line_process_running(&(PidCtx){.pid = 0xffffffffu}));
+#else
+    TEST_IGNORE_MESSAGE("Windows lists its processes in another way");
+#endif
 }

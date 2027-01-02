@@ -91,7 +91,7 @@ fi
 vector_words_of "$HOST"
 atomic_words_of "$HOST"
 WORDS=("$CC" "--target=$HOST" -std=c11 -O2 -g -c "${MMGR_LIBRARY_WORDS[@]}" ${VECTOR_WORDS[@]+"${VECTOR_WORDS[@]}"}
-       "${LTO_WORDS[@]}" ${ATOMIC_WORDS[@]+"${ATOMIC_WORDS[@]}"} ${LIBRARY_WORDS[@]+"${LIBRARY_WORDS[@]}"})
+       ${LTO_WORDS[@]+"${LTO_WORDS[@]}"} ${ATOMIC_WORDS[@]+"${ATOMIC_WORDS[@]}"} ${LIBRARY_WORDS[@]+"${LIBRARY_WORDS[@]}"})
 ENTRY_WORDS=()
 OUT="$TOP/build/suites/$HOST"
 COVERAGE_OBJECTS=()

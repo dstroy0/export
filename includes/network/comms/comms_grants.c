@@ -30,11 +30,9 @@ int comms_granted(const CommsCtx *args)
         if ((args->part->grants != EMBED_NULL) &&
             ((args->from + grant) < args->part->listens + args->part->send_grants))
         {
-            (void)g_platform_guard->movable_buf_read(
-                &(CarcerMovableCfg){.cell = args->part->grants,
-                                    .offset = (unsigned long long)(args->from + grant) * NAME_MAX_LEN,
-                                    .dst = outer,
-                                    .bytes = NAME_MAX_LEN});
+            EMBED_CALL(memor.cpy, MemoriaCfg, .dst = outer,
+                       .src = args->part->grants + (unsigned long long)(args->from + grant) * NAME_MAX_LEN,
+                       .bytes = NAME_MAX_LEN);
         }
         granted = EMBED_CALL(comms_inner.within, CommsInnerCfg, .inner = args->channel, .outer = outer);
     }
@@ -137,11 +135,9 @@ void comms_grants_put(const CommsViewCtx *args)
         if ((args->part->grants != EMBED_NULL) &&
             ((args->grants_from + at) < args->part->listens + args->part->send_grants))
         {
-            (void)g_platform_guard->movable_buf_read(
-                &(CarcerMovableCfg){.cell = args->part->grants,
-                                    .offset = (unsigned long long)(args->grants_from + at) * NAME_MAX_LEN,
-                                    .dst = grant,
-                                    .bytes = NAME_MAX_LEN});
+            EMBED_CALL(memor.cpy, MemoriaCfg, .dst = grant,
+                       .src = args->part->grants + (unsigned long long)(args->grants_from + at) * NAME_MAX_LEN,
+                       .bytes = NAME_MAX_LEN);
         }
         mmgr_line_put(args->line, (at != 0u) ? ", " : "");
         mmgr_line_put(args->line, grant);
