@@ -73,7 +73,7 @@ static int bundle_locale_order(const void *one, const void *other)
 
 // The files of a table found: the name of each without its end, and how many. The bounds are the files that one table
 // holds at max, and the bytes of a name
-#define BUNDLE_FILES 64u
+#define BUNDLE_FILES 256u
 #define BUNDLE_FILE_NAME 64u
 typedef struct
 {
