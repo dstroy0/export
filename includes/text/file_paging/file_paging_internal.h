@@ -55,6 +55,13 @@ FilePageAnswer file_paging_line_found(const FilePaged *paged, unsigned long long
 // (file_paging_line.c)
 FilePageAnswer file_paging_line_part(const FilePaged *paged, const FilePageLinePlace *place, unsigned long long offset,
                                      char *bytes, unsigned long long size);
+// The shadow that the system removes, made at `path` for `paged`: 1, or 0 where the system refuses the file. Then
+// `size` bytes of `text` written at its byte `at`, and `size` bytes from its byte `at` read. Each is 1 where all of
+// them went. Last, the file let go, which removes it (file_paging_shadow.c)
+int file_paging_temporary_made(FilePaged *paged, const char *path);
+int file_paging_temporary_put(const FilePagingShadowCfg *args);
+int file_paging_temporary_read(const FilePagingShadowCfg *args);
+void file_paging_temporary_left(FilePaged *paged);
 // the write of file_paging_write a line at a time, each with the end of the first line (file_paging_edit.c)
 FilePageAnswer file_paging_lines_write(const FilePagingOpenCfg *args);
 

@@ -895,38 +895,48 @@ int platform_file_written(const char *path, const void *data, unsigned long long
     return platform_path_put(path, data, count, 1);
 }
 
-const unsigned char *platform_file_mapped(const char *path, unsigned long long *size)
+const unsigned char *platform_handle_mapped(unsigned long long file, unsigned long long *size)
 {
     static const unsigned char s_none[1] = {0u};
-    wchar_t wide[PLATFORM_WIDE_PATH];
-    const HANDLE file = platform_wide_path(path, wide, PLATFORM_WIDE_PATH)
-                            ? CreateFileW(wide, GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE, EMBED_NULL,
-                                          OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, EMBED_NULL)
-                            : INVALID_HANDLE_VALUE;
+    // Explicit cast reads the number as the handle that it is
+    const HANDLE handle = (HANDLE)(embed_word)file;
     LARGE_INTEGER length;
-    if ((file == INVALID_HANDLE_VALUE) || !GetFileSizeEx(file, &length))
+    if (!GetFileSizeEx(handle, &length))
     {
-        if (file != INVALID_HANDLE_VALUE)
-        {
-            CloseHandle(file);
-        }
         return EMBED_NULL;
     }
     // a file's length is not negative
     *size = (unsigned long long)length.QuadPart;
     if (*size == 0ULL)
     {
-        CloseHandle(file);
         return s_none;
     }
-    const HANDLE section = CreateFileMappingA(file, EMBED_NULL, PAGE_READONLY, 0u, 0u, EMBED_NULL);
-    CloseHandle(file);
+    // the section has the size that the call read, as another thread can make the file longer
+    const HANDLE section =
+        CreateFileMappingA(handle, EMBED_NULL, PAGE_READONLY, (DWORD)length.HighPart, length.LowPart, EMBED_NULL);
     if (section == EMBED_NULL)
     {
         return EMBED_NULL;
     }
     const unsigned char *const view = (const unsigned char *)MapViewOfFile(section, FILE_MAP_READ, 0u, 0u, 0u);
     CloseHandle(section);
+    return view;
+}
+
+const unsigned char *platform_file_mapped(const char *path, unsigned long long *size)
+{
+    wchar_t wide[PLATFORM_WIDE_PATH];
+    const HANDLE file = platform_wide_path(path, wide, PLATFORM_WIDE_PATH)
+                            ? CreateFileW(wide, GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE, EMBED_NULL,
+                                          OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, EMBED_NULL)
+                            : INVALID_HANDLE_VALUE;
+    if (file == INVALID_HANDLE_VALUE)
+    {
+        return EMBED_NULL;
+    }
+    // a handle is a pointer's width, which an unsigned long long stores, and the map keeps the file after the close
+    const unsigned char *const view = platform_handle_mapped((unsigned long long)(embed_word)file, size);
+    CloseHandle(file);
     return view;
 }
 

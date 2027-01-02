@@ -201,11 +201,14 @@ typedef struct
 // that changed it since it opened, and the owner of every cell that the code takes for it.
 //
 // At most one piece is open. `open_at` is its place among the pieces, or their count where none is, and `open_from` is
-// its first line of the file. `lines_closed` is the lines of all the others. A count of the lines reads no piece
+// its first line of the file. `lines_closed` is the lines of all the others. A count of the lines reads no piece.
+//
+// `temporary` is the handle of a shadow that the system removes, and 0 where the shadow is at its path
 typedef struct
 {
     char path[PLATFORM_PATH_BYTES];
     char shadow[PLATFORM_PATH_BYTES];
+    unsigned long long temporary;
     unsigned long long shadow_used;
     unsigned long long size;
     const char *eol;
@@ -260,6 +263,10 @@ typedef struct
 // start and has not read. The caller reads it through file_paging_index_read. An empty `shadow` opens the file for
 // reads alone, and each put gives FILE_PAGE_SHADOW_UNWRITTEN. An empty `path` opens the shadow alone, with no text. Its
 // bytes come and go through file_paging_shadow_put and file_paging_shadow_read, and it takes no cell.
+//
+// With `temporary` 1, the system removes a shadow with no text at the close, or as the process ends however it ends. It
+// is at `shadow` in the time between, and on a system other than Windows it has no name there. The open gives
+// FILE_PAGE_SHADOW_UNWRITTEN where the system refuses the file, and where `path` names a text.
 //
 // With `starts` of the write that made the file, the index is whole at once where they fit it. The caller then has
 // no index to read (file_paging_index.c)
@@ -357,6 +364,10 @@ FilePageAnswer file_paging_shadow_put(const FilePagingShadowCfg *args);
 // `size` bytes of the shadow from its byte `at`, read into `bytes`. A put of the text has its bytes there too, from the
 // `shadow_used` before it. FILE_PAGE_SHADOW_UNREAD is the answer where the shadow has fewer (file_paging_edit.c)
 FilePageAnswer file_paging_shadow_read(const FilePagingShadowCfg *args);
+// The shadow of `paged` mapped whole, for a read where it lies, with its size in `*size`. A put after the call changes
+// no byte of the map, and a later map has its bytes too. The caller lets each map go through platform_file_unmapped
+// before the close of `paged`. EMBED_NULL where the system cannot map it (file_paging_shadow.c)
+const unsigned char *file_paging_shadow_mapped(const FilePaged *paged, unsigned long long *size);
 
 // The path of the shadow with the number `number` of this process into `path`, PATH_MAX_LEN bytes. The shadows of a
 // program have the folder `name` in its own folder, and the call makes it. 1, or 0 where the system has no place for
@@ -407,6 +418,7 @@ struct FilePagingOpenCfg
     FilePaged *paged;
     const char *path;
     const char *shadow;
+    int temporary;
     FilePageStarts *starts;
     void (*taken)(const FilePageTakenCfg *args);
     void *context;

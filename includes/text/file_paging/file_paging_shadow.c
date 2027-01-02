@@ -2,13 +2,14 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // file_paging_shadow.c: where the shadows of a program are (file_paging.h). They have a folder in the folder of the
 // program, and the name of each starts with the number of its process. Thus a shadow that a stopped process left is
-// one that the next start can tell from those in use
+// one that the next start can tell from those in use. Also the shadow that the system removes, and the map of a shadow
 #include "base/system_calls/command_line_base.h"
 #include "base/system_calls/command_line_base_calls.h"
 #include "base/system_calls/query_internal.h"
 #include "base/system_calls/system_calls.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "file_paging.h"
+#include "file_paging_internal.h"
 #include "text/text.h"
 #include "verba_scribo/verba_linea.h"
 
@@ -72,4 +73,40 @@ void file_paging_shadows_swept(const FilePagingNameCfg *args)
     {
         (void)platform_folder_listed(folder, shadow_left, folder);
     }
+}
+
+int file_paging_temporary_made(FilePaged *paged, const char *path)
+{
+    TemporaryFile file = {0ULL};
+    const int made =
+        command_line_temporary_file_init(&(FileTemporaryFileCtx){.file_temporary_file_pointer = &file, .path = path});
+    paged->temporary = file.handle;
+    return made;
+}
+
+int file_paging_temporary_put(const FilePagingShadowCfg *args)
+{
+    const TemporaryFile file = {args->paged->temporary};
+    return command_line_temporary_file_write(&(BytesCtx){
+        .bytes = args->text, .size = args->size, .file_temporary_file_pointer_other = &file, .at = args->at});
+}
+
+int file_paging_temporary_read(const FilePagingShadowCfg *args)
+{
+    const TemporaryFile file = {args->paged->temporary};
+    return command_line_temporary_file_read(&(SizeCtx){
+        .size = args->size, .file_temporary_file_pointer_other = &file, .at = args->at, .bytes_out = args->bytes});
+}
+
+void file_paging_temporary_left(FilePaged *paged)
+{
+    TemporaryFile file = {paged->temporary};
+    command_line_temporary_file_let_go(&(FileTemporaryFileCtx){.file_temporary_file_pointer = &file});
+    paged->temporary = 0ULL;
+}
+
+const unsigned char *file_paging_shadow_mapped(const FilePaged *paged, unsigned long long *size)
+{
+    return (paged->temporary != 0ULL) ? platform_handle_mapped(paged->temporary, size)
+                                      : platform_file_mapped(paged->shadow, size);
 }

@@ -130,6 +130,12 @@ FilePageAnswer file_paging_open(const FilePagingOpenCfg *args)
     unsigned long long size = 0ULL;
     memor.set(&(MemoriaCfg){.dst = paged, .val = 0, .bytes = EMBED_SIZEOF(*paged)});
     paged->owner = args->owner;
+    if (args->temporary)
+    {
+        return ((args->path[0] == '\0') && file_paging_temporary_made(paged, args->shadow))
+                   ? FILE_PAGE_DONE
+                   : FILE_PAGE_SHADOW_UNWRITTEN;
+    }
     if (args->path[0] == '\0')
     {
         const int named = (args->shadow[0] != '\0') && EMBED_CALL(index_path_copied, FilePagingIndexCtx,
@@ -325,11 +331,15 @@ void file_paging_close(const FilePagingCfg *args)
     paged->index.start = EMBED_NULL;
     paged->index.line = EMBED_NULL;
     paged->pieces = 0u;
-    if (paged->shadow_used > 0ULL)
+    if (paged->temporary != 0ULL)
+    {
+        file_paging_temporary_left(paged);
+    }
+    else if (paged->shadow_used > 0ULL)
     {
         (void)platform_file_removed(paged->shadow);
-        paged->shadow_used = 0ULL;
     }
+    paged->shadow_used = 0ULL;
 }
 
 unsigned long long file_paging_indexed(const FilePagingCfg *args)

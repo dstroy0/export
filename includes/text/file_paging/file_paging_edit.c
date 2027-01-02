@@ -326,12 +326,24 @@ EMBED_INLINE FilePageAnswer edits_written(const FilePagingEditCtx *args)
 FilePageAnswer file_paging_shadow_put(const FilePagingShadowCfg *args)
 {
     FilePaged *const paged = args->paged;
+    const unsigned long long from = paged->shadow_used;
+    if (paged->temporary != 0ULL)
+    {
+        // a write cut short leaves the count as it is, and the next put goes over its bytes
+        if (!file_paging_temporary_put(
+                &(FilePagingShadowCfg){.paged = paged, .text = args->text, .size = args->size, .at = from}))
+        {
+            return FILE_PAGE_SHADOW_UNWRITTEN;
+        }
+        paged->shadow_used = from + args->size;
+        *args->at_out = from;
+        return FILE_PAGE_DONE;
+    }
     if (paged->shadow[0] == '\0')
     {
         return FILE_PAGE_SHADOW_UNWRITTEN;
     }
     const FilePageEdit edit = {.text = args->text, .size = args->size};
-    const unsigned long long from = paged->shadow_used;
     const FilePageAnswer written =
         EMBED_CALL(edits_written, FilePagingEditCtx, .paged = paged, .edit = &edit, .count = 1ULL, .size = args->size);
     if (written != FILE_PAGE_DONE)
@@ -367,6 +379,10 @@ FilePageAnswer file_paging_shadow_lines(const FilePagingShadowCfg *args)
 FilePageAnswer file_paging_shadow_read(const FilePagingShadowCfg *args)
 {
     unsigned long long read = 0ULL;
+    if (args->paged->temporary != 0ULL)
+    {
+        return file_paging_temporary_read(args) ? FILE_PAGE_DONE : FILE_PAGE_SHADOW_UNREAD;
+    }
     const int whole =
         (args->size == 0ULL) ||
         (platform_file_read_at(args->paged->shadow, args->at, args->bytes, args->size, &read) && (read == args->size));

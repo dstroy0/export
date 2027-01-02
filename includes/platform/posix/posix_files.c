@@ -139,12 +139,19 @@ int platform_resource_add(const PathErrMsgCtx *args)
 // descriptor, however the process ends
 int command_line_temporary_file_init(const FileTemporaryFileCtx *args)
 {
-    char path[PATH_MAX_LEN];
-    if (!temporary_path_named(path, '/', ""))
+    char named[PATH_MAX_LEN];
+    const char *const path = (args->path != EMBED_NULL) ? args->path : named;
+    if (args->path != EMBED_NULL)
+    {
+        (void)kernel_unlink(path);
+    }
+    else if (!temporary_path_named(named, '/', ""))
     {
         return 0;
     }
-    const int made = kernel_open(path, KERNEL_O_RDWR | KERNEL_O_CREAT | KERNEL_O_EXCL | KERNEL_O_CLOEXEC, 0600);
+    // the handle 0 is none, and the lift keeps the file off the numbers of the standard streams
+    const int made =
+        platform_end_lifted(kernel_open(path, KERNEL_O_RDWR | KERNEL_O_CREAT | KERNEL_O_EXCL | KERNEL_O_CLOEXEC, 0600));
     if (made < 0)
     {
         return 0;

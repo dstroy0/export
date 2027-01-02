@@ -602,30 +602,38 @@ int platform_file_written(const char *path, const void *data, unsigned long long
     return platform_path_put(path, data, count, 1);
 }
 
-const unsigned char *platform_file_mapped(const char *path, unsigned long long *size)
+const unsigned char *platform_handle_mapped(unsigned long long file, unsigned long long *size)
 {
     static const unsigned char s_none[1] = {0u};
-    const int file = kernel_open(path, KERNEL_O_RDONLY, 0u);
     KernelFacts st;
-    if ((file < 0) || (kernel_fstat(file, &st) != 0))
+    // Explicit cast reads the handle as the descriptor that it is
+    if (kernel_fstat((int)file, &st) != 0)
     {
-        if (file >= 0)
-        {
-            kernel_close(file);
-        }
         return EMBED_NULL;
     }
     // a file's size is not negative
     *size = (unsigned long long)st.st_size;
     if (*size == 0ULL)
     {
-        kernel_close(file);
         return s_none;
     }
     // a file mapped whole is in memory, whose bytes an embed_word counts
-    const void *const view = kernel_mmap(EMBED_NULL, (embed_word)*size, KERNEL_PROT_READ, KERNEL_MAP_PRIVATE, file, 0);
-    kernel_close(file);
+    const void *const view =
+        kernel_mmap(EMBED_NULL, (embed_word)*size, KERNEL_PROT_READ, KERNEL_MAP_PRIVATE, (int)file, 0);
     return (view == KERNEL_MAP_FAILED) ? EMBED_NULL : (const unsigned char *)view;
+}
+
+const unsigned char *platform_file_mapped(const char *path, unsigned long long *size)
+{
+    const int file = kernel_open(path, KERNEL_O_RDONLY, 0u);
+    if (file < 0)
+    {
+        return EMBED_NULL;
+    }
+    // a descriptor from open is not negative here, and the map keeps the file after the close
+    const unsigned char *const view = platform_handle_mapped((unsigned long long)file, size);
+    kernel_close(file);
+    return view;
 }
 
 void platform_file_unmapped(const unsigned char *bytes, unsigned long long size)

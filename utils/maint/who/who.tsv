@@ -620,3 +620,5 @@ number	source
 0x026b	utils/test/includes/base/rings/test_rings/unity_runner.c
 0x026c	utils/test/includes/network/comms/test_comms_threads/test_comms_threads.c
 0x026d	utils/test/includes/network/comms/test_comms_threads/unity_runner.c
+0x026e	utils/test/includes/text/file_paging/test_file_paging_shadow/test_file_paging_shadow.c
+0x026f	utils/test/includes/text/file_paging/test_file_paging_shadow/unity_runner.c

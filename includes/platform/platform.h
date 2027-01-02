@@ -383,7 +383,11 @@ int platform_file_written_at(const char *path, unsigned long long at, const void
 // EMBED_NULL where the call cannot map it. A file of no bytes maps to bytes of none
 const unsigned char *platform_file_mapped(const char *path, unsigned long long *size);
 
-// the `size` bytes at `bytes` that platform_file_mapped mapped, let go
+// The open file `file`, a handle of the system, mapped as platform_file_mapped maps the one at a path. The file stays
+// open, and a write after the call can make it longer. The map keeps the size that the file has at the call
+const unsigned char *platform_handle_mapped(unsigned long long file, unsigned long long *size);
+
+// the `size` bytes at `bytes` that platform_file_mapped or platform_handle_mapped mapped, let go
 void platform_file_unmapped(const unsigned char *bytes, unsigned long long size);
 
 // `count` bytes of `data` written after the end of the file at `path`, which is there already. The return is 1 where

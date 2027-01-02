@@ -211,18 +211,26 @@ int platform_resource_add(const PathErrMsgCtx *args)
 
 int command_line_temporary_file_init(const FileTemporaryFileCtx *args)
 {
-    char path[PATH_MAX_LEN];
-    if (!temporary_path_named(path, '\\', ".tmp"))
+    char named[PATH_MAX_LEN];
+    const int own = args->path == EMBED_NULL;
+    if (own && !temporary_path_named(named, '\\', ".tmp"))
     {
         return 0;
     }
-    // shared, and thus the system deletes it when the last handle goes, or when the process ends however it ends
+    // Shared, and thus the system deletes it when the last handle goes, or when the process ends however it ends. The
+    // system keeps a file with the temporary attribute in memory while it can. A file at a path of the caller can be
+    // large, and it goes to the disk
     wchar_t wide[PLATFORM_WIDE_PATH];
+    const int there = platform_wide_path(own ? named : args->path, wide, PLATFORM_WIDE_PATH) != 0;
+    if (there && !own)
+    {
+        (void)DeleteFileW(wide);
+    }
+    const DWORD kind = own ? FILE_ATTRIBUTE_TEMPORARY : FILE_ATTRIBUTE_NORMAL;
     const HANDLE made =
-        platform_wide_path(path, wide, PLATFORM_WIDE_PATH)
-            ? CreateFileW(wide, GENERIC_READ | GENERIC_WRITE, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE,
-                          EMBED_NULL, CREATE_NEW, FILE_ATTRIBUTE_TEMPORARY | FILE_FLAG_DELETE_ON_CLOSE, EMBED_NULL)
-            : INVALID_HANDLE_VALUE;
+        there ? CreateFileW(wide, GENERIC_READ | GENERIC_WRITE, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE,
+                            EMBED_NULL, CREATE_NEW, kind | FILE_FLAG_DELETE_ON_CLOSE, EMBED_NULL)
+              : INVALID_HANDLE_VALUE;
     // a handle is a pointer's width, which an unsigned long long stores
     args->file_temporary_file_pointer->handle =
         (made != INVALID_HANDLE_VALUE) ? (unsigned long long)(embed_word)made : 0ULL;

@@ -429,8 +429,9 @@ typedef struct
     unsigned long long handle;
 } TemporaryFile;
 
-// a temporary file, made empty, in the folder that the system passes files in. The return is 1, or 0 where the call
-// could not make it (platform/windows_files.c, platform/posix_files.c)
+// A temporary file, made empty at `path`, or in the folder that the system passes files in where `path` is EMBED_NULL.
+// A file that is at `path` goes first. The return is 1, or 0 where the call could not make it
+// (platform/windows_files.c, platform/posix_files.c)
 int command_line_temporary_file_init(const FileTemporaryFileCtx *args);
 // `size` bytes of `bytes`, written at its byte `at`. The return is 1, or 0 where the call could not write all of them
 int command_line_temporary_file_write(const BytesCtx *args);
@@ -1180,6 +1181,7 @@ struct IdCtx
 struct FileTemporaryFileCtx
 {
     TemporaryFile *file_temporary_file_pointer;
+    const char *path;
 };
 
 struct FolderWatchCtx
