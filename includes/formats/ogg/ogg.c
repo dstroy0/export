@@ -79,14 +79,19 @@ static int ogg_page_next(const OggCfg *args, OggWalk *walk)
         const unsigned char *const page = args->text + at;
         if (EMBED_CALL(memor.cmp, MemoriaCfg, .src = page, .other = "OggS", .bytes = 5u) == 0)
         {
+            const unsigned int left = args->length - at;
             const unsigned int segments = page[26];
             const unsigned int head = OGG_HEAD_BYTES + segments;
+            if (head > left)
+            {
+                return 0;
+            }
             unsigned int bytes = head;
-            for (unsigned int own = 0u; ((args->length - at) >= head) && (own < segments); own += 1u)
+            for (unsigned int own = 0u; own < segments; own += 1u)
             {
                 bytes += page[OGG_HEAD_BYTES + own];
             }
-            if (bytes > (args->length - at))
+            if (bytes > left)
             {
                 return 0;
             }

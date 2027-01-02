@@ -1477,3 +1477,69 @@ void test_a_packet_that_is_no_sound_has_no_block(void)
     bits = (VorbisBits){.text = s_packet, .end = 32ULL};
     TEST_ASSERT_EQUAL_INT(0, vorbis_head_read(&s_setup, &bits, &head));
 }
+
+// The made file read where its bytes can be any. A file that reads gives no sample past those that the caller asks for
+static void damaged_read(void)
+{
+    OggSound sound = {0};
+    if (ogg_counted(&(OggCfg){.text = s_made, .length = s_made_bytes, .sound_out = &sound, .cell = s_cell}) != OGG_READ)
+    {
+        return;
+    }
+    TEST_ASSERT_TRUE((sound.channels != 0u) && (sound.channels <= OGG_CHANNELS));
+    TEST_ASSERT_TRUE(sound.cell <= sizeof(s_cell));
+    const unsigned int most = SAMPLES / sound.channels;
+    const unsigned int count = (sound.count < most) ? sound.count : most;
+    s_samples[count * sound.channels] = 0x5A5A;
+    (void)ogg_read(&(OggCfg){.text = s_made,
+                             .length = s_made_bytes,
+                             .samples = s_samples,
+                             .count = count,
+                             .cell = s_cell,
+                             .cell_bytes = sound.cell});
+    TEST_ASSERT_EQUAL_INT(0x5A5A, s_samples[count * sound.channels]);
+}
+
+void test_a_page_with_any_byte_of_its_head_changed_reads_inside_the_file(void)
+{
+    // the pages of the three heads, pages of sound round the first one, a page in the middle, and the last one
+    static const unsigned int s_changed[] = {0u, 1u, 2u, 3u, 17u, 18u, 19u, 28u, COUNT_OF(s_pages) - 2u};
+    static const unsigned char s_masks[] = {0x01u, 0x04u, 0x80u, 0xFFu};
+    pages_put(0u, COUNT_OF(s_pages) - 1u);
+    for (unsigned int each = 0u; each < COUNT_OF(s_changed); each += 1u)
+    {
+        unsigned char *const page = s_made + s_pages[s_changed[each]];
+        const unsigned int head = 27u + page[26];
+        for (unsigned int at = 0u; at < head; at += 1u)
+        {
+            for (unsigned int mask = 0u; mask < COUNT_OF(s_masks); mask += 1u)
+            {
+                page[at] ^= s_masks[mask];
+                damaged_read();
+                page[at] ^= s_masks[mask];
+            }
+        }
+    }
+    // the file is the first one again
+    TEST_ASSERT_EQUAL_UINT(SAMPLES, made_read().count);
+}
+
+void test_a_file_cut_at_any_byte_and_one_with_noise_at_its_end(void)
+{
+    static const unsigned char s_noise[60] = {'O', 'g', 'g'};
+    pages_put(0u, COUNT_OF(s_pages) - 1u);
+    const unsigned int whole = s_made_bytes;
+    for (unsigned int length = 0u; length <= s_pages[SOUND_PAGE + 2u]; length += 1u)
+    {
+        OggSound sound = {0};
+        const unsigned int answer =
+            ogg_counted(&(OggCfg){.text = s_made, .length = length, .sound_out = &sound, .cell = s_cell});
+        // the setup ends on a page before the sound
+        TEST_ASSERT_TRUE((answer == OGG_READ) || ((answer == OGG_NOT) && (length < s_pages[SOUND_PAGE])));
+        TEST_ASSERT_TRUE(sound.count <= SAMPLES);
+    }
+    s_made_bytes = whole;
+    made_put(s_noise, sizeof(s_noise));
+    TEST_ASSERT_EQUAL_UINT(SAMPLES, made_read().count);
+    samples_are(s_whole, SAMPLES);
+}

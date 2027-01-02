@@ -24,6 +24,8 @@ extern void test_a_file_says_what_its_codebooks_take_before_it_takes_it(void);
 extern void test_blocks_of_each_form_take_channels_with_and_with_no_sound(void);
 extern void test_a_book_with_no_code_ends_its_packet(void);
 extern void test_a_packet_that_is_no_sound_has_no_block(void);
+extern void test_a_page_with_any_byte_of_its_head_changed_reads_inside_the_file(void);
+extern void test_a_file_cut_at_any_byte_and_one_with_noise_at_its_end(void);
 
 
 /*=======Mock Management=====*/
@@ -121,6 +123,10 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
       UNITY_PRINT_EOL();
       UnityPrint("  test_a_packet_that_is_no_sound_has_no_block");
       UNITY_PRINT_EOL();
+      UnityPrint("  test_a_page_with_any_byte_of_its_head_changed_reads_inside_the_file");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_file_cut_at_any_byte_and_one_with_noise_at_its_end");
+      UNITY_PRINT_EOL();
       return 0;
     }
     return parse_status;
@@ -141,6 +147,8 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
   run_test(test_blocks_of_each_form_take_channels_with_and_with_no_sound, "test_blocks_of_each_form_take_channels_with_and_with_no_sound", 1435);
   run_test(test_a_book_with_no_code_ends_its_packet, "test_a_book_with_no_code_ends_its_packet", 1453);
   run_test(test_a_packet_that_is_no_sound_has_no_block, "test_a_packet_that_is_no_sound_has_no_block", 1463);
+  run_test(test_a_page_with_any_byte_of_its_head_changed_reads_inside_the_file, "test_a_page_with_any_byte_of_its_head_changed_reads_inside_the_file", 1503);
+  run_test(test_a_file_cut_at_any_byte_and_one_with_noise_at_its_end, "test_a_file_cut_at_any_byte_and_one_with_noise_at_its_end", 1527);
 
   return UNITY_END();
 }
