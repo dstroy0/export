@@ -149,6 +149,32 @@ static int mounts_refused(void)
     return platform_child_mounted(&box) ? 1 : 0;
 }
 
+// 0 where each list of a box that has more paths than the mounts have room for refuses the box
+static int mounts_past_their_room(void)
+{
+    static const char *s_many[PLATFORM_BOX_MOUNTS_MAX + 1u];
+    for (unsigned int at = 0u; at <= PLATFORM_BOX_MOUNTS_MAX; at += 1u)
+    {
+        s_many[at] = s_read;
+    }
+    for (unsigned int list = 0u; list < 3u; list += 1u)
+    {
+        PlatformBox box = box_given();
+        box.reads = (list == 0u) ? s_many : box.reads;
+        box.read_count = (list == 0u) ? (PLATFORM_BOX_MOUNTS_MAX + 1u) : box.read_count;
+        box.writes = (list == 1u) ? s_many : box.writes;
+        box.write_count = (list == 1u) ? (PLATFORM_BOX_MOUNTS_MAX + 1u) : box.write_count;
+        box.runs = (list == 2u) ? s_many : box.runs;
+        box.run_count = (list == 2u) ? (PLATFORM_BOX_MOUNTS_MAX + 1u) : box.run_count;
+        kernel_error_set(0);
+        if (platform_child_mounted(&box) || (kernel_error_last() != KERNEL_E2BIG))
+        {
+            return 1;
+        }
+    }
+    return 0;
+}
+
 static int box_refused(void)
 {
     const PlatformBox box = box_given();
@@ -468,6 +494,42 @@ void test_a_process_that_took_a_number_over_gets_no_signal(void)
     platform_tree_known(&later, &process, 1ULL);
     TEST_ASSERT_EQUAL_INT(1, later.in_tree);
     TEST_ASSERT_EQUAL_INT(KERNEL_SIGKILL, later.asked);
+#else
+    TEST_IGNORE_MESSAGE("a Linux call");
+#endif
+}
+
+void test_a_box_of_mounts_with_too_many_paths_is_refused(void)
+{
+#if BOXES_HERE
+    TEST_ASSERT_EQUAL_INT(0, child_code(mounts_past_their_room));
+#else
+    TEST_IGNORE_MESSAGE("a Linux call");
+#endif
+}
+
+void test_a_tree_with_no_cell_for_a_new_list_keeps_the_one_that_it_has(void)
+{
+#if BOXES_HERE
+    unsigned long long count = 0ULL;
+    PlatformTreeProcess *const processes = platform_tree_read((kernel_pid)process_own(), EMBED_NULL, 0ULL, &count);
+    TEST_ASSERT_NOT_NULL(processes);
+    TEST_ASSERT_TRUE(count != 0ULL);
+    unsigned long long again = count;
+    cli_unity_pool_filled(g_checks_owner);
+    PlatformTreeProcess *const kept = platform_tree_again(processes, &again);
+    cli_unity_pool_emptied();
+    TEST_ASSERT_TRUE(kept == processes);
+    TEST_ASSERT_EQUAL_UINT64(count, again);
+    // with room, the new list has this process in the tree too
+    PlatformTreeProcess *const now = platform_tree_again(kept, &again);
+    unsigned int own = 0u;
+    for (unsigned long long at = 0ULL; at < again; at += 1ULL)
+    {
+        own += (now[at].in_tree && (now[at].pid == process_own())) ? 1u : 0u;
+    }
+    platform_cell_released(now, (unsigned int)platform_place_g_program_owner);
+    TEST_ASSERT_EQUAL_UINT(1u, own);
 #else
     TEST_IGNORE_MESSAGE("a Linux call");
 #endif

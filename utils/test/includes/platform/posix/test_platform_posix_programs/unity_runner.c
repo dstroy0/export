@@ -31,6 +31,7 @@ extern void test_a_signal_cuts_no_output_of_a_program_short(void);
 extern void test_a_program_whose_settings_do_not_fit_does_not_start(void);
 extern void test_a_program_of_more_entries_than_places_does_not_start(void);
 extern void test_a_stop_ends_each_process_that_the_program_leaves(void);
+extern void test_a_process_with_no_standard_streams_starts_programs(void);
 
 
 /*=======Mock Management=====*/
@@ -142,6 +143,8 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
       UNITY_PRINT_EOL();
       UnityPrint("  test_a_stop_ends_each_process_that_the_program_leaves");
       UNITY_PRINT_EOL();
+      UnityPrint("  test_a_process_with_no_standard_streams_starts_programs");
+      UNITY_PRINT_EOL();
       return 0;
     }
     return parse_status;
@@ -169,6 +172,7 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
   run_test(test_a_program_whose_settings_do_not_fit_does_not_start, "test_a_program_whose_settings_do_not_fit_does_not_start", 827);
   run_test(test_a_program_of_more_entries_than_places_does_not_start, "test_a_program_of_more_entries_than_places_does_not_start", 889);
   run_test(test_a_stop_ends_each_process_that_the_program_leaves, "test_a_stop_ends_each_process_that_the_program_leaves", 936);
+  run_test(test_a_process_with_no_standard_streams_starts_programs, "test_a_process_with_no_standard_streams_starts_programs", 1031);
 
   return UNITY_END();
 }

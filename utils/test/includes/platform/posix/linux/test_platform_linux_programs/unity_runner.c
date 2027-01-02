@@ -18,6 +18,8 @@ extern void test_a_box_does_not_hold_where_the_kernel_refuses_one_step(void);
 extern void test_a_tree_that_the_kernel_does_not_list_ends_with_its_program(void);
 extern void test_a_file_of_a_box_has_a_place_in_the_new_root(void);
 extern void test_a_process_that_took_a_number_over_gets_no_signal(void);
+extern void test_a_box_of_mounts_with_too_many_paths_is_refused(void);
+extern void test_a_tree_with_no_cell_for_a_new_list_keeps_the_one_that_it_has(void);
 
 
 /*=======Mock Management=====*/
@@ -105,21 +107,27 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
       UNITY_PRINT_EOL();
       UnityPrint("  test_a_process_that_took_a_number_over_gets_no_signal");
       UNITY_PRINT_EOL();
+      UnityPrint("  test_a_box_of_mounts_with_too_many_paths_is_refused");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_tree_with_no_cell_for_a_new_list_keeps_the_one_that_it_has");
+      UNITY_PRINT_EOL();
       return 0;
     }
     return parse_status;
   }
 #endif
   UnityBegin("utils/test/includes/platform/posix/linux/test_platform_linux_programs/test_platform_linux_programs.c");
-  run_test(test_a_boxed_program_has_the_rights_of_its_box_alone, "test_a_boxed_program_has_the_rights_of_its_box_alone", 217);
-  run_test(test_a_box_of_mounts_has_the_same_rights, "test_a_box_of_mounts_has_the_same_rights", 244);
-  run_test(test_a_confined_program_has_no_network_and_forks_in_a_box_alone, "test_a_confined_program_has_no_network_and_forks_in_a_box_alone", 258);
-  run_test(test_a_line_of_proc_gives_as_many_fields_as_it_has, "test_a_line_of_proc_gives_as_many_fields_as_it_has", 269);
-  run_test(test_the_paths_of_a_box_join_as_their_folders_do, "test_the_paths_of_a_box_join_as_their_folders_do", 307);
-  run_test(test_a_box_does_not_hold_where_the_kernel_refuses_one_step, "test_a_box_does_not_hold_where_the_kernel_refuses_one_step", 353);
-  run_test(test_a_tree_that_the_kernel_does_not_list_ends_with_its_program, "test_a_tree_that_the_kernel_does_not_list_ends_with_its_program", 404);
-  run_test(test_a_file_of_a_box_has_a_place_in_the_new_root, "test_a_file_of_a_box_has_a_place_in_the_new_root", 416);
-  run_test(test_a_process_that_took_a_number_over_gets_no_signal, "test_a_process_that_took_a_number_over_gets_no_signal", 438);
+  run_test(test_a_boxed_program_has_the_rights_of_its_box_alone, "test_a_boxed_program_has_the_rights_of_its_box_alone", 243);
+  run_test(test_a_box_of_mounts_has_the_same_rights, "test_a_box_of_mounts_has_the_same_rights", 270);
+  run_test(test_a_confined_program_has_no_network_and_forks_in_a_box_alone, "test_a_confined_program_has_no_network_and_forks_in_a_box_alone", 284);
+  run_test(test_a_line_of_proc_gives_as_many_fields_as_it_has, "test_a_line_of_proc_gives_as_many_fields_as_it_has", 295);
+  run_test(test_the_paths_of_a_box_join_as_their_folders_do, "test_the_paths_of_a_box_join_as_their_folders_do", 333);
+  run_test(test_a_box_does_not_hold_where_the_kernel_refuses_one_step, "test_a_box_does_not_hold_where_the_kernel_refuses_one_step", 379);
+  run_test(test_a_tree_that_the_kernel_does_not_list_ends_with_its_program, "test_a_tree_that_the_kernel_does_not_list_ends_with_its_program", 430);
+  run_test(test_a_file_of_a_box_has_a_place_in_the_new_root, "test_a_file_of_a_box_has_a_place_in_the_new_root", 442);
+  run_test(test_a_process_that_took_a_number_over_gets_no_signal, "test_a_process_that_took_a_number_over_gets_no_signal", 464);
+  run_test(test_a_box_of_mounts_with_too_many_paths_is_refused, "test_a_box_of_mounts_with_too_many_paths_is_refused", 502);
+  run_test(test_a_tree_with_no_cell_for_a_new_list_keeps_the_one_that_it_has, "test_a_tree_with_no_cell_for_a_new_list_keeps_the_one_that_it_has", 511);
 
   return UNITY_END();
 }

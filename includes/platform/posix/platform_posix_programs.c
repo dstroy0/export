@@ -208,13 +208,44 @@ static void platform_exec_failed(int report)
     kernel_exit(127);
 }
 
+// The descriptor `descriptor` of a child moved past the three standard ones, or as it is where it lies past them. A
+// process with no standard streams gets their numbers for its pipes, and the streams of the child would cover them
+static int platform_end_lifted(int descriptor)
+{
+    const int standard = (descriptor >= 0) && (descriptor <= 2);
+    const int lifted = standard ? kernel_fcntl(descriptor, KERNEL_F_DUPFD_CLOEXEC, 3L) : -1;
+    if (lifted < 0)
+    {
+        return descriptor;
+    }
+    kernel_close(descriptor);
+    return lifted;
+}
+
+// each descriptor of `ends` moved past the standard ones, in the child
+static PlatformEnds platform_ends_lifted(const PlatformEnds *ends)
+{
+    PlatformEnds lifted = {.file = platform_end_lifted(ends->file)};
+    for (unsigned int at = 0u; at < 2u; at += 1u)
+    {
+        lifted.out[at] = platform_end_lifted(ends->out[at]);
+        lifted.err[at] = platform_end_lifted(ends->err[at]);
+        lifted.in[at] = platform_end_lifted(ends->in[at]);
+        lifted.go[at] = platform_end_lifted(ends->go[at]);
+        lifted.report[at] = platform_end_lifted(ends->report[at]);
+    }
+    return lifted;
+}
+
 // The child of a fork made ready, then its program run. The call sets its standard descriptors, its group and its
 // priority. Then it sets its processors, its environment, its folder and its confinement. It waits on `go` first where
 // the start suspends it. A confinement that the system refuses fails the start as a failed exec does. It does not
 // return
-static void platform_child_run(const PlatformStart *start, const PlatformEnds *ends)
+static void platform_child_run(const PlatformStart *start, const PlatformEnds *made)
 {
-    const int nothing = kernel_open("/dev/null", KERNEL_O_RDWR, 0u);
+    const PlatformEnds lifted = platform_ends_lifted(made);
+    const PlatformEnds *const ends = &lifted;
+    const int nothing = platform_end_lifted(kernel_open("/dev/null", KERNEL_O_RDWR, 0u));
     if (nothing < 0)
     {
         platform_exec_failed(ends->report[1]);

@@ -967,3 +967,82 @@ void test_a_stop_ends_each_process_that_the_program_leaves(void)
     TEST_IGNORE_MESSAGE("a POSIX call");
 #endif
 }
+
+#if !defined(_WIN32)
+// one read of the pipe `handle` of a program is `text`
+static int pipe_says(unsigned long long handle, const char *text)
+{
+    char piece[32];
+    const embed_word length = CLI_UNITY_LENGTH(text);
+    return (platform_program_read(handle, piece, sizeof(piece)) == length) &&
+           (memor.cmp(&(MemoriaCfg){.src = piece, .other = text, .bytes = length}) == 0);
+}
+
+// The programs that a process with no standard streams starts. 0, or the number of the step that is wrong
+static int streamless_run(void)
+{
+    static const char *const s_none[] = {"/no/such/program", EMBED_NULL};
+    static const char *const s_code[] = {"/bin/sh", "-c", "exit 7", EMBED_NULL};
+    static const char *const s_says[] = {"/bin/sh", "-c", "read word; echo \"$word\"; echo err >&2", EMBED_NULL};
+    char path[PATH_MAX_LEN];
+    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = s_folder, .relative = "streamless", .joined = path);
+    for (int stream = 0; stream < 3; stream += 1)
+    {
+        (void)kernel_close(stream);
+    }
+    VerbaLinea why = mmgr_line_over(s_why, sizeof(s_why));
+    PlatformProgram program;
+    PlatformStart start = {.words = s_none, .output = PLATFORM_OUTPUT_FILE, .output_path = path, .err_msg = &why};
+    unsigned long long size = 0ULL;
+    // the error of a start goes to this process, and not to the file of the output
+    if (platform_program_started(&start, &program))
+    {
+        return 1;
+    }
+    if (!platform_file_size(path, &size) || (size != 0ULL))
+    {
+        return 2;
+    }
+    start = (PlatformStart){.words = s_code, .output = PLATFORM_OUTPUT_NONE, .suspended = 1, .err_msg = &why};
+    if (!platform_program_started(&start, &program))
+    {
+        return 3;
+    }
+    platform_program_resumed(&program);
+    if (platform_program_waited(&program) != 7LL)
+    {
+        return 4;
+    }
+    platform_program_closed(&program);
+    start = (PlatformStart){.words = s_says, .output = PLATFORM_OUTPUT_APART, .input_piped = 1, .err_msg = &why};
+    if (!platform_program_started(&start, &program))
+    {
+        return 5;
+    }
+    const int written = platform_program_written(program.in, "word\n", 5ULL);
+    platform_program_input_closed(&program);
+    const int same = written && pipe_says(program.out, "word\n") && pipe_says(program.err, "err\n");
+    const long long code = platform_program_waited(&program);
+    platform_program_closed(&program);
+    return same ? ((code == 0LL) ? 0 : 6) : 7;
+}
+#endif
+
+void test_a_process_with_no_standard_streams_starts_programs(void)
+{
+    CLI_UNITY_NEEDS_PROGRAMS();
+#if !defined(_WIN32)
+    const kernel_pid child = kernel_fork();
+    if (child == 0)
+    {
+        kernel_exit(streamless_run());
+    }
+    int status = 0;
+    TEST_ASSERT_TRUE(child > 0);
+    TEST_ASSERT_EQUAL_INT((int)child, (int)kernel_waitpid(child, &status, 0));
+    TEST_ASSERT_TRUE(KERNEL_WIFEXITED(status));
+    TEST_ASSERT_EQUAL_INT(0, KERNEL_WEXITSTATUS(status));
+#else
+    TEST_IGNORE_MESSAGE("a POSIX call");
+#endif
+}
