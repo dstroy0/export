@@ -5,6 +5,7 @@
 #include "platform/owners.h"
 #include "text/text.h"
 #include "utils/test/support/suite.h"
+#include "platform/posix/linux/linux_kernel.h"
 #include "platform/posix/posix_kernel.h"
 
 /*=======External Functions This Runner Calls=====*/
@@ -19,6 +20,11 @@ extern void test_the_bus_is_at_each_address_that_the_session_can_give(void);
 extern void test_a_message_that_says_more_than_it_has_picks_none(void);
 extern void test_a_talk_that_ends_at_any_byte_picks_none(void);
 extern void test_a_talk_with_any_byte_changed_ends(void);
+extern void test_a_bus_that_takes_no_more_bytes_picks_none(void);
+extern void test_an_address_of_the_bus_with_escapes_names_its_socket(void);
+extern void test_a_call_past_its_room_goes_to_no_bus(void);
+extern void test_a_value_cut_at_the_end_of_its_message_picks_none(void);
+extern void test_an_answer_of_the_bus_past_its_room_picks_none(void);
 
 
 /*=======Mock Management=====*/
@@ -106,21 +112,36 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
       UNITY_PRINT_EOL();
       UnityPrint("  test_a_talk_with_any_byte_changed_ends");
       UNITY_PRINT_EOL();
+      UnityPrint("  test_a_bus_that_takes_no_more_bytes_picks_none");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_an_address_of_the_bus_with_escapes_names_its_socket");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_call_past_its_room_goes_to_no_bus");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_value_cut_at_the_end_of_its_message_picks_none");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_an_answer_of_the_bus_past_its_room_picks_none");
+      UNITY_PRINT_EOL();
       return 0;
     }
     return parse_status;
   }
 #endif
   UnityBegin("utils/test/includes/platform/posix/linux/test_linux_picker/test_linux_picker.c");
-  run_test(test_a_pick_gives_the_path_and_asks_for_what_the_caller_wants, "test_a_pick_gives_the_path_and_asks_for_what_the_caller_wants", 296);
-  run_test(test_the_messages_for_others_go_by, "test_the_messages_for_others_go_by", 314);
-  run_test(test_the_results_before_the_files_go_by_whatever_their_type, "test_the_results_before_the_files_go_by_whatever_their_type", 341);
-  run_test(test_an_answer_with_no_file_picks_none, "test_an_answer_with_no_file_picks_none", 392);
-  run_test(test_an_error_of_the_bus_picks_none, "test_an_error_of_the_bus_picks_none", 428);
-  run_test(test_the_bus_is_at_each_address_that_the_session_can_give, "test_the_bus_is_at_each_address_that_the_session_can_give", 457);
-  run_test(test_a_message_that_says_more_than_it_has_picks_none, "test_a_message_that_says_more_than_it_has_picks_none", 494);
-  run_test(test_a_talk_that_ends_at_any_byte_picks_none, "test_a_talk_that_ends_at_any_byte_picks_none", 554);
-  run_test(test_a_talk_with_any_byte_changed_ends, "test_a_talk_with_any_byte_changed_ends", 571);
+  run_test(test_a_pick_gives_the_path_and_asks_for_what_the_caller_wants, "test_a_pick_gives_the_path_and_asks_for_what_the_caller_wants", 308);
+  run_test(test_the_messages_for_others_go_by, "test_the_messages_for_others_go_by", 326);
+  run_test(test_the_results_before_the_files_go_by_whatever_their_type, "test_the_results_before_the_files_go_by_whatever_their_type", 353);
+  run_test(test_an_answer_with_no_file_picks_none, "test_an_answer_with_no_file_picks_none", 404);
+  run_test(test_an_error_of_the_bus_picks_none, "test_an_error_of_the_bus_picks_none", 440);
+  run_test(test_the_bus_is_at_each_address_that_the_session_can_give, "test_the_bus_is_at_each_address_that_the_session_can_give", 469);
+  run_test(test_a_message_that_says_more_than_it_has_picks_none, "test_a_message_that_says_more_than_it_has_picks_none", 506);
+  run_test(test_a_talk_that_ends_at_any_byte_picks_none, "test_a_talk_that_ends_at_any_byte_picks_none", 566);
+  run_test(test_a_talk_with_any_byte_changed_ends, "test_a_talk_with_any_byte_changed_ends", 583);
+  run_test(test_a_bus_that_takes_no_more_bytes_picks_none, "test_a_bus_that_takes_no_more_bytes_picks_none", 660);
+  run_test(test_an_address_of_the_bus_with_escapes_names_its_socket, "test_an_address_of_the_bus_with_escapes_names_its_socket", 681);
+  run_test(test_a_call_past_its_room_goes_to_no_bus, "test_a_call_past_its_room_goes_to_no_bus", 715);
+  run_test(test_a_value_cut_at_the_end_of_its_message_picks_none, "test_a_value_cut_at_the_end_of_its_message_picks_none", 743);
+  run_test(test_an_answer_of_the_bus_past_its_room_picks_none, "test_an_answer_of_the_bus_past_its_room_picks_none", 810);
 
   return UNITY_END();
 }

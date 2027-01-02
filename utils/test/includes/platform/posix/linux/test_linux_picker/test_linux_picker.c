@@ -1,13 +1,19 @@
 // export - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // test_linux_picker.c: the cases of the picker of Linux (includes/platform/posix/linux/linux_picker.c). A thread of the
-// suite is the session bus and the portal. It takes the connection of the picker and gives it the messages of the case
+// suite is the session bus and the portal. It takes the connection of the picker and gives it the messages of the
+// case. The suite includes the source, and the name of its call takes another name here
 #include "platform/owners.h"
 #include "text/text.h"
 #include "utils/test/support/suite.h"
 
 #if defined(__linux__)
+#include "platform/posix/linux/linux_kernel.h"
 #include "platform/posix/posix_kernel.h"
+
+int picker_file_pick(const PathCapacityCtx *args);
+#define platform_file_pick picker_file_pick
+#include "platform/posix/linux/linux_picker.c"
 
 #define MESSAGES_ROOM (256u << 10u)
 #define HANDLE "/org/freedesktop/portal/desktop/request/1_1/t"
@@ -129,17 +135,23 @@ static void message_ended(void)
     number_at(s_start + 4u, s_given_bytes - s_body);
 }
 
+// the ends of the answers to the three calls
+static unsigned int s_ends[3];
+
 // the answers to the three calls of the picker, and the last one names the request
 static void calls_answered(const char *handle)
 {
     message_begun(2u, 1u, "", "");
     put_text(s_body, ":1.9");
     message_ended();
+    s_ends[0] = s_given_bytes;
     message_begun(2u, 2u, "", "");
     message_ended();
+    s_ends[1] = s_given_bytes;
     message_begun(2u, 3u, "", "");
     put_text(s_body, handle);
     message_ended();
+    s_ends[2] = s_given_bytes;
 }
 
 static unsigned int s_results;
@@ -587,6 +599,224 @@ void test_a_talk_with_any_byte_changed_ends(void)
     }
     TEST_ASSERT_EQUAL_UINT(s_given_bytes * (unsigned int)sizeof(s_values), ended);
     TEST_ASSERT_TRUE(picked(PICK_FILE));
+#else
+    TEST_IGNORE_MESSAGE("a Linux call");
+#endif
+}
+
+#if defined(__linux__)
+// the calls of the picker that the bus hears before it reads no more
+static unsigned int s_heard;
+
+// what the picker sent read until it has `text`: 1, or 0 where the connection ends first
+static int peer_hears(int peer, const char *text)
+{
+    kernel_ssize got = 1;
+    while ((got > 0) && !sent(text))
+    {
+        got = kernel_recv(peer, s_taken + s_taken_bytes, MESSAGES_ROOM - s_taken_bytes, 0);
+        s_taken_bytes += (got > 0) ? (unsigned int)got : 0u;
+    }
+    return got > 0;
+}
+
+// A bus that reads no more once it heard `s_heard` calls, and still answers each of those. The next send of the picker
+// then fails
+static void bus_deaf_run(void *context)
+{
+    (void)context;
+    static const char *const s_calls[2] = {"Hello", "AddMatch"};
+    const int peer = kernel_accept(s_listener, EMBED_NULL, EMBED_NULL);
+    s_taken_bytes = 0u;
+    int goes_on = peer_hears(peer, "\r\n");
+    if (s_heard == 0u)
+    {
+        (void)kernel_shutdown(peer, KERNEL_SHUT_RD);
+    }
+    (void)kernel_send(peer, s_authorized, CLI_UNITY_LENGTH(s_authorized), 0);
+    unsigned int from = 0u;
+    for (unsigned int call = 0u; goes_on && (call < s_heard); call += 1u)
+    {
+        goes_on = peer_hears(peer, s_calls[call]);
+        if ((call + 1u) == s_heard)
+        {
+            (void)kernel_shutdown(peer, KERNEL_SHUT_RD);
+        }
+        (void)kernel_send(peer, s_given + from, s_ends[call] - from, 0);
+        from = s_ends[call];
+    }
+    // the picker ends the connection, and until then it has this end
+    platform_paused(50ULL);
+    (void)kernel_close(peer);
+}
+
+static int child_with_no_socket(void)
+{
+    const PathCapacityCtx asked = {.path_out = s_path, .capacity_bytes = sizeof(s_path), .type = PICK_FILE};
+    return picker_file_pick(&asked);
+}
+#endif
+
+void test_a_bus_that_takes_no_more_bytes_picks_none(void)
+{
+#if defined(__linux__)
+    const PathCapacityCtx asked = {.path_out = s_path, .capacity_bytes = sizeof(s_path), .type = PICK_FILE};
+    talk_put("file:///a");
+    for (s_heard = 0u; s_heard < 3u; s_heard += 1u)
+    {
+        KernelThread *bus = EMBED_NULL;
+        TEST_ASSERT_EQUAL_INT(0, kernel_thread_started(&bus, bus_deaf_run, EMBED_NULL, 256u << 10u, 0));
+        const int chosen = picker_file_pick(&asked);
+        kernel_thread_joined(bus);
+        TEST_ASSERT_FALSE(chosen);
+        TEST_ASSERT_EQUAL_STRING("", s_path);
+    }
+    const CliUnityRefusal sockets = {.call = LINUX_CALL_SOCKET, .error = KERNEL_EMFILE};
+    TEST_ASSERT_EQUAL_INT(0, cli_unity_refused(&sockets, 1u, child_with_no_socket));
+#else
+    TEST_IGNORE_MESSAGE("a Linux call");
+#endif
+}
+
+void test_an_address_of_the_bus_with_escapes_names_its_socket(void)
+{
+#if defined(__linux__)
+    static const char s_name[] = "./a bus, or 100%";
+    talk_put("file:///there");
+    const int abstract = s_listener;
+    (void)kernel_unlink(s_name);
+    s_listener = listener_at(s_name, sizeof(s_name) - 1u);
+    TEST_ASSERT_EQUAL_INT(0, kernel_setenv("DBUS_SESSION_BUS_ADDRESS", "unix:path=./a%20bus%2c%20or%20100%25,guid=0"));
+    const int chosen = picked(PICK_FILE);
+    (void)kernel_close(s_listener);
+    (void)kernel_unlink(s_name);
+    s_listener = abstract;
+    TEST_ASSERT_TRUE(chosen);
+    TEST_ASSERT_EQUAL_STRING("/there", s_path);
+    // no address and no folder of the session, and an address longer than the room for it
+    TEST_ASSERT_EQUAL_INT(0, kernel_setenv("XDG_RUNTIME_DIR", ""));
+    TEST_ASSERT_EQUAL_INT(0, kernel_setenv("DBUS_SESSION_BUS_ADDRESS", ""));
+    TEST_ASSERT_EQUAL_INT(0, child_with_no_socket());
+    char address[400];
+    VerbaLinea line = mmgr_line_over(address, sizeof(address));
+    mmgr_line_put(&line, "unix:path=/");
+    while (line.at < 300u)
+    {
+        mmgr_line_ch(&line, 'a');
+    }
+    TEST_ASSERT_NOT_EQUAL(0, mmgr_line_finish(&line));
+    TEST_ASSERT_EQUAL_INT(0, kernel_setenv("DBUS_SESSION_BUS_ADDRESS", address));
+    TEST_ASSERT_EQUAL_INT(0, child_with_no_socket());
+#else
+    TEST_IGNORE_MESSAGE("a Linux call");
+#endif
+}
+
+void test_a_call_past_its_room_goes_to_no_bus(void)
+{
+#if defined(__linux__)
+    unsigned char bytes[17];
+    memor.set(&(MemoriaCfg){.dst = bytes, .val = 'z', .bytes = sizeof(bytes)});
+    // the text needs 4 bytes for its length, 11 for itself and 1 for its end, and the room has 15
+    DbusWritten message = {bytes, 0ULL, 15ULL, 1};
+    EMBED_CALL(dbus_string, PosixPickerCtx, .message = &message, .text = "eleven text");
+    TEST_ASSERT_FALSE(message.fits);
+    TEST_ASSERT_EQUAL_UINT64(4ULL, message.at);
+    TEST_ASSERT_EQUAL_UINT('z', bytes[15]);
+    // a message that does not fit takes no byte more
+    EMBED_CALL(dbus_align, PosixPickerCtx, .message = &message, .alignment = 8ULL);
+    EMBED_CALL(dbus_u32_at, PosixPickerCtx, .message = &message, .at = 8ULL, .value = 7u);
+    TEST_ASSERT_EQUAL_UINT64(4ULL, message.at);
+    TEST_ASSERT_EQUAL_UINT('z', bytes[8]);
+    TEST_ASSERT_FALSE(EMBED_CALL(dbus_asked, PosixPickerCtx, .message = &message, .socket = -1, .bytes = bytes));
+    // the zeros before a value need room too
+    DbusWritten aligned = {bytes, 3ULL, 3ULL, 1};
+    EMBED_CALL(dbus_align, PosixPickerCtx, .message = &aligned, .alignment = 4ULL);
+    TEST_ASSERT_FALSE(aligned.fits);
+    TEST_ASSERT_EQUAL_UINT64(3ULL, aligned.at);
+    TEST_ASSERT_EQUAL_UINT('z', bytes[16]);
+#else
+    TEST_IGNORE_MESSAGE("a Linux call");
+#endif
+}
+
+void test_a_value_cut_at_the_end_of_its_message_picks_none(void)
+{
+#if defined(__linux__)
+    // a number of two bytes goes by
+    s_given_bytes = 0u;
+    calls_answered(HANDLE);
+    response_begun(HANDLE, 0u);
+    result_begun("a", "n");
+    put_aligned(s_body, 2u);
+    put_byte(1u);
+    put_byte(0u);
+    uris_put("file:///after");
+    response_ended();
+    TEST_ASSERT_TRUE(picked(PICK_FILE));
+    TEST_ASSERT_EQUAL_STRING("/after", s_path);
+    // a value of each kind with no byte of it in the message
+    static const char *const s_types[] = {"g", "s", "as", "x", "y", "v", "(ss)"};
+    // the length of the key puts the end of the message at each place of a word
+    static const char *const s_keys[] = {"a", "ab", "abc", "abcd"};
+    for (unsigned int at = 0u; at < (4u * (sizeof(s_types) / sizeof(s_types[0]))); at += 1u)
+    {
+        s_given_bytes = 0u;
+        calls_answered(HANDLE);
+        response_begun(HANDLE, 0u);
+        result_begun(s_keys[at % 4u], s_types[at / 4u]);
+        response_ended();
+        TEST_ASSERT_FALSE_MESSAGE(picked(PICK_FILE), s_types[at / 4u]);
+    }
+    // a list whose type opens a list with no type
+    s_given_bytes = 0u;
+    calls_answered(HANDLE);
+    response_begun(HANDLE, 0u);
+    result_begun("a", "a(a");
+    put_number(s_body, 0u);
+    put_number(s_body, 0u);
+    response_ended();
+    TEST_ASSERT_FALSE(picked(PICK_FILE));
+    // a field of the head that says a number and has none
+    s_given_bytes = 0u;
+    s_start = 0u;
+    static const unsigned char s_head[4] = {'l', 2u, 0u, 1u};
+    put_bytes(s_head, 4u);
+    put_number(s_start, 0u);
+    put_number(s_start, 7u);
+    put_number(s_start, 8u);
+    put_byte(9u);
+    put_signature("y");
+    put_byte(0u);
+    put_byte(0u);
+    put_byte(0u);
+    put_byte(0u);
+    TEST_ASSERT_FALSE(picked(PICK_FILE));
+    s_given_bytes = 16u;
+    number_at(12u, 12u);
+    put_byte(9u);
+    put_signature("y");
+    put_byte(0u);
+    put_aligned(s_start, 8u);
+    put_byte(5u);
+    put_signature("u");
+    put_aligned(s_start, 8u);
+    TEST_ASSERT_FALSE(picked(PICK_FILE));
+#else
+    TEST_IGNORE_MESSAGE("a Linux call");
+#endif
+}
+
+void test_an_answer_of_the_bus_past_its_room_picks_none(void)
+{
+#if defined(__linux__)
+    static char s_long[400];
+    memor.set(&(MemoriaCfg){.dst = s_long, .val = 'K', .bytes = sizeof(s_long) - 2u});
+    s_long[0] = 'O';
+    s_long[sizeof(s_long) - 2u] = '\n';
+    talk_put("file:///a");
+    s_authorized = s_long;
+    TEST_ASSERT_FALSE(picked(PICK_FILE));
 #else
     TEST_IGNORE_MESSAGE("a Linux call");
 #endif
