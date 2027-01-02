@@ -13,6 +13,7 @@
 // the code refuses each put to it. A close removes the shadow
 #include "base/system_calls/command_line_base.h"
 #include "cellularum_laboro/cellularum_laboro.h"
+#include "codecs/zip/zip.h"
 #include "memoria_operor/memoria_operor.h"
 #include "platform/owners.h"
 #include "text/file_paging/file_paging.h"
@@ -629,7 +630,7 @@ void test_a_text_in_the_shadow_with_no_line_end_gives_no_piece(void)
 // the pieces of a text in the shadow, as a call gives them
 typedef struct
 {
-    FilePagePiece run[64];
+    FilePagePiece run[512];
     unsigned long long runs;
     unsigned long long opening;
     unsigned long long closing;
@@ -690,11 +691,12 @@ void test_a_table_gives_the_pieces_that_the_walk_of_its_text_gives(void)
     const unsigned long long whole = lines_written(20000u);
     static TestRuns s_walked;
     static TestRuns s_tabled;
-    // a text that ends inside a line, one that ends at a line end, one line with no end, and parts of any size
-    const unsigned long long size[4] = {whole - 5ULL, whole, 4ULL, whole};
-    const unsigned long long step[4] = {7777ULL, whole, 1ULL, 65536ULL};
-    const unsigned int copies[4] = {6u, 6u, 1u, 1u};
-    for (unsigned int each = 0u; each < 4u; each += 1u)
+    // a text that ends inside a line, one that ends at a line end, one line with no end, and parts of any size. The
+    // pieces of the last one pass the first room of the table twice
+    const unsigned long long size[5] = {whole - 5ULL, whole, 4ULL, whole, whole};
+    const unsigned long long step[5] = {7777ULL, whole, 1ULL, 65536ULL, whole};
+    const unsigned int copies[5] = {6u, 6u, 1u, 1u, 70u};
+    for (unsigned int each = 0u; each < 5u; each += 1u)
     {
         unsigned long long at = 0ULL;
         const unsigned long long table = text_tabled(copies[each], size[each], step[each], &at);
@@ -704,6 +706,7 @@ void test_a_table_gives_the_pieces_that_the_walk_of_its_text_gives(void)
         TEST_ASSERT_EQUAL_INT(FILE_PAGE_DONE, runs_read(at, bytes, table, &s_tabled));
         runs_same(&s_walked, &s_tabled);
     }
+    TEST_ASSERT_TRUE(s_tabled.runs > 128ULL);
 }
 
 void test_a_table_is_read_with_no_byte_of_its_text(void)
@@ -1645,4 +1648,249 @@ void test_a_call_that_the_kernel_refuses_loses_no_line_of_a_text(void)
 #else
     TEST_IGNORE_MESSAGE("the suites refuse one call on Linux on x86-64 alone");
 #endif
+}
+
+// ---- a file whose lists pass their first room ----
+
+// the lines of a few bytes, and the bytes of the one long line after them, more than a stage of a write
+#define LARGE_SHORT 1600000u
+#define LARGE_LONG ((unsigned int)FILE_PAGE_WRITE_STAGE + 300000u)
+#define LARGE_LINES (LARGE_SHORT + 2u)
+
+static char s_large[6u << 20u];
+
+// Lines of 0 to 3 bytes, a line longer than a stage, and the last line with no line end: the bytes in all
+static unsigned long long large_written(void)
+{
+    unsigned long long size = 0ULL;
+    for (unsigned int line = 0u; line < LARGE_SHORT; line += 1u)
+    {
+        memor.set(&(MemoriaCfg){.dst = s_large + size, .val = 'a', .bytes = line & 3u});
+        size += line & 3u;
+        s_large[size] = '\n';
+        size += 1ULL;
+    }
+    memor.set(&(MemoriaCfg){.dst = s_large + size, .val = 'b', .bytes = LARGE_LONG});
+    size += LARGE_LONG;
+    memor.cpy(&(MemoriaCfg){.dst = s_large + size, .src = "\nend", .bytes = 4u});
+    return size + 4ULL;
+}
+
+void test_a_large_file_has_each_start_of_its_lines(void)
+{
+    const unsigned long long size = large_written();
+    file_opened("large.txt", s_large, size);
+    TEST_ASSERT_EQUAL_UINT64(LARGE_LINES, total_whole());
+    FilePageStarts made = {0};
+    TEST_ASSERT_TRUE(file_paging_starts_begun(&made, g_checks_owner));
+    for (unsigned long long at = 0ULL; at < size; at += FILE_PAGE_CHUNK)
+    {
+        // Explicit cast reads the text as the bytes of the file
+        file_paging_starts_read(&made, (const unsigned char *)s_large + at,
+                                ((size - at) < FILE_PAGE_CHUNK) ? (size - at) : FILE_PAGE_CHUNK);
+    }
+    // the cells grew twice, and each start is still the one of the index
+    TEST_ASSERT_TRUE(made.count > (2ULL * FILE_PAGE_STARTS_FIRST));
+    starts_are_the_index(&made, "");
+    line_is(LARGE_SHORT - 1u, "aaa");
+    line_is(LARGE_LINES - 1u, "end");
+    file_paging_starts_free(&made);
+}
+
+void test_a_large_file_with_edits_writes_whole(void)
+{
+    const unsigned long long size = large_written();
+    file_opened("large_edited.txt", s_large, size);
+    TEST_ASSERT_EQUAL_INT(FILE_PAGE_DONE, put(1000ULL, 1001ULL, "new\nlines\n"));
+    TEST_ASSERT_EQUAL_INT(FILE_PAGE_DONE, put(900000ULL, 900002ULL, "one\n"));
+    TEST_ASSERT_EQUAL_UINT64(LARGE_LINES, total_whole());
+    line_is(1001ULL, "lines");
+    line_is(900000ULL, "one");
+    line_is(LARGE_LINES - 1u, "end");
+    write_is_whole(1);
+}
+
+// the sum of the parts that a span put, and the bytes of them
+static unsigned long long s_summed;
+static unsigned long long s_summed_bytes;
+
+static FilePageAnswer part_summed(const FilePagingPartCfg *part)
+{
+    // Explicit cast reads the text as its bytes
+    s_summed = zip_crc32_continue(s_summed, (const unsigned char *)part->text, part->size);
+    s_summed_bytes += part->size;
+    *part->at_out = s_summed_bytes;
+    return FILE_PAGE_DONE;
+}
+
+void test_a_large_span_goes_out_in_whole_lines(void)
+{
+    const unsigned long long size = large_written();
+    file_opened("large_span.txt", s_large, size);
+    FilePaged copy;
+    TEST_ASSERT_EQUAL_INT(FILE_PAGE_DONE,
+                          EMBED_CALL(file_paging_copy, FilePagingCopyCfg, .paged_read = &s_paged, .copy = &copy));
+    // from the second line to the long one, with its line end
+    const unsigned long long bytes = size - 4ULL;
+    s_summed = 0ULL;
+    s_summed_bytes = 0ULL;
+    FilePageTable table = {.at = FILE_PAGE_SCATTERED, .opened = 1};
+    TEST_ASSERT_EQUAL_INT(FILE_PAGE_DONE, file_paging_table_lines(&(FilePagingSpanCfg){.table = &table,
+                                                                                       .copy = &copy,
+                                                                                       .from = 1ULL,
+                                                                                       .to = LARGE_LINES - 1u,
+                                                                                       .put = part_summed,
+                                                                                       .owner = g_checks_owner}));
+    TEST_ASSERT_EQUAL_UINT64(bytes, s_summed_bytes);
+    TEST_ASSERT_EQUAL_UINT64(bytes, table.size);
+    // Explicit cast reads the text as its bytes
+    TEST_ASSERT_EQUAL_HEX64(zip_crc32((const unsigned char *)s_large + 1, bytes), s_summed);
+    file_paging_table_free(&(FilePagingTableCfg){.table = &table, .owner = g_checks_owner});
+    EMBED_CALL(file_paging_copy_free, FilePagingCopyCfg, .copy = &copy);
+}
+
+void test_the_reach_of_lines_is_the_bytes_that_their_read_takes(void)
+{
+    file_opened("reach.txt", "one\ntwo\nthree\n", 14ULL);
+    TEST_ASSERT_EQUAL_UINT64(
+        14ULL, file_paging_reach(&(FilePagingReadCfg){.paged = &s_paged, .from = 0ULL, .to = total_whole()}));
+    TEST_ASSERT_EQUAL_UINT64(0ULL,
+                             file_paging_reach(&(FilePagingReadCfg){.paged = &s_paged, .from = 2ULL, .to = 2ULL}));
+}
+
+void test_edits_past_the_stage_go_in_whole(void)
+{
+    // three edits that pass one stage together, and one that passes it alone
+    const unsigned long long part = 700000ULL;
+    (void)large_written();
+    file_opened("edits_large.txt", "one\ntwo\nthree\nfour\nfive\n", 24ULL);
+    // each part is whole lines, from a line start of the large text to a line end
+    unsigned long long start[5] = {0ULL};
+    for (unsigned int at = 1u; at < 5u; at += 1u)
+    {
+        const unsigned long long wanted = start[at - 1u] + ((at == 4u) ? (2ULL * part) : part);
+        const char *const newline =
+            memor.chr(&(MemoriaCfg){.src = s_large + wanted, .val = '\n', .bytes = sizeof(s_large) - wanted});
+        TEST_ASSERT_NOT_NULL(newline);
+        // the line end is past the byte that the search starts at
+        start[at] = (unsigned long long)(newline - s_large) + 1ULL;
+    }
+    const FilePageEdit edits[4] = {{0ULL, 1ULL, s_large + start[0], start[1] - start[0]},
+                                   {1ULL, 2ULL, s_large + start[1], start[2] - start[1]},
+                                   {2ULL, 3ULL, s_large + start[3], start[4] - start[3]},
+                                   {3ULL, 4ULL, s_large + start[2], start[3] - start[2]}};
+    TEST_ASSERT_EQUAL_INT(FILE_PAGE_DONE, edits_put(edits, 4ULL));
+    write_is_whole(1);
+    // the file that the write made has the parts in the order of the edits, and then the lines that stayed
+    char fast[PLATFORM_PATH_BYTES];
+    unsigned long long size = 0ULL;
+    path_joined("fast.txt", fast);
+    char *const bytes = file_whole(fast, &size);
+    unsigned long long at = 0ULL;
+    unsigned int wrong = 0u;
+    for (unsigned int each = 0u; each < 4u; each += 1u)
+    {
+        wrong += (memor.cmp(&(MemoriaCfg){
+                      .src = bytes + at, .other = edits[each].text, .bytes = (embed_word)edits[each].size}) != 0)
+                     ? 1u
+                     : 0u;
+        at += edits[each].size;
+    }
+    TEST_ASSERT_EQUAL_UINT(0u, wrong);
+    TEST_ASSERT_EQUAL_UINT64(at + 5ULL, size);
+    TEST_ASSERT_EQUAL_MEMORY("five\n", bytes + at, 5u);
+    g_platform_guard->buf_release(bytes, g_checks_owner);
+    // an edit past the most that a put takes changes nothing
+    const unsigned long long lines = total_whole();
+    const FilePageEdit past = {0ULL, 1ULL, "x\n", FILE_PAGE_PUT + 1ULL};
+    TEST_ASSERT_EQUAL_INT(FILE_PAGE_PUT_LARGER, edits_put(&past, 1ULL));
+    TEST_ASSERT_EQUAL_UINT64(lines, total_whole());
+}
+
+// the bytes that a write took from the file, and the ranges of them
+static void range_taken(const FilePageTakenCfg *args)
+{
+    unsigned long long *const counts = args->context;
+    counts[0] += 1ULL;
+    counts[1] += args->span.size;
+    TEST_ASSERT_TRUE(args->span.size != 0ULL);
+}
+
+void test_a_write_gives_the_ranges_that_it_took_from_the_file(void)
+{
+    char path[PLATFORM_PATH_BYTES];
+    unsigned long long counts[2] = {0ULL, 0ULL};
+    FilePageStarts starts = {0};
+    path_joined("taken.txt", path);
+    file_opened("ranges.txt", "one\ntwo\nthree\n", 14ULL);
+    TEST_ASSERT_EQUAL_INT(FILE_PAGE_DONE, put(1ULL, 2ULL, "2\n"));
+    TEST_ASSERT_EQUAL_INT(
+        FILE_PAGE_DONE,
+        file_paging_write(&(FilePagingOpenCfg){
+            .paged = &s_paged, .path = path, .starts = &starts, .taken = range_taken, .context = counts}));
+    file_paging_starts_free(&starts);
+    // the end of the last line goes in as an end of line, and it is of no range
+    TEST_ASSERT_EQUAL_UINT64(2ULL, counts[0]);
+    TEST_ASSERT_EQUAL_UINT64(9ULL, counts[1]);
+}
+
+void test_a_write_needs_the_index_and_the_bytes_of_the_file(void)
+{
+    char path[PLATFORM_PATH_BYTES];
+    char out[PLATFORM_PATH_BYTES];
+    path_joined("unread_large.txt", path);
+    path_joined("unread_out.txt", out);
+    const unsigned long long size = large_written();
+    TEST_ASSERT_TRUE(platform_file_written(path, s_large, size));
+    TEST_ASSERT_EQUAL_INT(FILE_PAGE_DONE, file_paging_open(&(FilePagingOpenCfg){
+                                              .paged = &s_paged, .path = path, .shadow = "", .owner = g_checks_owner}));
+    s_open = 1;
+    FilePageStarts starts = {0};
+    const FilePagingOpenCfg call = {.paged = &s_paged, .path = out, .starts = &starts};
+    TEST_ASSERT_EQUAL_INT(FILE_PAGE_INDEX_OPEN, file_paging_write(&call));
+    TEST_ASSERT_EQUAL_INT(FILE_PAGE_INDEX_OPEN, file_paging_lines_write(&call));
+    file_paging_index_read(&(FilePagingCfg){.paged = &s_paged});
+    // another program cuts the file short, and no write gives a part of it as the whole
+    TEST_ASSERT_TRUE(platform_file_written(path, s_large, size / 2ULL));
+    TEST_ASSERT_NOT_EQUAL_INT(FILE_PAGE_DONE, file_paging_write(&call));
+    TEST_ASSERT_NOT_EQUAL_INT(FILE_PAGE_DONE, file_paging_lines_write(&call));
+    file_paging_starts_free(&starts);
+}
+
+void test_a_file_cut_short_gives_no_empty_lines_in_place_of_its_own(void)
+{
+    // the two kinds of line ends make the write go a line at a time
+    static const char s_mixed[] = "one\r\ntwo\nthree\nfour\nfive\n";
+    char path[PLATFORM_PATH_BYTES];
+    char out[PLATFORM_PATH_BYTES];
+    file_opened("short.txt", s_mixed, sizeof(s_mixed) - 1u);
+    path_joined("short.txt", path);
+    path_joined("short_out.txt", out);
+    FilePageStarts starts = {0};
+    const FilePagingOpenCfg call = {.paged = &s_paged, .path = out, .starts = &starts};
+    TEST_ASSERT_EQUAL_INT(FILE_PAGE_DONE, put(1ULL, 2ULL, "2\n"));
+    TEST_ASSERT_TRUE(platform_file_written(path, s_mixed, 9ULL));
+    TEST_ASSERT_EQUAL_INT(FILE_PAGE_UNREAD, file_paging_write(&call));
+    file_paging_starts_free(&starts);
+    // the write leaves no file of its own behind
+    unsigned long long size = 0ULL;
+    TEST_ASSERT_FALSE(platform_file_size(out, &size));
+    // a span of those lines does not go out
+    FilePaged copy;
+    TEST_ASSERT_EQUAL_INT(FILE_PAGE_DONE,
+                          EMBED_CALL(file_paging_copy, FilePagingCopyCfg, .paged_read = &s_paged, .copy = &copy));
+    FilePageTable table = {.at = FILE_PAGE_SCATTERED, .opened = 1};
+    TEST_ASSERT_EQUAL_INT(
+        FILE_PAGE_UNREAD,
+        file_paging_table_lines(&(FilePagingSpanCfg){
+            .table = &table, .copy = &copy, .from = 0ULL, .to = 4ULL, .put = part_summed, .owner = g_checks_owner}));
+    file_paging_table_free(&(FilePagingTableCfg){.table = &table, .owner = g_checks_owner});
+    EMBED_CALL(file_paging_copy_free, FilePagingCopyCfg, .copy = &copy);
+    // a text that the shadow has whole needs no byte of the file, and the file can be absent
+    TEST_ASSERT_EQUAL_INT(FILE_PAGE_DONE, put(0ULL, total_whole(), "all\nnew\n"));
+    TEST_ASSERT_TRUE(platform_file_removed(path));
+    TEST_ASSERT_EQUAL_INT(FILE_PAGE_DONE, file_paging_lines_write(&call));
+    char *const bytes = file_whole(out, &size);
+    TEST_ASSERT_EQUAL_MEMORY("all\r\nnew", bytes, 8u);
+    g_platform_guard->buf_release(bytes, g_checks_owner);
 }

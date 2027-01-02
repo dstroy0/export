@@ -550,6 +550,32 @@ FilePageAnswer file_paging_lines_get(const FilePagingReadCfg *args)
                       .lines = args->lines);
 }
 
+// 1 where the file still has each byte that the index read of it, or where the shadow has every line from `from` to
+// before `to`. Another program can cut the file short at any time, and the lines past its end then read as empty
+static int block_there(const FilePaged *paged, unsigned long long from, unsigned long long to)
+{
+    unsigned long long size = 0ULL;
+    if (!EMBED_ATOMIC_LOAD(&paged->index.done) ||
+        (platform_file_size(paged->path, &size) && (size >= paged->index.read_to)))
+    {
+        return 1;
+    }
+    const unsigned long long indexed = EMBED_ATOMIC_LOAD(&paged->index.lines);
+    unsigned long long start = 0ULL;
+    int there = 1;
+    for (unsigned int index = file_paging_piece_found(paged, indexed, from, &start);
+         there && (index < paged->pieces) && (start < to); index += 1u)
+    {
+        FilePagePiece piece = {0};
+        file_paging_piece_read(paged, index, &piece);
+        const unsigned long long lines =
+            EMBED_CALL(file_paging_piece_lines, FilePagingPieceCfg, .piece = &piece, .indexed = indexed);
+        there = piece.written || (lines == 0ULL);
+        start += lines;
+    }
+    return there;
+}
+
 FilePageAnswer file_paging_block_read(const FilePagingBlockCfg *args)
 {
     unsigned long long *const block_max = args->block_max;
@@ -559,9 +585,13 @@ FilePageAnswer file_paging_block_read(const FilePagingBlockCfg *args)
         *to = ((args->from + *block_max) < args->total) ? (args->from + *block_max) : args->total;
         const FilePageAnswer answer = EMBED_CALL(file_paging_lines_get, FilePagingReadCfg, .paged = args->paged,
                                                  .from = args->from, .to = *to, .lines = args->lines);
-        if ((answer != FILE_PAGE_DONE) || !args->lines->full)
+        if (answer != FILE_PAGE_DONE)
         {
             return answer;
+        }
+        if (!args->lines->full)
+        {
+            return block_there(args->paged, args->from, *to) ? FILE_PAGE_DONE : FILE_PAGE_UNREAD;
         }
         if (*block_max == 1ULL)
         {

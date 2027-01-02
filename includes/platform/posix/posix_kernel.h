@@ -799,8 +799,8 @@ typedef struct
     unsigned short height;
 } KernelWindow;
 
-// A pseudo-terminal opened: the descriptor of the end that controls it in `*control`, and the path of its other end in
-// `name`. 0, or -1
+// A pseudo-terminal opened: the descriptor of the end that controls it in `*control`, and the one of its other end in
+// `*terminal`. 0, or -1
 int kernel_openpty(int *control, int *terminal, const KernelWindow *size);
 
 // the terminal `terminal` made the terminal that controls this process, in a session of its own, and its input, its

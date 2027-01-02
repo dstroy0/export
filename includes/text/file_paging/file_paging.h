@@ -295,7 +295,8 @@ FilePageAnswer file_paging_lines_get(const FilePagingReadCfg *args);
 FilePageAnswer file_paging_ranges_get(const FilePagingRangesCfg *args);
 // the lines of `paged` from `from`, up to `*block_max` of them and none past `total`, read whole into `lines`. The
 // call halves `*block_max` while a read of that many is full. It puts the line after the last into `to`. A single
-// line that a read cannot hold gives FILE_PAGE_LINE_LONGER, and its number goes into `line` (file_paging_lines.c)
+// line that a read cannot hold gives FILE_PAGE_LINE_LONGER, and its number goes into `line`. Lines of a file with fewer
+// bytes than its index read give FILE_PAGE_UNREAD (file_paging_lines.c)
 FilePageAnswer file_paging_block_read(const FilePagingBlockCfg *args);
 
 // the lines stored in a cell of `lines_first` lines and `text_first` bytes (file_paging_lines.c)
