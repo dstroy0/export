@@ -396,6 +396,21 @@ static inline long linux_call5(long number, long one, long two, long three, long
     return linux_call6(number, one, two, three, four, five, 0);
 }
 
+// the number of the error of a call that a signal broke before it did its work
+#define LINUX_ERROR_BROKEN 4L
+
+// A call that runs again each time that a signal breaks it. A program that loads the platform can have handlers of its
+// own that do not ask the kernel for this. A caller would else take a broken read for the end of its bytes
+static inline long linux_call_again(long number, long one, long two, long three, long four, long five, long six)
+{
+    long answer = -LINUX_ERROR_BROKEN;
+    while (answer == -LINUX_ERROR_BROKEN)
+    {
+        answer = linux_call6(number, one, two, three, four, five, six);
+    }
+    return answer;
+}
+
 // 1 where an answer of the kernel is the negated number of an error
 static inline int linux_failed(long answer)
 {

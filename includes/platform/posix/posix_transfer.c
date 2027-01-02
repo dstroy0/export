@@ -165,10 +165,6 @@ int socket_sent_with(const TransferSizeCfg *args)
     {
         const kernel_ssize wrote =
             kernel_send(args->socket, rest + sent, (embed_word)(args->size - 1ULL - sent), flags);
-        if ((wrote < 0) && (kernel_error_last() == KERNEL_EINTR))
-        {
-            continue;
-        }
         if (wrote < 0)
         {
             return 0;

@@ -603,3 +603,7 @@ number	source
 0x025a	utils/test/includes/platform/posix/linux/test_linux_socket_calls/unity_runner.c
 0x025b	utils/test/includes/platform/posix/linux/test_linux_terminal_calls/test_linux_terminal_calls.c
 0x025c	utils/test/includes/platform/posix/linux/test_linux_terminal_calls/unity_runner.c
+0x025d	utils/test/includes/base/exact_types/integers/test_exact_integer_multiply/test_exact_integer_multiply.c
+0x025e	utils/test/includes/base/exact_types/integers/test_exact_integer_multiply/unity_runner.c
+0x025f	utils/test/includes/base/exact_types/integers/test_exact_integer_newton/test_exact_integer_newton.c
+0x0260	utils/test/includes/base/exact_types/integers/test_exact_integer_newton/unity_runner.c

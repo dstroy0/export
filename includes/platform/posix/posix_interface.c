@@ -194,11 +194,7 @@ int ipc_accept(const IpcListenerCtx *args)
     int *has_peer = args->has_peer;
     // the socket was a descriptor when the call stored it
     const int socket_fd = (int)args->listener->waiting;
-    int fd = -1;
-    do
-    {
-        fd = kernel_accept(socket_fd, EMBED_NULL, EMBED_NULL);
-    } while ((fd < 0) && (kernel_error_last() == KERNEL_EINTR));
+    const int fd = kernel_accept(socket_fd, EMBED_NULL, EMBED_NULL);
     if (fd < 0)
     {
         EMBED_CALL(ipc_fail, PosixInterfaceCtx, .err_msg = args->err_msg,
@@ -337,10 +333,6 @@ int ipc_write(const IpcEndSizeCtx *args)
     for (unsigned long long at = 0ULL; at < args->size;)
     {
         const kernel_ssize wrote = kernel_send((int)args->end->handle, from + at, (embed_word)(args->size - at), flags);
-        if ((wrote < 0) && (kernel_error_last() == KERNEL_EINTR))
-        {
-            continue;
-        }
         if (wrote <= 0)
         {
             return 0;

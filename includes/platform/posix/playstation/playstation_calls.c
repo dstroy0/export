@@ -435,7 +435,13 @@ int kernel_bind(int socket, const void *address, kernel_socklen length)
 
 int kernel_accept(int socket, void *address, kernel_socklen *length)
 {
-    return playstation_socket_marked(accept(socket, address, length));
+    // a signal breaks the wait for a join, and the wait runs again
+    int joined = accept(socket, address, length);
+    while ((joined < 0) && (kernel_error_last() == KERNEL_EINTR))
+    {
+        joined = accept(socket, address, length);
+    }
+    return playstation_socket_marked(joined);
 }
 
 int kernel_connect(int socket, const void *address, kernel_socklen length)
@@ -445,7 +451,12 @@ int kernel_connect(int socket, const void *address, kernel_socklen length)
 
 kernel_ssize kernel_send(int socket, const void *bytes, embed_word count, int flags)
 {
-    return send(socket, bytes, count, flags | KERNEL_MSG_NOSIGNAL);
+    kernel_ssize answer = send(socket, bytes, count, flags | KERNEL_MSG_NOSIGNAL);
+    while ((answer < 0) && (kernel_error_last() == KERNEL_EINTR))
+    {
+        answer = send(socket, bytes, count, flags | KERNEL_MSG_NOSIGNAL);
+    }
+    return answer;
 }
 
 int kernel_getsockname(int socket, void *address, kernel_socklen *length)

@@ -268,20 +268,13 @@ static void platform_child_run(const PlatformStart *start, const PlatformEnds *e
 static int platform_exec_reported(kernel_pid child, int report, int *code)
 {
     int failed = 0;
-    kernel_ssize received = kernel_read(report, &failed, EMBED_SIZEOF(failed));
-    while ((received < 0) && (kernel_error_last() == KERNEL_EINTR))
-    {
-        received = kernel_read(report, &failed, EMBED_SIZEOF(failed));
-    }
+    const kernel_ssize received = kernel_read(report, &failed, EMBED_SIZEOF(failed));
     if (received != (kernel_ssize)EMBED_SIZEOF(failed))
     {
         return 1;
     }
     int status = 0;
-    while ((kernel_waitpid(child, &status, 0) < 0) && (kernel_error_last() == KERNEL_EINTR))
-    {
-        // a signal broke the wait, and the wait runs again
-    }
+    (void)kernel_waitpid(child, &status, 0);
     *code = failed;
     return 0;
 }
@@ -702,7 +695,7 @@ static int platform_child_has_ended(kernel_pid child)
     // a process number that fork gave is positive, which an kernel_id holds
     const int result =
         kernel_waitid(KERNEL_P_PID, (kernel_id)child, &ended, KERNEL_WEXITED | KERNEL_WNOHANG | KERNEL_WNOWAIT);
-    return ((result == 0) && (ended.si_pid == child)) || ((result != 0) && (kernel_error_last() != KERNEL_EINTR));
+    return (result != 0) || (ended.si_pid == child);
 }
 
 // the step of a wait that a system with no descriptor of a process takes between two looks at it
@@ -735,12 +728,7 @@ int platform_program_ending(PlatformProgram *program, PlatformEnding *ending)
     int status = 0;
     // the process number kept is the child's
     const kernel_pid child = (kernel_pid)program->process;
-    kernel_pid reaped = kernel_waitpid(child, &status, 0);
-    while ((reaped < 0) && (kernel_error_last() == KERNEL_EINTR))
-    {
-        reaped = kernel_waitpid(child, &status, 0);
-    }
-    if (reaped != child)
+    if (kernel_waitpid(child, &status, 0) != child)
     {
         return 0;
     }
@@ -786,8 +774,8 @@ unsigned long long platform_program_read_ready(unsigned long long handle, void *
         // a count read is positive here
         return (unsigned long long)got;
     }
-    // a read of 0 is the end of the pipe, and so is an error that is no interrupt
-    *ended = (got == 0) || ((kernel_error_last() != KERNEL_EINTR) && (kernel_error_last() != KERNEL_EAGAIN));
+    // a read of 0 is the end of the pipe, and so is an error other than that of a pipe with no bytes yet
+    *ended = (got == 0) || (kernel_error_last() != KERNEL_EAGAIN);
     return 0ULL;
 }
 #endif

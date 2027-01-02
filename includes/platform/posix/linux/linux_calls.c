@@ -125,7 +125,7 @@ int kernel_close(int descriptor)
 kernel_ssize kernel_read(int descriptor, void *bytes, embed_word count)
 {
     // Explicit casts carry the words of the call as the words of the instruction
-    const long answer = linux_call3(LINUX_CALL_READ, (long)descriptor, (long)bytes, (long)count);
+    const long answer = linux_call_again(LINUX_CALL_READ, (long)descriptor, (long)bytes, (long)count, 0L, 0L, 0L);
     // Explicit cast takes the count of the bytes read, which linux_written reads only where the answer is no error
     linux_written(answer, bytes, (embed_word)answer);
     linux_taken(answer);
@@ -136,13 +136,14 @@ kernel_ssize kernel_write(int descriptor, const void *bytes, embed_word count)
 {
     linux_passed();
     // Explicit casts carry the words of the call as the words of the instruction
-    return linux_answered(linux_call3(LINUX_CALL_WRITE, (long)descriptor, (long)bytes, (long)count));
+    return linux_answered(linux_call_again(LINUX_CALL_WRITE, (long)descriptor, (long)bytes, (long)count, 0L, 0L, 0L));
 }
 
 kernel_ssize kernel_pread(int descriptor, void *bytes, embed_word count, kernel_offset at)
 {
     // Explicit casts carry the words of the call as the words of the instruction
-    const long answer = linux_call4(LINUX_CALL_PREAD64, (long)descriptor, (long)bytes, (long)count, (long)at);
+    const long answer =
+        linux_call_again(LINUX_CALL_PREAD64, (long)descriptor, (long)bytes, (long)count, (long)at, 0L, 0L);
     // Explicit cast takes the count of the bytes read, which linux_written reads only where the answer is no error
     linux_written(answer, bytes, (embed_word)answer);
     linux_taken(answer);
@@ -153,7 +154,8 @@ kernel_ssize kernel_pwrite(int descriptor, const void *bytes, embed_word count, 
 {
     linux_passed();
     // Explicit casts carry the words of the call as the words of the instruction
-    return linux_answered(linux_call4(LINUX_CALL_PWRITE64, (long)descriptor, (long)bytes, (long)count, (long)at));
+    return linux_answered(
+        linux_call_again(LINUX_CALL_PWRITE64, (long)descriptor, (long)bytes, (long)count, (long)at, 0L, 0L));
 }
 
 kernel_offset kernel_lseek(int descriptor, kernel_offset offset, int whence)

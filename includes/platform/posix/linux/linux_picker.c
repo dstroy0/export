@@ -99,10 +99,6 @@ EMBED_INLINE int dbus_send(const PosixPickerCtx *args)
     {
         // a bus that went away gives an error here, and no signal
         const kernel_ssize wrote = kernel_send(args->socket, at, (embed_word)size, 0);
-        if ((wrote < 0) && (kernel_error_last() == KERNEL_EINTR))
-        {
-            continue;
-        }
         if (wrote <= 0)
         {
             return 0;
@@ -123,10 +119,6 @@ EMBED_INLINE int dbus_receive(const PosixPickerCtx *args)
     while (size > 0ULL)
     {
         const kernel_ssize got = kernel_read(args->socket, at, (embed_word)size);
-        if ((got < 0) && (kernel_error_last() == KERNEL_EINTR))
-        {
-            continue;
-        }
         if (got <= 0)
         {
             return 0;

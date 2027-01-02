@@ -71,7 +71,7 @@ kernel_pid kernel_waitpid(kernel_pid process, int *status, int options)
 int kernel_waitid(int which, kernel_id id, KernelChild *child, int options)
 {
     // the use of the resources of the child, the fifth word, is none
-    const long answer = linux_call5(LINUX_CALL_WAITID, (long)which, (long)id, (long)child, (long)options, 0L);
+    const long answer = linux_call_again(LINUX_CALL_WAITID, (long)which, (long)id, (long)child, (long)options, 0L, 0L);
     linux_written(answer, child, EMBED_SIZEOF(*child));
     // Explicit cast narrows an answer of -1 or 0
     return (int)linux_answered(answer);

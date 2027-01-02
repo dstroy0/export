@@ -36,6 +36,12 @@ extern int setsockopt(int descriptor, int level, int name, const void *value, em
 extern int getsockopt(int descriptor, int level, int name, void *value, embed_u32 *length);
 extern int sched_yield(void);
 
+// 1 where a signal broke the call with the answer `answer` before it did its work, and the call runs again
+static int library_broken(kernel_ssize answer)
+{
+    return (answer < 0) && (kernel_error_last() == KERNEL_EINTR);
+}
+
 int kernel_close(int descriptor)
 {
     return close(descriptor);
@@ -43,22 +49,42 @@ int kernel_close(int descriptor)
 
 kernel_ssize kernel_read(int descriptor, void *bytes, embed_word count)
 {
-    return read(descriptor, bytes, count);
+    kernel_ssize answer = read(descriptor, bytes, count);
+    while (library_broken(answer))
+    {
+        answer = read(descriptor, bytes, count);
+    }
+    return answer;
 }
 
 kernel_ssize kernel_write(int descriptor, const void *bytes, embed_word count)
 {
-    return write(descriptor, bytes, count);
+    kernel_ssize answer = write(descriptor, bytes, count);
+    while (library_broken(answer))
+    {
+        answer = write(descriptor, bytes, count);
+    }
+    return answer;
 }
 
 kernel_ssize kernel_pread(int descriptor, void *bytes, embed_word count, kernel_offset at)
 {
-    return pread(descriptor, bytes, count, at);
+    kernel_ssize answer = pread(descriptor, bytes, count, at);
+    while (library_broken(answer))
+    {
+        answer = pread(descriptor, bytes, count, at);
+    }
+    return answer;
 }
 
 kernel_ssize kernel_pwrite(int descriptor, const void *bytes, embed_word count, kernel_offset at)
 {
-    return pwrite(descriptor, bytes, count, at);
+    kernel_ssize answer = pwrite(descriptor, bytes, count, at);
+    while (library_broken(answer))
+    {
+        answer = pwrite(descriptor, bytes, count, at);
+    }
+    return answer;
 }
 
 kernel_offset kernel_lseek(int descriptor, kernel_offset offset, int whence)
@@ -148,7 +174,12 @@ int kernel_listen(int socket, int backlog)
 
 kernel_ssize kernel_recv(int socket, void *bytes, embed_word count, int flags)
 {
-    return recv(socket, bytes, count, flags);
+    kernel_ssize answer = recv(socket, bytes, count, flags);
+    while (library_broken(answer))
+    {
+        answer = recv(socket, bytes, count, flags);
+    }
+    return answer;
 }
 
 int kernel_shutdown(int socket, int how)

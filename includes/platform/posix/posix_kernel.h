@@ -289,6 +289,8 @@ typedef struct
 int kernel_open(const char *path, int flags, kernel_mode mode);
 int kernel_openat(int folder, const char *path, int flags, kernel_mode mode);
 int kernel_close(int descriptor);
+// A read, a write, an accept, a send and a wait for a child run again where a signal broke them. No caller of them
+// meets KERNEL_EINTR. A connect does not run again, as the first one goes on
 kernel_ssize kernel_read(int descriptor, void *bytes, embed_word count);
 kernel_ssize kernel_write(int descriptor, const void *bytes, embed_word count);
 kernel_ssize kernel_pread(int descriptor, void *bytes, embed_word count, kernel_offset at);

@@ -782,3 +782,44 @@ void test_a_process_in_the_remote_mode_starts_its_link_alone(void)
     TEST_IGNORE_MESSAGE("a POSIX call");
 #endif
 }
+
+#if defined(__linux__) && CLI_UNITY_CALLS_SWEPT
+// The output and the code of a child that ended, read where a signal can break each call once. The child runs no other
+// program, as the filter of the calls would end that one
+static int broken_read(void)
+{
+    static const char s_bytes[] = "the whole output";
+    const unsigned long long size = sizeof(s_bytes) - 1u;
+    int ends[2];
+    if (kernel_pipe2(ends, KERNEL_O_CLOEXEC) != 0)
+    {
+        return 0;
+    }
+    const unsigned long long written =
+        platform_program_written((unsigned long long)ends[1] + 1ULL, s_bytes, size) ? 1ULL : 0ULL;
+    (void)kernel_close(ends[1]);
+    const kernel_pid child = kernel_fork();
+    if (child == 0)
+    {
+        kernel_exit(7);
+    }
+    PlatformProgram program = {.process = (unsigned long long)child, .id = (unsigned long long)child};
+    program.out = (unsigned long long)ends[0] + 1ULL;
+    char held[64];
+    const unsigned long long got = platform_program_read(program.out, held, sizeof(held));
+    const unsigned long long past = platform_program_read(program.out, held + got, sizeof(held) - got);
+    const long long code = platform_program_waited(&program);
+    platform_program_closed(&program);
+    return !written || (got != size) || (past != 0ULL) || (code != 7LL) ||
+           (memor.cmp(&(MemoriaCfg){.src = held, .other = s_bytes, .bytes = (embed_word)size}) != 0);
+}
+#endif
+
+void test_a_signal_cuts_no_output_of_a_program_short(void)
+{
+#if defined(__linux__) && CLI_UNITY_CALLS_SWEPT
+    cli_unity_calls_swept(KERNEL_EINTR, broken_read);
+#else
+    TEST_IGNORE_MESSAGE("the suites break one call on Linux on x86-64 alone");
+#endif
+}

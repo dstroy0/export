@@ -331,7 +331,12 @@ kernel_pid kernel_waitpid(kernel_pid process, int *status, int options)
 
 int kernel_waitid(int which, kernel_id id, KernelChild *child, int options)
 {
-    return waitid(which, id, child, options);
+    int answer = waitid(which, id, child, options);
+    while ((answer < 0) && (kernel_error_last() == KERNEL_EINTR))
+    {
+        answer = waitid(which, id, child, options);
+    }
+    return answer;
 }
 
 int kernel_setpgid(kernel_pid process, kernel_pid group)
@@ -420,7 +425,13 @@ int kernel_socketpair(int family, int kind, int protocol, int ends[2])
 
 int kernel_accept(int socket, void *address, kernel_socklen *length)
 {
-    return macos_socket_marked(accept(socket, address, length));
+    // a signal breaks the wait for a join, and the wait runs again
+    int joined = accept(socket, address, length);
+    while ((joined < 0) && (kernel_error_last() == KERNEL_EINTR))
+    {
+        joined = accept(socket, address, length);
+    }
+    return macos_socket_marked(joined);
 }
 
 int kernel_connect(int socket, const void *address, kernel_socklen length)
@@ -430,7 +441,12 @@ int kernel_connect(int socket, const void *address, kernel_socklen length)
 
 kernel_ssize kernel_send(int socket, const void *bytes, embed_word count, int flags)
 {
-    return send(socket, bytes, count, flags);
+    kernel_ssize answer = send(socket, bytes, count, flags);
+    while ((answer < 0) && (kernel_error_last() == KERNEL_EINTR))
+    {
+        answer = send(socket, bytes, count, flags);
+    }
+    return answer;
 }
 
 int kernel_getsockname(int socket, void *address, kernel_socklen *length)

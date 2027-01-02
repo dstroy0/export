@@ -107,7 +107,8 @@ static unsigned long long fermat_cost(embed_word limbs, unsigned int *depth)
         return best;
     }
     const unsigned int balanced = (bits_ceiling_log(limbs * LIMB_BITS) + 1u) / 2u;
-    const unsigned int lowest = (balanced > 4u) ? (balanced - 2u) : 2u;
+    // a ring past the base has more than 2^11 bits, and its balanced split is thus 6 at least
+    const unsigned int lowest = balanced - 2u;
     for (unsigned int trial = lowest; (trial <= (balanced + 1u)) && (((limbs >> trial) << trial) == limbs); trial++)
     {
         const unsigned long long cost = fermat_cost_at(limbs, trial);

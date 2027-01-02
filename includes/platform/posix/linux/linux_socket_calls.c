@@ -39,8 +39,8 @@ int kernel_listen(int socket, int backlog)
 int kernel_accept(int socket, void *address, kernel_socklen *length)
 {
     // Explicit casts carry the words of the call as the words of the instruction
-    const long answer =
-        linux_call4(LINUX_CALL_ACCEPT4, (long)socket, (long)address, (long)length, (long)KERNEL_SOCK_CLOEXEC);
+    const long answer = linux_call_again(LINUX_CALL_ACCEPT4, (long)socket, (long)address, (long)length,
+                                         (long)KERNEL_SOCK_CLOEXEC, 0L, 0L);
     linux_written(answer, length, EMBED_SIZEOF(*length));
     linux_written(answer, address, (length != EMBED_NULL) ? (embed_word)*length : 0u);
     return linux_answered_int(answer);
@@ -56,14 +56,15 @@ kernel_ssize kernel_send(int socket, const void *bytes, embed_word count, int fl
 {
     linux_passed();
     // Explicit casts carry the words of the call as the words of the instruction
-    return linux_answered(linux_call6(LINUX_CALL_SENDTO, (long)socket, (long)bytes, (long)count,
-                                      (long)(flags | KERNEL_MSG_NOSIGNAL), 0L, 0L));
+    return linux_answered(linux_call_again(LINUX_CALL_SENDTO, (long)socket, (long)bytes, (long)count,
+                                           (long)(flags | KERNEL_MSG_NOSIGNAL), 0L, 0L));
 }
 
 kernel_ssize kernel_recv(int socket, void *bytes, embed_word count, int flags)
 {
     // Explicit casts carry the words of the call as the words of the instruction
-    const long answer = linux_call6(LINUX_CALL_RECVFROM, (long)socket, (long)bytes, (long)count, (long)flags, 0L, 0L);
+    const long answer =
+        linux_call_again(LINUX_CALL_RECVFROM, (long)socket, (long)bytes, (long)count, (long)flags, 0L, 0L);
     // Explicit cast takes the count of the bytes read, which linux_written reads only where the answer is no error
     linux_written(answer, bytes, (embed_word)answer);
     linux_taken(answer);
