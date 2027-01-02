@@ -109,14 +109,14 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
   }
 #endif
   UnityBegin("utils/test/includes/text/messages/test_messages/test_messages.c");
-  run_test(test_a_folder_with_more_catalogs_than_places_gives_those_that_fit, "test_a_folder_with_more_catalogs_than_places_gives_those_that_fit", 140);
-  run_test(test_a_first_read_that_the_pool_refuses_says_why, "test_a_first_read_that_the_pool_refuses_says_why", 176);
-  run_test(test_a_read_with_no_memory_says_so_and_a_later_one_reads, "test_a_read_with_no_memory_says_so_and_a_later_one_reads", 191);
-  run_test(test_the_file_beside_the_program_changes_the_english_texts, "test_the_file_beside_the_program_changes_the_english_texts", 217);
-  run_test(test_a_locale_takes_its_texts_and_english_for_the_rest, "test_a_locale_takes_its_texts_and_english_for_the_rest", 225);
-  run_test(test_a_tag_with_no_catalog_is_english_and_the_system_gives_one, "test_a_tag_with_no_catalog_is_english_and_the_system_gives_one", 241);
-  run_test(test_a_catalog_that_does_not_read_says_why_and_leaves_english, "test_a_catalog_that_does_not_read_says_why_and_leaves_english", 252);
-  run_test(test_each_name_in_braces_takes_its_value_and_others_stay, "test_each_name_in_braces_takes_its_value_and_others_stay", 266);
+  run_test(test_a_folder_with_more_catalogs_than_places_gives_those_that_fit, "test_a_folder_with_more_catalogs_than_places_gives_those_that_fit", 141);
+  run_test(test_a_first_read_that_the_pool_refuses_says_why, "test_a_first_read_that_the_pool_refuses_says_why", 177);
+  run_test(test_a_read_with_no_memory_says_so_and_a_later_one_reads, "test_a_read_with_no_memory_says_so_and_a_later_one_reads", 192);
+  run_test(test_the_file_beside_the_program_changes_the_english_texts, "test_the_file_beside_the_program_changes_the_english_texts", 218);
+  run_test(test_a_locale_takes_its_texts_and_english_for_the_rest, "test_a_locale_takes_its_texts_and_english_for_the_rest", 226);
+  run_test(test_a_tag_with_no_catalog_is_english_and_the_system_gives_one, "test_a_tag_with_no_catalog_is_english_and_the_system_gives_one", 242);
+  run_test(test_a_catalog_that_does_not_read_says_why_and_leaves_english, "test_a_catalog_that_does_not_read_says_why_and_leaves_english", 253);
+  run_test(test_each_name_in_braces_takes_its_value_and_others_stay, "test_each_name_in_braces_takes_its_value_and_others_stay", 267);
 
   return UNITY_END();
 }

@@ -85,7 +85,7 @@ static int swept_run(void)
 
 #if defined(__linux__)
 // the files of a folder with more catalogs than the table has places for, each with one text
-#define CATALOGS_MANY 40u
+#define CATALOGS_MANY 300u
 
 // one of the many: its tag has more bytes than a word, so that its lower case takes two
 static void many_named(unsigned int at, char *name, unsigned long long capacity)
@@ -123,7 +123,8 @@ static int child_many_catalogs(void)
         }
         own += is_own ? 1u : 0u;
     }
-    if ((own == 0u) || (own == CATALOGS_MANY))
+    // a folder of 200 catalogs has a place for each of them
+    if ((own < 200u) || (own == CATALOGS_MANY))
     {
         return 3;
     }

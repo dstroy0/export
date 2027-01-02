@@ -23,7 +23,7 @@
 #include "verbum_scrutor/verbum_scrutor.h"
 
 // the locales that the program reads at max, those that come with it and those beside it together
-#define MESSAGES_LOCALES 32u
+#define MESSAGES_LOCALES 256u
 // no place in a table
 #define MESSAGES_NONE 0xffffffffu
 

@@ -3,6 +3,7 @@
 /*=======Automagically Detected Files To Include=====*/
 #include "unity.h"
 #include "base/exact_types/integers/exact_integer.h"
+#include "base/exact_types/integers/exact_integer_internal.h"
 #include "utils/test/support/suite.h"
 
 /*=======External Functions This Runner Calls=====*/
@@ -12,6 +13,7 @@ extern void test_each_call_gives_the_answer_of_python(void);
 extern void test_an_answer_can_take_the_place_of_either_number(void);
 extern void test_each_way_to_multiply_and_to_divide_gives_the_same(void);
 extern void test_a_number_of_64_bits_becomes_an_exact_integer(void);
+extern void test_a_call_in_a_full_pool_is_right_or_refuses(void);
 
 
 /*=======Mock Management=====*/
@@ -89,16 +91,19 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
       UNITY_PRINT_EOL();
       UnityPrint("  test_a_number_of_64_bits_becomes_an_exact_integer");
       UNITY_PRINT_EOL();
+      UnityPrint("  test_a_call_in_a_full_pool_is_right_or_refuses");
+      UNITY_PRINT_EOL();
       return 0;
     }
     return parse_status;
   }
 #endif
   UnityBegin("utils/test/includes/base/exact_types/integers/test_exact_integer/test_exact_integer.c");
-  run_test(test_each_call_gives_the_answer_of_python, "test_each_call_gives_the_answer_of_python", 983);
-  run_test(test_an_answer_can_take_the_place_of_either_number, "test_an_answer_can_take_the_place_of_either_number", 1010);
-  run_test(test_each_way_to_multiply_and_to_divide_gives_the_same, "test_each_way_to_multiply_and_to_divide_gives_the_same", 1028);
-  run_test(test_a_number_of_64_bits_becomes_an_exact_integer, "test_a_number_of_64_bits_becomes_an_exact_integer", 1057);
+  run_test(test_each_call_gives_the_answer_of_python, "test_each_call_gives_the_answer_of_python", 984);
+  run_test(test_an_answer_can_take_the_place_of_either_number, "test_an_answer_can_take_the_place_of_either_number", 1011);
+  run_test(test_each_way_to_multiply_and_to_divide_gives_the_same, "test_each_way_to_multiply_and_to_divide_gives_the_same", 1029);
+  run_test(test_a_number_of_64_bits_becomes_an_exact_integer, "test_a_number_of_64_bits_becomes_an_exact_integer", 1058);
+  run_test(test_a_call_in_a_full_pool_is_right_or_refuses, "test_a_call_in_a_full_pool_is_right_or_refuses", 1074);
 
   return UNITY_END();
 }

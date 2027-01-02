@@ -4,6 +4,7 @@
 // judge each answer. The table names a number by its seed, its bits, its shape and its sign. The case then draws the same
 // number that the judge drew. An answer is its sign and the CRC-32 of its limbs, the low byte first
 #include "base/exact_types/integers/exact_integer.h"
+#include "base/exact_types/integers/exact_integer_internal.h"
 #include "utils/test/support/suite.h"
 
 #define COUNT_OF(items) ((unsigned int)(sizeof(items) / sizeof((items)[0])))
@@ -1060,5 +1061,39 @@ void test_a_number_of_64_bits_becomes_an_exact_integer(void)
     {
         orior_exact_from_i64(s_small[at].number, &s_answer);
         number_is(at, s_small[at].sign, s_small[at].crc, &s_answer);
+    }
+}
+
+// 1 where `status` is a refusal for want of room, or where `value` is the small number `wanted`
+static int small_or_refused(OriorExactStatus status, const OriorExactInteger *value, embed_u32 wanted)
+{
+    return (status == ORIOR_EXACT_WILL_NOT_FIT) ||
+           ((status == ORIOR_EXACT_OK) && (value->sign == 1) && (value->limb[0] == wanted) && (value->limb[1] == 0u));
+}
+
+void test_a_call_in_a_full_pool_is_right_or_refuses(void)
+{
+    static OriorExactInteger s_top;
+    static OriorExactInteger s_bottom;
+    static OriorExactInteger s_answer[5];
+    static OriorExactInteger s_rest;
+    orior_exact_zero(&s_top);
+    orior_exact_zero(&s_bottom);
+    s_top.sign = 1;
+    s_top.limb[0] = 1000000u;
+    s_bottom.sign = 1;
+    s_bottom.limb[0] = 1000u;
+    OriorExactStatus status[5];
+    cli_unity_pool_filled(g_checks_owner);
+    status[0] = orior_exact_divide(&s_top, &s_bottom, &s_answer[0], &s_rest);
+    status[1] = orior_exact_divide_newton(&s_top, &s_bottom, &s_answer[1], &s_rest);
+    status[2] = orior_exact_divide_exact(&s_top, &s_bottom, &s_answer[2]);
+    status[3] = orior_exact_gcd(&s_top, &s_bottom, &s_answer[3]);
+    status[4] = orior_exact_multiply(&s_bottom, &s_bottom, &s_answer[4]);
+    cli_unity_pool_emptied();
+    static const embed_u32 s_wanted[5] = {1000u, 1000u, 1000u, 1000u, 1000000u};
+    for (unsigned int at = 0u; at < 5u; at += 1u)
+    {
+        TEST_ASSERT_TRUE(small_or_refused(status[at], &s_answer[at], s_wanted[at]));
     }
 }
