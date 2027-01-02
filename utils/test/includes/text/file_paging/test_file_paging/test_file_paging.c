@@ -2263,7 +2263,7 @@ void test_a_read_of_lines_with_a_call_refused_gives_them_whole_or_says_so(void)
 }
 
 #if defined(__linux__)
-// the lines of the open file, all of them empty
+// the lines of the open file, all of them empty but the last one, which an edit made
 #define EMPTY_LINES (3ULL << 18u)
 
 // The open file written with the index of the new one. The index needs more room as it grows. Where the pool has none,
@@ -2279,7 +2279,7 @@ static int starts_run(void)
     int wrong = 0;
     if (answer == FILE_PAGE_DONE)
     {
-        wrong = (platform_file_size(out, &size) && (size == EMPTY_LINES)) ? 0 : 1;
+        wrong = (platform_file_size(out, &size) && (size == (EMPTY_LINES + 3ULL))) ? 0 : 1;
         wrong = (!starts.known || ((starts.lines == (EMPTY_LINES + 1ULL)) && (starts.count > FILE_PAGE_STARTS_FIRST)))
                     ? wrong
                     : 2;
@@ -2293,16 +2293,22 @@ void test_a_write_whose_index_finds_no_room_has_its_file_whole(void)
 {
 #if defined(__linux__)
     char path[PLATFORM_PATH_BYTES];
+    char shadow[PLATFORM_PATH_BYTES];
+    path_joined("starts.~", shadow);
     path_joined("starts.txt", path);
     memor.set(&(MemoriaCfg){.dst = s_text, .val = '\n', .bytes = EMBED_SIZEOF(s_text)});
     TEST_ASSERT_TRUE(platform_file_written(path, s_text, EMBED_SIZEOF(s_text)));
     TEST_ASSERT_TRUE(platform_file_appended(path, s_text, EMBED_SIZEOF(s_text)));
     TEST_ASSERT_TRUE(platform_file_appended(path, s_text, EMBED_SIZEOF(s_text)));
     TEST_ASSERT_EQUAL_INT(FILE_PAGE_DONE, EMBED_CALL(file_paging_open, FilePagingOpenCfg, .paged = &s_paged,
-                                                     .path = path, .shadow = "", .owner = g_checks_owner));
+                                                     .path = path, .shadow = shadow, .owner = g_checks_owner));
     s_open = 1;
     EMBED_CALL(file_paging_index_read, FilePagingCfg, .paged = &s_paged);
     TEST_ASSERT_EQUAL_UINT64(EMPTY_LINES + 1ULL, total_whole());
+    // the line of the shadow comes after the lines whose starts can find no room
+    TEST_ASSERT_EQUAL_INT(FILE_PAGE_DONE, put(EMPTY_LINES, EMPTY_LINES + 1ULL, "end\n"));
+    TEST_ASSERT_EQUAL_UINT64(EMPTY_LINES + 1ULL, total_whole());
+    TEST_ASSERT_EQUAL_INT(0, starts_run());
     cli_unity_takes_swept(g_checks_owner, starts_run);
 #else
     TEST_IGNORE_MESSAGE("the suites refuse one take on Linux alone");
@@ -2434,4 +2440,167 @@ void test_an_index_of_another_file_is_not_taken(void)
         EMBED_CALL(file_paging_close, FilePagingCfg, .paged = &s_taken);
     }
     file_paging_starts_free(&starts);
+}
+
+// the numbers of the head of a table, and the place of the count of its pieces among them
+#define TABLE_HEAD_NUMBERS 7u
+#define TABLE_HEAD_RUNS 6u
+
+// the shadow with a table, as a case changes it
+static char s_damaged[(1u << 18u) + 4096u];
+
+// the number at the byte `at` of the shadow made `value`, and the number that was there
+static unsigned long long number_changed(unsigned long long at, unsigned long long value)
+{
+    unsigned long long before = 0ULL;
+    memor.cpy(&(MemoriaCfg){.dst = &before, .src = s_damaged + at, .bytes = EMBED_SIZEOF(before)});
+    memor.cpy(&(MemoriaCfg){.dst = s_damaged + at, .src = &value, .bytes = EMBED_SIZEOF(value)});
+    return before;
+}
+
+void test_a_piece_that_no_text_has_is_not_taken_from_a_table(void)
+{
+    file_opened("pieces.txt", "one\n", 4ULL);
+    const unsigned long long size = lines_written(20000u);
+    static TestRuns s_walked;
+    static TestRuns s_read;
+    unsigned long long at = 0ULL;
+    const unsigned long long table = text_tabled(1u, size, size, &at);
+    const unsigned long long used = s_paged.shadow_used;
+    TEST_ASSERT_TRUE(used <= EMBED_SIZEOF(s_damaged));
+    TEST_ASSERT_EQUAL_INT(FILE_PAGE_DONE, runs_read(at, size, 0ULL, &s_walked));
+    TEST_ASSERT_TRUE(s_walked.runs > 1ULL);
+    TEST_ASSERT_EQUAL_INT(FILE_PAGE_DONE, EMBED_CALL(file_paging_shadow_read, FilePagingShadowCfg, .paged = &s_paged,
+                                                     .at = 0ULL, .bytes = s_damaged, .size = used));
+    // each number of the head made another one
+    for (unsigned int number = 0u; number < TABLE_HEAD_NUMBERS; number += 1u)
+    {
+        const unsigned long long place = table + (number * EMBED_SIZEOF(unsigned long long));
+        const unsigned long long before = number_changed(place, 0ULL);
+        (void)number_changed(place, before + 1ULL);
+        TEST_ASSERT_TRUE(platform_file_written(s_paged.shadow, s_damaged, used));
+        (void)number_changed(place, before);
+        TEST_ASSERT_EQUAL_INT(FILE_PAGE_DONE, runs_read(at, size, table, &s_read));
+        runs_same(&s_walked, &s_read);
+    }
+    // the second piece of the table made one that no text has
+    const unsigned long long second =
+        table + (TABLE_HEAD_NUMBERS * EMBED_SIZEOF(unsigned long long)) + EMBED_SIZEOF(FilePagePiece);
+    for (unsigned int change = 0u; change < 7u; change += 1u)
+    {
+        FilePagePiece piece = {0};
+        memor.cpy(&(MemoriaCfg){.dst = &piece, .src = s_damaged + second, .bytes = EMBED_SIZEOF(piece)});
+        const FilePagePiece whole = piece;
+        piece.written = (change == 0u) ? 0 : piece.written;
+        piece.open = (change == 1u) ? 1 : piece.open;
+        piece.from += (change == 2u) ? 1ULL : 0ULL;
+        piece.to = (change == 3u) ? piece.from : piece.to;
+        piece.lines = (change == 4u) ? 0ULL : piece.lines;
+        piece.lines = (change == 5u) ? (piece.to - piece.from + 1ULL) : piece.lines;
+        piece.to -= (change == 6u) ? 1ULL : 0ULL;
+        memor.cpy(&(MemoriaCfg){.dst = s_damaged + second, .src = &piece, .bytes = EMBED_SIZEOF(piece)});
+        TEST_ASSERT_TRUE(platform_file_written(s_paged.shadow, s_damaged, used));
+        memor.cpy(&(MemoriaCfg){.dst = s_damaged + second, .src = &whole, .bytes = EMBED_SIZEOF(whole)});
+        TEST_ASSERT_EQUAL_INT(FILE_PAGE_DONE, runs_read(at, size, table, &s_read));
+        runs_same(&s_walked, &s_read);
+    }
+    // a shadow that ends inside the pieces
+    TEST_ASSERT_TRUE(platform_file_written(s_paged.shadow, s_damaged, second));
+    TEST_ASSERT_EQUAL_INT(FILE_PAGE_DONE, runs_read(at, size, table, &s_read));
+    runs_same(&s_walked, &s_read);
+}
+
+void test_the_room_for_the_pieces_of_a_table_is_that_of_its_text(void)
+{
+    file_opened("room.txt", "one\n", 4ULL);
+    // a scattered text of 100 bytes, whose table says `runs` pieces
+    const unsigned long long runs[4] = {1ULL, 50ULL, 100ULL, 101ULL};
+    const unsigned long long wanted[4] = {1ULL, 50ULL, 100ULL, 1ULL};
+    for (unsigned int each = 0u; each < 4u; each += 1u)
+    {
+        unsigned long long head[TABLE_HEAD_NUMBERS] = {FILE_PAGE_SCATTERED, 100ULL, 0ULL, 100ULL};
+        unsigned long long table = 0ULL;
+        head[TABLE_HEAD_RUNS] = runs[each];
+        TEST_ASSERT_EQUAL_INT(FILE_PAGE_DONE,
+                              EMBED_CALL(file_paging_shadow_put, FilePagingShadowCfg, .paged = &s_paged,
+                                         .text = (const char *)head, .size = EMBED_SIZEOF(head), .at_out = &table));
+        const FilePagingShadowCfg call = {.paged = &s_paged, .at = FILE_PAGE_SCATTERED, .size = 100ULL, .table = table};
+        TEST_ASSERT_EQUAL_UINT64(wanted[each], file_paging_shadow_runs_max(&call));
+        // a table of another text gives no count
+        const FilePagingShadowCfg other = {.paged = &s_paged, .at = FILE_PAGE_SCATTERED, .size = 99ULL, .table = table};
+        TEST_ASSERT_EQUAL_UINT64(1ULL, file_paging_shadow_runs_max(&other));
+    }
+}
+
+void test_a_table_with_no_cell_for_its_pieces_is_lost(void)
+{
+    file_opened("lost_table.txt", "one\n", 4ULL);
+    const unsigned long long size = lines_written(20000u);
+    TEST_ASSERT_TRUE(size > (2ULL * FILE_PAGE_SPAN));
+    FilePageTable table = {0};
+    cli_unity_pool_filled(g_checks_owner);
+    file_paging_table_text(
+        &(FilePagingTableCfg){.table = &table, .text = s_text, .size = size, .owner = g_checks_owner});
+    cli_unity_pool_emptied();
+    TEST_ASSERT_TRUE(table.lost);
+    TEST_ASSERT_EQUAL_UINT64(0ULL, file_paging_table_put(&(FilePagingTableCfg){
+                                       .table = &table, .paged = &s_paged, .owner = g_checks_owner}));
+}
+
+// the lines of the open file put into the shadow, which refuses the part `refused`
+static FilePageAnswer span_refused(unsigned int refused)
+{
+    FilePaged copy;
+    TEST_ASSERT_EQUAL_INT(FILE_PAGE_DONE,
+                          EMBED_CALL(file_paging_copy, FilePagingCopyCfg, .paged_read = &s_paged, .copy = &copy));
+    s_parts = 0u;
+    s_part_refused = refused;
+    FilePageTable table = {.at = FILE_PAGE_SCATTERED, .opened = 1};
+    const FilePageAnswer answer = file_paging_table_lines(&(FilePagingSpanCfg){
+        .table = &table, .copy = &copy, .from = 0ULL, .to = 3ULL, .put = part_put, .owner = g_checks_owner});
+    file_paging_table_free(&(FilePagingTableCfg){.table = &table, .owner = g_checks_owner});
+    EMBED_CALL(file_paging_copy_free, FilePagingCopyCfg, .copy = &copy);
+    s_part_refused = 0u;
+    return answer;
+}
+
+void test_a_part_that_the_shadow_refuses_ends_a_copy_of_long_lines(void)
+{
+    // a short line before one longer than the stage, and a short line before one longer than a read
+    const unsigned int second[2] = {8u, 65u};
+    for (unsigned int each = 0u; each < 2u; each += 1u)
+    {
+        long_lines_opened("refused_part.txt", 1u, second[each]);
+        path_joined("refused_part.~", s_paged.shadow);
+        for (unsigned int refused = 1u; refused <= 3u; refused += 1u)
+        {
+            TEST_ASSERT_EQUAL_INT(FILE_PAGE_SHADOW_UNWRITTEN, span_refused(refused));
+            // no part goes to the shadow after the one that it refused
+            TEST_ASSERT_EQUAL_UINT(refused, s_parts);
+        }
+        TEST_ASSERT_EQUAL_INT(FILE_PAGE_DONE, span_refused(0u));
+        TEST_ASSERT_EQUAL_UINT(3u, s_parts);
+        EMBED_CALL(file_paging_close, FilePagingCfg, .paged = &s_paged);
+        s_open = 0;
+    }
+}
+
+void test_an_index_with_no_room_for_a_start_is_not_known(void)
+{
+    FilePageStarts made = {0};
+    TEST_ASSERT_TRUE(file_paging_starts_begun(&made, g_checks_owner));
+    memor.set(&(MemoriaCfg){.dst = s_text, .val = '\n', .bytes = 2u * FILE_PAGE_STEP});
+    // Explicit cast reads the text as the bytes of the file
+    file_paging_starts_read(&made, (const unsigned char *)s_text, FILE_PAGE_STEP);
+    TEST_ASSERT_TRUE(made.known);
+    TEST_ASSERT_EQUAL_UINT64(2ULL, made.count);
+    // the cells are as they were, and the count alone says that the index is full
+    made.count = FILE_PAGE_STARTS;
+    file_paging_starts_read(&made, (const unsigned char *)s_text, 2u * FILE_PAGE_STEP);
+    TEST_ASSERT_FALSE(made.known);
+    TEST_ASSERT_EQUAL_UINT64(FILE_PAGE_STARTS, made.count);
+    // a read of no byte leaves the last byte as it is
+    file_paging_starts_read(&made, EMBED_NULL, 0ULL);
+    TEST_ASSERT_EQUAL_INT('\n', made.last);
+    file_paging_starts_free(&made);
 }

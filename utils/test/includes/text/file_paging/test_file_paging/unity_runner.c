@@ -80,6 +80,11 @@ extern void test_a_write_whose_index_finds_no_room_has_its_file_whole(void);
 extern void test_a_save_by_lines_with_a_call_refused_is_whole_or_leaves_no_file(void);
 extern void test_a_file_grows_for_no_index_that_is_open_or_stopped(void);
 extern void test_an_index_of_another_file_is_not_taken(void);
+extern void test_a_piece_that_no_text_has_is_not_taken_from_a_table(void);
+extern void test_the_room_for_the_pieces_of_a_table_is_that_of_its_text(void);
+extern void test_a_table_with_no_cell_for_its_pieces_is_lost(void);
+extern void test_a_part_that_the_shadow_refuses_ends_a_copy_of_long_lines(void);
+extern void test_an_index_with_no_room_for_a_start_is_not_known(void);
 
 
 /*=======Mock Management=====*/
@@ -279,6 +284,16 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
       UNITY_PRINT_EOL();
       UnityPrint("  test_an_index_of_another_file_is_not_taken");
       UNITY_PRINT_EOL();
+      UnityPrint("  test_a_piece_that_no_text_has_is_not_taken_from_a_table");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_the_room_for_the_pieces_of_a_table_is_that_of_its_text");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_table_with_no_cell_for_its_pieces_is_lost");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_part_that_the_shadow_refuses_ends_a_copy_of_long_lines");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_an_index_with_no_room_for_a_start_is_not_known");
+      UNITY_PRINT_EOL();
       return 0;
     }
     return parse_status;
@@ -347,9 +362,14 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
   run_test(test_each_cell_of_a_copy_of_long_lines_that_the_pool_refuses, "test_each_cell_of_a_copy_of_long_lines_that_the_pool_refuses", 2188);
   run_test(test_a_read_of_lines_with_a_call_refused_gives_them_whole_or_says_so, "test_a_read_of_lines_with_a_call_refused_gives_them_whole_or_says_so", 2256);
   run_test(test_a_write_whose_index_finds_no_room_has_its_file_whole, "test_a_write_whose_index_finds_no_room_has_its_file_whole", 2292);
-  run_test(test_a_save_by_lines_with_a_call_refused_is_whole_or_leaves_no_file, "test_a_save_by_lines_with_a_call_refused_is_whole_or_leaves_no_file", 2354);
-  run_test(test_a_file_grows_for_no_index_that_is_open_or_stopped, "test_a_file_grows_for_no_index_that_is_open_or_stopped", 2374);
-  run_test(test_an_index_of_another_file_is_not_taken, "test_an_index_of_another_file_is_not_taken", 2409);
+  run_test(test_a_save_by_lines_with_a_call_refused_is_whole_or_leaves_no_file, "test_a_save_by_lines_with_a_call_refused_is_whole_or_leaves_no_file", 2360);
+  run_test(test_a_file_grows_for_no_index_that_is_open_or_stopped, "test_a_file_grows_for_no_index_that_is_open_or_stopped", 2380);
+  run_test(test_an_index_of_another_file_is_not_taken, "test_an_index_of_another_file_is_not_taken", 2415);
+  run_test(test_a_piece_that_no_text_has_is_not_taken_from_a_table, "test_a_piece_that_no_text_has_is_not_taken_from_a_table", 2461);
+  run_test(test_the_room_for_the_pieces_of_a_table_is_that_of_its_text, "test_the_room_for_the_pieces_of_a_table_is_that_of_its_text", 2513);
+  run_test(test_a_table_with_no_cell_for_its_pieces_is_lost, "test_a_table_with_no_cell_for_its_pieces_is_lost", 2535);
+  run_test(test_a_part_that_the_shadow_refuses_ends_a_copy_of_long_lines, "test_a_part_that_the_shadow_refuses_ends_a_copy_of_long_lines", 2567);
+  run_test(test_an_index_with_no_room_for_a_start_is_not_known, "test_an_index_with_no_room_for_a_start_is_not_known", 2588);
 
   return UNITY_END();
 }

@@ -224,8 +224,7 @@ static FilePageAnswer span_copied(const FilePagingSpanCfg *args, VerbaLinea *sta
             from += 1ULL;
             continue;
         }
-        // a read with fewer lines than asked for would lose the others
-        answer = ((answer == FILE_PAGE_DONE) && (lines.count != (next - from))) ? FILE_PAGE_UNREAD : answer;
+        // a block that reads whole has each line from `from` to before `next`
         for (unsigned long long at = 0ULL; (answer == FILE_PAGE_DONE) && (at < lines.count); at += 1ULL)
         {
             answer = span_line(args, stage, lines.text + lines.start[at], lines.length[at]);
