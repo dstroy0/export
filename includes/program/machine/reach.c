@@ -494,6 +494,8 @@ static void reach_released(const ReachCtx *args)
     // a ticket holds 32 bits at most, and the next ticket wraps to 0 as the 32 bit count of taken tickets does
     EMBED_CALL(embed_atomic_u32_table.store, EmbedAtomicU32StoreCfg, .word = &s_interface.taken,
                .value = (embed_u32)(EMBED_CALL(embed_ticket_of_stamp, EmbedTicketOfStampCfg, args->stamp) + 1u));
+    // the next ticket is there before this thread reads whether its push landed
+    EMBED_ATOMIC_ORDERED();
     EMBED_CALL(wake_internal.wake_all, WakeCtx, .wake = &s_interface.room);
 }
 
@@ -559,15 +561,15 @@ static int reach_received(const CommsRecvCfg *args)
         {
             break;
         }
-        if (EMBED_CALL(embed_atomic_u32_table.load, EmbedAtomicU32LoadCfg, .word = &s_interface.closed) != 0u)
-        {
-            return 1;
-        }
+        // The wait goes on where the window closes. The pops go in the order of the tickets, and a ticket with no push
+        // would stop each one after it. The close pops each command before this one, and thus the room comes
         EMBED_CALL(wake_internal.wake_wait_seen, WakeCtx, .wake = &s_interface.room, .seen = room);
     }
     (void)EMBED_CALL(embed_ticket_ring_pass_push, EmbedTicketRingPassPushCfg, &s_interface.turnstiles, address,
                      &s_interface.ring, stamp, &command, &seen);
-    // an interface that closed as this pushed: the ring pops here. Thus no command stays on it with no one to mark it
+    // An interface that closed as this pushed: the ring pops here. Thus no command stays on it with no one to mark it.
+    // The push lands before the two reads, of the close and of the next ticket
+    EMBED_ATOMIC_ORDERED();
     if (EMBED_CALL(embed_atomic_u32_table.load, EmbedAtomicU32LoadCfg, .word = &s_interface.closed) != 0u)
     {
         reach_refused_all();

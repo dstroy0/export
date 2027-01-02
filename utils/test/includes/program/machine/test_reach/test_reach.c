@@ -559,6 +559,7 @@ static void crowd_sent(void *context)
 static void crowd_let_go(void)
 {
     static Thread s_crowd[CROWD];
+    memor.set(&(MemoriaCfg){.dst = s_crowd, .val = 0, .bytes = sizeof(s_crowd)});
     EMBED_ATOMIC_STORE(&s_woken, 0u);
     EMBED_ATOMIC_STORE(&s_crowd_ended, 0u);
     const unsigned int ran = s_ran;
@@ -600,8 +601,18 @@ void test_a_command_that_comes_during_a_take_waits_for_the_next(void)
     reach_forget();
     TEST_ASSERT_EQUAL_UINT(0u, stored_windows());
     crowd_let_go();
-    // a closed interface lets each command go, and keeps no thread
-    no_command_sent("id\0\0step", 9ULL);
+    // The order of the threads is another one each time. The ring begins anew for each turn, as no thread is in it
+    for (unsigned int turn = 0u; turn < 20u; turn += 1u)
+    {
+        s_err_msg = (VerbaLinea){s_error, EMBED_SIZEOF(s_error), 0ULL};
+        TEST_ASSERT_TRUE_MESSAGE(reach_open(&(ReachCfg){.root = s_tree, .woken = window_woken, .err_msg = &s_err_msg}),
+                                 s_error);
+        crowd_let_go();
+    }
+    // a closed interface lets each command go, and keeps no thread. Each open left a listener of its own
+    const unsigned int ended = EMBED_ATOMIC_LOAD(&s_crowd_ended);
+    crowd_sent(EMBED_NULL);
+    TEST_ASSERT_EQUAL_UINT32(ended + 1u, EMBED_ATOMIC_LOAD(&s_crowd_ended));
 }
 
 #if defined(__linux__)
