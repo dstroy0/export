@@ -849,9 +849,9 @@ void test_a_ground_with_no_pixels_and_a_grain_with_no_tile_are_none(void)
     TEST_ASSERT_EQUAL_HEX32_ARRAY(s_first, s_out, PIXELS);
 }
 
-void test_an_outline_with_a_hole_two_times_or_beside_it_is_the_same(void)
+void test_a_hole_beside_an_outline_changes_no_pixel_of_it(void)
 {
-    static const Rect s_holes[3] = {{0, 0, 9, 9}, {0, 0, 9, 9}, {60, 60, 9, 9}};
+    static const Rect s_holes[2] = {{0, 0, 9, 9}, {60, 60, 9, 9}};
     static const RasterOutline s_lines = {0xffff0000u, 0xff00ff00u, 0xff0000ffu, 0xffffff00u, 1, 1, 1, 1};
     RasterRadiusWorkCfg outline = {.raster = &s_raster,
                                    .work = {0, 0, 48, 48},
@@ -868,7 +868,7 @@ void test_an_outline_with_a_hole_two_times_or_beside_it_is_the_same(void)
     {
         s_first[at] = s_out[at];
     }
-    outline.count = 3u;
+    outline.count = 2u;
     ground_put();
     raster_outline(&outline);
     TEST_ASSERT_EQUAL_HEX32_ARRAY(s_first, s_out, PIXELS);

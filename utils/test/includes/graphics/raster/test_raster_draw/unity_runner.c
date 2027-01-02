@@ -29,7 +29,7 @@ extern void test_a_mask_makes_a_picture_and_goes_over_one(void);
 extern void test_a_grain_blends_by_its_tile_inside_the_round_corners(void);
 extern void test_a_dot_and_its_stamp_have_the_levels_of_the_definition(void);
 extern void test_a_ground_with_no_pixels_and_a_grain_with_no_tile_are_none(void);
-extern void test_an_outline_with_a_hole_two_times_or_beside_it_is_the_same(void);
+extern void test_a_hole_beside_an_outline_changes_no_pixel_of_it(void);
 extern void test_a_stamp_drawn_at_a_smaller_radius_is_the_smaller_dot(void);
 extern void test_a_row_with_no_cover_has_no_pixel(void);
 
@@ -141,7 +141,7 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
       UNITY_PRINT_EOL();
       UnityPrint("  test_a_ground_with_no_pixels_and_a_grain_with_no_tile_are_none");
       UNITY_PRINT_EOL();
-      UnityPrint("  test_an_outline_with_a_hole_two_times_or_beside_it_is_the_same");
+      UnityPrint("  test_a_hole_beside_an_outline_changes_no_pixel_of_it");
       UNITY_PRINT_EOL();
       UnityPrint("  test_a_stamp_drawn_at_a_smaller_radius_is_the_smaller_dot");
       UNITY_PRINT_EOL();
@@ -173,7 +173,7 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
   run_test(test_a_grain_blends_by_its_tile_inside_the_round_corners, "test_a_grain_blends_by_its_tile_inside_the_round_corners", 723);
   run_test(test_a_dot_and_its_stamp_have_the_levels_of_the_definition, "test_a_dot_and_its_stamp_have_the_levels_of_the_definition", 767);
   run_test(test_a_ground_with_no_pixels_and_a_grain_with_no_tile_are_none, "test_a_ground_with_no_pixels_and_a_grain_with_no_tile_are_none", 831);
-  run_test(test_an_outline_with_a_hole_two_times_or_beside_it_is_the_same, "test_an_outline_with_a_hole_two_times_or_beside_it_is_the_same", 852);
+  run_test(test_a_hole_beside_an_outline_changes_no_pixel_of_it, "test_a_hole_beside_an_outline_changes_no_pixel_of_it", 852);
   run_test(test_a_stamp_drawn_at_a_smaller_radius_is_the_smaller_dot, "test_a_stamp_drawn_at_a_smaller_radius_is_the_smaller_dot", 877);
   run_test(test_a_row_with_no_cover_has_no_pixel, "test_a_row_with_no_cover_has_no_pixel", 906);
 
