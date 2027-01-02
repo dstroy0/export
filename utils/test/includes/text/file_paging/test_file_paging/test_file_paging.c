@@ -2196,3 +2196,68 @@ void test_each_cell_of_a_copy_of_long_lines_that_the_pool_refuses(void)
     TEST_IGNORE_MESSAGE("the suites refuse one take on Linux alone");
 #endif
 }
+
+#if CLI_UNITY_CALLS_SWEPT
+// The lines of a text read, where two are in the file and one is in the shadow. Each read gives its lines whole, or it
+// says that it gives none. 0, or the number of the step that is wrong
+static int lines_run(void)
+{
+    static FilePaged s_text_read;
+    static const char *const s_wanted[3] = {"one", "TWO", "three"};
+    char path[PLATFORM_PATH_BYTES];
+    char shadow[PLATFORM_PATH_BYTES];
+    path_joined("swept.txt", path);
+    path_joined("swept.~", shadow);
+    if (!platform_file_written(path, "one\ntwo\nthree\n", 14ULL) ||
+        (EMBED_CALL(file_paging_open, FilePagingOpenCfg, .paged = &s_text_read, .path = path, .shadow = shadow,
+                    .owner = g_checks_owner) != FILE_PAGE_DONE))
+    {
+        return 0;
+    }
+    EMBED_CALL(file_paging_index_read, FilePagingCfg, .paged = &s_text_read);
+    const int put_in = EMBED_CALL(file_paging_put, FilePagingPutCfg, .paged = &s_text_read, .from = 1ULL, .to = 2ULL,
+                                  .text = "TWO\n", .size = 4ULL) == FILE_PAGE_DONE;
+    int wrong = 0;
+    // each line in a read of its own, and then the three in one
+    for (unsigned int turn = 0u; put_in && (turn < 4u); turn += 1u)
+    {
+        const unsigned int from = (turn < 3u) ? turn : 0u;
+        const unsigned int to = (turn < 3u) ? (turn + 1u) : 3u;
+        FilePageLines lines = {.owner = g_checks_owner};
+        const FilePageAnswer answer = EMBED_CALL(file_paging_lines_get, FilePagingReadCfg, .paged = &s_text_read,
+                                                 .from = from, .to = to, .lines = &lines);
+        if (answer != FILE_PAGE_DONE)
+        {
+            wrong = (lines.count <= (to - from)) ? wrong : 1;
+        }
+        else if (lines.full || (lines.count != (to - from)))
+        {
+            wrong = 2;
+        }
+        else
+        {
+            for (unsigned int at = from; at < to; at += 1u)
+            {
+                const unsigned int length = CLI_UNITY_LENGTH(s_wanted[at]);
+                const int same =
+                    (lines.length[at - from] == length) &&
+                    (memor.cmp(&(MemoriaCfg){
+                         .src = lines.text + lines.start[at - from], .other = s_wanted[at], .bytes = length}) == 0);
+                wrong = same ? wrong : 3;
+            }
+        }
+        EMBED_CALL(file_paging_lines_free, FilePagingLinesCfg, .lines = &lines);
+    }
+    EMBED_CALL(file_paging_close, FilePagingCfg, .paged = &s_text_read);
+    return wrong;
+}
+#endif
+
+void test_a_read_of_lines_with_a_call_refused_gives_them_whole_or_says_so(void)
+{
+#if CLI_UNITY_CALLS_SWEPT
+    cli_unity_calls_swept(KERNEL_EIO, lines_run);
+#else
+    TEST_IGNORE_MESSAGE("the suites refuse one call on Linux on x86-64 alone");
+#endif
+}

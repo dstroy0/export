@@ -75,6 +75,7 @@ extern void test_a_span_with_a_line_of_any_length_goes_into_the_shadow(void);
 extern void test_a_list_with_a_range_past_the_text_has_the_lines_before_it(void);
 extern void test_the_lines_that_a_file_lost_read_as_empty(void);
 extern void test_each_cell_of_a_copy_of_long_lines_that_the_pool_refuses(void);
+extern void test_a_read_of_lines_with_a_call_refused_gives_them_whole_or_says_so(void);
 
 
 /*=======Mock Management=====*/
@@ -264,6 +265,8 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
       UNITY_PRINT_EOL();
       UnityPrint("  test_each_cell_of_a_copy_of_long_lines_that_the_pool_refuses");
       UNITY_PRINT_EOL();
+      UnityPrint("  test_a_read_of_lines_with_a_call_refused_gives_them_whole_or_says_so");
+      UNITY_PRINT_EOL();
       return 0;
     }
     return parse_status;
@@ -330,6 +333,7 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
   run_test(test_a_list_with_a_range_past_the_text_has_the_lines_before_it, "test_a_list_with_a_range_past_the_text_has_the_lines_before_it", 2123);
   run_test(test_the_lines_that_a_file_lost_read_as_empty, "test_the_lines_that_a_file_lost_read_as_empty", 2135);
   run_test(test_each_cell_of_a_copy_of_long_lines_that_the_pool_refuses, "test_each_cell_of_a_copy_of_long_lines_that_the_pool_refuses", 2188);
+  run_test(test_a_read_of_lines_with_a_call_refused_gives_them_whole_or_says_so, "test_a_read_of_lines_with_a_call_refused_gives_them_whole_or_says_so", 2256);
 
   return UNITY_END();
 }

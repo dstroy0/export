@@ -468,14 +468,14 @@ EMBED_INLINE FilePageAnswer ranges_walked(const FilePagingLinesCtx *args)
         {
             const int indexed_there = file_window(&part);
             const unsigned long long bytes = window.end - window.begin;
-            if (lines == EMBED_NULL)
+            if (!indexed_there || !sized)
+            {
+                answer = indexed_there ? FILE_PAGE_UNREAD : FILE_PAGE_UNINDEXED;
+            }
+            else if (lines == EMBED_NULL)
             {
                 // the lines of the ranges take at most their own reach, and at most the window
                 *args->required_out += (window.reach < bytes) ? window.reach : bytes;
-            }
-            else if (!indexed_there || !sized)
-            {
-                answer = indexed_there ? FILE_PAGE_UNREAD : FILE_PAGE_UNINDEXED;
             }
             else if (window.taken)
             {
@@ -524,9 +524,15 @@ FilePageAnswer file_paging_ranges_get(const FilePagingRangesCfg *args)
         before = args->range[at].to;
         count += args->range[at].to - args->range[at].from;
     }
+    EMBED_CALL(file_paging_lines_clear, FilePagingLinesCfg, .lines = lines);
+    // a file with no size now has no bytes to count, and a cell for none of them has no room for the lines
     unsigned long long bytes = 0ULL;
-    (void)EMBED_CALL(ranges_walked, FilePagingLinesCtx, .paged = args->paged, .range = args->range,
-                     .ranges = args->count, .required_out = &bytes);
+    const FilePageAnswer measured = EMBED_CALL(ranges_walked, FilePagingLinesCtx, .paged = args->paged,
+                                               .range = args->range, .ranges = args->count, .required_out = &bytes);
+    if (measured != FILE_PAGE_DONE)
+    {
+        return measured;
+    }
     bytes += 1ULL;
     if ((lines->lines_max < count) || (lines->text_max < bytes))
     {
