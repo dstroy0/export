@@ -100,3 +100,24 @@ void test_the_pool_works_after_it_gives_its_idle_pages_back(void)
     TEST_ASSERT_NOT_NULL(next);
     g_platform_guard->buf_release(next, g_checks_owner);
 }
+
+#if defined(__linux__)
+// a program with no folder has no settings, and the pool of every program
+static int child_without_a_home(void)
+{
+    (void)platform_environment_set(PROGRAM_SHARED_SETTING "_HOME", "");
+    (void)platform_environment_set(PROGRAM_SETTING "_HOME", "");
+    (void)platform_environment_set("XDG_CONFIG_HOME", "");
+    (void)platform_environment_set("HOME", "");
+    return (pool_budget_bytes() == POOL_BYTES) ? 0 : 1;
+}
+#endif
+
+void test_a_program_with_no_folder_has_the_pool_of_every_program(void)
+{
+#if defined(__linux__)
+    TEST_ASSERT_EQUAL_INT(0, cli_unity_refused(EMBED_NULL, 0u, child_without_a_home));
+#else
+    TEST_IGNORE_MESSAGE("the suites start a child on Linux alone");
+#endif
+}

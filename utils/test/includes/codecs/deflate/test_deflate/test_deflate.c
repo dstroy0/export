@@ -883,3 +883,16 @@ void test_a_writer_in_a_pool_with_a_gap_writes_whole_or_refuses(void)
         TEST_ASSERT_TRUE((refused > 0u) && (refused < 16u));
     }
 }
+
+void test_a_stream_that_ends_in_the_head_of_a_part_refuses(void)
+{
+    // a stored block with a part of its length, and a second member that is none
+    static const unsigned char s_stored[4] = {1u, 0u, 0u, 0xffu};
+    const EngineBytesRequest stored = reading(s_stored, sizeof(s_stored), ROOM);
+    TEST_ASSERT_TRUE(inflate_raw_decode(&stored) < 0LL);
+    input_filled(KIND_MIXED, 2000u);
+    const unsigned long long bytes = member_made(2000u, 0u);
+    memor.cpy(&(MemoriaCfg){.dst = s_other + bytes, .src = "junk", .bytes = 4u});
+    const EngineBytesRequest two = reading(s_other, bytes + 4ULL, ROOM);
+    TEST_ASSERT_TRUE(inflate_gzip_decode(&two) < 0LL);
+}

@@ -4,6 +4,7 @@
 #include "unity.h"
 #include "platform/platform.h"
 #include "utils/test/support/suite.h"
+#include "platform/posix/posix_kernel.h"
 
 /*=======External Functions This Runner Calls=====*/
 extern void setUp(void);
@@ -16,6 +17,8 @@ extern void test_an_answer_gives_its_first_address(void);
 extern void test_a_server_that_answers_gives_the_address(void);
 extern void test_the_system_gives_the_address_of_this_machine_by_its_name(void);
 extern void test_a_file_of_servers_with_none_that_answers_gives_no_address(void);
+extern void test_a_server_of_the_file_gives_the_address_past_an_answer_with_another_number(void);
+extern void test_answers_with_other_numbers_alone_give_no_address(void);
 
 
 /*=======Mock Management=====*/
@@ -101,20 +104,26 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
       UNITY_PRINT_EOL();
       UnityPrint("  test_a_file_of_servers_with_none_that_answers_gives_no_address");
       UNITY_PRINT_EOL();
+      UnityPrint("  test_a_server_of_the_file_gives_the_address_past_an_answer_with_another_number");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_answers_with_other_numbers_alone_give_no_address");
+      UNITY_PRINT_EOL();
       return 0;
     }
     return parse_status;
   }
 #endif
   UnityBegin("utils/test/includes/platform/posix/test_posix_resolver/test_posix_resolver.c");
-  run_test(test_a_dotted_address_is_its_own_address, "test_a_dotted_address_is_its_own_address", 107);
-  run_test(test_a_name_that_no_host_can_have_is_refused, "test_a_name_that_no_host_can_have_is_refused", 129);
-  run_test(test_a_file_of_hosts_gives_the_address_of_each_of_its_names, "test_a_file_of_hosts_gives_the_address_of_each_of_its_names", 142);
-  run_test(test_a_question_has_the_form_of_dns, "test_a_question_has_the_form_of_dns", 169);
-  run_test(test_an_answer_gives_its_first_address, "test_an_answer_gives_its_first_address", 196);
-  run_test(test_a_server_that_answers_gives_the_address, "test_a_server_that_answers_gives_the_address", 234);
-  run_test(test_the_system_gives_the_address_of_this_machine_by_its_name, "test_the_system_gives_the_address_of_this_machine_by_its_name", 264);
-  run_test(test_a_file_of_servers_with_none_that_answers_gives_no_address, "test_a_file_of_servers_with_none_that_answers_gives_no_address", 278);
+  run_test(test_a_dotted_address_is_its_own_address, "test_a_dotted_address_is_its_own_address", 146);
+  run_test(test_a_name_that_no_host_can_have_is_refused, "test_a_name_that_no_host_can_have_is_refused", 168);
+  run_test(test_a_file_of_hosts_gives_the_address_of_each_of_its_names, "test_a_file_of_hosts_gives_the_address_of_each_of_its_names", 181);
+  run_test(test_a_question_has_the_form_of_dns, "test_a_question_has_the_form_of_dns", 208);
+  run_test(test_an_answer_gives_its_first_address, "test_an_answer_gives_its_first_address", 235);
+  run_test(test_a_server_that_answers_gives_the_address, "test_a_server_that_answers_gives_the_address", 273);
+  run_test(test_the_system_gives_the_address_of_this_machine_by_its_name, "test_the_system_gives_the_address_of_this_machine_by_its_name", 303);
+  run_test(test_a_file_of_servers_with_none_that_answers_gives_no_address, "test_a_file_of_servers_with_none_that_answers_gives_no_address", 317);
+  run_test(test_a_server_of_the_file_gives_the_address_past_an_answer_with_another_number, "test_a_server_of_the_file_gives_the_address_past_an_answer_with_another_number", 353);
+  run_test(test_answers_with_other_numbers_alone_give_no_address, "test_answers_with_other_numbers_alone_give_no_address", 373);
 
   return UNITY_END();
 }

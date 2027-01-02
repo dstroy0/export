@@ -16,6 +16,7 @@ extern void test_settings_that_are_not_there_give_the_pool_of_every_program(void
 extern void test_the_report_of_the_pool_has_its_bytes_first(void);
 extern void test_each_owner_has_a_line_with_its_bytes(void);
 extern void test_the_pool_works_after_it_gives_its_idle_pages_back(void);
+extern void test_a_program_with_no_folder_has_the_pool_of_every_program(void);
 
 
 /*=======Mock Management=====*/
@@ -97,6 +98,8 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
       UNITY_PRINT_EOL();
       UnityPrint("  test_the_pool_works_after_it_gives_its_idle_pages_back");
       UNITY_PRINT_EOL();
+      UnityPrint("  test_a_program_with_no_folder_has_the_pool_of_every_program");
+      UNITY_PRINT_EOL();
       return 0;
     }
     return parse_status;
@@ -109,6 +112,7 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
   run_test(test_the_report_of_the_pool_has_its_bytes_first, "test_the_report_of_the_pool_has_its_bytes_first", 53);
   run_test(test_each_owner_has_a_line_with_its_bytes, "test_each_owner_has_a_line_with_its_bytes", 75);
   run_test(test_the_pool_works_after_it_gives_its_idle_pages_back, "test_the_pool_works_after_it_gives_its_idle_pages_back", 89);
+  run_test(test_a_program_with_no_folder_has_the_pool_of_every_program, "test_a_program_with_no_folder_has_the_pool_of_every_program", 116);
 
   return UNITY_END();
 }

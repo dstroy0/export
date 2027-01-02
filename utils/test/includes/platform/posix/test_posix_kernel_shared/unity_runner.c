@@ -120,8 +120,8 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
   run_test(test_each_word_of_a_frame_has_a_question_of_its_own, "test_each_word_of_a_frame_has_a_question_of_its_own", 247);
   run_test(test_a_take_past_the_pool_is_refused_on_each_thread, "test_a_take_past_the_pool_is_refused_on_each_thread", 292);
   run_test(test_a_path_resolves_through_each_link, "test_a_path_resolves_through_each_link", 338);
-  run_test(test_a_program_that_no_folder_has_does_not_start, "test_a_program_that_no_folder_has_does_not_start", 422);
-  run_test(test_a_process_has_each_entry_that_it_started_with, "test_a_process_has_each_entry_that_it_started_with", 492);
+  run_test(test_a_program_that_no_folder_has_does_not_start, "test_a_program_that_no_folder_has_does_not_start", 426);
+  run_test(test_a_process_has_each_entry_that_it_started_with, "test_a_process_has_each_entry_that_it_started_with", 496);
 
   return UNITY_END();
 }

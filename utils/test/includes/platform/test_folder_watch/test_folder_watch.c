@@ -212,3 +212,21 @@ void test_a_watch_tells_whether_its_stop_came(void)
     s_watch.stop = 1;
     TEST_ASSERT_EQUAL_INT(1, folder_watch_stopping(&s_watch));
 }
+
+void test_a_stop_ends_a_watch_while_its_changes_rest(void)
+{
+    tree_written("watch_stopped");
+    for (unsigned int turn = 0u; turn < 5u; turn += 1u)
+    {
+        TEST_ASSERT_TRUE(
+            EMBED_CALL(folder_watch_internal.start, FolderWatchCtx, .folder = s_root, .changed = folder_changed));
+        cli_unity_file(s_root, "src/plugin.json", "{}");
+        platform_paused(40ULL);
+        // the changes rest for 150 ms, and the stop comes before that
+        folder_watch_stop();
+    }
+    count_set(&s_folder_calls, 0u);
+    cli_unity_file(s_root, "src/plugin.json", "{\"id\": 1}");
+    folder_calls_waited(1u, 400ULL);
+    TEST_ASSERT_EQUAL_UINT(0u, count_read(&s_folder_calls));
+}

@@ -1,11 +1,50 @@
 // export - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
-// test_posix_resolver.c: the cases of the address of a host (includes/platform/posix/posix_resolver.c). Two sockets of this
-// machine stand for the resolver and the server of names, and no case asks a server of the internet. The messages are in
-// the form of RFC 1035. The suite includes the source for its static calls
+// test_posix_resolver.c: the cases of the address of a host (includes/platform/posix/posix_resolver.c). Two sockets of
+// this machine stand for the resolver and the server of names, and no case asks a server of the internet. The messages
+// are in the form of RFC 1035. The suite includes the source for its static calls. The question to the port of DNS goes
+// to a socket of the suite, as no program without rights can have that port
 #include "platform/platform.h"
 #include "utils/test/support/suite.h"
 #if !defined(_WIN32)
+#include "platform/posix/posix_kernel.h"
+#if !defined(KERNEL_IOS)
+// the socket of the suite that stands for a server of names, or -1
+static int s_server = -1;
+
+static void question_answered(void);
+
+// the socket `socket` connected to the address. Where that has the port of DNS, the server of the suite takes its place
+static int connect_given(int socket, const void *address, kernel_socklen length)
+{
+    KernelAddressIp to;
+    memor.cpy(&(MemoriaCfg){.dst = &to, .src = address, .bytes = sizeof(to)});
+    if ((s_server < 0) || (to.sin_port != kernel_htons(53u)))
+    {
+        return kernel_connect(socket, address, length);
+    }
+    kernel_socklen bytes = sizeof(to);
+    if ((kernel_getsockname(s_server, &to, &bytes) != 0) || (kernel_connect(socket, &to, bytes) != 0))
+    {
+        return -1;
+    }
+    bytes = sizeof(to);
+    return (kernel_getsockname(socket, &to, &bytes) == 0) ? kernel_connect(s_server, &to, bytes) : -1;
+}
+
+// the bytes sent, and then the answers of the server of the suite to them
+static kernel_ssize send_given(int socket, const void *bytes, embed_word count, int flags)
+{
+    const kernel_ssize wrote = kernel_send(socket, bytes, count, flags);
+    if ((s_server >= 0) && (socket != s_server))
+    {
+        question_answered();
+    }
+    return wrote;
+}
+#define kernel_connect connect_given
+#define kernel_send send_given
+#endif
 #include "platform/posix/posix_resolver.c"
 
 #define COUNT_OF(items) ((unsigned int)(sizeof(items) / sizeof((items)[0])))
@@ -287,6 +326,64 @@ void test_a_file_of_servers_with_none_that_answers_gives_no_address(void)
     TEST_ASSERT_EQUAL_INT(0, resolver_servers(s_path, "a..b", 4u, &address));
     TEST_ASSERT_EQUAL_INT(1, platform_file_removed(s_path));
     TEST_ASSERT_EQUAL_INT(0, resolver_servers(s_path, "a.bc", 4u, &address));
+#else
+    TEST_IGNORE_MESSAGE("a POSIX call");
+#endif
+}
+
+#if defined(RESOLVER_ASKS)
+// The question at the server of the suite answered two times. The first answer has another number and another address,
+// as a program that guesses the number sends it
+static void question_answered(void)
+{
+    unsigned char asked[RESOLVER_MESSAGE_BYTES];
+    unsigned char answer[sizeof(s_answer)];
+    TEST_ASSERT_EQUAL_INT(22, (int)kernel_recv(s_server, asked, sizeof(asked), 0));
+    memor.cpy(&(MemoriaCfg){.dst = answer, .src = s_answer, .bytes = sizeof(answer)});
+    answer[0] = asked[0];
+    answer[1] = (unsigned char)(asked[1] ^ 1u);
+    answer[sizeof(answer) - 1u] = 99u;
+    TEST_ASSERT_EQUAL_INT((int)sizeof(answer), (int)kernel_send(s_server, answer, sizeof(answer), 0));
+    answer[1] = asked[1];
+    answer[sizeof(answer) - 1u] = 33u;
+    TEST_ASSERT_EQUAL_INT((int)sizeof(answer), (int)kernel_send(s_server, answer, sizeof(answer), 0));
+}
+#endif
+
+void test_a_server_of_the_file_gives_the_address_past_an_answer_with_another_number(void)
+{
+#if defined(RESOLVER_ASKS)
+    KernelAddressIp address;
+    embed_u32 found = 0u;
+    s_server = kernel_socket(KERNEL_AF_INET, KERNEL_SOCK_DGRAM, KERNEL_IPPROTO_UDP);
+    TEST_ASSERT_TRUE(s_server >= 0);
+    TEST_ASSERT_EQUAL_INT(0, kernel_host_address("127.0.0.1", 0u, &address));
+    TEST_ASSERT_EQUAL_INT(0, kernel_bind(s_server, &address, sizeof(address)));
+    file_made("nameserver not.an.address.1\nnameserver 127.0.0.1\n");
+    const int answered = resolver_servers(s_path, "a.bc", 4u, &found);
+    (void)kernel_close(s_server);
+    s_server = -1;
+    TEST_ASSERT_EQUAL_INT(1, answered);
+    TEST_ASSERT_EQUAL_HEX32(0xC0000221u, address_number(found));
+#else
+    TEST_IGNORE_MESSAGE("a POSIX call");
+#endif
+}
+
+void test_answers_with_other_numbers_alone_give_no_address(void)
+{
+#if defined(RESOLVER_ASKS)
+    int pair[2];
+    embed_u32 address = 0u;
+    pair_made(pair);
+    for (unsigned int each = 0u; each < RESOLVER_ANSWERS_MOST; each += 1u)
+    {
+        TEST_ASSERT_EQUAL_INT((int)sizeof(s_answer), (int)kernel_send(pair[1], s_answer, sizeof(s_answer), 0));
+    }
+    TEST_ASSERT_EQUAL_INT(0, resolver_talked(pair[0], "a.bc", 4u, 0x4321u, &address));
+    TEST_ASSERT_EQUAL_HEX32(0u, address);
+    TEST_ASSERT_EQUAL_INT(0, kernel_close(pair[0]));
+    TEST_ASSERT_EQUAL_INT(0, kernel_close(pair[1]));
 #else
     TEST_IGNORE_MESSAGE("a POSIX call");
 #endif

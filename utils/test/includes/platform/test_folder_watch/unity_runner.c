@@ -17,6 +17,7 @@ extern void test_a_folder_held_open_calls_on_a_change_under_it_and_calls_none_on
 extern void test_a_burst_of_writes_under_a_folder_held_open_calls_once(void);
 extern void test_no_more_watches_start_than_there_are_places(void);
 extern void test_a_watch_tells_whether_its_stop_came(void);
+extern void test_a_stop_ends_a_watch_while_its_changes_rest(void);
 
 
 /*=======Mock Management=====*/
@@ -96,6 +97,8 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
       UNITY_PRINT_EOL();
       UnityPrint("  test_a_watch_tells_whether_its_stop_came");
       UNITY_PRINT_EOL();
+      UnityPrint("  test_a_stop_ends_a_watch_while_its_changes_rest");
+      UNITY_PRINT_EOL();
       return 0;
     }
     return parse_status;
@@ -107,6 +110,7 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
   run_test(test_a_burst_of_writes_under_a_folder_held_open_calls_once, "test_a_burst_of_writes_under_a_folder_held_open_calls_once", 169);
   run_test(test_no_more_watches_start_than_there_are_places, "test_no_more_watches_start_than_there_are_places", 184);
   run_test(test_a_watch_tells_whether_its_stop_came, "test_a_watch_tells_whether_its_stop_came", 208);
+  run_test(test_a_stop_ends_a_watch_while_its_changes_rest, "test_a_stop_ends_a_watch_while_its_changes_rest", 216);
 
   return UNITY_END();
 }

@@ -1866,3 +1866,15 @@ void test_a_block_that_breaks_a_rule_is_refused(void)
     static const unsigned char s_alone[] = {0x28u, 0xB5u, 0x2Fu, 0xFDu, 0u, 0u, 0x11u, 0u, 0u, 'a', 'b'};
     TEST_ASSERT_EQUAL_INT64(ENGINE_BYTES_ERROR, decoded(s_alone, sizeof(s_alone), 1ULL));
 }
+
+void test_a_table_whose_counts_do_not_fill_it_is_not_built(void)
+{
+    static ZstdFseTable s_table;
+    const long whole[2] = {16L, 16L};
+    const long less[2] = {16L, 15L};
+    TEST_ASSERT_EQUAL_INT(1, zstd_fse_build(&s_table, whole, 2u, 5u));
+    TEST_ASSERT_EQUAL_INT(0, zstd_fse_build(&s_table, less, 2u, 5u));
+    TEST_ASSERT_EQUAL_INT(0, s_table.ready);
+    const long large[2] = {512L, 512L};
+    TEST_ASSERT_EQUAL_INT(0, zstd_fse_build(&s_table, large, 2u, ZSTD_FSE_ACCURACY_MAXIMUM + 1u));
+}

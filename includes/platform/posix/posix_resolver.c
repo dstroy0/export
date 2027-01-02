@@ -19,8 +19,10 @@
 #define RESOLVER_FILE_BYTES 65536u
 #define RESOLVER_MESSAGE_BYTES 512u
 
-// the servers of names that the resolver asks at most, and the milliseconds that it waits for each
+// The servers of names that the resolver asks at most. Then the messages that it reads from one at most, and the
+// milliseconds that it waits for each
 #define RESOLVER_SERVERS_MOST 3u
+#define RESOLVER_ANSWERS_MOST 8u
 #define RESOLVER_WAIT_MILLISECONDS 2000
 
 // The 4 bytes of a dotted address `text` of `length` bytes, in the order of the network: 1, or 0 where it is none
@@ -244,8 +246,30 @@ static int resolver_answer_read(const unsigned char *answer, embed_word count, e
     return 0;
 }
 
+// The number of a question, which its answer repeats. A program that forges an answer has to guess it, and thus it is
+// random. A system with no source of random bytes gives the nanoseconds of its clock
+static embed_u16 resolver_number(void)
+{
+    embed_u16 number = 0u;
+    const int source = kernel_open("/dev/urandom", KERNEL_O_RDONLY | KERNEL_O_CLOEXEC, 0u);
+    const kernel_ssize read = (source >= 0) ? kernel_read(source, &number, EMBED_SIZEOF(number)) : 0;
+    if (source >= 0)
+    {
+        (void)kernel_close(source);
+    }
+    if (read != (kernel_ssize)EMBED_SIZEOF(number))
+    {
+        KernelTime now = {0, 0L};
+        (void)kernel_clock_gettime(KERNEL_CLOCK_MONOTONIC, &now);
+        // Explicit cast takes the low 16 bits of the nanoseconds of the clock
+        number = (embed_u16)(now.tv_nsec ^ (now.tv_nsec >> 16u));
+    }
+    return number;
+}
+
 // The question `id` for `host` sent through `socket`, and its answer read. The socket has a server of names at its far
-// end. 1 with the address, or 0 where the server gave no answer in time
+// end. A message with another number answers another question, and the read goes on past it. 1 with the address, or 0
+// where the server gave no answer in time
 static int resolver_talked(int socket, const char *host, embed_word length, embed_u16 id, embed_u32 *address)
 {
     unsigned char message[RESOLVER_MESSAGE_BYTES];
@@ -254,24 +278,27 @@ static int resolver_talked(int socket, const char *host, embed_word length, embe
     {
         return 0;
     }
-    KernelWait wait = {socket, KERNEL_POLLIN, 0};
-    if (kernel_poll(&wait, 1u, RESOLVER_WAIT_MILLISECONDS) != 1)
+    for (unsigned int answer = 0u; answer < RESOLVER_ANSWERS_MOST; answer += 1u)
     {
-        return 0;
+        KernelWait wait = {socket, KERNEL_POLLIN, 0};
+        const int ready = kernel_poll(&wait, 1u, RESOLVER_WAIT_MILLISECONDS) == 1;
+        const kernel_ssize got = ready ? kernel_recv(socket, message, EMBED_SIZEOF(message), 0) : 0;
+        if (got < 2)
+        {
+            return 0;
+        }
+        if (((message[0] << 8u) | message[1]) == id)
+        {
+            // Explicit cast takes the count of the bytes of the answer, which its room bounds
+            return resolver_answer_read(message, (embed_word)got, id, address);
+        }
     }
-    const kernel_ssize got = kernel_recv(socket, message, EMBED_SIZEOF(message), 0);
-    // Explicit cast takes the count of the bytes of the answer, which its room bounds
-    return (got > 0) && resolver_answer_read(message, (embed_word)got, id, address);
+    return 0;
 }
 
 // The address of `host` from the server of names at `server`: 1, or 0 where it gave no answer in time
 static int resolver_asked(embed_u32 server, const char *host, embed_word length, embed_u32 *address)
 {
-    // a number of the question from the clock, which the answer repeats
-    KernelTime now = {0, 0L};
-    (void)kernel_clock_gettime(KERNEL_CLOCK_MONOTONIC, &now);
-    // Explicit cast takes the low 16 bits of the nanoseconds of the clock
-    const embed_u16 id = (embed_u16)(now.tv_nsec ^ (now.tv_nsec >> 16u));
     const int socket = kernel_socket(KERNEL_AF_INET, KERNEL_SOCK_DGRAM, KERNEL_IPPROTO_UDP);
     if (socket < 0)
     {
@@ -286,8 +313,8 @@ static int resolver_asked(embed_u32 server, const char *host, embed_word length,
     // the port of DNS, in the order of the network
     to.sin_port = kernel_htons(53u);
     to.sin_addr.s_addr = server;
-    const int found =
-        (kernel_connect(socket, &to, EMBED_SIZEOF(to)) == 0) && resolver_talked(socket, host, length, id, address);
+    const int found = (kernel_connect(socket, &to, EMBED_SIZEOF(to)) == 0) &&
+                      resolver_talked(socket, host, length, resolver_number(), address);
     (void)kernel_close(socket);
     return found;
 }

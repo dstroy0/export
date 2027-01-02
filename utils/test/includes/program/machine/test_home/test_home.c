@@ -195,3 +195,25 @@ void test_the_reader_of_the_menus_names_the_file_of_the_home(void)
     TEST_ASSERT_EQUAL_STRING(own, path);
     TEST_ASSERT_TRUE(EMBED_CALL(query_path_seconds_internal.is_file, QueryPathSecondsCtx, .path = path));
 }
+
+void test_a_folder_opens_in_the_opener_of_the_system(void)
+{
+#if defined(__linux__)
+    static char s_kept[QUERY_ENVIRONMENT_MAX_LEN];
+    char folder[PATH_MAX_LEN];
+    char opener[PATH_MAX_LEN];
+    cli_unity_folder("home_opener", folder);
+    cli_unity_file(folder, system_facts()->file_opener, "#!/bin/sh\nexit 0\n");
+    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = folder, .relative = system_facts()->file_opener,
+               .joined = opener);
+    TEST_ASSERT_EQUAL_INT(1, platform_file_mode_set(opener, 0755u));
+    const unsigned long long there = platform_environment("PATH", s_kept, sizeof(s_kept));
+    VerbaLinea err_msg = mmgr_line_over(s_error, sizeof(s_error));
+    TEST_ASSERT_EQUAL_INT(1, platform_environment_set("PATH", folder));
+    const int opened = command_line_home_reveal(&(PathErrMsgNameCtx){.path = folder, .err_msg = &err_msg});
+    TEST_ASSERT_EQUAL_INT(1, platform_environment_set("PATH", (there != 0ULL) ? s_kept : ""));
+    TEST_ASSERT_TRUE(opened);
+#else
+    TEST_IGNORE_MESSAGE("the case puts an opener of its own before the one of the system");
+#endif
+}

@@ -369,6 +369,10 @@ void test_a_path_resolves_through_each_link(void)
     // a path of no bytes, one past the room, and an answer past its own room
     TEST_ASSERT_NULL(kernel_realpath("", resolved, sizeof(resolved)));
     TEST_ASSERT_NULL(kernel_realpath("/", resolved, 1u));
+    // a part that the folder of this process leaves no room for
+    static char s_part[4096];
+    memor.set(&(MemoriaCfg){.dst = s_part, .val = 'p', .bytes = sizeof(s_part) - 1u});
+    TEST_ASSERT_NULL(kernel_realpath(s_part, resolved, sizeof(resolved)));
     TEST_ASSERT_NULL(kernel_realpath(s_links, resolved, 4u));
     memor.set(&(MemoriaCfg){.dst = s_long, .val = 'a', .bytes = sizeof(s_long) - 1u});
     TEST_ASSERT_NULL(kernel_realpath(s_long, resolved, sizeof(resolved)));

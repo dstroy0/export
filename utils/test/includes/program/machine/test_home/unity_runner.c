@@ -19,6 +19,7 @@ extern void test_the_home_comes_from_the_folders_of_the_system(void);
 extern void test_a_file_of_the_home_is_made_one_time(void);
 extern void test_a_folder_with_no_opener_says_so(void);
 extern void test_the_reader_of_the_menus_names_the_file_of_the_home(void);
+extern void test_a_folder_opens_in_the_opener_of_the_system(void);
 
 
 /*=======Mock Management=====*/
@@ -108,6 +109,8 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
       UNITY_PRINT_EOL();
       UnityPrint("  test_the_reader_of_the_menus_names_the_file_of_the_home");
       UNITY_PRINT_EOL();
+      UnityPrint("  test_a_folder_opens_in_the_opener_of_the_system");
+      UNITY_PRINT_EOL();
       return 0;
     }
     return parse_status;
@@ -124,6 +127,7 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
   run_test(test_a_file_of_the_home_is_made_one_time, "test_a_file_of_the_home_is_made_one_time", 143);
   run_test(test_a_folder_with_no_opener_says_so, "test_a_folder_with_no_opener_says_so", 170);
   run_test(test_the_reader_of_the_menus_names_the_file_of_the_home, "test_the_reader_of_the_menus_names_the_file_of_the_home", 187);
+  run_test(test_a_folder_opens_in_the_opener_of_the_system, "test_a_folder_opens_in_the_opener_of_the_system", 199);
 
   return UNITY_END();
 }

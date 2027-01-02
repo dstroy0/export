@@ -16,6 +16,7 @@
 #include "codecs/zip/zip.h"
 #include "memoria_operor/memoria_operor.h"
 #include "platform/owners.h"
+#include "program/program_names.h"
 #include "text/file_paging/file_paging.h"
 #include "text/file_paging/file_paging_internal.h"
 #include "utils/test/support/suite.h"
@@ -2616,4 +2617,26 @@ void test_a_text_with_no_shadow_takes_no_bytes_for_it(void)
     s_paged.shadow[0] = first;
     TEST_ASSERT_EQUAL_INT(FILE_PAGE_SHADOW_UNWRITTEN, answer);
     TEST_ASSERT_EQUAL_UINT64(7ULL, at);
+}
+
+#if defined(__linux__)
+// a program with no folder has no place for a shadow
+static int child_without_a_home(void)
+{
+    (void)platform_environment_set(PROGRAM_SHARED_SETTING "_HOME", "");
+    (void)platform_environment_set(PROGRAM_SETTING "_HOME", "");
+    (void)platform_environment_set("XDG_CONFIG_HOME", "");
+    (void)platform_environment_set("HOME", "");
+    char path[PATH_MAX_LEN] = "";
+    return file_paging_shadow_named(&(FilePagingNameCfg){.name = "shadows", .number = 1ULL, .path = path}) ? 1 : 0;
+}
+#endif
+
+void test_a_program_with_no_folder_names_no_shadow(void)
+{
+#if defined(__linux__)
+    TEST_ASSERT_EQUAL_INT(0, cli_unity_refused(EMBED_NULL, 0u, child_without_a_home));
+#else
+    TEST_IGNORE_MESSAGE("the suites start a child on Linux alone");
+#endif
 }
