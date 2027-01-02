@@ -34,6 +34,7 @@ extern void test_a_log_that_does_not_read_keeps_its_lines(void);
 extern void test_a_program_with_no_folder_reaches_out_with_no_log(void);
 extern void test_an_address_of_any_length_has_its_line(void);
 extern void test_a_log_that_no_cell_holds_still_takes_the_line(void);
+extern void test_a_log_that_takes_no_byte_keeps_its_lines(void);
 
 
 /*=======Mock Management=====*/
@@ -147,6 +148,8 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
       UNITY_PRINT_EOL();
       UnityPrint("  test_a_log_that_no_cell_holds_still_takes_the_line");
       UNITY_PRINT_EOL();
+      UnityPrint("  test_a_log_that_takes_no_byte_keeps_its_lines");
+      UNITY_PRINT_EOL();
       return 0;
     }
     return parse_status;
@@ -175,6 +178,7 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
   run_test(test_a_program_with_no_folder_reaches_out_with_no_log, "test_a_program_with_no_folder_reaches_out_with_no_log", 308);
   run_test(test_an_address_of_any_length_has_its_line, "test_an_address_of_any_length_has_its_line", 329);
   run_test(test_a_log_that_no_cell_holds_still_takes_the_line, "test_a_log_that_no_cell_holds_still_takes_the_line", 348);
+  run_test(test_a_log_that_takes_no_byte_keeps_its_lines, "test_a_log_that_takes_no_byte_keeps_its_lines", 373);
 
   return UNITY_END();
 }

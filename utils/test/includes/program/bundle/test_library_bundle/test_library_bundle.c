@@ -335,3 +335,79 @@ void test_an_array_goes_on_the_end_of_its_file_a_stage_at_a_time(void)
     TEST_ASSERT_EQUAL_INT(
         0, bundle_array_appended(&(BundleCfg){.prefix = "s_", .bytes = s_bytes, .size = 1u, .written = s_folder}));
 }
+
+// the folder `name` by a path of the same folder that has no room for the name of a file, into `out`
+static void folder_deep(const char *name, char *out)
+{
+    const unsigned long long before = CLI_UNITY_LENGTH(s_folder) + 1ULL;
+    VerbaLinea line = mmgr_line_over(out, PATH_MAX_LEN);
+    mmgr_line_put(&line, name);
+    while ((before + line.at + 4ULL) < PATH_MAX_LEN)
+    {
+        mmgr_line_put(&line, "/.");
+    }
+    TEST_ASSERT_TRUE(mmgr_line_finish(&line) != 0u);
+}
+
+void test_a_path_or_a_name_past_its_room_stops_the_build(void)
+{
+    static char s_deep[PATH_MAX_LEN];
+    static char s_name[NAME_MAX_LEN];
+    folder_deep("rules", s_deep);
+    table_bundled(s_deep, ".rrs");
+    TEST_ASSERT_EQUAL_INT(1, bundled());
+    folder_deep("first", s_deep);
+    messages_bundled(s_deep, "");
+    TEST_ASSERT_EQUAL_INT(1, bundled());
+    folder_deep("second", s_deep);
+    messages_bundled("first", s_deep);
+    TEST_ASSERT_EQUAL_INT(1, bundled());
+    // a name of a table that has no room for the number of its array
+    memor.set(&(MemoriaCfg){.dst = s_name, .val = 'n', .bytes = sizeof(s_name) - 1u});
+    words_begun("");
+    word_added("--files", 0);
+    word_added(s_name, 0);
+    word_added(".rrs", 0);
+    word_added("rules", 1);
+    word_added("first", 1);
+    word_added("out.c", 1);
+    TEST_ASSERT_EQUAL_INT(1, bundled());
+}
+
+#if defined(__linux__)
+// a build that ends well has the members of both folders, and each other build stops
+static int joined_run(void)
+{
+    static char s_text[64u * 1024u];
+    if (bundled() != 0)
+    {
+        return 0;
+    }
+    const unsigned long long size =
+        platform_file_sized_read(s_words[s_count - 1], (unsigned char *)s_text, sizeof(s_text) - 1u);
+    if (size == PLATFORM_UNREAD)
+    {
+        return 1;
+    }
+    s_text[size] = '\0';
+    return (cellul.find(&(CatenaFinitaCfg){.src = s_text,
+                                           .cap = size,
+                                           .other = "{\"en\", s_messages_text_1, 37ull}",
+                                           .other_len = sizeof("{\"en\", s_messages_text_1, 37ull}") - 1u}) !=
+            EMBED_NULL)
+               ? 0
+               : 2;
+}
+#endif
+
+void test_each_cell_of_a_build_that_the_pool_refuses(void)
+{
+#if defined(__linux__)
+    messages_bundled("first", "second");
+    TEST_ASSERT_EQUAL_INT(0, bundled());
+    TEST_ASSERT_EQUAL_INT(0, joined_run());
+    cli_unity_takes_swept(g_bundle_owner, joined_run);
+#else
+    TEST_IGNORE_MESSAGE("the suites refuse one take on Linux alone");
+#endif
+}

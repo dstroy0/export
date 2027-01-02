@@ -24,6 +24,8 @@ extern void test_words_of_another_count_are_refused(void);
 extern void test_a_file_that_is_not_there_stops_the_build(void);
 extern void test_a_bundle_with_no_cell_stops_the_build(void);
 extern void test_an_array_goes_on_the_end_of_its_file_a_stage_at_a_time(void);
+extern void test_a_path_or_a_name_past_its_room_stops_the_build(void);
+extern void test_each_cell_of_a_build_that_the_pool_refuses(void);
 
 
 /*=======Mock Management=====*/
@@ -125,6 +127,10 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
       UNITY_PRINT_EOL();
       UnityPrint("  test_an_array_goes_on_the_end_of_its_file_a_stage_at_a_time");
       UNITY_PRINT_EOL();
+      UnityPrint("  test_a_path_or_a_name_past_its_room_stops_the_build");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_each_cell_of_a_build_that_the_pool_refuses");
+      UNITY_PRINT_EOL();
       return 0;
     }
     return parse_status;
@@ -147,6 +153,8 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
   run_test(test_a_file_that_is_not_there_stops_the_build, "test_a_file_that_is_not_there_stops_the_build", 289);
   run_test(test_a_bundle_with_no_cell_stops_the_build, "test_a_bundle_with_no_cell_stops_the_build", 308);
   run_test(test_an_array_goes_on_the_end_of_its_file_a_stage_at_a_time, "test_an_array_goes_on_the_end_of_its_file_a_stage_at_a_time", 319);
+  run_test(test_a_path_or_a_name_past_its_room_stops_the_build, "test_a_path_or_a_name_past_its_room_stops_the_build", 352);
+  run_test(test_each_cell_of_a_build_that_the_pool_refuses, "test_each_cell_of_a_build_that_the_pool_refuses", 403);
 
   return UNITY_END();
 }

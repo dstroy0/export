@@ -210,7 +210,7 @@ static int bundle_members_found(const unsigned char *bytes, unsigned long long s
 // The catalog of the locale `id` in each of the `folders_count` folders `folders`, bundled as the array `name` on the
 // end of the file at `written`. Its size goes into `size_out`. The first folder holds the catalog, and a later folder
 // that holds none adds nothing. One catalog goes as its file is. More go as one catalog that holds the members of each,
-// in the order of the folders. 1, or 0 where a catalog does not read or has no object "messages"
+// in the order of the folders. 1, or 0 where a catalog that is there does not read or has no object "messages"
 EMBED_INLINE int bundle_catalog_joined(const LibraryBundleCtx *args)
 {
     const unsigned char *bytes[BUNDLE_FOLDERS] = {EMBED_NULL};
@@ -227,13 +227,20 @@ EMBED_INLINE int bundle_catalog_joined(const LibraryBundleCtx *args)
         mmgr_line_ch(&path_line, '/');
         mmgr_line_put(&path_line, args->id);
         mmgr_line_put(&path_line, ".json");
-        bytes[folder] = (mmgr_line_finish(&path_line) != 0ULL)
-                            ? EMBED_CALL(path_internal.file_alloc, CommandLinePathCtx, .path = path,
-                                         .size_pointer = &sizes[folder], .owner = g_bundle_owner)
-                            : EMBED_NULL;
-        read = read && ((folder != 0u) || (bytes[0] != EMBED_NULL)) &&
-               ((bytes[folder] == EMBED_NULL) ||
-                bundle_members_found(bytes[folder], sizes[folder], &froms[folder], &lengths[folder]));
+        const int named = mmgr_line_finish(&path_line) != 0ULL;
+        bytes[folder] = named ? EMBED_CALL(path_internal.file_alloc, CommandLinePathCtx, .path = path,
+                                           .size_pointer = &sizes[folder], .owner = g_bundle_owner)
+                              : EMBED_NULL;
+        if (bytes[folder] != EMBED_NULL)
+        {
+            read = read && bundle_members_found(bytes[folder], sizes[folder], &froms[folder], &lengths[folder]);
+        }
+        else
+        {
+            // a later folder can hold no catalog of the locale, and a catalog that is there must read
+            read = read && named && (folder != 0u) &&
+                   !EMBED_CALL(query_path_seconds_internal.is_file, QueryPathSecondsCtx, .path = path);
+        }
         total += lengths[folder] + 1ULL;
     }
     int bundled = 0;

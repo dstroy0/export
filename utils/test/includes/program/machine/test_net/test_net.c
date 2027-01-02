@@ -369,3 +369,18 @@ void test_a_log_that_no_cell_holds_still_takes_the_line(void)
     TEST_ASSERT_EQUAL_MEMORY(s_lines, s_logged, line.at);
     CLI_TEST_ASSERT_CONTAINS("https://example.com/late", s_logged);
 }
+
+void test_a_log_that_takes_no_byte_keeps_its_lines(void)
+{
+#if defined(__linux__)
+    const CliUnityRefusal writes = {.call = LINUX_CALL_WRITE, .error = KERNEL_ENOSPC};
+    home_made();
+    EMBED_CALL(machine_net.disable, NetCfg, .off = 0);
+    cli_unity_file(s_home, "network.jsonl", "{\"a line\": 1}\n");
+    TEST_ASSERT_EQUAL_INT(0, cli_unity_refused(&writes, 1u, child_without_reads));
+    (void)log_read();
+    TEST_ASSERT_EQUAL_STRING("{\"a line\": 1}\n", s_logged);
+#else
+    TEST_IGNORE_MESSAGE("the kernel of Linux alone takes a list of calls to refuse");
+#endif
+}
