@@ -377,3 +377,38 @@ void test_a_start_says_what_the_kernel_did_not_give(void)
     TEST_IGNORE_MESSAGE("the kernel of Linux alone takes a list of calls to refuse");
 #endif
 }
+
+void test_a_process_gives_its_output_a_piece_at_a_time(void)
+{
+    CLI_UNITY_NEEDS_PROGRAMS();
+#if defined(_WIN32)
+    static const char *const s_words[] = {"cmd", "/c", "echo out", EMBED_NULL};
+#else
+    static const char *const s_words[] = {"/bin/sh", "-c", "echo out", EMBED_NULL};
+#endif
+    const PlatformStart start = {.words = s_words, .output = PLATFORM_OUTPUT_ALONE};
+    PlatformProgram program;
+    char piece[3] = "";
+    TEST_ASSERT_EQUAL_INT(1, platform_program_started(&start, &program));
+    unsigned long long got = 1ULL;
+    unsigned long long total = 0ULL;
+    while ((got != 0ULL) && (total < sizeof(piece)))
+    {
+        got = query_process_read(&(QueryProcessPieceCtx){
+            .process = &program, .piece = piece + total, .capacity_u64 = sizeof(piece) - total});
+        total += got;
+    }
+    const long long code = platform_program_waited(&program);
+    platform_program_closed(&program);
+    TEST_ASSERT_EQUAL_UINT64(3ULL, total);
+    TEST_ASSERT_EQUAL_MEMORY("out", piece, 3u);
+    (void)code;
+}
+
+void test_the_clock_has_one_time_in_each_of_its_units(void)
+{
+    const unsigned long long first = clock_milliseconds();
+    const unsigned long long between = clock_microseconds();
+    const unsigned long long last = clock_milliseconds();
+    TEST_ASSERT_TRUE((first <= (between / 1000ULL)) && ((between / 1000ULL) <= last));
+}

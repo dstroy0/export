@@ -3,12 +3,14 @@
 /*=======Automagically Detected Files To Include=====*/
 #include "unity.h"
 #include "program/machine/report.h"
+#include "program/machine/report_internal.h"
 #include "utils/test/support/suite.h"
 
 /*=======External Functions This Runner Calls=====*/
 extern void setUp(void);
 extern void tearDown(void);
 extern void test_a_page_stays_within_its_limit_and_names_its_template_and_category(void);
+extern void test_a_field_with_no_text_has_the_word_of_the_template(void);
 
 
 /*=======Mock Management=====*/
@@ -80,13 +82,16 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
       UNITY_PRINT_EOL();
       UnityPrint("  test_a_page_stays_within_its_limit_and_names_its_template_and_category");
       UNITY_PRINT_EOL();
+      UnityPrint("  test_a_field_with_no_text_has_the_word_of_the_template");
+      UNITY_PRINT_EOL();
       return 0;
     }
     return parse_status;
   }
 #endif
   UnityBegin("utils/test/includes/program/machine/test_report_page/test_report_page.c");
-  run_test(test_a_page_stays_within_its_limit_and_names_its_template_and_category, "test_a_page_stays_within_its_limit_and_names_its_template_and_category", 24);
+  run_test(test_a_page_stays_within_its_limit_and_names_its_template_and_category, "test_a_page_stays_within_its_limit_and_names_its_template_and_category", 25);
+  run_test(test_a_field_with_no_text_has_the_word_of_the_template, "test_a_field_with_no_text_has_the_word_of_the_template", 38);
 
   return UNITY_END();
 }

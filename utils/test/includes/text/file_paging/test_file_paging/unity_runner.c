@@ -85,6 +85,7 @@ extern void test_the_room_for_the_pieces_of_a_table_is_that_of_its_text(void);
 extern void test_a_table_with_no_cell_for_its_pieces_is_lost(void);
 extern void test_a_part_that_the_shadow_refuses_ends_a_copy_of_long_lines(void);
 extern void test_an_index_with_no_room_for_a_start_is_not_known(void);
+extern void test_a_text_with_no_shadow_takes_no_bytes_for_it(void);
 
 
 /*=======Mock Management=====*/
@@ -294,6 +295,8 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
       UNITY_PRINT_EOL();
       UnityPrint("  test_an_index_with_no_room_for_a_start_is_not_known");
       UNITY_PRINT_EOL();
+      UnityPrint("  test_a_text_with_no_shadow_takes_no_bytes_for_it");
+      UNITY_PRINT_EOL();
       return 0;
     }
     return parse_status;
@@ -370,6 +373,7 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
   run_test(test_a_table_with_no_cell_for_its_pieces_is_lost, "test_a_table_with_no_cell_for_its_pieces_is_lost", 2535);
   run_test(test_a_part_that_the_shadow_refuses_ends_a_copy_of_long_lines, "test_a_part_that_the_shadow_refuses_ends_a_copy_of_long_lines", 2567);
   run_test(test_an_index_with_no_room_for_a_start_is_not_known, "test_an_index_with_no_room_for_a_start_is_not_known", 2588);
+  run_test(test_a_text_with_no_shadow_takes_no_bytes_for_it, "test_a_text_with_no_shadow_takes_no_bytes_for_it", 2608);
 
   return UNITY_END();
 }

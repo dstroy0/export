@@ -884,3 +884,15 @@ void test_a_sharper_filter_takes_smaller_steps(void)
         }
     }
 }
+
+void test_a_video_past_the_bounds_of_vp8_has_no_cell_and_does_not_begin(void)
+{
+    const Vp8Cfg wrong[3] = {{.width = 0u, .height = 16u},
+                             {.width = 16u, .height = 16u, .quality = VP8_QUALITY_MOST + 1u},
+                             {.width = 16u, .height = 16u, .effort = VP8_EFFORT_MOST + 1u}};
+    TEST_ASSERT_EQUAL_UINT64(0ULL, vp8_video_bytes(&wrong[0]));
+    for (unsigned int at = 0u; at < 3u; at += 1u)
+    {
+        TEST_ASSERT_EQUAL_UINT(VP8_RANGE, vp8_video_begun(&wrong[at]));
+    }
+}

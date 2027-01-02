@@ -683,3 +683,32 @@ void test_a_file_past_the_bound_of_a_read_is_in_no_entry_and_stays(void)
     TEST_ASSERT_TRUE(file_exists("themes/Large.json"));
     TEST_ASSERT_FALSE(file_exists("themes/Night.json"));
 }
+
+void test_what_the_settings_say_of_their_own_file_is_no_entry(void)
+{
+    cli_unity_file(s_folder, "state.json", "{\"macro.one\": \"keys\"}");
+    cli_unity_file(s_folder, "settings.json",
+                   "{\"takes\": \"other.json\", \"[c]\": {\"theme.dark\": \"day\"}, \"auto_report\": true}");
+    (void)state_read();
+    CLI_TEST_ASSERT_CONTAINS("auto_report", s_read);
+    CLI_TEST_ASSERT_CONTAINS("macro.one", s_read);
+    CLI_TEST_ASSERT_NOT_CONTAINS("other.json", s_read);
+    CLI_TEST_ASSERT_NOT_CONTAINS("[c]", s_read);
+}
+
+void test_themes_stay_where_no_cell_had_the_entries(void)
+{
+    folder_within("themes");
+    cli_unity_file(s_folder, "state.json", "{}");
+    cli_unity_file(s_folder, "themes/Night.json", "{\"name\": \"Night\"}");
+    cli_unity_pool_filled(g_state_owner);
+    const StateEntries entries = state_entries_alloc(&(StateEntriesCfg){.folder = s_folder, .owner = g_state_owner});
+    cli_unity_pool_emptied();
+    TEST_ASSERT_NULL(entries.cell);
+    TEST_ASSERT_EQUAL_INT_MESSAGE(1, value_saved("themes", "[]"), s_error);
+    TEST_ASSERT_TRUE(file_exists("themes/Night.json"));
+    // a read that has each theme lets the next save take it out
+    (void)state_read();
+    TEST_ASSERT_EQUAL_INT_MESSAGE(1, value_saved("themes", "[]"), s_error);
+    TEST_ASSERT_FALSE(file_exists("themes/Night.json"));
+}

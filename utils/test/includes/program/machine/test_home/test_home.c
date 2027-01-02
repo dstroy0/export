@@ -3,6 +3,7 @@
 // test_home.c: the cases of one source, named below.
 // Each function of the source gets a case that shows what it does. The source:
 // includes/program/machine/home.c
+#include "program/command_line/reader_menus.h"
 #include "program/program_names.h"
 #include "utils/test/support/suite.h"
 
@@ -181,4 +182,16 @@ void test_a_folder_with_no_opener_says_so(void)
 #else
     TEST_IGNORE_MESSAGE("the opener of the system is always there");
 #endif
+}
+
+void test_the_reader_of_the_menus_names_the_file_of_the_home(void)
+{
+    char path[PATH_MAX_LEN];
+    char own[PATH_MAX_LEN];
+    VerbaLinea err_msg = mmgr_line_over(s_error, sizeof(s_error));
+    TEST_ASSERT_EQUAL_INT(1, reader_menus_file(&(ReaderMenusCfg){.path_out = path, .err_msg = &err_msg}));
+    TEST_ASSERT_EQUAL_INT(1,
+                          command_line_home_ensure_menus(&(PathErrMsgTypeCtx){.path_out = own, .err_msg = &err_msg}));
+    TEST_ASSERT_EQUAL_STRING(own, path);
+    TEST_ASSERT_TRUE(EMBED_CALL(query_path_seconds_internal.is_file, QueryPathSecondsCtx, .path = path));
 }

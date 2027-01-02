@@ -38,6 +38,7 @@ extern void test_a_run_of_items_tells_of_one_that_failed(void);
 extern void test_the_seconds_are_those_of_the_microseconds(void);
 extern void test_folders_with_a_path_past_its_bound_are_not_made(void);
 extern void test_a_folder_that_stops_before_its_last_entry_is_not_listed(void);
+extern void test_a_file_goes_in_place_by_a_path_with_no_folder(void);
 
 
 /*=======Mock Management=====*/
@@ -159,6 +160,8 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
       UNITY_PRINT_EOL();
       UnityPrint("  test_a_folder_that_stops_before_its_last_entry_is_not_listed");
       UNITY_PRINT_EOL();
+      UnityPrint("  test_a_file_goes_in_place_by_a_path_with_no_folder");
+      UNITY_PRINT_EOL();
       return 0;
     }
     return parse_status;
@@ -191,6 +194,7 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
   run_test(test_the_seconds_are_those_of_the_microseconds, "test_the_seconds_are_those_of_the_microseconds", 643);
   run_test(test_folders_with_a_path_past_its_bound_are_not_made, "test_folders_with_a_path_past_its_bound_are_not_made", 651);
   run_test(test_a_folder_that_stops_before_its_last_entry_is_not_listed, "test_a_folder_that_stops_before_its_last_entry_is_not_listed", 668);
+  run_test(test_a_file_goes_in_place_by_a_path_with_no_folder, "test_a_file_goes_in_place_by_a_path_with_no_folder", 678);
 
   return UNITY_END();
 }

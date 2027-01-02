@@ -722,3 +722,13 @@ void test_paths_with_no_room_to_sort_keep_their_order(void)
     text_paths_sort(&(TextPathsCfg){.paths = s_paths, .count = 2u});
     TEST_ASSERT_EQUAL_STRING("a", s_paths[0]);
 }
+
+void test_a_scan_to_a_small_letter_passes_each_other_byte(void)
+{
+    static const char s_mixed[] = "ABCZ@[`{09 \xc3\xa9\xe1q";
+    TEST_ASSERT_EQUAL_UINT64(14ULL,
+                             EMBED_CALL(text_at_size_classes.to_class, TextAtSizeClassesCfg, .text = s_mixed,
+                                        .at = 0ULL, .size = sizeof(s_mixed) - 1u, .classes = TEXT_LOWER, .set = ""));
+    TEST_ASSERT_EQUAL_UINT64(14ULL, EMBED_CALL(text_at_size_classes.to_class, TextAtSizeClassesCfg, .text = s_mixed,
+                                               .at = 0ULL, .size = 14ULL, .classes = TEXT_LOWER, .set = ""));
+}

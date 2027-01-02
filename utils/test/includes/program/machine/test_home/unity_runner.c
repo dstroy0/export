@@ -2,6 +2,7 @@
 
 /*=======Automagically Detected Files To Include=====*/
 #include "unity.h"
+#include "program/command_line/reader_menus.h"
 #include "program/program_names.h"
 #include "utils/test/support/suite.h"
 
@@ -17,6 +18,7 @@ extern void test_each_folder_of_the_home_is_under_it(void);
 extern void test_the_home_comes_from_the_folders_of_the_system(void);
 extern void test_a_file_of_the_home_is_made_one_time(void);
 extern void test_a_folder_with_no_opener_says_so(void);
+extern void test_the_reader_of_the_menus_names_the_file_of_the_home(void);
 
 
 /*=======Mock Management=====*/
@@ -104,21 +106,24 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
       UNITY_PRINT_EOL();
       UnityPrint("  test_a_folder_with_no_opener_says_so");
       UNITY_PRINT_EOL();
+      UnityPrint("  test_the_reader_of_the_menus_names_the_file_of_the_home");
+      UNITY_PRINT_EOL();
       return 0;
     }
     return parse_status;
   }
 #endif
   UnityBegin("utils/test/includes/program/machine/test_home/test_home.c");
-  run_test(test_the_menus_file_describes_hide, "test_the_menus_file_describes_hide", 51);
-  run_test(test_the_menus_list_starts_empty, "test_the_menus_list_starts_empty", 58);
-  run_test(test_the_hide_list_starts_empty, "test_the_hide_list_starts_empty", 63);
-  run_test(test_the_toolbar_list_starts_empty, "test_the_toolbar_list_starts_empty", 68);
-  run_test(test_a_path_past_its_room_makes_no_file, "test_a_path_past_its_room_makes_no_file", 73);
-  run_test(test_each_folder_of_the_home_is_under_it, "test_each_folder_of_the_home_is_under_it", 90);
-  run_test(test_the_home_comes_from_the_folders_of_the_system, "test_the_home_comes_from_the_folders_of_the_system", 103);
-  run_test(test_a_file_of_the_home_is_made_one_time, "test_a_file_of_the_home_is_made_one_time", 142);
-  run_test(test_a_folder_with_no_opener_says_so, "test_a_folder_with_no_opener_says_so", 169);
+  run_test(test_the_menus_file_describes_hide, "test_the_menus_file_describes_hide", 52);
+  run_test(test_the_menus_list_starts_empty, "test_the_menus_list_starts_empty", 59);
+  run_test(test_the_hide_list_starts_empty, "test_the_hide_list_starts_empty", 64);
+  run_test(test_the_toolbar_list_starts_empty, "test_the_toolbar_list_starts_empty", 69);
+  run_test(test_a_path_past_its_room_makes_no_file, "test_a_path_past_its_room_makes_no_file", 74);
+  run_test(test_each_folder_of_the_home_is_under_it, "test_each_folder_of_the_home_is_under_it", 91);
+  run_test(test_the_home_comes_from_the_folders_of_the_system, "test_the_home_comes_from_the_folders_of_the_system", 104);
+  run_test(test_a_file_of_the_home_is_made_one_time, "test_a_file_of_the_home_is_made_one_time", 143);
+  run_test(test_a_folder_with_no_opener_says_so, "test_a_folder_with_no_opener_says_so", 170);
+  run_test(test_the_reader_of_the_menus_names_the_file_of_the_home, "test_the_reader_of_the_menus_names_the_file_of_the_home", 187);
 
   return UNITY_END();
 }

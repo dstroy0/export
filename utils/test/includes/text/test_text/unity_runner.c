@@ -48,6 +48,7 @@ extern void test_a_text_is_saved_in_place_with_one_character_for_each_other(void
 extern void test_numbers_past_ascii_are_alphanumeric_and_folds_compare_whole(void);
 extern void test_a_text_of_white_space_alone_trims_to_nothing(void);
 extern void test_paths_with_no_room_to_sort_keep_their_order(void);
+extern void test_a_scan_to_a_small_letter_passes_each_other_byte(void);
 
 
 /*=======Mock Management=====*/
@@ -195,6 +196,8 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
       UNITY_PRINT_EOL();
       UnityPrint("  test_paths_with_no_room_to_sort_keep_their_order");
       UNITY_PRINT_EOL();
+      UnityPrint("  test_a_scan_to_a_small_letter_passes_each_other_byte");
+      UNITY_PRINT_EOL();
       return 0;
     }
     return parse_status;
@@ -240,6 +243,7 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
   run_test(test_numbers_past_ascii_are_alphanumeric_and_folds_compare_whole, "test_numbers_past_ascii_are_alphanumeric_and_folds_compare_whole", 674);
   run_test(test_a_text_of_white_space_alone_trims_to_nothing, "test_a_text_of_white_space_alone_trims_to_nothing", 686);
   run_test(test_paths_with_no_room_to_sort_keep_their_order, "test_paths_with_no_room_to_sort_keep_their_order", 713);
+  run_test(test_a_scan_to_a_small_letter_passes_each_other_byte, "test_a_scan_to_a_small_letter_passes_each_other_byte", 726);
 
   return UNITY_END();
 }

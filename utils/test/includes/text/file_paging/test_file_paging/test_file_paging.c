@@ -2604,3 +2604,16 @@ void test_an_index_with_no_room_for_a_start_is_not_known(void)
     TEST_ASSERT_EQUAL_INT('\n', made.last);
     file_paging_starts_free(&made);
 }
+
+void test_a_text_with_no_shadow_takes_no_bytes_for_it(void)
+{
+    file_opened("no_shadow.txt", "one\n", 4ULL);
+    unsigned long long at = 7ULL;
+    const char first = s_paged.shadow[0];
+    s_paged.shadow[0] = '\0';
+    const FilePageAnswer answer =
+        file_paging_shadow_put(&(FilePagingShadowCfg){.paged = &s_paged, .text = "two\n", .size = 4ULL, .at_out = &at});
+    s_paged.shadow[0] = first;
+    TEST_ASSERT_EQUAL_INT(FILE_PAGE_SHADOW_UNWRITTEN, answer);
+    TEST_ASSERT_EQUAL_UINT64(7ULL, at);
+}

@@ -674,3 +674,20 @@ void test_a_folder_that_stops_before_its_last_entry_is_not_listed(void)
     TEST_IGNORE_MESSAGE("the kernel of Linux alone takes a list of calls to refuse");
 #endif
 }
+
+void test_a_file_goes_in_place_by_a_path_with_no_folder(void)
+{
+    static const char s_beside[] = "platform_calls_beside.txt";
+    static const char s_placed[] = "platform_calls_placed.txt";
+    unsigned long long bytes = 0ULL;
+    TEST_ASSERT_EQUAL_INT(1, platform_file_written(s_placed, "old", 3ULL));
+    TEST_ASSERT_EQUAL_INT(1, platform_file_written(s_beside, "newer", 5ULL));
+    const int placed = platform_file_placed(s_beside, s_placed);
+    const int sized = platform_file_size(s_placed, &bytes);
+    const int left = platform_file_size(s_beside, &(unsigned long long){0ULL});
+    TEST_ASSERT_EQUAL_INT(1, platform_file_removed(s_placed));
+    TEST_ASSERT_EQUAL_INT(1, placed);
+    TEST_ASSERT_EQUAL_INT(1, sized);
+    TEST_ASSERT_EQUAL_UINT64(5ULL, bytes);
+    TEST_ASSERT_EQUAL_INT(0, left);
+}
