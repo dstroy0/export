@@ -182,15 +182,17 @@ static struct
     MinimumSecurityGuard guard;
     embed_atomic_u32 takes;
     embed_u32 refused;
+    int onward;
     int begun;
 } s_unity_takes;
 
-// one take counted: 1 where the pool refuses it
+// one take counted: 1 where the pool refuses it. With `onward`, the pool refuses each later take too
 static int take_counted(void)
 {
     const embed_u32 before = EMBED_CALL(embed_atomic_u32_table.fetch_add, EmbedAtomicU32FetchAddCfg,
                                         .word = &s_unity_takes.takes, .value = 1u);
-    return (s_unity_takes.refused != 0u) && ((before + 1u) == s_unity_takes.refused);
+    return (s_unity_takes.refused != 0u) &&
+           (s_unity_takes.onward ? ((before + 1u) >= s_unity_takes.refused) : ((before + 1u) == s_unity_takes.refused));
 }
 
 static void *take_persistent(embed_word size, const CellOwner *owner)
@@ -228,6 +230,7 @@ void cli_unity_take_refused(unsigned int at)
         s_unity_takes.begun = 1;
     }
     s_unity_takes.refused = 0u;
+    s_unity_takes.onward = 0;
     EMBED_CALL(embed_atomic_u32_table.store, EmbedAtomicU32StoreCfg, .word = &s_unity_takes.takes, .value = 0u);
     s_unity_takes.refused = at;
 }
@@ -246,6 +249,10 @@ int cli_unity_take_ended(void)
 // the exit code of a child that reached no refusal, added to the answer of its run
 #define SWEPT_ENDED 128
 
+// what a failure of a sweep of the takes says of its run, with one take refused and with the later ones too
+static const char *const s_swept_takes[2] = {"the run with this take refused: ",
+                                             "the run with this take and each later one refused: "};
+
 // one run of a sweep judged: a failure tells the number of the refusal and what the run gave
 static void swept_judged(const char *refused, unsigned int at, int answer)
 {
@@ -262,12 +269,18 @@ void cli_unity_takes_swept(const CellOwner *owner, int (*run)(void))
     unsigned int at = 1u;
     for (int refused = 1; refused; at += 1u)
     {
-        cli_unity_take_refused(at);
-        const int answer = run();
-        refused = cli_unity_take_ended();
-        swept_judged("the run with this take refused: ", at, answer);
-        TEST_ASSERT_EQUAL_UINT_MESSAGE(at, (mmgr_owner_in_use(owner) == before) ? at : 0u,
-                                       "the cells that the run with this take refused left");
+        // the take alone, and then the take with each later one, as a pool with no room refuses them
+        for (int onward = 0; onward < 2; onward += 1)
+        {
+            cli_unity_take_refused(at);
+            s_unity_takes.onward = onward;
+            const int answer = run();
+            const int ended = cli_unity_take_ended();
+            refused = (onward != 0) ? refused : ended;
+            swept_judged(s_swept_takes[onward], at, answer);
+            TEST_ASSERT_EQUAL_UINT_MESSAGE(at, (mmgr_owner_in_use(owner) == before) ? at : 0u,
+                                           "the cells that the run with this take refused left");
+        }
     }
 }
 #endif
@@ -278,18 +291,22 @@ void cli_unity_takes_swept_apart(int (*run)(void))
     int refused = 1;
     for (unsigned int at = 1u; refused; at += 1u)
     {
-        const kernel_pid child = kernel_fork();
-        if (child == 0)
+        for (int onward = 0; onward < 2; onward += 1)
         {
-            cli_unity_take_refused(at);
-            const int answer = run();
-            kernel_exit(answer + (cli_unity_take_ended() ? 0 : SWEPT_ENDED));
+            const kernel_pid child = kernel_fork();
+            if (child == 0)
+            {
+                cli_unity_take_refused(at);
+                s_unity_takes.onward = onward;
+                const int answer = run();
+                kernel_exit(answer + (cli_unity_take_ended() ? 0 : SWEPT_ENDED));
+            }
+            int status = 0;
+            const int ended = (child > 0) && (kernel_waitpid(child, &status, 0) == child) && KERNEL_WIFEXITED(status);
+            const int code = ended ? KERNEL_WEXITSTATUS(status) : 1;
+            swept_judged(s_swept_takes[onward], at, code % SWEPT_ENDED);
+            refused = (onward != 0) ? refused : (code < SWEPT_ENDED);
         }
-        int status = 0;
-        const int ended = (child > 0) && (kernel_waitpid(child, &status, 0) == child) && KERNEL_WIFEXITED(status);
-        const int code = ended ? KERNEL_WEXITSTATUS(status) : 1;
-        swept_judged("the run with this take refused: ", at, code % SWEPT_ENDED);
-        refused = code < SWEPT_ENDED;
     }
 }
 #endif

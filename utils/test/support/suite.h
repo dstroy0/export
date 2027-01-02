@@ -90,8 +90,9 @@ int cli_unity_refused(const CliUnityRefusal *refusals, unsigned int count, int (
 void cli_unity_take_refused(unsigned int at);
 // The count of takes ended: 1 where the pool refused the take, and 0 where the call took fewer cells
 int cli_unity_take_ended(void);
-// `run` run once for each cell that it takes, and the pool refuses that one cell. The last run has each cell. Each run
-// must give 0, and must leave `owner` the bytes that it had. A failure names the number of the take
+// `run` run two times for each cell that it takes. The pool refuses that one cell, and then that cell with each later
+// one. The last runs have each cell. Each run must give 0, and must leave `owner` the bytes that it had. A failure
+// names the number of the take
 void cli_unity_takes_swept(const CellOwner *owner, int (*run)(void));
 // The same, with each run in a child of its own. It is for code that reads a thing once and keeps it
 void cli_unity_takes_swept_apart(int (*run)(void));
