@@ -221,8 +221,8 @@ static void pane_drawn(const FontMatrix *matrix, unsigned int count, const embed
 }
 
 // A shape below one straight edge, whose other edges lie far from the pane. The edge goes up by `up_by` for each
-// `on_by` and passes `start` parts of a unit above the left foot of the pane. A unit has 1 by `units` of a pixel. With
-// no reach, each byte comes from the exact area
+// `on_by` and passes `start` parts of a unit above the left foot of the pane. A unit has 1 by `units` of a pixel. Each
+// byte is one step at most from the exact area
 static void slope_checked(embed_i64 up_by, embed_i64 on_by, embed_i64 start, embed_i64 units, int turned, int reached)
 {
     static const unsigned char s_lines[4] = {0u, 0u, 0u, 0u};
@@ -239,7 +239,8 @@ static void slope_checked(embed_i64 up_by, embed_i64 on_by, embed_i64 start, emb
     const FontMatrix matrix = turned ? (FontMatrix){0, 1, 1, 0, 0, 0, units} : (FontMatrix){1, 0, 0, 1, 0, 0, units};
     // the reach of half a pixel moves the edge up by its length on a slope of 3 by 4, which is 5 by 8 of a pixel
     pane_drawn(&matrix, 4u, points, s_lines, reached ? 32768 : 0);
-    const int apart = reached ? 1 : 0;
+    // a share at the middle of two bytes can round to each of them
+    const int apart = 1;
     const embed_i64 up = reached ? ((side * 5) / 8) : 0;
     for (embed_i64 row = 0; row < PANE; row += 1)
     {

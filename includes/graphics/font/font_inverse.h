@@ -57,9 +57,10 @@ embed_i64 font_matrix_length(const FontMatrix *matrix, embed_i64 x, embed_i64 y,
 // is one shape, and each shape fills by the nonzero rule on its own. The cover is the greatest of the shapes and of the
 // strokes.
 //
-// The draw fills the members from `drawn` on. `place_x` and `place_y` have the points in pixels, whole numbers over
-// `over`. `low_x`, `low_y`, `high_x` and `high_y` have them rounded down and rounded up to 2 to the power 20 parts of a
-// pixel. `pen_from` and `pen_to` have the half widths in those parts.
+// The draw fills the members from `split` on. `split` has the extrema of the pixel y of the curve, in their order along
+// the curve, with FONT_INVERSE_WHOLE after the last one. A quadratic curve has one at most, and a cubic curve two.
+// `place_x` and `place_y` have the points in the parts of a unit that its matrix works in. `pen_from` and `pen_to` have
+// the half widths in pixels.
 //
 // `box` has the pixel box of the curve. `frame` and `span` have a second box, along the line from the first point of
 // the curve to its last point. `frame` has the first point in pixels and the unit way of that line. `span` has the
@@ -75,14 +76,10 @@ typedef struct
     embed_i32 end;
     unsigned int sweep;
     unsigned int outline;
+    embed_i32 split[3];
     int drawn;
     embed_i64 place_x[4];
     embed_i64 place_y[4];
-    embed_i64 over;
-    embed_i64 low_x[4];
-    embed_i64 low_y[4];
-    embed_i64 high_x[4];
-    embed_i64 high_y[4];
     embed_i64 pen_from;
     embed_i64 pen_to;
     embed_i64 box[4];
@@ -91,8 +88,8 @@ typedef struct
 } FontInverseCurve;
 
 // The `count` curves in `curves`, and the `matrices` matrices of `matrix`. A curve draws nothing where its matrix has
-// no inverse, and where it goes past 32768 pixels. It draws nothing too where a number of its places is past 2 to the
-// power 60.
+// no inverse, and where it goes past 32768 pixels. It draws nothing too at a scale of 4096 pixels a unit or more, or of
+// less than one pixel for 16384 units.
 //
 // The pixel (c, r) of the cover has its center at (origin_x + c + 0.5, origin_y - r - 0.5). `cover` takes `width` by
 // `height` shares, row after row, each a share of 255 rounded to the nearest. A half goes up.
