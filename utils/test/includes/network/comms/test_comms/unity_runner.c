@@ -20,6 +20,7 @@ extern void test_a_part_that_leaves_receives_nothing_more(void);
 extern void test_a_key_of_a_part_that_left_opens_nothing(void);
 extern void test_a_part_registered_for_no_process_is_not_persistent_and_an_empty_pending_set_holds_no_descriptor(void);
 extern void test_a_channel_past_a_names_room_is_refused_before_any_grant_is_read(void);
+extern void test_the_number_of_a_listener_that_went_frees_no_later_one(void);
 
 
 /*=======Mock Management=====*/
@@ -107,6 +108,8 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
       UNITY_PRINT_EOL();
       UnityPrint("  test_a_channel_past_a_names_room_is_refused_before_any_grant_is_read");
       UNITY_PRINT_EOL();
+      UnityPrint("  test_the_number_of_a_listener_that_went_frees_no_later_one");
+      UNITY_PRINT_EOL();
       return 0;
     }
     return parse_status;
@@ -122,6 +125,7 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
   run_test(test_a_key_of_a_part_that_left_opens_nothing, "test_a_key_of_a_part_that_left_opens_nothing", 236);
   run_test(test_a_part_registered_for_no_process_is_not_persistent_and_an_empty_pending_set_holds_no_descriptor, "test_a_part_registered_for_no_process_is_not_persistent_and_an_empty_pending_set_holds_no_descriptor", 242);
   run_test(test_a_channel_past_a_names_room_is_refused_before_any_grant_is_read, "test_a_channel_past_a_names_room_is_refused_before_any_grant_is_read", 256);
+  run_test(test_the_number_of_a_listener_that_went_frees_no_later_one, "test_the_number_of_a_listener_that_went_frees_no_later_one", 276);
 
   return UNITY_END();
 }

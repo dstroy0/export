@@ -41,7 +41,10 @@ typedef struct
 } CommsPart;
 
 // A listener: whether the place is in use, the part it is of, and the channel or grant it listens on. Also whether the
-// code passes it each message during the walk over the listeners, and not after it. Also where messages go
+// code passes it each message during the walk over the listeners, and not after it. Also where messages go.
+//
+// The turn counts the listeners that the place had before. The number of a listener is its place, plus its turn times
+// COMMS_LISTENERS. Thus the number of a listener that went frees no later listener of the same place
 typedef struct
 {
     int reserved;
@@ -50,7 +53,10 @@ typedef struct
     int queued;
     CommsRecvFn recv;
     void *context;
+    unsigned int turn;
 } CommsListener;
+// the turns that a number holds, one less than a power of two
+#define COMMS_TURNS (0xffffffffu / COMMS_LISTENERS)
 
 // A message stored as a channel's last, in a movable cell of `capacity` bytes. That is the part that sent it, ended by
 // a 0, `from_size` bytes with the 0, and then its body. The body is whole where it is shorter than

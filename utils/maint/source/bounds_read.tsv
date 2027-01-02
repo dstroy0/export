@@ -12,7 +12,7 @@ includes/network/comms/comms.c	comms_register_run	part.key	args->key_out	1	bound
 includes/network/comms/comms.c	comms_register_run	part.name	args->name	1	bounded	53a836fb5c87b97c	comms_channel_fits refuses a name past NAME_MAX_LEN, the room of part.name, at the call's start, for each caller
 includes/network/comms/comms.c	comms_register_run	name	grant	1	bounded	4e9722f1c47bb4e5	comms_channel_fits refuses each grant past NAME_MAX_LEN, the room of name, at the call's start, for each caller
 includes/network/comms/comms.c	comms_name_get_run	args->name_out	part.name	1	bounded	bf17bfee6dfba9c0	the contract sizes name_out for NAME_MAX_LEN, part.name's own room
-includes/network/comms/comms.c	comms_listen_run	place.pattern	args->channel	1	bounded	e83a7efa67cadd19	comms_channel_fits refuses a channel past a name's room at the call's start
+includes/network/comms/comms.c	comms_listen_run	place.pattern	args->channel	1	bounded	b4fe1951a68090c0	comms_channel_fits refuses a channel past a name's room at the call's start
 includes/network/comms/comms.c	comms_traffic_get	made.name	args->channel	1	bounded	455c77adf89337b6	the send and the transfer, its two callers, check the channel with comms_channel_fits first
 includes/network/comms/interface_client.c	ipc_next	args->channel_out	entry->channel	1	bounded	ec3d2a3f19266e73	the entry's channel is a bounded line of NAME_MAX_LEN, and interface.h sizes channel_out for NAME_MAX_LEN
 includes/network/comms/interface_client.c	ipc_next	args->from	entry->from	1	bounded	b77bb1ba4d8be2d2	the entry's from is a bounded line of NAME_MAX_LEN, and interface.h sizes from for NAME_MAX_LEN

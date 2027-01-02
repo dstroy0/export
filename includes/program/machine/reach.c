@@ -459,6 +459,8 @@ typedef struct
     embed_atomic_u32 closed;
     embed_atomic_uptr woken;
     char key[COMMS_KEY];
+    // the key that the command line has, whose part goes with the window's own
+    char line_key[COMMS_KEY];
     // the id of the command whose answer the window holds, copied when its thread wakes, and whether the window holds
     // one
     char held_id[NAME_MAX_LEN];
@@ -520,8 +522,19 @@ static void reach_released(const ReachCtx *args)
     EMBED_CALL(wake_internal.wake_all, WakeCtx, .wake = &s_interface.room);
 }
 
-// every command pushed, popped and marked done without a run, with its interface's thread woken. The window does this
-// as it closes. An interface's thread does the same where it finds the interface closed after its push
+// an answer sent on a command's own channel: the byte `mark`, then `text` where it is not EMBED_NULL
+static void reach_answer_text(const ReachCtx *args);
+
+// the command `id` answered as one that the window closed before
+static void reach_answer_closed(const char *id)
+{
+    EMBED_CALL(reach_answer_text, ReachCtx, .id = id, .mark = REACH_REFUSED,
+               .text = command_line_message("reach.window-closed-before-answer"));
+}
+
+// Every command pushed, popped and marked done without a run, with its interface's thread woken. Its answer says that
+// the window closed. The window does this as it closes. An interface's thread does the same where it finds the
+// interface closed after its push
 static void reach_refused_all(void)
 {
     ReachCommand *command = EMBED_NULL;
@@ -529,6 +542,7 @@ static void reach_refused_all(void)
     while (reach_popped(&command, &stamp))
     {
         command->ran = 0;
+        reach_answer_closed(command->id);
         EMBED_CALL(reach_released, ReachCtx, .stamp = stamp);
         EMBED_CALL(reach_wake, ReachCtx, .message = command);
     }
@@ -546,9 +560,13 @@ static int reach_received(const CommsRecvCfg *args)
         at += cellul.len(&(CatenaFinitaCfg){.src = args->body + at, .cap = args->size - at}) + 1ULL;
     }
     if ((fields < REACH_HEAD_FIELDS) || (args->body[args->size - 1ULL] != '\0') ||
-        ((fields - REACH_HEAD_FIELDS) > REACH_WORDS) ||
-        (EMBED_CALL(embed_atomic_u32_table.load, EmbedAtomicU32LoadCfg, .word = &s_interface.closed) != 0u))
+        ((fields - REACH_HEAD_FIELDS) > REACH_WORDS))
     {
+        return 1;
+    }
+    if (EMBED_CALL(embed_atomic_u32_table.load, EmbedAtomicU32LoadCfg, .word = &s_interface.closed) != 0u)
+    {
+        reach_answer_closed(args->body);
         return 1;
     }
     const char *given[REACH_WORDS];
@@ -609,10 +627,17 @@ static int reach_received(const CommsRecvCfg *args)
     return 1;
 }
 
+// The two parts of the interface taken away, with what they listen on. A key that is no part's takes none
+static void reach_parts_left(void)
+{
+    EMBED_CALL(comms_process.leave, CommsProcessCfg, .key = s_interface.line_key);
+    EMBED_CALL(comms_process.leave, CommsProcessCfg, .key = s_interface.key);
+}
+
 int reach_open(const ReachCfg *args)
 {
     char address[PATH_MAX_LEN];
-    char line_key[COMMS_KEY];
+    reach_parts_left();
     memor.set(&(MemoriaCfg){.dst = &s_interface.turnstiles, .val = 0, .bytes = EMBED_SIZEOF(s_interface.turnstiles)});
     EmbedTicketRingSlot *const slots =
         (EmbedTicketRingSlot *)(void *)EMBED_CALL(command_line_rings.part, RingsPartCfg, .part = RINGS_REACH);
@@ -626,26 +651,32 @@ int reach_open(const ReachCfg *args)
                .value = (embed_atomic_uptr_value)(embed_word)args->woken);
     EMBED_CALL(embed_atomic_u32_table.store, EmbedAtomicU32StoreCfg, .word = &s_interface.closed, .value = 0u);
     s_interface.key[0] = '\0';
+    s_interface.line_key[0] = '\0';
     static const char *const s_listen[1] = {"command"};
     static const char *const s_send[1] = {"answer/*"};
     unsigned int listener = 0u;
     // the interface is open from the start, for every process that the container starts to join. The part that takes
     // the commands belongs to this process alone, and the interface never takes its key. The key that the command line
     // has gives it the command's channel
-    return EMBED_CALL(comms_ipc_address.open, IpcAddressCfg, .address = address, .err_msg = args->err_msg) &&
-           EMBED_CALL(comms_name.comms_register, CommsNameCfg, .name = PROGRAM_NAME, .has_process = 0, .process = 0u,
-                      .listen = s_listen, .listens = 1u, .send_grant = s_send, .send_grants = 1u,
-                      .key_out = s_interface.key, .err_msg = args->err_msg) &&
-           EMBED_CALL(comms_channel.listen, CommsChannelCfg, .key = s_interface.key, .channel = "command", .queued = 0,
-                      .recv = reach_received, .context = EMBED_NULL, .listener = &listener, .err_msg = args->err_msg) &&
-           EMBED_CALL(comms_name.register_persistent, CommsNameCfg, .name = "command line", .listen = s_send,
-                      .listens = 1u, .send_grant = s_listen, .send_grants = 1u, .key_out = line_key,
-                      .err_msg = args->err_msg) &&
-           EMBED_CALL(machine_reach.store, ReachCfg, .root = args->root, .address = address, .key = line_key,
-                      .err_msg = args->err_msg);
+    const int opened =
+        EMBED_CALL(comms_ipc_address.open, IpcAddressCfg, .address = address, .err_msg = args->err_msg) &&
+        EMBED_CALL(comms_name.comms_register, CommsNameCfg, .name = PROGRAM_NAME, .has_process = 0, .process = 0u,
+                   .listen = s_listen, .listens = 1u, .send_grant = s_send, .send_grants = 1u,
+                   .key_out = s_interface.key, .err_msg = args->err_msg) &&
+        EMBED_CALL(comms_channel.listen, CommsChannelCfg, .key = s_interface.key, .channel = "command", .queued = 0,
+                   .recv = reach_received, .context = EMBED_NULL, .listener = &listener, .err_msg = args->err_msg) &&
+        EMBED_CALL(comms_name.register_persistent, CommsNameCfg, .name = "command line", .listen = s_send,
+                   .listens = 1u, .send_grant = s_listen, .send_grants = 1u, .key_out = s_interface.line_key,
+                   .err_msg = args->err_msg) &&
+        EMBED_CALL(machine_reach.store, ReachCfg, .root = args->root, .address = address, .key = s_interface.line_key,
+                   .err_msg = args->err_msg);
+    if (!opened)
+    {
+        reach_parts_left();
+    }
+    return opened;
 }
 
-// an answer sent on a command's own channel: the byte `mark`, then `text` where it is not EMBED_NULL
 static void reach_answer_text(const ReachCtx *args)
 {
     char channel[NAME_MAX_LEN];
@@ -763,5 +794,6 @@ void reach_close(void)
     reach_held_answer(&(ReachCfg){.done = 0, .text = command_line_message("reach.window-closed-before-answer")});
     reach_refused_all();
     EMBED_CALL(embed_atomic_uptr_table.store, EmbedAtomicUptrStoreCfg, .word = &s_interface.woken, .value = 0u);
-    s_interface.key[0] = '\0';
+    // the keys stay as they are, as an interface's thread can still read one. Neither is a part's any more
+    reach_parts_left();
 }

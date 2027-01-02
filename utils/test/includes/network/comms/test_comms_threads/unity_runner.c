@@ -6,6 +6,7 @@
 #include "network/comms/interface.h"
 #include "network/comms/interface_internal.h"
 #include "network/comms/interface_serve.h"
+#include "program/machine/reach.h"
 #include "utils/test/support/suite.h"
 #include "platform/posix/linux/linux_kernel.h"
 #include "platform/posix/posix_kernel.h"
@@ -14,6 +15,8 @@
 extern void setUp(void);
 extern void tearDown(void);
 extern void test_a_process_that_joins_with_no_thread_left_is_refused_and_the_next_one_is_heard(void);
+extern void test_a_join_whose_first_frame_does_not_go_ends_with_why(void);
+extern void test_a_window_asked_or_opened_with_no_random_bytes_says_why(void);
 
 
 /*=======Mock Management=====*/
@@ -85,13 +88,19 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
       UNITY_PRINT_EOL();
       UnityPrint("  test_a_process_that_joins_with_no_thread_left_is_refused_and_the_next_one_is_heard");
       UNITY_PRINT_EOL();
+      UnityPrint("  test_a_join_whose_first_frame_does_not_go_ends_with_why");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_window_asked_or_opened_with_no_random_bytes_says_why");
+      UNITY_PRINT_EOL();
       return 0;
     }
     return parse_status;
   }
 #endif
   UnityBegin("utils/test/includes/network/comms/test_comms_threads/test_comms_threads.c");
-  run_test(test_a_process_that_joins_with_no_thread_left_is_refused_and_the_next_one_is_heard, "test_a_process_that_joins_with_no_thread_left_is_refused_and_the_next_one_is_heard", 150);
+  run_test(test_a_process_that_joins_with_no_thread_left_is_refused_and_the_next_one_is_heard, "test_a_process_that_joins_with_no_thread_left_is_refused_and_the_next_one_is_heard", 213);
+  run_test(test_a_join_whose_first_frame_does_not_go_ends_with_why, "test_a_join_whose_first_frame_does_not_go_ends_with_why", 222);
+  run_test(test_a_window_asked_or_opened_with_no_random_bytes_says_why, "test_a_window_asked_or_opened_with_no_random_bytes_says_why", 231);
 
   return UNITY_END();
 }

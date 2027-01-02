@@ -6,6 +6,7 @@
 #include "network/comms/interface.h"
 #include "network/comms/interface_internal.h"
 #include "network/comms/interface_serve.h"
+#include "program/machine/reach.h"
 #include "utils/test/support/suite.h"
 #if defined(__linux__)
 #include "platform/posix/linux/linux_kernel.h"
@@ -18,6 +19,7 @@ static char s_address[PATH_MAX_LEN];
 static char s_line[COMMS_KEY];
 static char s_why[ERR_MSG_MAX_LEN];
 static char s_frame[IPC_FRAME];
+static char s_home[PATH_MAX_LEN];
 
 static VerbaLinea why_begun(void)
 {
@@ -136,6 +138,67 @@ static int child_with_no_more_threads(void)
     }
     return 4;
 }
+
+// A join whose first frame the system refuses. It ends with why, and it waits for no answer
+static int child_with_no_writes(void)
+{
+    static const CliUnityRefusal s_writes = {.call = LINUX_CALL_SENDTO, .error = KERNEL_EPIPE};
+    VerbaLinea err_msg = why_begun();
+    int absent = 1;
+    if (!interface_opened())
+    {
+        return 1;
+    }
+    if (!cli_unity_refused_now(&s_writes, 1u))
+    {
+        return NO_REFUSALS;
+    }
+    const IpcClient *const client = ipc_join(
+        &(IpcErrMsgAddressCfg){.address_read = s_address, .key = s_line, .absent = &absent, .err_msg = &err_msg});
+    return ((client == EMBED_NULL) && !absent && (err_msg.at != 0ULL)) ? 0 : 2;
+}
+
+// A window asked, and an interface opened, where the system gives no random bytes. Each fails with why
+static int child_with_no_secrets(void)
+{
+    static const CliUnityRefusal s_secrets = {.call = LINUX_CALL_GETRANDOM, .error = KERNEL_EIO};
+    static ReachAnswer s_answer;
+    VerbaLinea err_msg = why_begun();
+    if (!interface_opened() ||
+        !reach_store_in(&(ReachCfg){
+            .home = s_home, .process = 1u, .root = s_home, .address = s_address, .key = s_line, .err_msg = &err_msg}))
+    {
+        return 1;
+    }
+    if (!cli_unity_refused_now(&s_secrets, 1u))
+    {
+        return NO_REFUSALS;
+    }
+    err_msg = why_begun();
+    if ((reach_request_in(&(ReachMenuCfg){.home = s_home,
+                                          .root = s_home,
+                                          .menu = "",
+                                          .command = "step",
+                                          .answer = &s_answer,
+                                          .err_msg = &err_msg}) != 0) ||
+        (err_msg.at == 0ULL))
+    {
+        return 2;
+    }
+    err_msg = why_begun();
+    return (!reach_open(&(ReachCfg){.root = s_home, .err_msg = &err_msg}) && (err_msg.at != 0ULL)) ? 0 : 3;
+}
+
+// `run` in a child: each step of it is right
+static void child_right(int (*run)(void))
+{
+    const int answer = cli_unity_refused(EMBED_NULL, 0u, run);
+    if (answer == NO_REFUSALS)
+    {
+        TEST_IGNORE_MESSAGE("the kernel takes no refusal for a thread that runs");
+    }
+    TEST_ASSERT_EQUAL_INT(0, answer);
+}
 #endif
 
 void setUp(void)
@@ -150,12 +213,26 @@ void tearDown(void)
 void test_a_process_that_joins_with_no_thread_left_is_refused_and_the_next_one_is_heard(void)
 {
 #if defined(__linux__)
-    const int answer = cli_unity_refused(EMBED_NULL, 0u, child_with_no_more_threads);
-    if (answer == NO_REFUSALS)
-    {
-        TEST_IGNORE_MESSAGE("the kernel takes no refusal for a thread that runs");
-    }
-    TEST_ASSERT_EQUAL_INT(0, answer);
+    child_right(child_with_no_more_threads);
+#else
+    TEST_IGNORE_MESSAGE("the kernel of Linux alone takes a list of calls to refuse");
+#endif
+}
+
+void test_a_join_whose_first_frame_does_not_go_ends_with_why(void)
+{
+#if defined(__linux__)
+    child_right(child_with_no_writes);
+#else
+    TEST_IGNORE_MESSAGE("the kernel of Linux alone takes a list of calls to refuse");
+#endif
+}
+
+void test_a_window_asked_or_opened_with_no_random_bytes_says_why(void)
+{
+#if defined(__linux__)
+    cli_unity_folder("comms_threads", s_home);
+    child_right(child_with_no_secrets);
 #else
     TEST_IGNORE_MESSAGE("the kernel of Linux alone takes a list of calls to refuse");
 #endif

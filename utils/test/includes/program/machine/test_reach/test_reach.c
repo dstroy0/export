@@ -609,7 +609,7 @@ void test_a_command_that_comes_during_a_take_waits_for_the_next(void)
                                  s_error);
         crowd_let_go();
     }
-    // a closed interface lets each command go, and keeps no thread. Each open left a listener of its own
+    // a closed interface listens no more, and a command that comes then keeps no thread
     const unsigned int ended = EMBED_ATOMIC_LOAD(&s_crowd_ended);
     crowd_sent(EMBED_NULL);
     TEST_ASSERT_EQUAL_UINT32(ended + 1u, EMBED_ATOMIC_LOAD(&s_crowd_ended));
@@ -814,4 +814,71 @@ void test_a_window_that_refuses_or_ends_before_its_answer_says_which(void)
         // the window lives, and its file stays
         TEST_ASSERT_EQUAL_UINT(1u, stored_windows());
     }
+}
+
+void test_a_command_that_no_window_of_the_tree_has_is_other(void)
+{
+    window_answering();
+    TEST_ASSERT_TRUE(reach_store_in(&(ReachCfg){.home = s_home,
+                                                .process = 2u,
+                                                .root = s_tree,
+                                                .address = s_address,
+                                                .key = s_persistent_key,
+                                                .err_msg = &s_err_msg}));
+    s_mark = REACH_OTHER;
+    TEST_ASSERT_EQUAL_INT(1, reach_request_in(&(ReachMenuCfg){.home = s_home,
+                                                              .root = s_tree,
+                                                              .menu = "view",
+                                                              .command = "word-wrap",
+                                                              .request = s_on,
+                                                              .count = 1u,
+                                                              .answer = &s_answer,
+                                                              .err_msg = &s_err_msg}));
+    TEST_ASSERT_TRUE(s_answer.other);
+    TEST_ASSERT_FALSE(s_answer.done);
+}
+
+// more opens than the comms have places for parts
+#define OPENS 300u
+
+void test_a_window_that_closes_or_does_not_open_gives_its_parts_back(void)
+{
+    char file[PATH_MAX_LEN];
+    cli_unity_file(s_home, "file", "text");
+    machine_full(&(JupyterRootCtx){.root = s_home, .relative = "file", .joined = file});
+    TEST_ASSERT_TRUE(platform_environment_set(PROGRAM_SHARED_SETTING "_HOME", file));
+    for (unsigned int at = 0u; at < OPENS; at += 1u)
+    {
+        s_err_msg = (VerbaLinea){s_error, EMBED_SIZEOF(s_error), 0ULL};
+        TEST_ASSERT_FALSE(reach_open(&(ReachCfg){.root = s_tree, .woken = window_woken, .err_msg = &s_err_msg}));
+        TEST_ASSERT_TRUE(mmgr_line_finish(&s_err_msg) != 0u);
+    }
+    TEST_ASSERT_TRUE(platform_environment_set(PROGRAM_SHARED_SETTING "_HOME", s_home));
+    for (unsigned int at = 0u; at < OPENS; at += 1u)
+    {
+        s_err_msg = (VerbaLinea){s_error, EMBED_SIZEOF(s_error), 0ULL};
+        TEST_ASSERT_TRUE_MESSAGE(reach_open(&(ReachCfg){.root = s_tree, .woken = window_woken, .err_msg = &s_err_msg}),
+                                 s_error);
+        reach_close();
+    }
+    reach_forget();
+}
+
+void test_a_command_that_waits_as_the_window_closes_hears_so(void)
+{
+    TEST_ASSERT_TRUE(platform_environment_set(PROGRAM_SHARED_SETTING "_HOME", s_home));
+    TEST_ASSERT_TRUE_MESSAGE(reach_open(&(ReachCfg){.root = s_tree, .woken = window_woken, .err_msg = &s_err_msg}),
+                             s_error);
+    s_sent_menu = "";
+    memor.set(&(MemoriaCfg){.dst = &s_sent_answer, .val = 0, .bytes = EMBED_SIZEOF(s_sent_answer)});
+    EMBED_ATOMIC_STORE(&s_woken, 0u);
+    EMBED_ATOMIC_STORE(&s_answered, 0u);
+    TEST_ASSERT_TRUE(system_calls_thread_start(&(ThreadCtx){.thread = &s_sender}));
+    TEST_ASSERT_TRUE(count_reached(&s_woken, 1u));
+    reach_close();
+    TEST_ASSERT_TRUE(count_reached(&s_answered, 1u));
+    TEST_ASSERT_EQUAL_INT(1, s_sent_result);
+    TEST_ASSERT_FALSE(s_sent_answer.done);
+    TEST_ASSERT_EQUAL_STRING(command_line_message("reach.window-closed-before-answer"), s_sent_answer.text);
+    reach_forget();
 }

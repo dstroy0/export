@@ -75,7 +75,8 @@ int reach_open(const ReachCfg *args);
 // A command of a menu that the catalog of this program does not hold is none of the window's, and `run` does not see
 // it. An empty menu is the menu of every window
 int reach_take(const ReachCfg *args);
-// the interface closed. Every command in the queue wakes with no run, and the call lets the interface's key go
+// The interface closed. Every command in the queue wakes with no run, and its answer says that the window closed. The
+// call takes the two parts of the interface away, and no process joins by the key of the window after it
 void reach_close(void);
 // Where `run` returns REACH_HOLD, the interface sends the hold byte, and keeps the command's thread asleep. This
 // call answers the command on hold later, `done` 1 with `text` or 0 for refused, and wakes its thread. It does nothing

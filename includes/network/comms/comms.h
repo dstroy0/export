@@ -79,7 +79,7 @@ int comms_name_get(const CommsKeyCfg *args);
 //
 // 1, or 0 with why given
 int comms_listen(const CommsChannelCfg *args);
-// the listener let go
+// the listener let go. The number of a listener that went already, as its part left, lets go none
 void comms_unlisten(const CommsListenerCfg *args);
 
 // the `size` bytes of `body` sent on `channel` as the part of `key`. How many listeners received it goes into

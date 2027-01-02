@@ -452,6 +452,7 @@ static void comms_leave_run(const CommsProcessCfg *args)
             if (listener.reserved && (listener.part == at))
             {
                 listener.reserved = 0;
+                listener.turn = (listener.turn + 1u) & COMMS_TURNS;
                 EMBED_CALL(memor.cpy, MemoriaCfg,
                            .dst = s_comms.tables + COMMS_LISTENERS_AT +
                                   ((unsigned long long)one * EMBED_SIZEOF(CommsListener)),
@@ -587,6 +588,7 @@ static int comms_listen_run(const CommsChannelCfg *args)
     }
     comms_tables_init();
     unsigned int vacant = s_comms.listeners_capacity;
+    unsigned int turn = 0u;
     for (unsigned int one = 0u; (one < s_comms.listeners_capacity) && (vacant == s_comms.listeners_capacity); one += 1u)
     {
         CommsListener listener_3 = {0};
@@ -595,10 +597,11 @@ static int comms_listen_run(const CommsChannelCfg *args)
                    .bytes = EMBED_SIZEOF(listener_3));
 
         vacant = listener_3.reserved ? vacant : one;
+        turn = listener_3.turn;
     }
     if (vacant < s_comms.listeners_capacity)
     {
-        CommsListener place = {1, at, "", args->queued, args->recv, args->context};
+        CommsListener place = {1, at, "", args->queued, args->recv, args->context, turn};
         memor.cpy(&(MemoriaCfg){.dst = place.pattern,
                                 .src = args->channel,
                                 .bytes = cellul.len(&(CatenaFinitaCfg){.src = args->channel, .cap = POOL_BYTES}) + 1u});
@@ -606,7 +609,7 @@ static int comms_listen_run(const CommsChannelCfg *args)
                    .dst =
                        s_comms.tables + COMMS_LISTENERS_AT + ((unsigned long long)vacant * EMBED_SIZEOF(CommsListener)),
                    .src = &place, .bytes = EMBED_SIZEOF(CommsListener));
-        *listener = vacant;
+        *listener = vacant + (turn * COMMS_LISTENERS);
         (void)EMBED_ATOMIC_ADD_32(&s_comms.stamp, 1u);
         return 1;
     }
@@ -638,17 +641,22 @@ int comms_listen(const CommsChannelCfg *args)
 
 static void comms_unlisten_run(const CommsListenerCfg *args)
 {
-    if (args->listener_value < s_comms.listeners_capacity)
+    const unsigned int place = args->listener_value % COMMS_LISTENERS;
+    CommsListener listener = {0};
+    // before the first use the tables are not there, and no number is a listener's
+    if (place < s_comms.listeners_capacity)
     {
-        CommsListener listener = {0};
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &listener,
-                   .src = s_comms.tables + COMMS_LISTENERS_AT +
-                          ((unsigned long long)args->listener_value * EMBED_SIZEOF(listener)),
+                   .src = s_comms.tables + COMMS_LISTENERS_AT + ((unsigned long long)place * EMBED_SIZEOF(listener)),
                    .bytes = EMBED_SIZEOF(listener));
+    }
+    if (listener.reserved && (listener.turn == (args->listener_value / COMMS_LISTENERS)))
+    {
         listener.reserved = 0;
+        listener.turn = (listener.turn + 1u) & COMMS_TURNS;
         EMBED_CALL(memor.cpy, MemoriaCfg,
-                   .dst = s_comms.tables + COMMS_LISTENERS_AT +
-                          ((unsigned long long)args->listener_value * EMBED_SIZEOF(CommsListener)),
+                   .dst =
+                       s_comms.tables + COMMS_LISTENERS_AT + ((unsigned long long)place * EMBED_SIZEOF(CommsListener)),
                    .src = &listener, .bytes = EMBED_SIZEOF(CommsListener));
         (void)EMBED_ATOMIC_ADD_32(&s_comms.stamp, 1u);
     }

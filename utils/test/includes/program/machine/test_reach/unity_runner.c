@@ -40,6 +40,9 @@ extern void test_each_refusal_of_a_read_of_the_windows(void);
 extern void test_each_call_of_a_read_of_the_windows_that_the_kernel_refuses(void);
 extern void test_a_command_past_its_room_is_refused(void);
 extern void test_a_window_that_refuses_or_ends_before_its_answer_says_which(void);
+extern void test_a_command_that_no_window_of_the_tree_has_is_other(void);
+extern void test_a_window_that_closes_or_does_not_open_gives_its_parts_back(void);
+extern void test_a_command_that_waits_as_the_window_closes_hears_so(void);
 
 
 /*=======Mock Management=====*/
@@ -151,6 +154,12 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
       UNITY_PRINT_EOL();
       UnityPrint("  test_a_window_that_refuses_or_ends_before_its_answer_says_which");
       UNITY_PRINT_EOL();
+      UnityPrint("  test_a_command_that_no_window_of_the_tree_has_is_other");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_window_that_closes_or_does_not_open_gives_its_parts_back");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_command_that_waits_as_the_window_closes_hears_so");
+      UNITY_PRINT_EOL();
       return 0;
     }
     return parse_status;
@@ -178,6 +187,9 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
   run_test(test_each_call_of_a_read_of_the_windows_that_the_kernel_refuses, "test_each_call_of_a_read_of_the_windows_that_the_kernel_refuses", 697);
   run_test(test_a_command_past_its_room_is_refused, "test_a_command_past_its_room_is_refused", 706);
   run_test(test_a_window_that_refuses_or_ends_before_its_answer_says_which, "test_a_window_that_refuses_or_ends_before_its_answer_says_which", 768);
+  run_test(test_a_command_that_no_window_of_the_tree_has_is_other, "test_a_command_that_no_window_of_the_tree_has_is_other", 819);
+  run_test(test_a_window_that_closes_or_does_not_open_gives_its_parts_back, "test_a_window_that_closes_or_does_not_open_gives_its_parts_back", 844);
+  run_test(test_a_command_that_waits_as_the_window_closes_hears_so, "test_a_command_that_waits_as_the_window_closes_hears_so", 867);
 
   return UNITY_END();
 }

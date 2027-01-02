@@ -272,3 +272,37 @@ void test_a_channel_past_a_names_room_is_refused_before_any_grant_is_read(void)
     TEST_ASSERT_EQUAL_INT64(-1LL, body_sent(s_key_one, s_channel, "x", why));
     CLI_TEST_ASSERT_CONTAINS("cannot send", why);
 }
+
+void test_the_number_of_a_listener_that_went_frees_no_later_one(void)
+{
+    static const char *const s_channels[1] = {"turns/*"};
+    char first[COMMS_KEY];
+    char second[COMMS_KEY];
+    char why[256];
+    unsigned int gone = 0u;
+    unsigned int later = 0u;
+    CommsReceived received = {0};
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
+    TEST_ASSERT_TRUE(part_registered("first", 0, 0u, s_channels, 1u, s_channels, 1u, first, why));
+    TEST_ASSERT_TRUE(comms_listen(&(CommsChannelCfg){.key = first,
+                                                     .channel = "turns/one",
+                                                     .recv = message_recorded,
+                                                     .context = &received,
+                                                     .listener = &gone,
+                                                     .err_msg = &err_msg}));
+    comms_leave(&(CommsProcessCfg){.key = first});
+    // the next listener takes the place that the part left, with a number of its own
+    TEST_ASSERT_TRUE(part_registered("second", 0, 0u, s_channels, 1u, s_channels, 1u, second, why));
+    TEST_ASSERT_TRUE(comms_listen(&(CommsChannelCfg){.key = second,
+                                                     .channel = "turns/two",
+                                                     .recv = message_recorded,
+                                                     .context = &received,
+                                                     .listener = &later,
+                                                     .err_msg = &err_msg}));
+    TEST_ASSERT_NOT_EQUAL(gone, later);
+    comms_unlisten(&(CommsListenerCfg){.listener_value = gone});
+    TEST_ASSERT_EQUAL_INT64(1LL, body_sent(second, "turns/two", "x", why));
+    comms_unlisten(&(CommsListenerCfg){.listener_value = later});
+    TEST_ASSERT_EQUAL_INT64(0LL, body_sent(second, "turns/two", "x", why));
+    comms_leave(&(CommsProcessCfg){.key = second});
+}
