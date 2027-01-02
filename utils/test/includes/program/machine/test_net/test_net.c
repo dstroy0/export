@@ -155,6 +155,8 @@ void test_host_of_an_ssh_url_drops_the_user_and_port(void)
 void test_host_with_a_port(void)
 {
     assert_host("db.example.net", "db.example.net:5432");
+    // more than one colon is an address of version 6, which has no port here
+    assert_host("2001:db8::1", "https://2001:db8::1/path");
 }
 
 void test_host_of_a_bracketed_ipv6_address(void)

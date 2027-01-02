@@ -102,12 +102,12 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
   }
 #endif
   UnityBegin("utils/test/includes/formats/cfg_json/test_cfg_json/test_cfg_json.c");
-  run_test(test_a_text_parses_where_the_judge_takes_it, "test_a_text_parses_where_the_judge_takes_it", 422);
-  run_test(test_a_fault_has_its_reason_and_its_place, "test_a_fault_has_its_reason_and_its_place", 450);
-  run_test(test_the_levels_have_a_bound_that_a_nested_read_does_not_have, "test_the_levels_have_a_bound_that_a_nested_read_does_not_have", 492);
-  run_test(test_a_string_gives_its_bytes, "test_a_string_gives_its_bytes", 504);
-  run_test(test_a_number_with_no_sign_stays_inside_64_bits, "test_a_number_with_no_sign_stays_inside_64_bits", 534);
-  run_test(test_an_object_gives_the_member_of_a_name, "test_an_object_gives_the_member_of_a_name", 553);
+  run_test(test_a_text_parses_where_the_judge_takes_it, "test_a_text_parses_where_the_judge_takes_it", 423);
+  run_test(test_a_fault_has_its_reason_and_its_place, "test_a_fault_has_its_reason_and_its_place", 451);
+  run_test(test_the_levels_have_a_bound_that_a_nested_read_does_not_have, "test_the_levels_have_a_bound_that_a_nested_read_does_not_have", 493);
+  run_test(test_a_string_gives_its_bytes, "test_a_string_gives_its_bytes", 505);
+  run_test(test_a_number_with_no_sign_stays_inside_64_bits, "test_a_number_with_no_sign_stays_inside_64_bits", 535);
+  run_test(test_an_object_gives_the_member_of_a_name, "test_an_object_gives_the_member_of_a_name", 554);
 
   return UNITY_END();
 }

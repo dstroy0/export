@@ -13,6 +13,7 @@
 #include "codecs/deflate/deflate.h"
 #include "codecs/deflate/deflate_internal.h"
 #include "codecs/inflate/inflate.h"
+#include "codecs/inflate/inflate_internal.h"
 #include "codecs/zip/zip.h"
 #include "platform/owners.h"
 #include "utils/test/support/suite.h"
@@ -895,4 +896,18 @@ void test_a_stream_that_ends_in_the_head_of_a_part_refuses(void)
     memor.cpy(&(MemoriaCfg){.dst = s_other + bytes, .src = "junk", .bytes = 4u});
     const EngineBytesRequest two = reading(s_other, bytes + 4ULL, ROOM);
     TEST_ASSERT_TRUE(inflate_gzip_decode(&two) < 0LL);
+}
+
+void test_a_code_of_one_symbol_has_one_bit_or_is_none(void)
+{
+    static InflateHuffman s_code;
+    static const unsigned char s_one[2] = {0u, 1u};
+    static const unsigned char s_long[2] = {0u, 2u};
+    static const unsigned char s_none[2] = {0u, 0u};
+    static const unsigned char s_many[3] = {1u, 1u, 1u};
+    TEST_ASSERT_EQUAL_INT(1, inflate_build(&s_code, s_one, 2u, 1));
+    TEST_ASSERT_EQUAL_INT(0, inflate_build(&s_code, s_one, 2u, 0));
+    TEST_ASSERT_EQUAL_INT(0, inflate_build(&s_code, s_long, 2u, 1));
+    TEST_ASSERT_EQUAL_INT(1, inflate_build(&s_code, s_none, 2u, 1));
+    TEST_ASSERT_EQUAL_INT(0, inflate_build(&s_code, s_many, 3u, 1));
 }

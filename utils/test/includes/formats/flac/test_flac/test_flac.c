@@ -388,3 +388,18 @@ void test_a_value_outside_its_range_and_a_small_room_refuse(void)
     TEST_ASSERT_EQUAL_UINT(FLAC_LARGE, formats_flac.frame(&wrong));
     TEST_ASSERT_EQUAL_UINT64(7ULL, size);
 }
+
+void test_a_sound_past_what_the_head_counts_has_no_head(void)
+{
+    static const FlacCfg s_wrong[4] = {{.rate = 0u, .total = 1ULL},
+                                       {.rate = FLAC_RATE + 1u, .total = 1ULL},
+                                       {.rate = 48000u, .total = 0ULL},
+                                       {.rate = 48000u, .total = 1ULL << 36u}};
+    for (unsigned int at = 0u; at < 4u; at += 1u)
+    {
+        FlacCfg sound = s_wrong[at];
+        sound.out = s_frame;
+        sound.room = sizeof(s_frame);
+        TEST_ASSERT_EQUAL_UINT(FLAC_RANGE, flac_setup(&sound));
+    }
+}

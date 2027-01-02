@@ -5,6 +5,7 @@
 #include "codecs/deflate/deflate.h"
 #include "codecs/deflate/deflate_internal.h"
 #include "codecs/inflate/inflate.h"
+#include "codecs/inflate/inflate_internal.h"
 #include "codecs/zip/zip.h"
 #include "platform/owners.h"
 #include "utils/test/support/suite.h"
@@ -33,6 +34,7 @@ extern void test_an_input_of_more_than_one_part_reads_back(void);
 extern void test_an_input_or_a_level_out_of_range_refuses(void);
 extern void test_a_writer_in_a_pool_with_a_gap_writes_whole_or_refuses(void);
 extern void test_a_stream_that_ends_in_the_head_of_a_part_refuses(void);
+extern void test_a_code_of_one_symbol_has_one_bit_or_is_none(void);
 
 
 /*=======Mock Management=====*/
@@ -144,33 +146,36 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
       UNITY_PRINT_EOL();
       UnityPrint("  test_a_stream_that_ends_in_the_head_of_a_part_refuses");
       UNITY_PRINT_EOL();
+      UnityPrint("  test_a_code_of_one_symbol_has_one_bit_or_is_none");
+      UNITY_PRINT_EOL();
       return 0;
     }
     return parse_status;
   }
 #endif
   UnityBegin("utils/test/includes/codecs/deflate/test_deflate/test_deflate.c");
-  run_test(test_the_zlib_writer_gives_the_bytes_of_zlib, "test_the_zlib_writer_gives_the_bytes_of_zlib", 215);
-  run_test(test_the_libdeflate_writer_gives_the_bytes_of_libdeflate, "test_the_libdeflate_writer_gives_the_bytes_of_libdeflate", 236);
-  run_test(test_each_release_of_libdeflate_reads_back, "test_each_release_of_libdeflate_reads_back", 257);
-  run_test(test_a_stream_gives_the_settings_that_wrote_it, "test_a_stream_gives_the_settings_that_wrote_it", 284);
-  run_test(test_a_raw_stream_gives_the_settings_that_wrote_it, "test_a_raw_stream_gives_the_settings_that_wrote_it", 306);
-  run_test(test_a_stream_of_libdeflate_gives_its_level_and_release, "test_a_stream_of_libdeflate_gives_its_level_and_release", 326);
-  run_test(test_a_search_of_zlib_refuses_what_is_no_stream, "test_a_search_of_zlib_refuses_what_is_no_stream", 361);
-  run_test(test_a_writer_stops_where_the_stream_differs_or_the_room_ends, "test_a_writer_stops_where_the_stream_differs_or_the_room_ends", 379);
-  run_test(test_settings_out_of_range_refuse, "test_settings_out_of_range_refuse", 435);
-  run_test(test_a_pool_with_no_cell_refuses, "test_a_pool_with_no_cell_refuses", 472);
-  run_test(test_a_gzip_member_reads_with_each_field, "test_a_gzip_member_reads_with_each_field", 534);
-  run_test(test_two_members_of_gzip_read_as_one, "test_two_members_of_gzip_read_as_one", 574);
-  run_test(test_a_damaged_stream_stays_inside_its_room, "test_a_damaged_stream_stays_inside_its_room", 586);
-  run_test(test_a_block_that_is_not_valid_refuses, "test_a_block_that_is_not_valid_refuses", 614);
-  run_test(test_each_cell_of_the_writers_that_the_pool_refuses, "test_each_cell_of_the_writers_that_the_pool_refuses", 672);
-  run_test(test_a_code_past_the_most_bits_is_repaired_as_zlib_does, "test_a_code_past_the_most_bits_is_repaired_as_zlib_does", 718);
-  run_test(test_the_sums_of_two_runs_give_the_sum_of_both, "test_the_sums_of_two_runs_give_the_sum_of_both", 736);
-  run_test(test_an_input_of_more_than_one_part_reads_back, "test_an_input_of_more_than_one_part_reads_back", 799);
-  run_test(test_an_input_or_a_level_out_of_range_refuses, "test_an_input_or_a_level_out_of_range_refuses", 829);
-  run_test(test_a_writer_in_a_pool_with_a_gap_writes_whole_or_refuses, "test_a_writer_in_a_pool_with_a_gap_writes_whole_or_refuses", 861);
-  run_test(test_a_stream_that_ends_in_the_head_of_a_part_refuses, "test_a_stream_that_ends_in_the_head_of_a_part_refuses", 887);
+  run_test(test_the_zlib_writer_gives_the_bytes_of_zlib, "test_the_zlib_writer_gives_the_bytes_of_zlib", 216);
+  run_test(test_the_libdeflate_writer_gives_the_bytes_of_libdeflate, "test_the_libdeflate_writer_gives_the_bytes_of_libdeflate", 237);
+  run_test(test_each_release_of_libdeflate_reads_back, "test_each_release_of_libdeflate_reads_back", 258);
+  run_test(test_a_stream_gives_the_settings_that_wrote_it, "test_a_stream_gives_the_settings_that_wrote_it", 285);
+  run_test(test_a_raw_stream_gives_the_settings_that_wrote_it, "test_a_raw_stream_gives_the_settings_that_wrote_it", 307);
+  run_test(test_a_stream_of_libdeflate_gives_its_level_and_release, "test_a_stream_of_libdeflate_gives_its_level_and_release", 327);
+  run_test(test_a_search_of_zlib_refuses_what_is_no_stream, "test_a_search_of_zlib_refuses_what_is_no_stream", 362);
+  run_test(test_a_writer_stops_where_the_stream_differs_or_the_room_ends, "test_a_writer_stops_where_the_stream_differs_or_the_room_ends", 380);
+  run_test(test_settings_out_of_range_refuse, "test_settings_out_of_range_refuse", 436);
+  run_test(test_a_pool_with_no_cell_refuses, "test_a_pool_with_no_cell_refuses", 473);
+  run_test(test_a_gzip_member_reads_with_each_field, "test_a_gzip_member_reads_with_each_field", 535);
+  run_test(test_two_members_of_gzip_read_as_one, "test_two_members_of_gzip_read_as_one", 575);
+  run_test(test_a_damaged_stream_stays_inside_its_room, "test_a_damaged_stream_stays_inside_its_room", 587);
+  run_test(test_a_block_that_is_not_valid_refuses, "test_a_block_that_is_not_valid_refuses", 615);
+  run_test(test_each_cell_of_the_writers_that_the_pool_refuses, "test_each_cell_of_the_writers_that_the_pool_refuses", 673);
+  run_test(test_a_code_past_the_most_bits_is_repaired_as_zlib_does, "test_a_code_past_the_most_bits_is_repaired_as_zlib_does", 719);
+  run_test(test_the_sums_of_two_runs_give_the_sum_of_both, "test_the_sums_of_two_runs_give_the_sum_of_both", 737);
+  run_test(test_an_input_of_more_than_one_part_reads_back, "test_an_input_of_more_than_one_part_reads_back", 800);
+  run_test(test_an_input_or_a_level_out_of_range_refuses, "test_an_input_or_a_level_out_of_range_refuses", 830);
+  run_test(test_a_writer_in_a_pool_with_a_gap_writes_whole_or_refuses, "test_a_writer_in_a_pool_with_a_gap_writes_whole_or_refuses", 862);
+  run_test(test_a_stream_that_ends_in_the_head_of_a_part_refuses, "test_a_stream_that_ends_in_the_head_of_a_part_refuses", 888);
+  run_test(test_a_code_of_one_symbol_has_one_bit_or_is_none, "test_a_code_of_one_symbol_has_one_bit_or_is_none", 901);
 
   return UNITY_END();
 }

@@ -248,6 +248,8 @@ void test_a_dot_stops_at_a_line_end(void)
 void test_hexadecimal_and_code_point_escapes(void)
 {
     assert_match("ABC", "A\\x42\\u{43}", "", "ABC", 0ULL);
+    // U+04AF, with a digit of each kind
+    assert_match("\xD2\xAF", "\\u{4aF}", "", "\xD2\xAF", 0ULL);
 }
 
 void test_a_match_is_sticky_at_its_position(void)

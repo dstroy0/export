@@ -163,22 +163,22 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
   run_test(test_host_of_a_scp_style_ssh_address, "test_host_of_a_scp_style_ssh_address", 145);
   run_test(test_host_of_an_ssh_url_drops_the_user_and_port, "test_host_of_an_ssh_url_drops_the_user_and_port", 150);
   run_test(test_host_with_a_port, "test_host_with_a_port", 155);
-  run_test(test_host_of_a_bracketed_ipv6_address, "test_host_of_a_bracketed_ipv6_address", 160);
-  run_test(test_host_of_a_url_on_an_ipv4_address, "test_host_of_a_url_on_an_ipv4_address", 165);
-  run_test(test_loopback_names_are_local, "test_loopback_names_are_local", 170);
-  run_test(test_other_hosts_are_not_local, "test_other_hosts_are_not_local", 178);
-  run_test(test_folders_and_files_on_this_machine_are_paths, "test_folders_and_files_on_this_machine_are_paths", 184);
-  run_test(test_remote_addresses_are_not_paths, "test_remote_addresses_are_not_paths", 196);
-  run_test(test_impero_is_blocked_from_the_network_as_the_window_sets_it_and_let_on_again, "test_impero_is_blocked_from_the_network_as_the_window_sets_it_and_let_on_again", 202);
-  run_test(test_an_address_reached_has_a_line_in_the_log, "test_an_address_reached_has_a_line_in_the_log", 210);
-  run_test(test_an_address_is_refused_with_its_purpose_where_the_network_is_off, "test_an_address_is_refused_with_its_purpose_where_the_network_is_off", 227);
-  run_test(test_the_log_keeps_its_last_lines, "test_the_log_keeps_its_last_lines", 237);
-  run_test(test_an_address_with_no_cell_or_no_home_has_no_line, "test_an_address_with_no_cell_or_no_home_has_no_line", 265);
-  run_test(test_a_log_that_does_not_read_keeps_its_lines, "test_a_log_that_does_not_read_keeps_its_lines", 288);
-  run_test(test_a_program_with_no_folder_reaches_out_with_no_log, "test_a_program_with_no_folder_reaches_out_with_no_log", 308);
-  run_test(test_an_address_of_any_length_has_its_line, "test_an_address_of_any_length_has_its_line", 329);
-  run_test(test_a_log_that_no_cell_holds_still_takes_the_line, "test_a_log_that_no_cell_holds_still_takes_the_line", 348);
-  run_test(test_a_log_that_takes_no_byte_keeps_its_lines, "test_a_log_that_takes_no_byte_keeps_its_lines", 373);
+  run_test(test_host_of_a_bracketed_ipv6_address, "test_host_of_a_bracketed_ipv6_address", 162);
+  run_test(test_host_of_a_url_on_an_ipv4_address, "test_host_of_a_url_on_an_ipv4_address", 167);
+  run_test(test_loopback_names_are_local, "test_loopback_names_are_local", 172);
+  run_test(test_other_hosts_are_not_local, "test_other_hosts_are_not_local", 180);
+  run_test(test_folders_and_files_on_this_machine_are_paths, "test_folders_and_files_on_this_machine_are_paths", 186);
+  run_test(test_remote_addresses_are_not_paths, "test_remote_addresses_are_not_paths", 198);
+  run_test(test_impero_is_blocked_from_the_network_as_the_window_sets_it_and_let_on_again, "test_impero_is_blocked_from_the_network_as_the_window_sets_it_and_let_on_again", 204);
+  run_test(test_an_address_reached_has_a_line_in_the_log, "test_an_address_reached_has_a_line_in_the_log", 212);
+  run_test(test_an_address_is_refused_with_its_purpose_where_the_network_is_off, "test_an_address_is_refused_with_its_purpose_where_the_network_is_off", 229);
+  run_test(test_the_log_keeps_its_last_lines, "test_the_log_keeps_its_last_lines", 239);
+  run_test(test_an_address_with_no_cell_or_no_home_has_no_line, "test_an_address_with_no_cell_or_no_home_has_no_line", 267);
+  run_test(test_a_log_that_does_not_read_keeps_its_lines, "test_a_log_that_does_not_read_keeps_its_lines", 290);
+  run_test(test_a_program_with_no_folder_reaches_out_with_no_log, "test_a_program_with_no_folder_reaches_out_with_no_log", 310);
+  run_test(test_an_address_of_any_length_has_its_line, "test_an_address_of_any_length_has_its_line", 331);
+  run_test(test_a_log_that_no_cell_holds_still_takes_the_line, "test_a_log_that_no_cell_holds_still_takes_the_line", 350);
+  run_test(test_a_log_that_takes_no_byte_keeps_its_lines, "test_a_log_that_takes_no_byte_keeps_its_lines", 375);
 
   return UNITY_END();
 }

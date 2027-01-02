@@ -113,8 +113,8 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
   run_test(test_a_line_gives_its_words, "test_a_line_gives_its_words", 60);
   run_test(test_a_text_goes_up_to_its_end, "test_a_text_goes_up_to_its_end", 80);
   run_test(test_a_number_reads_in_decimal_and_in_hex, "test_a_number_reads_in_decimal_and_in_hex", 98);
-  run_test(test_a_number_stays_inside_its_type, "test_a_number_stays_inside_its_type", 133);
-  run_test(test_characters_are_passed_where_they_are_there, "test_characters_are_passed_where_they_are_there", 160);
+  run_test(test_a_number_stays_inside_its_type, "test_a_number_stays_inside_its_type", 134);
+  run_test(test_characters_are_passed_where_they_are_there, "test_characters_are_passed_where_they_are_there", 161);
 
   return UNITY_END();
 }

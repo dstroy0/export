@@ -498,7 +498,8 @@ static unsigned int cfg_json_escape(const char *text, embed_word at, embed_word 
     case 'u': {
         *step = 6u;
         const unsigned int first = cfg_json_hex4(text, at + 2u, end);
-        if ((first < 0xd800u) || (first > 0xdfffu) || (first == CFG_JSON_NO_CHARACTER))
+        // CFG_JSON_NO_CHARACTER is past each surrogate
+        if ((first < 0xd800u) || (first > 0xdfffu))
         {
             return first;
         }

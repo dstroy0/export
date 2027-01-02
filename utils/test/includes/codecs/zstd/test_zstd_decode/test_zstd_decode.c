@@ -1878,3 +1878,25 @@ void test_a_table_whose_counts_do_not_fill_it_is_not_built(void)
     const long large[2] = {512L, 512L};
     TEST_ASSERT_EQUAL_INT(0, zstd_fse_build(&s_table, large, 2u, ZSTD_FSE_ACCURACY_MAXIMUM + 1u));
 }
+
+void test_a_stream_with_a_head_that_it_does_not_read_does_not_begin(void)
+{
+    // a bit that no head has, a checksum, a dictionary, and a head that ends before its window and its content
+    static const unsigned char s_descriptors[5] = {0x08u, 0x04u, 0x01u, 0x00u, 0xC0u};
+    for (unsigned int at = 0u; at < 5u; at += 1u)
+    {
+        const unsigned char frame[7] = {0x28u, 0xB5u, 0x2Fu, 0xFDu, s_descriptors[at], 0u, 0u};
+        for (unsigned long long bytes = 0ULL; bytes <= ((at < 3u) ? 7ULL : 6ULL); bytes += 1ULL)
+        {
+            // a head with a window alone is whole with its sixth byte
+            if ((at != 3u) || (bytes < 6ULL))
+            {
+                StreamFile file = {frame, bytes, ~0ULL};
+                ZstdStream stream;
+                const long begun = zstd_stream_begun(&stream, file_given, &file);
+                zstd_stream_released(&stream);
+                TEST_ASSERT_EQUAL_INT(-1, (int)begun);
+            }
+        }
+    }
+}

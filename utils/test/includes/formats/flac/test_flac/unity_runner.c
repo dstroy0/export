@@ -15,6 +15,7 @@ extern void test_a_frame_has_its_number(void);
 extern void test_a_frame_has_its_rate(void);
 extern void test_the_setup_describes_the_sound(void);
 extern void test_a_value_outside_its_range_and_a_small_room_refuse(void);
+extern void test_a_sound_past_what_the_head_counts_has_no_head(void);
 
 
 /*=======Mock Management=====*/
@@ -98,6 +99,8 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
       UNITY_PRINT_EOL();
       UnityPrint("  test_a_value_outside_its_range_and_a_small_room_refuse");
       UNITY_PRINT_EOL();
+      UnityPrint("  test_a_sound_past_what_the_head_counts_has_no_head");
+      UNITY_PRINT_EOL();
       return 0;
     }
     return parse_status;
@@ -111,6 +114,7 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
   run_test(test_a_frame_has_its_rate, "test_a_frame_has_its_rate", 315);
   run_test(test_the_setup_describes_the_sound, "test_the_setup_describes_the_sound", 335);
   run_test(test_a_value_outside_its_range_and_a_small_room_refuse, "test_a_value_outside_its_range_and_a_small_room_refuse", 354);
+  run_test(test_a_sound_past_what_the_head_counts_has_no_head, "test_a_sound_past_what_the_head_counts_has_no_head", 392);
 
   return UNITY_END();
 }

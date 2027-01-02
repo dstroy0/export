@@ -25,6 +25,7 @@ extern void test_comments_and_last_commas_go_out_of_a_json_text(void);
 extern void test_a_call_on_no_node_or_on_another_type_changes_nothing(void);
 extern void test_a_tree_with_no_room_makes_no_node_and_no_text(void);
 extern void test_each_cell_of_a_tree_that_the_pool_refuses(void);
+extern void test_a_start_of_a_character_before_a_byte_that_goes_on_with_none(void);
 
 
 /*=======Mock Management=====*/
@@ -122,6 +123,8 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
       UNITY_PRINT_EOL();
       UnityPrint("  test_each_cell_of_a_tree_that_the_pool_refuses");
       UNITY_PRINT_EOL();
+      UnityPrint("  test_a_start_of_a_character_before_a_byte_that_goes_on_with_none");
+      UNITY_PRINT_EOL();
       return 0;
     }
     return parse_status;
@@ -142,6 +145,7 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
   run_test(test_a_call_on_no_node_or_on_another_type_changes_nothing, "test_a_call_on_no_node_or_on_another_type_changes_nothing", 801);
   run_test(test_a_tree_with_no_room_makes_no_node_and_no_text, "test_a_tree_with_no_room_makes_no_node_and_no_text", 844);
   run_test(test_each_cell_of_a_tree_that_the_pool_refuses, "test_each_cell_of_a_tree_that_the_pool_refuses", 913);
+  run_test(test_a_start_of_a_character_before_a_byte_that_goes_on_with_none, "test_a_start_of_a_character_before_a_byte_that_goes_on_with_none", 922);
 
   return UNITY_END();
 }

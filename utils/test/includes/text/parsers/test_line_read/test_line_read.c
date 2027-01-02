@@ -116,6 +116,7 @@ void test_a_number_reads_in_decimal_and_in_hex(void)
                    {"0x1F", 1, 1, 31ULL, ""},
                    {"0XfFg", 1, 1, 255ULL, "g"},
                    {"1f", 1, 1, 31ULL, ""},
+                   {"07 ", 1, 1, 7ULL, " "},
                    {"0x", 1, 0, 7ULL, "0x"},
                    {"0x10", 0, 1, 0ULL, "x10"},
                    {"ffffffffffffffff", 1, 1, ~0ULL, ""},

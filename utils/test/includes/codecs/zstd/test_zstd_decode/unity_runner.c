@@ -24,6 +24,7 @@ extern void test_a_stream_with_no_whole_file_ends_with_an_error(void);
 extern void test_a_pool_with_no_cell_decodes_nothing(void);
 extern void test_a_block_that_breaks_a_rule_is_refused(void);
 extern void test_a_table_whose_counts_do_not_fill_it_is_not_built(void);
+extern void test_a_stream_with_a_head_that_it_does_not_read_does_not_begin(void);
 
 
 /*=======Mock Management=====*/
@@ -119,6 +120,8 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
       UNITY_PRINT_EOL();
       UnityPrint("  test_a_table_whose_counts_do_not_fill_it_is_not_built");
       UNITY_PRINT_EOL();
+      UnityPrint("  test_a_stream_with_a_head_that_it_does_not_read_does_not_begin");
+      UNITY_PRINT_EOL();
       return 0;
     }
     return parse_status;
@@ -138,6 +141,7 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
   run_test(test_a_pool_with_no_cell_decodes_nothing, "test_a_pool_with_no_cell_decodes_nothing", 1799);
   run_test(test_a_block_that_breaks_a_rule_is_refused, "test_a_block_that_breaks_a_rule_is_refused", 1828);
   run_test(test_a_table_whose_counts_do_not_fill_it_is_not_built, "test_a_table_whose_counts_do_not_fill_it_is_not_built", 1870);
+  run_test(test_a_stream_with_a_head_that_it_does_not_read_does_not_begin, "test_a_stream_with_a_head_that_it_does_not_read_does_not_begin", 1882);
 
   return UNITY_END();
 }

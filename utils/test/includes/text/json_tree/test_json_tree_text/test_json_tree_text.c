@@ -918,3 +918,20 @@ void test_each_cell_of_a_tree_that_the_pool_refuses(void)
     TEST_IGNORE_MESSAGE("the suites refuse one take on Linux alone");
 #endif
 }
+
+void test_a_start_of_a_character_before_a_byte_that_goes_on_with_none(void)
+{
+    // the second byte is past each one that can follow, before each one, and not there
+    static const char *const s_parts[3] = {"\xe2\xff", "\xe2(", "\xe2"};
+    static const char *const s_wanted[3] = {"\xef\xbf\xbd\xef\xbf\xbd", "\xef\xbf\xbd(", "\xef\xbf\xbd"};
+    for (unsigned int each = 0u; each < 3u; each += 1u)
+    {
+        VerbaLinea out = mmgr_line_over(s_out, sizeof(s_out));
+        // Explicit cast reads the text as its bytes
+        json_tree_lossy(&(JsonTreeLengthOutCfg){.out = &out,
+                                                .text_bytes = (const unsigned char *)s_parts[each],
+                                                .length = CLI_UNITY_LENGTH(s_parts[each])});
+        (void)mmgr_line_finish(&out);
+        TEST_ASSERT_EQUAL_STRING(s_wanted[each], s_out);
+    }
+}
