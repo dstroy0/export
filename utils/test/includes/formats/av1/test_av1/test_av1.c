@@ -10,6 +10,7 @@
 // includes/formats/av1/av1_predict.c
 // The suite leaves whole videos in av1_files as MP4 files. The planes that a reader must make stand beside them, for
 // another reader
+#include "codecs/zip/zip.h"
 #include "formats/av1/av1.h"
 #include "formats/av1/av1_write.h"
 #include "formats/mp4/mp4.h"
@@ -451,6 +452,154 @@ void test_whole_videos_go_into_mp4_files(void)
     video_left(scene_drawn, 100u, 5u, "av1_files/best.mp4", "av1_files/best.yuv");
     video_left(stripes_drawn, 90u, 6u, "av1_files/stripes.mp4", "av1_files/stripes.yuv");
     video_left(stripes_drawn, 40u, 3u, "av1_files/stripes_low.mp4", "av1_files/stripes_low.yuv");
+}
+
+// the frames of a video of more than one tile
+#define WIDE_FRAMES 3u
+
+// A video of `width` by `height` as an MP4 file at `path`, with the planes that a reader makes at `planes`. A frame
+// past 4096 pixels across has a tile for each part of it, and so has one past the most area of a tile. The answer is
+// the sum of the file
+static unsigned int wide_left(unsigned int width, unsigned int height, const char *path, const char *planes)
+{
+    const unsigned long long pixels_count = (unsigned long long)width * height;
+    const unsigned long long plane_bytes = pixels_count + (2ULL * (width / 2u) * (height / 2u));
+    const unsigned long long frame_room = pixels_count * 3ULL;
+    Color *const pixels =
+        g_platform_guard->temporary_buf_alloc((embed_word)(pixels_count * sizeof(Color)), g_checks_owner);
+    unsigned char *const whole =
+        g_platform_guard->temporary_buf_alloc((embed_word)(WIDE_FRAMES * frame_room), g_checks_owner);
+    unsigned char *const kept =
+        g_platform_guard->temporary_buf_alloc((embed_word)(WIDE_FRAMES * plane_bytes), g_checks_owner);
+    const Av1Cfg sides = {.width = width, .height = height};
+    void *const video = g_platform_guard->temporary_buf_alloc((embed_word)av1_video_bytes(&sides), g_checks_owner);
+    TEST_ASSERT_TRUE((pixels != EMBED_NULL) && (whole != EMBED_NULL) && (kept != EMBED_NULL) && (video != EMBED_NULL));
+    TEST_ASSERT_EQUAL_UINT(
+        AV1_WRITTEN, av1_video_begun(&(Av1Cfg){
+                         .video = video, .width = width, .height = height, .rate = 30u, .quality = 60u, .effort = 1u}));
+    unsigned char setup[AV1_SETUP];
+    unsigned long long setup_bytes = 0ULL;
+    TEST_ASSERT_EQUAL_UINT(
+        AV1_WRITTEN, av1_setup(&(Av1Cfg){.video = video, .out = setup, .room = AV1_SETUP, .size_out = &setup_bytes}));
+    unsigned int sizes[WIDE_FRAMES];
+    unsigned int lasts[WIDE_FRAMES];
+    unsigned int keys[WIDE_FRAMES] = {0u};
+    unsigned long long places[WIDE_FRAMES];
+    unsigned long long size = 0ULL;
+    Mp4Cfg file = {.width = width,
+                   .height = height,
+                   .rate = 30u,
+                   .frames = WIDE_FRAMES,
+                   .sizes = sizes,
+                   .places = places,
+                   .lasts = lasts,
+                   .keys = keys,
+                   .keys_count = WIDE_FRAMES,
+                   .setup = setup,
+                   .setup_bytes = (unsigned int)setup_bytes,
+                   .out = whole,
+                   .size_out = &size};
+    file.head = formats_mp4.head_bytes(&file);
+    file.room = file.head;
+    unsigned long long at = file.head;
+    unsigned char *planes_at = kept;
+    for (unsigned int frame = 0u; frame < WIDE_FRAMES; frame += 1u)
+    {
+        for (unsigned long long one = 0ULL; one < pixels_count; one += 1ULL)
+        {
+            // squares over a ramp that go to the right, with the places about the edge of a tile among them
+            const unsigned int x = (unsigned int)(one % width) + (3u * frame);
+            const unsigned int y = (unsigned int)(one / width);
+            const unsigned int square = ((x / 24u) + (y / 20u)) & 1u;
+            pixels[one] = RGBA(square ? 200u : (x & 127u), 40u + (y & 63u), square ? 30u : 160u, 255u);
+        }
+        const Raster raster = {.pixels = pixels, .width = width, .height = height};
+        unsigned long long bytes = 0ULL;
+        TEST_ASSERT_EQUAL_UINT(AV1_WRITTEN, av1_video_frame(&(Av1Cfg){.video = video,
+                                                                      .raster = &raster,
+                                                                      .key = (frame == 0u) ? 1u : 0u,
+                                                                      .out = &whole[at],
+                                                                      .room = (WIDE_FRAMES * frame_room) - at,
+                                                                      .size_out = &bytes}));
+        places[frame] = at;
+        // a frame of the suite is far below 4 GiB
+        sizes[frame] = (unsigned int)bytes;
+        lasts[frame] = 1u;
+        at += bytes;
+        const Av1Work *const work = (const Av1Work *)video;
+        for (unsigned int plane = 0u; plane < AV1_PLANES; plane += 1u)
+        {
+            const unsigned int half = (plane != 0u) ? 1u : 0u;
+            for (unsigned int y = 0u; y < (height >> half); y += 1u)
+            {
+                memor.cpy(
+                    &(MemoriaCfg){.dst = planes_at,
+                                  .src = work->last[plane].pixels + ((unsigned long long)y * work->last[plane].stride),
+                                  .bytes = width >> half});
+                planes_at += width >> half;
+            }
+        }
+    }
+    file.keys_count = 1u;
+    file.bytes = at - file.head;
+    TEST_ASSERT_EQUAL_UINT(MP4_WRITTEN, formats_mp4.head(&file));
+    (void)platform_folder_made("av1_files");
+    TEST_ASSERT_TRUE(platform_file_written(path, whole, at));
+    TEST_ASSERT_TRUE(platform_file_written(planes, kept, WIDE_FRAMES * plane_bytes));
+    const unsigned int sum = (unsigned int)zip_crc32(whole, at);
+    g_platform_guard->buf_release(video, g_checks_owner);
+    g_platform_guard->buf_release(kept, g_checks_owner);
+    g_platform_guard->buf_release(whole, g_checks_owner);
+    g_platform_guard->buf_release(pixels, g_checks_owner);
+    return sum;
+}
+
+void test_a_frame_past_the_side_of_a_tile_has_two(void)
+{
+    // ffmpeg reads this file to the planes beside it
+    TEST_ASSERT_EQUAL_HEX32(0x81B0A431u, wide_left(4104u, 72u, "av1_files/wide.mp4", "av1_files/wide.yuv"));
+}
+
+void test_the_tiles_of_each_size_are_inside_their_bounds(void)
+{
+    static const unsigned int s_sides[][2] = {{1u, 1u},        {4096u, 2304u},   {4097u, 64u},
+                                              {4096u, 2305u},  {5000u, 3000u},   {8192u, 4352u},
+                                              {16384u, 8704u}, {16384u, 16384u}, {64u, 16384u}};
+    static Av1Work s_work;
+    for (unsigned int at = 0u; at < (sizeof(s_sides) / sizeof(s_sides[0])); at += 1u)
+    {
+        s_work.width = s_sides[at][0];
+        s_work.height = s_sides[at][1];
+        s_work.across = (s_work.width + AV1_LITTLE - 1u) / AV1_LITTLE;
+        s_work.down = (s_work.height + AV1_LITTLE - 1u) / AV1_LITTLE;
+        av1_tiles_found(&s_work);
+        const Av1Tiles *const tiles = &s_work.tiles;
+        // the bounds of the format: 64 tiles each way, 4096 pixels across, and 4096 by 2304 pixels in one
+        TEST_ASSERT_TRUE((tiles->across >= 1u) && (tiles->across <= 64u) && (tiles->down >= 1u) &&
+                         (tiles->down <= 64u));
+        TEST_ASSERT_TRUE((tiles->width * 64u) <= 4096u);
+        TEST_ASSERT_TRUE(((unsigned long long)tiles->width * tiles->height * 4096ULL) <= (4096ULL * 2304ULL));
+        TEST_ASSERT_TRUE((tiles->width * tiles->across * 64u) >= s_work.width);
+        TEST_ASSERT_TRUE((tiles->height * tiles->down * 64u) >= s_work.height);
+    }
+}
+
+void test_a_video_has_the_level_of_the_format(void)
+{
+    // the sizes and the rates of Annex A of the format, and the number of the level of each
+    static const unsigned int s_videos[][4] = {
+        {426u, 240u, 30u, 0u},     {640u, 360u, 30u, 1u},     {854u, 480u, 30u, 4u},    {1280u, 720u, 30u, 5u},
+        {1920u, 1080u, 30u, 8u},   {1920u, 1080u, 60u, 9u},   {3840u, 2160u, 30u, 12u}, {3840u, 2160u, 60u, 13u},
+        {3840u, 2160u, 120u, 14u}, {7680u, 4320u, 30u, 16u},  {7680u, 4320u, 60u, 17u}, {7680u, 4320u, 120u, 18u},
+        {7680u, 4320u, 240u, 31u}, {16384u, 16384u, 1u, 31u}, {2050u, 64u, 30u, 1u}};
+    static Av1Work s_work;
+    for (unsigned int at = 0u; at < (sizeof(s_videos) / sizeof(s_videos[0])); at += 1u)
+    {
+        s_work.width = s_videos[at][0];
+        s_work.height = s_videos[at][1];
+        s_work.rate = s_videos[at][2];
+        TEST_ASSERT_EQUAL_UINT(s_videos[at][3], av1_level(&s_work));
+    }
 }
 
 // the count of the units with a slanted mode in the last column of the frame and in its last row

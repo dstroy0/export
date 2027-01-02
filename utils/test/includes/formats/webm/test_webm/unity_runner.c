@@ -26,6 +26,8 @@ extern void test_the_clusters_the_sounds_and_the_cues_have_their_sizes(void);
 extern void test_the_head_packets_of_a_sound_join_with_their_sizes(void);
 extern void test_two_channels_come_back_each_near_what_it_was(void);
 extern void test_each_value_of_a_sound_stream_has_its_range(void);
+extern void test_a_frame_of_the_alpha_has_it_as_its_luma(void);
+extern void test_a_frame_out_of_its_range_is_a_refusal(void);
 
 
 /*=======Mock Management=====*/
@@ -117,6 +119,10 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
       UNITY_PRINT_EOL();
       UnityPrint("  test_each_value_of_a_sound_stream_has_its_range");
       UNITY_PRINT_EOL();
+      UnityPrint("  test_a_frame_of_the_alpha_has_it_as_its_luma");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_frame_out_of_its_range_is_a_refusal");
+      UNITY_PRINT_EOL();
       return 0;
     }
     return parse_status;
@@ -134,6 +140,8 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
   run_test(test_the_head_packets_of_a_sound_join_with_their_sizes, "test_the_head_packets_of_a_sound_join_with_their_sizes", 339);
   run_test(test_two_channels_come_back_each_near_what_it_was, "test_two_channels_come_back_each_near_what_it_was", 465);
   run_test(test_each_value_of_a_sound_stream_has_its_range, "test_each_value_of_a_sound_stream_has_its_range", 479);
+  run_test(test_a_frame_of_the_alpha_has_it_as_its_luma, "test_a_frame_of_the_alpha_has_it_as_its_luma", 528);
+  run_test(test_a_frame_out_of_its_range_is_a_refusal, "test_a_frame_out_of_its_range_is_a_refusal", 575);
 
   return UNITY_END();
 }

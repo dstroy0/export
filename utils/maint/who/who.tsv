@@ -607,3 +607,7 @@ number	source
 0x025e	utils/test/includes/base/exact_types/integers/test_exact_integer_multiply/unity_runner.c
 0x025f	utils/test/includes/base/exact_types/integers/test_exact_integer_newton/test_exact_integer_newton.c
 0x0260	utils/test/includes/base/exact_types/integers/test_exact_integer_newton/unity_runner.c
+0x0261	utils/test/includes/base/error_frame/test_error_frame/test_error_frame.c
+0x0262	utils/test/includes/base/error_frame/test_error_frame/unity_runner.c
+0x0263	utils/test/includes/platform/posix/linux/test_platform_linux/test_platform_linux.c
+0x0264	utils/test/includes/platform/posix/linux/test_platform_linux/unity_runner.c

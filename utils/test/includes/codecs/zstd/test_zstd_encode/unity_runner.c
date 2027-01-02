@@ -3,6 +3,7 @@
 /*=======Automagically Detected Files To Include=====*/
 #include "unity.h"
 #include "codecs/blake3/blake3.h"
+#include "codecs/zip/zip.h"
 #include "codecs/zstd/zstd.h"
 #include "utils/test/support/suite.h"
 
@@ -13,6 +14,9 @@ extern void test_zstd_packs_nothing_and_a_few_bytes_into_frames_that_read_back(v
 extern void test_zstd_packs_lines_that_repeat_to_a_fraction_of_their_bytes_across_blocks(void);
 extern void test_zstd_stores_bytes_with_no_pattern_raw_within_its_bound(void);
 extern void test_each_cell_of_a_frame_that_the_pool_refuses(void);
+extern void test_a_block_of_matches_alone_has_the_long_count(void);
+extern void test_a_match_past_the_window_is_none(void);
+extern void test_a_frame_in_a_room_too_small_is_refused_at_each_byte(void);
 
 
 /*=======Mock Management=====*/
@@ -90,16 +94,25 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
       UNITY_PRINT_EOL();
       UnityPrint("  test_each_cell_of_a_frame_that_the_pool_refuses");
       UNITY_PRINT_EOL();
+      UnityPrint("  test_a_block_of_matches_alone_has_the_long_count");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_match_past_the_window_is_none");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_frame_in_a_room_too_small_is_refused_at_each_byte");
+      UNITY_PRINT_EOL();
       return 0;
     }
     return parse_status;
   }
 #endif
   UnityBegin("utils/test/includes/codecs/zstd/test_zstd_encode/test_zstd_encode.c");
-  run_test(test_zstd_packs_nothing_and_a_few_bytes_into_frames_that_read_back, "test_zstd_packs_nothing_and_a_few_bytes_into_frames_that_read_back", 83);
-  run_test(test_zstd_packs_lines_that_repeat_to_a_fraction_of_their_bytes_across_blocks, "test_zstd_packs_lines_that_repeat_to_a_fraction_of_their_bytes_across_blocks", 95);
-  run_test(test_zstd_stores_bytes_with_no_pattern_raw_within_its_bound, "test_zstd_stores_bytes_with_no_pattern_raw_within_its_bound", 107);
-  run_test(test_each_cell_of_a_frame_that_the_pool_refuses, "test_each_cell_of_a_frame_that_the_pool_refuses", 147);
+  run_test(test_zstd_packs_nothing_and_a_few_bytes_into_frames_that_read_back, "test_zstd_packs_nothing_and_a_few_bytes_into_frames_that_read_back", 84);
+  run_test(test_zstd_packs_lines_that_repeat_to_a_fraction_of_their_bytes_across_blocks, "test_zstd_packs_lines_that_repeat_to_a_fraction_of_their_bytes_across_blocks", 96);
+  run_test(test_zstd_stores_bytes_with_no_pattern_raw_within_its_bound, "test_zstd_stores_bytes_with_no_pattern_raw_within_its_bound", 108);
+  run_test(test_each_cell_of_a_frame_that_the_pool_refuses, "test_each_cell_of_a_frame_that_the_pool_refuses", 148);
+  run_test(test_a_block_of_matches_alone_has_the_long_count, "test_a_block_of_matches_alone_has_the_long_count", 191);
+  run_test(test_a_match_past_the_window_is_none, "test_a_match_past_the_window_is_none", 221);
+  run_test(test_a_frame_in_a_room_too_small_is_refused_at_each_byte, "test_a_frame_in_a_room_too_small_is_refused_at_each_byte", 236);
 
   return UNITY_END();
 }

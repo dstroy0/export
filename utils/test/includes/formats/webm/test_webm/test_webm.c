@@ -523,3 +523,75 @@ void test_each_value_of_a_sound_stream_has_its_range(void)
     TEST_ASSERT_EQUAL_UINT(VORBIS_LARGE, vorbis_write_packet(&stream));
     g_platform_guard->buf_release(stream.cell, g_checks_owner);
 }
+
+// a frame of the alpha alone: its luma is the alpha, and a reader gives a gray for each pixel
+void test_a_frame_of_the_alpha_has_it_as_its_luma(void)
+{
+    static Color s_gray[PIXELS];
+    unsigned long long size = 0ULL;
+    unsigned int width = 0u;
+    unsigned int height = 0u;
+    for (unsigned int at = 0u; at < PIXELS; at += 1u)
+    {
+        // the alpha goes up across the frame, and the colors say nothing of it
+        const unsigned int alpha = 16u + (((at % WIDTH) * 219u) / (WIDTH - 1u));
+        s_pixels[at] = RGBA((at * 7u) & 255u, (at * 13u) & 255u, (at * 29u) & 255u, alpha);
+    }
+    const Raster raster = {.width = WIDTH, .height = HEIGHT, .pixels = s_pixels};
+    const Raster gray = {.width = WIDTH, .height = HEIGHT, .pixels = s_gray};
+    TEST_ASSERT_EQUAL_UINT(VP8_WRITTEN, vp8_frame(&(Vp8Cfg){.width = WIDTH,
+                                                            .height = HEIGHT,
+                                                            .raster = &raster,
+                                                            .quality = 100u,
+                                                            .effort = 4u,
+                                                            .mask = 1u,
+                                                            .out = s_file,
+                                                            .room = FILE_BYTES,
+                                                            .size_out = &size,
+                                                            .owner = g_checks_owner}));
+    Vp8Cfg back = {.coded = s_file, .coded_bytes = size, .width_out = &width, .height_out = &height};
+    TEST_ASSERT_EQUAL_UINT(VP8_READ, vp8_sized(&back));
+    TEST_ASSERT_EQUAL_UINT(WIDTH, width);
+    TEST_ASSERT_EQUAL_UINT(HEIGHT, height);
+    back.picture = &gray;
+    back.owner = g_checks_owner;
+    TEST_ASSERT_EQUAL_UINT(VP8_READ, vp8_read(&back));
+    unsigned int wrong = 0u;
+    for (unsigned int at = 0u; at < PIXELS; at += 1u)
+    {
+        // BT.601: a luma of 16 is black and one of 235 is white
+        const int wanted = (int)((((ALPHA_OF(s_pixels[at]) - 16u) * 298u) + 128u) >> 8u);
+        const int red = (int)RED_OF(s_gray[at]);
+        const int green = (int)GREEN_OF(s_gray[at]);
+        const int blue = (int)BLUE_OF(s_gray[at]);
+        wrong += ((red > (wanted + 5)) || (red < (wanted - 5)) || (green > (red + 2)) || (green < (red - 2)) ||
+                  (blue > (red + 2)) || (blue < (red - 2)))
+                     ? 1u
+                     : 0u;
+    }
+    TEST_ASSERT_EQUAL_UINT(0u, wrong);
+}
+
+void test_a_frame_out_of_its_range_is_a_refusal(void)
+{
+    const Raster raster = {.width = WIDTH, .height = HEIGHT, .pixels = s_pixels};
+    unsigned long long size = 0ULL;
+    static const unsigned int s_wrong[][4] = {{0u, 1u, 0u, 0u},
+                                              {1u, 0u, 0u, 0u},
+                                              {VP8_SIDE + 1u, 1u, 0u, 0u},
+                                              {1u, VP8_SIDE + 1u, 0u, 0u},
+                                              {1u, 1u, VP8_QUALITY_MOST + 1u, 0u},
+                                              {1u, 1u, 0u, VP8_EFFORT_MOST + 1u}};
+    for (unsigned int at = 0u; at < (sizeof(s_wrong) / sizeof(s_wrong[0])); at += 1u)
+    {
+        TEST_ASSERT_EQUAL_UINT(VP8_RANGE, vp8_frame(&(Vp8Cfg){.width = s_wrong[at][0],
+                                                              .height = s_wrong[at][1],
+                                                              .quality = s_wrong[at][2],
+                                                              .effort = s_wrong[at][3],
+                                                              .raster = &raster,
+                                                              .out = s_file,
+                                                              .room = FILE_BYTES,
+                                                              .size_out = &size,
+                                                              .owner = g_checks_owner}));
+    }
+}

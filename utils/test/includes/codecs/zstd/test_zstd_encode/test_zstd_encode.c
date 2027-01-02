@@ -18,6 +18,7 @@
 // connection. Each tree and each build of imp starts its own host. The far tree crosses the link whole, and the near
 // end lists each folder from it. The remote mode refuses each start of a program
 #include "codecs/blake3/blake3.h"
+#include "codecs/zip/zip.h"
 #include "codecs/zstd/zstd.h"
 #include "utils/test/support/suite.h"
 
@@ -152,4 +153,110 @@ void test_each_cell_of_a_frame_that_the_pool_refuses(void)
 #else
     TEST_IGNORE_MESSAGE("the suites refuse one take on Linux alone");
 #endif
+}
+
+// the bytes of a large case, and the sums of its frames, which the reference zstd 1.6.0 reads back
+#define LARGE_BYTES (1400u << 10u)
+#define BLOCK_BYTES (128u << 10u)
+#define BLOCK_WORDS (BLOCK_BYTES / 4u)
+
+static unsigned char s_large[LARGE_BYTES];
+static unsigned char s_large_frame[LARGE_BYTES + (64u << 10u)];
+static unsigned char s_large_back[LARGE_BYTES];
+
+static unsigned int s_state;
+
+static unsigned int drawn(void)
+{
+    s_state = (s_state * 1664525u) + 1013904223u;
+    return s_state >> 8u;
+}
+
+// `size` bytes of s_large packed, read back, and left in the file `name` for another reader: the sum of the frame
+static unsigned int large_packed(unsigned long long size, const char *name)
+{
+    const long long packed = zstd_encode(&(EngineBytesRequest){
+        .in = s_large, .in_bytes = size, .out = s_large_frame, .out_capacity = sizeof(s_large_frame)});
+    TEST_ASSERT_GREATER_THAN_INT64(0LL, packed);
+    TEST_ASSERT_EQUAL_INT64((long long)size, zstd_decode(&(EngineBytesRequest){.in = s_large_frame,
+                                                                               .in_bytes = (unsigned long long)packed,
+                                                                               .out = s_large_back,
+                                                                               .out_capacity = sizeof(s_large_back)}));
+    TEST_ASSERT_TRUE(memor.cmp(&(MemoriaCfg){.src = s_large, .other = s_large_back, .bytes = (embed_word)size}) == 0);
+    TEST_ASSERT_TRUE(platform_file_written(name, s_large_frame, (unsigned long long)packed));
+    // a CRC-32 has 32 bits
+    return (unsigned int)zip_crc32(s_large_frame, (unsigned long long)packed);
+}
+
+void test_a_block_of_matches_alone_has_the_long_count(void)
+{
+    // the first block has words of 4 bytes, each with a number of its own. The second has the same words in another
+    // order, where no match goes on past its word
+    static unsigned int s_order[BLOCK_WORDS];
+    s_state = 1u;
+    for (unsigned int word = 0u; word < BLOCK_WORDS; word += 1u)
+    {
+        const unsigned int mixed = word * 40503u;
+        s_order[word] = word;
+        s_large[(word * 4u) + 0u] = (unsigned char)(word & 255u);
+        s_large[(word * 4u) + 1u] = (unsigned char)((mixed >> 3u) & 255u);
+        s_large[(word * 4u) + 2u] = (unsigned char)((word >> 8u) & 127u);
+        s_large[(word * 4u) + 3u] = (unsigned char)((mixed >> 11u) & 255u);
+    }
+    for (unsigned int word = BLOCK_WORDS - 1u; word > 0u; word -= 1u)
+    {
+        const unsigned int other = drawn() % (word + 1u);
+        const unsigned int held = s_order[word];
+        s_order[word] = s_order[other];
+        s_order[other] = held;
+    }
+    for (unsigned int word = 0u; word < BLOCK_WORDS; word += 1u)
+    {
+        memor.cpy(&(MemoriaCfg){
+            .dst = &s_large[BLOCK_BYTES + (word * 4u)], .src = &s_large[s_order[word] * 4u], .bytes = 4u});
+    }
+    TEST_ASSERT_EQUAL_HEX32(0xFB357E89u, large_packed(2u * BLOCK_BYTES, "zstd_many.zst"));
+}
+
+void test_a_match_past_the_window_is_none(void)
+{
+    // lines, then more noise than the window holds, and then the same lines
+    s_state = 2u;
+    for (unsigned int at = 0u; at < LARGE_BYTES; at += 1u)
+    {
+        // the high bits of the generator have the long period
+        s_large[at] = (unsigned char)((drawn() >> 14u) & 255u);
+    }
+    zstd_lines_written(0ULL, 100000ULL);
+    memor.cpy(&(MemoriaCfg){.dst = s_large, .src = s_zstd_input, .bytes = 100000u});
+    memor.cpy(&(MemoriaCfg){.dst = s_large + LARGE_BYTES - 100000u, .src = s_zstd_input, .bytes = 100000u});
+    TEST_ASSERT_EQUAL_HEX32(0x91CE04EFu, large_packed(LARGE_BYTES, "zstd_far.zst"));
+}
+
+void test_a_frame_in_a_room_too_small_is_refused_at_each_byte(void)
+{
+    zstd_lines_written(0ULL, 2000ULL);
+    EngineBytesRequest request = {.in = s_zstd_input, .in_bytes = 2000ULL, .out = s_zstd_frame};
+    request.out_capacity = sizeof(s_zstd_frame);
+    const long long whole = zstd_encode(&request);
+    TEST_ASSERT_GREATER_THAN_INT64(0LL, whole);
+    unsigned long long least = (unsigned long long)whole;
+    for (unsigned long long room = 0ULL; room < (unsigned long long)whole; room += 1ULL)
+    {
+        // no byte past the room changes
+        s_zstd_frame[room] = 0xa5u;
+        request.out_capacity = room;
+        TEST_ASSERT_EQUAL_INT64(ENGINE_BYTES_ERROR, zstd_encode(&request));
+        TEST_ASSERT_EQUAL_HEX8(0xa5u, s_zstd_frame[room]);
+    }
+    request.out_capacity = least;
+    TEST_ASSERT_EQUAL_INT64(whole, zstd_encode(&request));
+    // a request with no bytes to read or to write, and one past the most
+    TEST_ASSERT_EQUAL_INT64(ENGINE_BYTES_ERROR, zstd_encode(EMBED_NULL));
+    TEST_ASSERT_EQUAL_INT64(ENGINE_BYTES_ERROR,
+                            zstd_encode(&(EngineBytesRequest){.in_bytes = 1ULL, .out = s_zstd_frame}));
+    TEST_ASSERT_EQUAL_INT64(ENGINE_BYTES_ERROR,
+                            zstd_encode(&(EngineBytesRequest){.in = s_zstd_input, .in_bytes = 1ULL}));
+    request.in_bytes = 0xFFFFFFFFULL;
+    TEST_ASSERT_EQUAL_INT64(ENGINE_BYTES_ERROR, zstd_encode(&request));
 }
