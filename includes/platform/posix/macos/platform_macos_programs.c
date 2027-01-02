@@ -172,20 +172,30 @@ int platform_terminal_led(int follower)
     return kernel_login_tty(follower) == 0;
 }
 
+// the step between two looks at the group of a program that the call asks to end
+#define PLATFORM_GROUP_STEP_MILLISECONDS 100ULL
+
 unsigned long long platform_program_tree_stopped(PlatformProgram *program, unsigned long long grace, unsigned int code)
 {
     (void)code;
     // the process number kept is the child's
     const pid_t child = (pid_t)program->process;
-    // the group that the program heads asked to end, and ended by force where it runs on after the grace
+    // the group that the program heads asked to end, and ended by force where it runs on after the grace. A signal of
+    // 0 goes to no process, and it tells whether the group still has one. The program can end before the others
+    const unsigned long long asked_at = platform_clock_ns();
     kill(-child, SIGTERM);
     kill(child, SIGTERM);
-    if (platform_program_ended_within(program, grace))
+    int left = !platform_program_ended_within(program, grace) || (kill(-child, 0) == 0);
+    while (left && (((platform_clock_ns() - asked_at) / 1000ULL) < grace))
     {
-        return 0ULL;
+        platform_paused(PLATFORM_GROUP_STEP_MILLISECONDS);
+        left = kill(-child, 0) == 0;
     }
-    platform_program_group_killed(program);
-    return 1ULL;
+    if (left)
+    {
+        platform_program_group_killed(program);
+    }
+    return left ? 1ULL : 0ULL;
 }
 
 int platform_program_processor_time(const PlatformProgram *program, unsigned long long *microseconds)

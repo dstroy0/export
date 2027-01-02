@@ -82,21 +82,46 @@ int platform_terminal_led(int follower)
 }
 
 // A process that /proc lists: its number, its parent and its state. Then the ticks of the processor that it and the
-// children that it waited for used. Then 1 where it is in the tree of the program
+// children that it waited for used. `started` is the tick that it started at. The system gives the number of a
+// process that ended to another one, and the two have different starts.
+//
+// `in_tree` is 1 where the process is in the tree of the program. `asked` is the last signal that the stop of the tree
+// sent to it, or 0
 typedef struct
 {
     unsigned long long pid;
     unsigned long long parent;
     unsigned long long ticks;
+    unsigned long long started;
     char state;
     int in_tree;
+    int asked;
 } PlatformTreeProcess;
 
 // the white space that the read of /proc's stat skips before each field
 #define PLATFORM_STAT_SPACE " \t\n\v\f\r"
 
-// The fields of /proc's stat after the name: the state, the parent, nine fields skipped, then four counts of ticks.
-// The answer is the count of fields read, 6 where all of them came, as the read of a format counts them
+// the byte after the next `count` fields of /proc's stat from `at`, or EMBED_NULL where the line has fewer
+static const char *platform_stat_skipped(const char *at, unsigned int count)
+{
+    for (unsigned int skipped = 0u; skipped < count; skipped += 1u)
+    {
+        at += EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = at, .cap = PLATFORM_TEXT_TO_TERMINATOR,
+                         .other = PLATFORM_STAT_SPACE);
+        const embed_word word = EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = at,
+                                           .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = PLATFORM_STAT_SPACE);
+        if (word == 0u)
+        {
+            return EMBED_NULL;
+        }
+        at += word;
+    }
+    return at;
+}
+
+// The fields of /proc's stat after the name: the state, the parent, nine fields skipped, and four counts of ticks.
+// Then come four fields skipped, and the tick of the start. The answer is the count of fields read, 7 where all of
+// them came, as the read of a format counts them
 static int platform_stat_fields(const char *at, PlatformTreeProcess *process, unsigned long long ticks[4])
 {
     at += EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = at, .cap = PLATFORM_TEXT_TO_TERMINATOR,
@@ -113,18 +138,10 @@ static int platform_stat_fields(const char *at, PlatformTreeProcess *process, un
     {
         return 1;
     }
-    at = end;
-    for (unsigned int skipped = 0u; skipped < 9u; skipped += 1u)
+    at = platform_stat_skipped(end, 9u);
+    if (at == EMBED_NULL)
     {
-        at += EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = at, .cap = PLATFORM_TEXT_TO_TERMINATOR,
-                         .other = PLATFORM_STAT_SPACE);
-        const embed_word word = EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = at,
-                                           .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = PLATFORM_STAT_SPACE);
-        if (word == 0u)
-        {
-            return 2;
-        }
-        at += word;
+        return 2;
     }
     for (unsigned int tick = 0u; tick < 4u; tick += 1u)
     {
@@ -137,7 +154,14 @@ static int platform_stat_fields(const char *at, PlatformTreeProcess *process, un
         }
         at = end;
     }
-    return 6;
+    at = platform_stat_skipped(at, 4u);
+    if (at == EMBED_NULL)
+    {
+        return 6;
+    }
+    end = at;
+    process->started = EMBED_CALL(cellul.to_ulong_in, TransfiguroCfg, .src = at, .end = &end, .base = 10u);
+    return (end == at) ? 6 : 7;
 }
 
 // the process `pid` read from /proc: 1, or 0 where /proc does not list it whole
@@ -158,18 +182,20 @@ static int platform_tree_process_read(unsigned long long pid, PlatformTreeProces
     const int read = platform_file_text_read(line, EMBED_SIZEOF(line), stat) != EMBED_NULL;
     platform_file_close(stat);
     // The name may hold spaces and parentheses. The fields come after its last ')'. They are the state, the parent and
-    // nine skipped. Then come the user and system ticks of the process and those of the children that it waited for
+    // nine skipped. Then come the user and system ticks of the process and those of the children that it waited for.
+    // Four more skipped come before the tick of its start
     const char *const after_name = read ? EMBED_CALL(cellul.chr_last, CatenaFinitaCfg, .src = line,
                                                      .cap = PLATFORM_TEXT_TO_TERMINATOR, .byte = ')')
                                         : EMBED_NULL;
     unsigned long long ticks[4] = {0ULL, 0ULL, 0ULL, 0ULL};
-    if ((after_name == EMBED_NULL) || (platform_stat_fields(after_name + 1, process, ticks) != 6))
+    if ((after_name == EMBED_NULL) || (platform_stat_fields(after_name + 1, process, ticks) != 7))
     {
         return 0;
     }
     process->pid = pid;
     process->ticks = ticks[0] + ticks[1] + ticks[2] + ticks[3];
     process->in_tree = 0;
+    process->asked = 0;
     return 1;
 }
 
@@ -224,9 +250,25 @@ static void platform_tree_entry(void *context, const char *name, int folder)
     }
 }
 
+// The process `process` marked where it is in the tree of an earlier list `known`, of `count` processes, and the
+// signal that it had there. A process that has the number of one that ended has a later start, and it is another one
+static void platform_tree_known(PlatformTreeProcess *process, const PlatformTreeProcess *known,
+                                unsigned long long count)
+{
+    for (unsigned long long at = 0ULL; !process->in_tree && (at < count); at += 1ULL)
+    {
+        process->in_tree =
+            known[at].in_tree && (known[at].pid == process->pid) && (known[at].started == process->started);
+        process->asked = process->in_tree ? known[at].asked : 0;
+    }
+}
+
 // Every process that /proc lists, the tree of `root` marked: the root itself, then each whose parent is in the tree,
-// until a pass adds none. The records and their count, or EMBED_NULL where a read of /proc fails [RETURNS OWNERSHIP]
-static PlatformTreeProcess *platform_tree_read(kernel_pid root, unsigned long long *count)
+// until a pass adds none. With the list `known` of `known_count` processes, the tree starts from the processes of its
+// tree that are still there. The records and their count, or EMBED_NULL where a read of /proc fails
+// [RETURNS OWNERSHIP]
+static PlatformTreeProcess *platform_tree_read(kernel_pid root, const PlatformTreeProcess *known,
+                                               unsigned long long known_count, unsigned long long *count)
 {
     PlatformTreeListing listing = {EMBED_NULL, 0ULL, 0ULL, 0};
     *count = 0ULL;
@@ -261,7 +303,8 @@ static PlatformTreeProcess *platform_tree_read(kernel_pid root, unsigned long lo
     for (unsigned long long at = 0ULL; at < listing.count; at += 1ULL)
     {
         // a child's process number is positive, and it converts exactly
-        processes[at].in_tree = processes[at].pid == (unsigned long long)root;
+        processes[at].in_tree = (known == EMBED_NULL) && (processes[at].pid == (unsigned long long)root);
+        platform_tree_known(&processes[at], known, known_count);
     }
     int added = 1;
     while (added)
@@ -280,21 +323,38 @@ static PlatformTreeProcess *platform_tree_read(kernel_pid root, unsigned long lo
     return processes;
 }
 
-// the processes of the tree that still live, not ended and not left for a reap, each sent `signal_number` where it
-// is not 0: their count
-static unsigned long long platform_tree_living(const PlatformTreeProcess *processes, unsigned long long count,
-                                               int signal_number)
+// The list `processes` of `count` processes read again, with each process that the tree started since then. The new
+// list takes the place of the old one, which stays where a read of /proc fails [RETURNS OWNERSHIP]
+static PlatformTreeProcess *platform_tree_again(PlatformTreeProcess *processes, unsigned long long *count)
+{
+    unsigned long long now_count = 0ULL;
+    PlatformTreeProcess *const now = platform_tree_read(0, processes, *count, &now_count);
+    if (now == EMBED_NULL)
+    {
+        return processes;
+    }
+    platform_cell_released(processes, (unsigned int)platform_place_g_program_owner);
+    *count = now_count;
+    return now;
+}
+
+// The processes of the tree that still live, not ended and not left for a reap: their count. Each one that did not
+// have the signal `signal_number` last gets it, and `sent` counts those
+static unsigned long long platform_tree_living(PlatformTreeProcess *processes, unsigned long long count,
+                                               int signal_number, unsigned long long *sent)
 {
     unsigned long long living = 0ULL;
     for (unsigned long long at = 0ULL; at < count; at += 1ULL)
     {
         PlatformTreeProcess now;
-        const int alive =
-            processes[at].in_tree && platform_tree_process_read(processes[at].pid, &now) && (now.state != 'Z');
-        if (alive && (signal_number != 0))
+        const int alive = processes[at].in_tree && platform_tree_process_read(processes[at].pid, &now) &&
+                          (now.started == processes[at].started) && (now.state != 'Z');
+        if (alive && (processes[at].asked != signal_number))
         {
             // a process number that /proc lists is positive, which a kernel_pid holds
             kernel_kill((kernel_pid)processes[at].pid, signal_number);
+            processes[at].asked = signal_number;
+            *sent += 1ULL;
         }
         living += alive ? 1ULL : 0ULL;
     }
@@ -312,20 +372,32 @@ unsigned long long platform_program_tree_stopped(PlatformProgram *program, unsig
     // the process number kept is the child's
     const kernel_pid child = (kernel_pid)program->process;
     unsigned long long count = 0ULL;
-    PlatformTreeProcess *const processes = platform_tree_read(child, &count);
+    PlatformTreeProcess *processes = platform_tree_read(child, EMBED_NULL, 0ULL, &count);
     if (processes == EMBED_NULL)
     {
         kernel_kill(child, KERNEL_SIGKILL);
         return 1ULL;
     }
-    unsigned long long living = platform_tree_living(processes, count, KERNEL_SIGTERM);
+    unsigned long long asked = 0ULL;
+    unsigned long long living = platform_tree_living(processes, count, KERNEL_SIGTERM, &asked);
     const unsigned long long asked_at = platform_clock_ns();
     while ((living != 0ULL) && (((platform_clock_ns() - asked_at) / 1000ULL) < grace))
     {
         platform_paused((unsigned int)(PLATFORM_TREE_STEP_MICROSECONDS / 1000ULL));
-        living = platform_tree_living(processes, count, 0);
+        // a program can start another one as it ends, and the tree asks that one too
+        processes = platform_tree_again(processes, &count);
+        living = platform_tree_living(processes, count, KERNEL_SIGTERM, &asked);
     }
-    const unsigned long long forced = (living != 0ULL) ? platform_tree_living(processes, count, KERNEL_SIGKILL) : 0ULL;
+    // the tree ended by force, until a list of it has no process that did not have the signal
+    unsigned long long forced = 0ULL;
+    unsigned long long sent = living;
+    for (unsigned int round = 0u; (sent != 0ULL) && (round < PLATFORM_TREE_TRIES); round += 1u)
+    {
+        sent = 0ULL;
+        processes = platform_tree_again(processes, &count);
+        (void)platform_tree_living(processes, count, KERNEL_SIGKILL, &sent);
+        forced += sent;
+    }
     platform_cell_released(processes, (unsigned int)platform_place_g_program_owner);
     return forced;
 }
@@ -334,7 +406,7 @@ int platform_program_processor_time(const PlatformProgram *program, unsigned lon
 {
     unsigned long long count = 0ULL;
     // the process number kept is the child's
-    PlatformTreeProcess *const processes = platform_tree_read((kernel_pid)program->process, &count);
+    PlatformTreeProcess *const processes = platform_tree_read((kernel_pid)program->process, EMBED_NULL, 0ULL, &count);
     if (processes == EMBED_NULL)
     {
         return 0;

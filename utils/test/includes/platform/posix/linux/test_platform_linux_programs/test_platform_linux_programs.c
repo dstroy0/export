@@ -277,15 +277,18 @@ void test_a_line_of_proc_gives_as_many_fields_as_it_has(void)
                                           " R 7 1 2 3 4 5 6 7 8 9 x",
                                           " R 7 1 2 3 4 5 6 7 8 9 10 x",
                                           " R 7 1 2 3 4 5 6 7 8 9 10 11 12",
-                                          " R 7 1 2 3 4 5 6 7 8 9 10 11 12 13 14\n"};
-    static const int s_fields[] = {0, 1, 1, 2, 2, 2, 3, 5, 6};
+                                          " R 7 1 2 3 4 5 6 7 8 9 10 11 12 13 14\n",
+                                          " R 7 1 2 3 4 5 6 7 8 9 10 11 12 13 -2 15 16 17 x",
+                                          " R 7 1 2 3 4 5 6 7 8 9 10 11 12 13 -2 15 16 17 18 19\n"};
+    static const int s_fields[] = {0, 1, 1, 2, 2, 2, 3, 5, 6, 6, 7};
     for (unsigned int at = 0u; at < (sizeof(s_fields) / sizeof(s_fields[0])); at += 1u)
     {
         PlatformTreeProcess process = {0};
         unsigned long long ticks[4] = {0ULL, 0ULL, 0ULL, 0ULL};
         TEST_ASSERT_EQUAL_INT_MESSAGE(s_fields[at], platform_stat_fields(s_lines[at], &process, ticks), s_lines[at]);
-        if (s_fields[at] == 6)
+        if (s_fields[at] == 7)
         {
+            TEST_ASSERT_EQUAL_UINT64(18ULL, process.started);
             TEST_ASSERT_EQUAL_INT('R', process.state);
             TEST_ASSERT_EQUAL_UINT64(7ULL, process.parent);
             TEST_ASSERT_EQUAL_UINT64(10ULL + 11ULL + 12ULL + 13ULL, ticks[0] + ticks[1] + ticks[2] + ticks[3]);
@@ -427,6 +430,44 @@ void test_a_file_of_a_box_has_a_place_in_the_new_root(void)
     // a second time, each folder and the file are there already
     TEST_ASSERT_EQUAL_INT(1, platform_box_mount_target(&file, target, sizeof(target)));
     TEST_ASSERT_EQUAL_INT(1, platform_file_removed(target));
+#else
+    TEST_IGNORE_MESSAGE("a Linux call");
+#endif
+}
+
+void test_a_process_that_took_a_number_over_gets_no_signal(void)
+{
+#if BOXES_HERE
+    static const char *const s_words[] = {"sleep", "30", EMBED_NULL};
+    const PlatformStart start = {.words = s_words, .output = PLATFORM_OUTPUT_NONE};
+    PlatformProgram program;
+    TEST_ASSERT_EQUAL_INT(1, platform_program_started(&start, &program));
+    PlatformTreeProcess process;
+    unsigned long long sent = 0ULL;
+    TEST_ASSERT_EQUAL_INT(1, platform_tree_process_read(program.process, &process));
+    TEST_ASSERT_TRUE(process.started != 0ULL);
+    process.in_tree = 1;
+    // the process that had the number started before, and it is no more
+    PlatformTreeProcess before = process;
+    before.started -= 1ULL;
+    TEST_ASSERT_EQUAL_UINT64(0ULL, platform_tree_living(&before, 1ULL, KERNEL_SIGKILL, &sent));
+    TEST_ASSERT_EQUAL_UINT64(0ULL, sent);
+    TEST_ASSERT_EQUAL_INT(0, platform_program_ended_within(&program, 100000ULL));
+    // the process itself gets each signal one time
+    TEST_ASSERT_EQUAL_UINT64(1ULL, platform_tree_living(&process, 1ULL, KERNEL_SIGKILL, &sent));
+    TEST_ASSERT_EQUAL_UINT64(1ULL, sent);
+    TEST_ASSERT_EQUAL_INT(KERNEL_SIGKILL, process.asked);
+    TEST_ASSERT_TRUE(platform_program_waited(&program) != 0LL);
+    platform_program_closed(&program);
+    // a later list takes the signal of the same process, and none of another one
+    PlatformTreeProcess later = process;
+    later.in_tree = 0;
+    later.asked = 0;
+    platform_tree_known(&later, &before, 1ULL);
+    TEST_ASSERT_EQUAL_INT(0, later.in_tree);
+    platform_tree_known(&later, &process, 1ULL);
+    TEST_ASSERT_EQUAL_INT(1, later.in_tree);
+    TEST_ASSERT_EQUAL_INT(KERNEL_SIGKILL, later.asked);
 #else
     TEST_IGNORE_MESSAGE("a Linux call");
 #endif

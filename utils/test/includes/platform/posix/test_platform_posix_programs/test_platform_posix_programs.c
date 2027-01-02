@@ -894,3 +894,76 @@ void test_a_program_of_more_entries_than_places_does_not_start(void)
     TEST_IGNORE_MESSAGE("the suites start a child on Linux alone");
 #endif
 }
+
+#if !defined(_WIN32)
+// the file `name` of the folder of the suite there with its text within 20 seconds
+static int file_came(const char *name)
+{
+    char path[PATH_MAX_LEN];
+    unsigned long long size = 0ULL;
+    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = s_folder, .relative = name, .joined = path);
+    int there = 0;
+    for (unsigned int turn = 0u; !there && (turn < 400u); turn += 1u)
+    {
+        platform_paused(50ULL);
+        there = platform_file_size(path, &size) && (size != 0ULL);
+    }
+    return there;
+}
+
+// 1 where the process whose number the file `name` has ends within 20 seconds
+static int process_ends(const char *name)
+{
+    char path[PATH_MAX_LEN];
+    char text[32];
+    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = s_folder, .relative = name, .joined = path);
+    const unsigned long long size = platform_file_sized_read(path, (unsigned char *)text, sizeof(text) - 1u);
+    TEST_ASSERT_NOT_EQUAL(PLATFORM_UNREAD, size);
+    text[size] = '\0';
+    const char *end = EMBED_NULL;
+    const unsigned long long number = cellul.to_ulong_in(&(TransfiguroCfg){.src = text, .end = &end, .base = 10u});
+    TEST_ASSERT_TRUE(number > 1ULL);
+    int gone = 0;
+    for (unsigned int turn = 0u; !gone && (turn < 400u); turn += 1u)
+    {
+        gone = kernel_kill((kernel_pid)number, 0) != 0;
+        platform_paused(gone ? 0ULL : 50ULL);
+    }
+    return gone;
+}
+#endif
+
+void test_a_stop_ends_each_process_that_the_program_leaves(void)
+{
+    CLI_UNITY_NEEDS_PROGRAMS();
+#if !defined(_WIN32)
+    // The first program ends as the stop asks it to, and its child does not. The second one starts such a child as the
+    // stop asks it to end, and it waits for that child
+    static const char *const s_scripts[2] = {
+        "( trap '' TERM; echo up > \"$1/ready0\"; exec sleep 60 ) &\necho $! > \"$1/child0\"\nwait\n",
+        "trap '( trap \"\" TERM; exec sleep 60 ) & echo $! > \"$1/child1\"; wait' TERM\necho up > \"$1/ready1\"\n"
+        "while :; do sleep 0.1; done\n"};
+    static const char *const s_ready[2] = {"ready0", "ready1"};
+    static const char *const s_child[2] = {"child0", "child1"};
+    for (unsigned int way = 0u; way < 2u; way += 1u)
+    {
+        const char *const words[] = {"/bin/sh", "-c", s_scripts[way], "stop", s_folder, EMBED_NULL};
+        const PlatformStart start = {.words = words, .output = PLATFORM_OUTPUT_NONE, .detached = 1};
+        PlatformProgram program;
+        PlatformEnding ending = {0};
+        TEST_ASSERT_EQUAL_INT(1, platform_program_started(&start, &program));
+        TEST_ASSERT_TRUE(file_came(s_ready[way]));
+        if (way == 0u)
+        {
+            TEST_ASSERT_TRUE(file_came(s_child[way]));
+        }
+        const unsigned long long forced = platform_program_tree_stopped(&program, 1500000ULL, 1u);
+        TEST_ASSERT_EQUAL_INT(1, platform_program_ending(&program, &ending));
+        platform_program_closed(&program);
+        TEST_ASSERT_TRUE(forced >= 1ULL);
+        TEST_ASSERT_TRUE(process_ends(s_child[way]));
+    }
+#else
+    TEST_IGNORE_MESSAGE("a POSIX call");
+#endif
+}

@@ -17,6 +17,7 @@ extern void test_the_paths_of_a_box_join_as_their_folders_do(void);
 extern void test_a_box_does_not_hold_where_the_kernel_refuses_one_step(void);
 extern void test_a_tree_that_the_kernel_does_not_list_ends_with_its_program(void);
 extern void test_a_file_of_a_box_has_a_place_in_the_new_root(void);
+extern void test_a_process_that_took_a_number_over_gets_no_signal(void);
 
 
 /*=======Mock Management=====*/
@@ -102,6 +103,8 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
       UNITY_PRINT_EOL();
       UnityPrint("  test_a_file_of_a_box_has_a_place_in_the_new_root");
       UNITY_PRINT_EOL();
+      UnityPrint("  test_a_process_that_took_a_number_over_gets_no_signal");
+      UNITY_PRINT_EOL();
       return 0;
     }
     return parse_status;
@@ -112,10 +115,11 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
   run_test(test_a_box_of_mounts_has_the_same_rights, "test_a_box_of_mounts_has_the_same_rights", 244);
   run_test(test_a_confined_program_has_no_network_and_forks_in_a_box_alone, "test_a_confined_program_has_no_network_and_forks_in_a_box_alone", 258);
   run_test(test_a_line_of_proc_gives_as_many_fields_as_it_has, "test_a_line_of_proc_gives_as_many_fields_as_it_has", 269);
-  run_test(test_the_paths_of_a_box_join_as_their_folders_do, "test_the_paths_of_a_box_join_as_their_folders_do", 304);
-  run_test(test_a_box_does_not_hold_where_the_kernel_refuses_one_step, "test_a_box_does_not_hold_where_the_kernel_refuses_one_step", 350);
-  run_test(test_a_tree_that_the_kernel_does_not_list_ends_with_its_program, "test_a_tree_that_the_kernel_does_not_list_ends_with_its_program", 401);
-  run_test(test_a_file_of_a_box_has_a_place_in_the_new_root, "test_a_file_of_a_box_has_a_place_in_the_new_root", 413);
+  run_test(test_the_paths_of_a_box_join_as_their_folders_do, "test_the_paths_of_a_box_join_as_their_folders_do", 307);
+  run_test(test_a_box_does_not_hold_where_the_kernel_refuses_one_step, "test_a_box_does_not_hold_where_the_kernel_refuses_one_step", 353);
+  run_test(test_a_tree_that_the_kernel_does_not_list_ends_with_its_program, "test_a_tree_that_the_kernel_does_not_list_ends_with_its_program", 404);
+  run_test(test_a_file_of_a_box_has_a_place_in_the_new_root, "test_a_file_of_a_box_has_a_place_in_the_new_root", 416);
+  run_test(test_a_process_that_took_a_number_over_gets_no_signal, "test_a_process_that_took_a_number_over_gets_no_signal", 438);
 
   return UNITY_END();
 }
