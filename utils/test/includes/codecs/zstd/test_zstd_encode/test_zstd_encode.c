@@ -260,3 +260,33 @@ void test_a_frame_in_a_room_too_small_is_refused_at_each_byte(void)
     request.in_bytes = 0xFFFFFFFFULL;
     TEST_ASSERT_EQUAL_INT64(ENGINE_BYTES_ERROR, zstd_encode(&request));
 }
+
+void test_a_frame_in_a_pool_with_a_gap_is_whole_or_refused(void)
+{
+    const unsigned long long size = 300000ULL;
+    unsigned int refused = 0u;
+    zstd_lines_written(0ULL, size);
+    // the gap goes from 1 KiB to 32 MiB
+    for (unsigned int shift = 10u; shift <= 25u; shift += 1u)
+    {
+        void *const gap = g_platform_guard->temporary_buf_alloc((embed_word)1u << shift, g_checks_owner);
+        TEST_ASSERT_NOT_NULL(gap);
+        cli_unity_pool_filled(g_checks_owner);
+        g_platform_guard->buf_release(gap, g_checks_owner);
+        const long long packed = zstd_encode(&(EngineBytesRequest){
+            .in = s_zstd_input, .in_bytes = size, .out = s_zstd_frame, .out_capacity = EMBED_SIZEOF(s_zstd_frame)});
+        cli_unity_pool_emptied();
+        refused += (packed == ENGINE_BYTES_ERROR) ? 1u : 0u;
+        if (packed != ENGINE_BYTES_ERROR)
+        {
+            TEST_ASSERT_EQUAL_INT64((long long)size,
+                                    zstd_decode(&(EngineBytesRequest){.in = s_zstd_frame,
+                                                                      .in_bytes = (unsigned long long)packed,
+                                                                      .out = s_zstd_output,
+                                                                      .out_capacity = EMBED_SIZEOF(s_zstd_output)}));
+            TEST_ASSERT_TRUE(
+                memor.cmp(&(MemoriaCfg){.src = s_zstd_input, .other = s_zstd_output, .bytes = (embed_word)size}) == 0);
+        }
+    }
+    TEST_ASSERT_TRUE((refused > 0u) && (refused < 16u));
+}

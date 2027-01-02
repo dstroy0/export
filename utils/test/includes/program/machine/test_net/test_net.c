@@ -241,3 +241,25 @@ void test_a_log_that_does_not_read_keeps_its_lines(void)
     TEST_IGNORE_MESSAGE("the kernel of Linux alone takes a list of calls to refuse");
 #endif
 }
+
+#if defined(__linux__)
+// a program with no folder of its own: no settings switch the network off, and no log takes a line
+static int child_without_a_home(void)
+{
+    (void)platform_environment_set(PROGRAM_SHARED_SETTING "_HOME", "");
+    (void)platform_environment_set(PROGRAM_SETTING "_HOME", "");
+    (void)platform_environment_set("XDG_CONFIG_HOME", "");
+    (void)platform_environment_set("HOME", "");
+    return (!net_is_disable() && reached("https://example.com/")) ? 0 : 1;
+}
+#endif
+
+void test_a_program_with_no_folder_reaches_out_with_no_log(void)
+{
+#if defined(__linux__)
+    EMBED_CALL(machine_net.disable, NetCfg, .off = 0);
+    TEST_ASSERT_EQUAL_INT(0, cli_unity_refused(EMBED_NULL, 0u, child_without_a_home));
+#else
+    TEST_IGNORE_MESSAGE("the suites start a child on Linux alone");
+#endif
+}

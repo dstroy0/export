@@ -31,6 +31,7 @@ extern void test_a_code_past_the_most_bits_is_repaired_as_zlib_does(void);
 extern void test_the_sums_of_two_runs_give_the_sum_of_both(void);
 extern void test_an_input_of_more_than_one_part_reads_back(void);
 extern void test_an_input_or_a_level_out_of_range_refuses(void);
+extern void test_a_writer_in_a_pool_with_a_gap_writes_whole_or_refuses(void);
 
 
 /*=======Mock Management=====*/
@@ -138,6 +139,8 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
       UNITY_PRINT_EOL();
       UnityPrint("  test_an_input_or_a_level_out_of_range_refuses");
       UNITY_PRINT_EOL();
+      UnityPrint("  test_a_writer_in_a_pool_with_a_gap_writes_whole_or_refuses");
+      UNITY_PRINT_EOL();
       return 0;
     }
     return parse_status;
@@ -163,6 +166,7 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
   run_test(test_the_sums_of_two_runs_give_the_sum_of_both, "test_the_sums_of_two_runs_give_the_sum_of_both", 736);
   run_test(test_an_input_of_more_than_one_part_reads_back, "test_an_input_of_more_than_one_part_reads_back", 799);
   run_test(test_an_input_or_a_level_out_of_range_refuses, "test_an_input_or_a_level_out_of_range_refuses", 829);
+  run_test(test_a_writer_in_a_pool_with_a_gap_writes_whole_or_refuses, "test_a_writer_in_a_pool_with_a_gap_writes_whole_or_refuses", 861);
 
   return UNITY_END();
 }

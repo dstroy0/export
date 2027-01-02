@@ -171,13 +171,13 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
   run_test(test_posix_the_stored_folder_is_readable_only_by_its_owner, "test_posix_the_stored_folder_is_readable_only_by_its_owner", 474);
   run_test(test_an_answer_of_no_bytes_is_not_done, "test_an_answer_of_no_bytes_is_not_done", 489);
   run_test(test_a_request_for_the_others_passes_the_window_of_this_process, "test_a_request_for_the_others_passes_the_window_of_this_process", 506);
-  run_test(test_a_command_that_comes_during_a_take_waits_for_the_next, "test_a_command_that_comes_during_a_take_waits_for_the_next", 538);
-  run_test(test_a_window_that_this_process_cannot_join_keeps_its_file, "test_a_window_that_this_process_cannot_join_keeps_its_file", 579);
-  run_test(test_a_program_with_no_folder_stores_no_window, "test_a_program_with_no_folder_stores_no_window", 621);
-  run_test(test_each_refusal_of_a_read_of_the_windows, "test_each_refusal_of_a_read_of_the_windows", 630);
-  run_test(test_each_call_of_a_read_of_the_windows_that_the_kernel_refuses, "test_each_call_of_a_read_of_the_windows_that_the_kernel_refuses", 639);
-  run_test(test_a_command_past_its_room_is_refused, "test_a_command_past_its_room_is_refused", 648);
-  run_test(test_a_window_that_refuses_or_ends_before_its_answer_says_which, "test_a_window_that_refuses_or_ends_before_its_answer_says_which", 710);
+  run_test(test_a_command_that_comes_during_a_take_waits_for_the_next, "test_a_command_that_comes_during_a_take_waits_for_the_next", 578);
+  run_test(test_a_window_that_this_process_cannot_join_keeps_its_file, "test_a_window_that_this_process_cannot_join_keeps_its_file", 619);
+  run_test(test_a_program_with_no_folder_stores_no_window, "test_a_program_with_no_folder_stores_no_window", 661);
+  run_test(test_each_refusal_of_a_read_of_the_windows, "test_each_refusal_of_a_read_of_the_windows", 670);
+  run_test(test_each_call_of_a_read_of_the_windows_that_the_kernel_refuses, "test_each_call_of_a_read_of_the_windows_that_the_kernel_refuses", 679);
+  run_test(test_a_command_past_its_room_is_refused, "test_a_command_past_its_room_is_refused", 688);
+  run_test(test_a_window_that_refuses_or_ends_before_its_answer_says_which, "test_a_window_that_refuses_or_ends_before_its_answer_says_which", 750);
 
   return UNITY_END();
 }

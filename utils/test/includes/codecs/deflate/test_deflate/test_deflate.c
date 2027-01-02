@@ -846,3 +846,40 @@ void test_an_input_or_a_level_out_of_range_refuses(void)
     request.out_capacity = ~0ULL;
     TEST_ASSERT_EQUAL_INT64(ENGINE_BYTES_ERROR, deflate_raw_encode(&request));
 }
+
+// the bytes of the input of a writer in a pool with a gap
+#define GAP_INPUT 60000u
+
+// one writer of the gap cases over the input: its bytes, or the refusal
+static long long gap_written(unsigned int writer)
+{
+    static const DeflateLibdeflateRecipe s_recipes[2] = {{6u, 2u}, {12u, 2u}};
+    return (writer == 0u) ? zlib_written(GAP_INPUT, (DeflateZlibRecipe){6u, 8u, 15u, DEFLATE_ZLIB_DEFAULT})
+                          : libdeflate_made(GAP_INPUT, s_recipes[writer - 1u]);
+}
+
+void test_a_writer_in_a_pool_with_a_gap_writes_whole_or_refuses(void)
+{
+    input_filled(KIND_MIXED, GAP_INPUT);
+    for (unsigned int writer = 0u; writer < 3u; writer += 1u)
+    {
+        unsigned int refused = 0u;
+        // the gap goes from 1 KiB to 32 MiB. The cells of a writer find no room one after the other, and then all do
+        for (unsigned int shift = 10u; shift <= 25u; shift += 1u)
+        {
+            void *const gap = g_platform_guard->temporary_buf_alloc((embed_word)1u << shift, g_checks_owner);
+            TEST_ASSERT_NOT_NULL(gap);
+            cli_unity_pool_filled(g_checks_owner);
+            g_platform_guard->buf_release(gap, g_checks_owner);
+            const long long bytes = gap_written(writer);
+            cli_unity_pool_emptied();
+            refused += (bytes == ENGINE_BYTES_ERROR) ? 1u : 0u;
+            if (bytes != ENGINE_BYTES_ERROR)
+            {
+                stream_reads_back(bytes, GAP_INPUT);
+            }
+        }
+        // the smallest gap holds no writer, and the largest one holds each of them
+        TEST_ASSERT_TRUE((refused > 0u) && (refused < 16u));
+    }
+}

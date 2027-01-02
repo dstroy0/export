@@ -13,6 +13,10 @@
 #include "network/comms/comms_view.c"
 #include "network/transfer/transfer.h"
 #include "utils/test/support/suite.h"
+#if defined(__linux__) && defined(__x86_64__)
+#include "platform/posix/linux/linux_kernel.h"
+#include "platform/posix/posix_kernel.h"
+#endif
 
 void setUp(void)
 {
@@ -50,4 +54,41 @@ void test_a_grant_is_not_within_a_narrower_one(void)
 {
     TEST_ASSERT_FALSE(EMBED_CALL(comms_inner.within, CommsInnerCfg, .inner = "lsp/*", .outer = "lsp/rust"));
     TEST_ASSERT_FALSE(EMBED_CALL(comms_inner.within, CommsInnerCfg, .inner = "*", .outer = "lsp/*"));
+}
+
+#if defined(__linux__) && defined(__x86_64__)
+// the flags of a clone that is a thread, the first argument of the call. A clone that is a process has others
+#define THREAD_CLONE 0x003D0F00u
+
+// an interface that does not open says why, and a later try says it again
+static int child_with_no_interface(void)
+{
+    for (unsigned int turn = 0u; turn < 2u; turn += 1u)
+    {
+        char address[PATH_MAX_LEN];
+        char why[ERR_MSG_MAX_LEN];
+        VerbaLinea err_msg = mmgr_line_over(why, sizeof(why));
+        if (ipc_open(&(IpcAddressCfg){.address = address, .err_msg = &err_msg}) || (mmgr_line_finish(&err_msg) == 0ULL))
+        {
+            return 1;
+        }
+    }
+    return 0;
+}
+#endif
+
+// No case of this suite opens the interface, as it opens once in a process
+void test_an_interface_with_no_socket_or_no_thread_does_not_open(void)
+{
+#if defined(__linux__) && defined(__x86_64__)
+    const CliUnityRefusal refused[2] = {
+        {.call = LINUX_CALL_SOCKET, .error = KERNEL_EMFILE},
+        {.call = LINUX_CALL_CLONE, .error = KERNEL_EAGAIN, .argument = 1u, .value = THREAD_CLONE}};
+    for (unsigned int at = 0u; at < 2u; at += 1u)
+    {
+        TEST_ASSERT_EQUAL_INT(0, cli_unity_refused(&refused[at], 1u, child_with_no_interface));
+    }
+#else
+    TEST_IGNORE_MESSAGE("the kernel of Linux alone takes a list of calls to refuse");
+#endif
 }

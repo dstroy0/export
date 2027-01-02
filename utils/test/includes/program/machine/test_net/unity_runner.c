@@ -29,6 +29,7 @@ extern void test_an_address_is_refused_with_its_purpose_where_the_network_is_off
 extern void test_the_log_keeps_its_last_lines(void);
 extern void test_an_address_with_no_cell_or_no_home_has_no_line(void);
 extern void test_a_log_that_does_not_read_keeps_its_lines(void);
+extern void test_a_program_with_no_folder_reaches_out_with_no_log(void);
 
 
 /*=======Mock Management=====*/
@@ -132,6 +133,8 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
       UNITY_PRINT_EOL();
       UnityPrint("  test_a_log_that_does_not_read_keeps_its_lines");
       UNITY_PRINT_EOL();
+      UnityPrint("  test_a_program_with_no_folder_reaches_out_with_no_log");
+      UNITY_PRINT_EOL();
       return 0;
     }
     return parse_status;
@@ -155,6 +158,7 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
   run_test(test_the_log_keeps_its_last_lines, "test_the_log_keeps_its_last_lines", 174);
   run_test(test_an_address_with_no_cell_or_no_home_has_no_line, "test_an_address_with_no_cell_or_no_home_has_no_line", 202);
   run_test(test_a_log_that_does_not_read_keeps_its_lines, "test_a_log_that_does_not_read_keeps_its_lines", 225);
+  run_test(test_a_program_with_no_folder_reaches_out_with_no_log, "test_a_program_with_no_folder_reaches_out_with_no_log", 257);
 
   return UNITY_END();
 }

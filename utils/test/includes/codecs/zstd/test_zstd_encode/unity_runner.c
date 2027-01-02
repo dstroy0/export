@@ -17,6 +17,7 @@ extern void test_each_cell_of_a_frame_that_the_pool_refuses(void);
 extern void test_a_block_of_matches_alone_has_the_long_count(void);
 extern void test_a_match_past_the_window_is_none(void);
 extern void test_a_frame_in_a_room_too_small_is_refused_at_each_byte(void);
+extern void test_a_frame_in_a_pool_with_a_gap_is_whole_or_refused(void);
 
 
 /*=======Mock Management=====*/
@@ -100,6 +101,8 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
       UNITY_PRINT_EOL();
       UnityPrint("  test_a_frame_in_a_room_too_small_is_refused_at_each_byte");
       UNITY_PRINT_EOL();
+      UnityPrint("  test_a_frame_in_a_pool_with_a_gap_is_whole_or_refused");
+      UNITY_PRINT_EOL();
       return 0;
     }
     return parse_status;
@@ -113,6 +116,7 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
   run_test(test_a_block_of_matches_alone_has_the_long_count, "test_a_block_of_matches_alone_has_the_long_count", 191);
   run_test(test_a_match_past_the_window_is_none, "test_a_match_past_the_window_is_none", 221);
   run_test(test_a_frame_in_a_room_too_small_is_refused_at_each_byte, "test_a_frame_in_a_room_too_small_is_refused_at_each_byte", 236);
+  run_test(test_a_frame_in_a_pool_with_a_gap_is_whole_or_refused, "test_a_frame_in_a_pool_with_a_gap_is_whole_or_refused", 264);
 
   return UNITY_END();
 }

@@ -534,6 +534,46 @@ static void no_command_sent(const char *body, unsigned long long size)
     TEST_ASSERT_EQUAL_UINT64(1ULL, delivered);
 }
 
+// more commands than the ring of the window has places for
+#define CROWD (REACH_RING_SLOTS + 4u)
+
+static embed_atomic_u32 s_crowd_ended;
+
+// one command of the crowd, whose thread waits until the window lets the command go
+static void crowd_sent(void *context)
+{
+    unsigned long long delivered = 0ULL;
+    char why[256];
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
+    (void)context;
+    (void)comms_send(&(CommsChannelErrMsgCfg){.key = s_persistent_key,
+                                              .channel = "command",
+                                              .body = "id\0\0step",
+                                              .size = 9ULL,
+                                              .delivered = &delivered,
+                                              .err_msg = &err_msg});
+    (void)EMBED_ATOMIC_ADD_32(&s_crowd_ended, 1u);
+}
+
+// A window that closes with its ring full of commands, and with more that wait for a place. Each thread comes back
+static void crowd_let_go(void)
+{
+    static Thread s_crowd[CROWD];
+    EMBED_ATOMIC_STORE(&s_woken, 0u);
+    EMBED_ATOMIC_STORE(&s_crowd_ended, 0u);
+    const unsigned int ran = s_ran;
+    for (unsigned int at = 0u; at < CROWD; at += 1u)
+    {
+        s_crowd[at] = (Thread){.run = crowd_sent};
+        TEST_ASSERT_TRUE(system_calls_thread_start(&(ThreadCtx){.thread = &s_crowd[at]}));
+    }
+    TEST_ASSERT_TRUE(count_reached(&s_woken, REACH_RING_SLOTS));
+    TEST_ASSERT_EQUAL_UINT32(0u, EMBED_ATOMIC_LOAD(&s_crowd_ended));
+    reach_close();
+    TEST_ASSERT_TRUE(count_reached(&s_crowd_ended, CROWD));
+    TEST_ASSERT_EQUAL_UINT(ran, s_ran);
+}
+
 // The last case, as an interface that closed does not open again in one process
 void test_a_command_that_comes_during_a_take_waits_for_the_next(void)
 {
@@ -559,7 +599,7 @@ void test_a_command_that_comes_during_a_take_waits_for_the_next(void)
     answers_checked();
     reach_forget();
     TEST_ASSERT_EQUAL_UINT(0u, stored_windows());
-    reach_close();
+    crowd_let_go();
     // a closed interface lets each command go, and keeps no thread
     no_command_sent("id\0\0step", 9ULL);
 }
