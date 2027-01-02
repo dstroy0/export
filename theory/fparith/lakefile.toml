@@ -1,0 +1,9 @@
+name = "Fparith"
+defaultTargets = ["Fparith"]
+
+[[lean_lib]]
+name = "Fparith"
+
+[[lean_exe]]
+name = "fparith_match"
+root = "FparithMatch"

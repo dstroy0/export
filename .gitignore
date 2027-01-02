@@ -1,6 +1,7 @@
 # Build trees and fetched data. None of it is carried in git.
 build/
 build-*/
+.lake/
 
 # Python caches. The tools here are run directly and cache next to themselves.
 __pycache__/

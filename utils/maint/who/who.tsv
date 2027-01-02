@@ -622,3 +622,8 @@ number	source
 0x026d	utils/test/includes/network/comms/test_comms_threads/unity_runner.c
 0x026e	utils/test/includes/text/file_paging/test_file_paging_shadow/test_file_paging_shadow.c
 0x026f	utils/test/includes/text/file_paging/test_file_paging_shadow/unity_runner.c
+0x0270	includes/base/fparith/fparith.c
+0x0271	includes/base/fparith/fparith.h
+0x0272	utils/test/includes/base/fparith/prove/fparith_values.c
+0x0273	utils/test/includes/base/fparith/test_fparith/test_fparith.c
+0x0274	utils/test/includes/base/fparith/test_fparith/unity_runner.c

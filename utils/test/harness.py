@@ -35,6 +35,8 @@ tessera_run, which admits it on the device's daemon, and the daemon decides what
     `harness.py arith prove | match`      the Lean theory of includes/base/arith built, and its model compared with the C
                                           bit for bit (harness_arith.py).
 
+    `harness.py fparith prove`            the Lean theory of includes/base/fparith built, and `match` its model
+                                          compared with the C number for number (harness_fparith.py).
     `harness.py exact_types prove`        the Lean theory of includes/base/exact_types built (harness_exact_types.py).
 
     `harness.py cli build | test | coverage`  the CLI built, its Unity suites run, and their coverage merged (harness_cli.py).
@@ -105,6 +107,7 @@ from utils.tools import findroot  # noqa: E402
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 import harness_arith  # noqa: E402
+import harness_fparith  # noqa: E402
 import harness_build  # noqa: E402
 import harness_cli  # noqa: E402
 import harness_docs  # noqa: E402
@@ -935,7 +938,7 @@ def build_parser():
     place.add_argument("--host", action="store_true", help="run each job on the host; a suite that measures the device is left out")
     place.add_argument("--device", action="store_true", help="run each job on the device, which the machine must have")
     p.set_defaults(fn=cmd_run)
-    for module in (harness_arith, harness_build, harness_cli, harness_consoles, harness_docs, harness_exact_types, harness_mirror, harness_push, harness_seal, harness_sonarqube, harness_verify, harness_wsl):
+    for module in (harness_arith, harness_build, harness_cli, harness_consoles, harness_docs, harness_exact_types, harness_fparith, harness_mirror, harness_push, harness_seal, harness_sonarqube, harness_verify, harness_wsl):
         module.register(sub)
     return ap
 

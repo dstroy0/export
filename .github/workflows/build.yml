@@ -12,6 +12,7 @@ on:
       - "includes/**"
       - "deps/**"
       - "utils/test/**"
+      - "theory/fparith/**"
       - ".github/workflows/build.yml"
   workflow_dispatch:
 
@@ -101,6 +102,30 @@ jobs:
         run: python utils/test/names_alone.py arm64-apple-ios17.4 aarch64-linux-android30 x86_64-linux-android30 x86_64-scei-ps4 x86_64-sie-ps5 aarch64-none-elf
       - name: The consoles on their hosts
         run: python utils/test/harness.py consoles
+
+  # The fixed point of fparith: each proof of its theory, and the C against the model of the theory number for number
+  fparith:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: true
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: The compilers
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential clang lld llvm
+      - name: Lean at the version of the theory
+        run: |
+          curl -sSfL https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh -o elan-init.sh
+          sh elan-init.sh -y --default-toolchain none
+          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+      - name: The proofs
+        run: python utils/test/harness.py fparith prove
+      - name: The C against the model
+        run: python utils/test/harness.py fparith match
 
   # iOS in the simulator of Xcode: the sources link with the libraries of iOS, and the suites run on its system
   ios:
