@@ -3,7 +3,8 @@
 // font_inverse.c: the inverse-mapped matrix rasterizer of the fonts (font_inverse.h). Each pixel goes back through the
 // inverse of each curve's matrix. The draw then measures the curve itself at that point, in the curve's own units.
 //
-// The nearest point of a curve comes from seeds along the curve, then a golden section search around the best seed.
+// The nearest point of a line is the foot of the pixel's center on it. The nearest point of a curve comes from seeds
+// along the curve, then a golden section search around the best seed.
 // The linear part of the matrix turns each distance into pixels. The winding of a fill counts the crossings of a ray
 // from the pixel's center to the right. The half-open rule on pixel y counts each crossing once.
 //
@@ -37,6 +38,11 @@
 #define FONT_INVERSE_HALF_DIAGONAL 741456LL
 // what each box grows by, as the two ways to a place round apart. It is 1/256 of a pixel
 #define FONT_INVERSE_MARGIN 4096LL
+// the bits of the unit way of a line
+#define FONT_INVERSE_UNIT_BITS 26u
+// a way too short to tell where it goes, 1/256 of a pixel, and the share of a path to each side that tells it then
+#define FONT_INVERSE_SHORT 4096LL
+#define FONT_INVERSE_BESIDE (FONT_INVERSE_WHOLE / 1024)
 // A distance that no pixel has, and the farthest place of a point. An exact ratio gives the first one at most
 #define FONT_INVERSE_FAR (1LL << 61u)
 #define FONT_INVERSE_PLACE (1LL << 37u)
@@ -287,6 +293,47 @@ EMBED_INLINE embed_i64 inverse_value(const FontInverseView *view, embed_i64 at)
     return half - whole_length(way[0], way[1]);
 }
 
+// The nearest point of a line from its start to its end, as inverse_best gives one, with no search. It is the foot of
+// the pixel's center on the line, or the end that the foot is past. The pen has one width along the line, or the line
+// is an edge. The normal of the line goes in `way` where the foot is on it. A short distance has too few parts to tell
+// a way
+static embed_i64 inverse_line_best(const FontInverseView *view, embed_i64 way[2])
+{
+    embed_i64 from[2];
+    embed_i64 to[2];
+    inverse_toward(view, 0, from);
+    inverse_toward(view, view->curve->end, to);
+    const embed_i64 length = whole_length(to[0] - from[0], to[1] - from[1]);
+    const embed_i64 one = 1LL << FONT_INVERSE_UNIT_BITS;
+    // the unit way of the line. A line is 65536 pixels long at most, which has 36 bits
+    const embed_i64 unit_x = (length > 0) ? (((to[0] - from[0]) * one) / length) : one;
+    const embed_i64 unit_y = (length > 0) ? (((to[1] - from[1]) * one) / length) : 0;
+    const embed_i64 foot = -(whole_sum(from[0], unit_x, from[1], unit_y) >> FONT_INVERSE_UNIT_BITS);
+    const embed_i64 side = whole_sum(from[0], unit_y, -from[1], unit_x) >> FONT_INVERSE_UNIT_BITS;
+    const int inside = (foot > 0) && (foot < length);
+    const embed_i64 *const end = (foot <= 0) ? from : to;
+    way[0] = inside ? unit_y : end[0];
+    way[1] = inside ? -unit_x : end[1];
+    return view->curve->pen_from - (inside ? whole_abs(side) : whole_length(end[0], end[1]));
+}
+
+// The way `way` from the pixel's center to the curve's point at `at`, or the normal of the curve there where the way is
+// shorter than FONT_INVERSE_SHORT. A short way has too few parts to tell where it goes
+EMBED_INLINE void inverse_normal(const FontInverseView *view, embed_i64 at, embed_i64 way[2])
+{
+    inverse_toward(view, at, way);
+    if (whole_length(way[0], way[1]) >= FONT_INVERSE_SHORT)
+    {
+        return;
+    }
+    embed_i64 before[2];
+    embed_i64 after[2];
+    inverse_toward(view, whole_max(at - FONT_INVERSE_BESIDE, 0), before);
+    inverse_toward(view, whole_min(at + FONT_INVERSE_BESIDE, FONT_INVERSE_WHOLE), after);
+    way[0] = after[1] - before[1];
+    way[1] = before[0] - after[0];
+}
+
 // The greatest value of the curve from its start to its end. The seeds find the best part of the path, and the golden
 // section search closes on the best point inside that part. The way in pixels from the pixel's center to the curve's
 // point there goes in `way`
@@ -333,7 +380,7 @@ EMBED_INLINE embed_i64 inverse_best(const FontInverseView *view, embed_i64 way[2
     best = whole_max(best, first_value);
     at = (second_value > best) ? second : at;
     best = whole_max(best, second_value);
-    inverse_toward(view, at, way);
+    inverse_normal(view, at, way);
     return best;
 }
 
@@ -629,7 +676,9 @@ EMBED_INLINE embed_i64 inverse_share(const FontInverseCfg *draw, embed_i64 colum
             continue;
         }
         embed_i64 toward[2];
-        const embed_i64 value = inverse_best(&view, toward);
+        // a pen whose width changes along a line has its best point beside the foot
+        const int straight = (curve->degree == 1u) && (curve->sweep == 0u) && (curve->pen_from == curve->pen_to);
+        const embed_i64 value = straight ? inverse_line_best(&view, toward) : inverse_best(&view, toward);
         embed_i64 *const kept = edge ? shape.way : way;
         embed_i64 *const kept_best = edge ? &shape.best : &best;
         kept[0] = (value > *kept_best) ? toward[0] : kept[0];
