@@ -7,10 +7,14 @@
 // A command line finds the window on its tree, and the window answers. The first command line that finds the interface
 // of a window closed takes away the file of that window. On POSIX, only its owner can read the stored file
 #include "base/callback_cfg/callback_cfg.h"
+#include "base/job_ring/job_ring.h"
+#include "base/job_ring/job_workers.h"
 #include "network/comms/comms.h"
 #include "network/comms/interface.h"
+#include "network/comms/interface_internal.h"
 #include "program/machine/reach.h"
 #include "program/program_names.h"
+#include "text/messages/messages.h"
 #include "utils/test/support/suite.h"
 #if defined(__linux__)
 #include "platform/posix/linux/linux_kernel.h"
@@ -651,4 +655,105 @@ void test_a_command_past_its_room_is_refused(void)
                                         .menu = "file", .command = "save", .request = s_words, .count = 2u,
                                         .answer = &s_answer, .err_msg = &s_err_msg));
     TEST_ASSERT_TRUE(mmgr_line_finish(&s_err_msg) != 0ULL);
+}
+
+// The frames that a window writes, one for each frame that comes: the join, the listen and the command. `held` is 1
+// where a message after them says that the window keeps the command. The end of the window then closes
+typedef struct
+{
+    const char *answer[3];
+    int held;
+} WindowFrames;
+
+static IpcListener s_frames_listener;
+
+static int frames_written(void *job)
+{
+    static char s_frame[IPC_FRAME];
+    // the channel, its sender, and the body with the byte of its place before it
+    static const char s_kept[] = {IPC_TYPE_MESSAGE, 'a', '\0', 'w', '\0', IPC_BODY_INLINE, REACH_HELD};
+    const WindowFrames *const frames = job;
+    char why[256];
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
+    IpcEnd end;
+    int has_peer = 0;
+    unsigned int peer = 0u;
+    int whole = ipc_accept(&(IpcListenerCtx){
+        .listener = &s_frames_listener, .end = &end, .has_peer = &has_peer, .peer = &peer, .err_msg = &err_msg});
+    if (!whole)
+    {
+        return 1;
+    }
+    for (unsigned int at = 0u; whole && (at < 3u) && (frames->answer[at] != EMBED_NULL); at += 1u)
+    {
+        unsigned long long size = 0ULL;
+        whole = (ipc_frame_read(&(IpcErrMsgEndCtx){.end = &end,
+                                                   .frame = s_frame,
+                                                   .capacity = EMBED_SIZEOF(s_frame),
+                                                   .size_pointer = &size,
+                                                   .err_msg = &err_msg}) == IPC_FRAME_READ) &&
+                ipc_frame_write(&(IpcEndCtx){
+                    .end = &end, .bytes = frames->answer[at], .size = CLI_UNITY_LENGTH(frames->answer[at])});
+    }
+    if (whole && frames->held)
+    {
+        (void)ipc_frame_write(&(IpcEndCtx){.end = &end, .bytes = s_kept, .size = EMBED_SIZEOF(s_kept)});
+    }
+    ipc_shut(&(IpcCtx){.end = &end});
+    ipc_close(&(IpcCtx){.end = &end});
+    return 1;
+}
+
+static EmbedTicketRingSlot s_frames_slots[2];
+static JobWorkers s_frames_workers = JOB_WORKERS_INIT(frames_written, s_frames_slots, 1u);
+
+void test_a_window_that_refuses_or_ends_before_its_answer_says_which(void)
+{
+    static char s_frames_address[PATH_MAX_LEN];
+    TEST_ASSERT_TRUE_MESSAGE(ipc_listening(&(IpcListenerAddressCtx){
+                                 .listener = &s_frames_listener, .address = s_frames_address, .err_msg = &s_err_msg}),
+                             s_error);
+    TEST_ASSERT_TRUE(job_workers_started(&s_frames_workers, 1u) != 0u);
+    TEST_ASSERT_TRUE(reach_store_in(&(ReachCfg){.home = s_home,
+                                                .process = 3u,
+                                                .root = s_tree,
+                                                .address = s_frames_address,
+                                                .key = "a key",
+                                                .err_msg = &s_err_msg}));
+    char silent[256];
+    VerbaLinea silent_line = {silent, EMBED_SIZEOF(silent), 0ULL};
+    command_line_message_put(&(MessageCfg){.id = "reach.window-did-not-answer",
+                                           .out = &silent_line,
+                                           .number_names = (const char *const[]){"delivered"},
+                                           .numbers = (const unsigned long long[]){1ULL},
+                                           .number_count = 1u});
+    TEST_ASSERT_NOT_EQUAL(0, mmgr_line_finish(&silent_line));
+    // the listen refused, the command refused, the command taken with no answer, and the command kept with none
+    static const WindowFrames s_frames[4] = {{{"Awindow", "Rno listen", EMBED_NULL}, 0},
+                                             {{"Awindow", "A", "Rno command"}, 0},
+                                             {{"Awindow", "A", "A1"}, 0},
+                                             {{"Awindow", "A", "A1"}, 1}};
+    const char *const wanted[4] = {"no listen", "no command", silent,
+                                   command_line_message("reach.window-accepted-command-did")};
+    for (unsigned int at = 0u; at < 4u; at += 1u)
+    {
+        s_err_msg = (VerbaLinea){s_error, EMBED_SIZEOF(s_error), 0ULL};
+        WindowFrames frames = s_frames[at];
+        const embed_u32 written = job_workers_push(&s_frames_workers, &frames);
+        const int answered = reach_request_in(&(ReachMenuCfg){.home = s_home,
+                                                              .root = s_tree,
+                                                              .menu = "view",
+                                                              .command = "word-wrap",
+                                                              .request = s_on,
+                                                              .count = 1u,
+                                                              .answer = &s_answer,
+                                                              .err_msg = &s_err_msg});
+        job_workers_waited(&s_frames_workers, written);
+        (void)mmgr_line_finish(&s_err_msg);
+        TEST_ASSERT_EQUAL_INT(0, answered);
+        TEST_ASSERT_EQUAL_STRING(wanted[at], s_error);
+        TEST_ASSERT_FALSE(s_answer.done);
+        // the window lives, and its file stays
+        TEST_ASSERT_EQUAL_UINT(1u, stored_windows());
+    }
 }

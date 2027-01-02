@@ -3,10 +3,14 @@
 /*=======Automagically Detected Files To Include=====*/
 #include "unity.h"
 #include "base/callback_cfg/callback_cfg.h"
+#include "base/job_ring/job_ring.h"
+#include "base/job_ring/job_workers.h"
 #include "network/comms/comms.h"
 #include "network/comms/interface.h"
+#include "network/comms/interface_internal.h"
 #include "program/machine/reach.h"
 #include "program/program_names.h"
+#include "text/messages/messages.h"
 #include "utils/test/support/suite.h"
 #include "platform/posix/linux/linux_kernel.h"
 #include "platform/posix/posix_kernel.h"
@@ -35,6 +39,7 @@ extern void test_a_program_with_no_folder_stores_no_window(void);
 extern void test_each_refusal_of_a_read_of_the_windows(void);
 extern void test_each_call_of_a_read_of_the_windows_that_the_kernel_refuses(void);
 extern void test_a_command_past_its_room_is_refused(void);
+extern void test_a_window_that_refuses_or_ends_before_its_answer_says_which(void);
 
 
 /*=======Mock Management=====*/
@@ -144,32 +149,35 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
       UNITY_PRINT_EOL();
       UnityPrint("  test_a_command_past_its_room_is_refused");
       UNITY_PRINT_EOL();
+      UnityPrint("  test_a_window_that_refuses_or_ends_before_its_answer_says_which");
+      UNITY_PRINT_EOL();
       return 0;
     }
     return parse_status;
   }
 #endif
   UnityBegin("utils/test/includes/program/machine/test_reach/test_reach.c");
-  run_test(test_a_window_on_the_tree_answers, "test_a_window_on_the_tree_answers", 166);
-  run_test(test_a_command_of_another_program_is_none_of_the_window, "test_a_command_of_another_program_is_none_of_the_window", 178);
-  run_test(test_no_window_answers_on_another_tree, "test_no_window_answers_on_another_tree", 194);
-  run_test(test_the_only_window_answers_with_no_tree_named, "test_the_only_window_answers_with_no_tree_named", 204);
-  run_test(test_a_window_is_stored, "test_a_window_is_stored", 214);
-  run_test(test_a_window_whose_ipc_is_closed_does_not_answer, "test_a_window_whose_ipc_is_closed_does_not_answer", 220);
-  run_test(test_a_window_whose_ipc_is_closed_is_forgotten, "test_a_window_whose_ipc_is_closed_is_forgotten", 228);
-  run_test(test_the_request_goes_to_no_window_where_the_home_has_none, "test_the_request_goes_to_no_window_where_the_home_has_none", 366);
-  run_test(test_files_that_are_no_window_are_passed_over, "test_files_that_are_no_window_are_passed_over", 383);
-  run_test(test_a_window_that_cannot_be_stored_says_why, "test_a_window_that_cannot_be_stored_says_why", 426);
-  run_test(test_posix_the_stored_file_is_readable_only_by_its_owner, "test_posix_the_stored_file_is_readable_only_by_its_owner", 455);
-  run_test(test_posix_the_stored_folder_is_readable_only_by_its_owner, "test_posix_the_stored_folder_is_readable_only_by_its_owner", 470);
-  run_test(test_an_answer_of_no_bytes_is_not_done, "test_an_answer_of_no_bytes_is_not_done", 485);
-  run_test(test_a_request_for_the_others_passes_the_window_of_this_process, "test_a_request_for_the_others_passes_the_window_of_this_process", 502);
-  run_test(test_a_command_that_comes_during_a_take_waits_for_the_next, "test_a_command_that_comes_during_a_take_waits_for_the_next", 534);
-  run_test(test_a_window_that_this_process_cannot_join_keeps_its_file, "test_a_window_that_this_process_cannot_join_keeps_its_file", 575);
-  run_test(test_a_program_with_no_folder_stores_no_window, "test_a_program_with_no_folder_stores_no_window", 617);
-  run_test(test_each_refusal_of_a_read_of_the_windows, "test_each_refusal_of_a_read_of_the_windows", 626);
-  run_test(test_each_call_of_a_read_of_the_windows_that_the_kernel_refuses, "test_each_call_of_a_read_of_the_windows_that_the_kernel_refuses", 635);
-  run_test(test_a_command_past_its_room_is_refused, "test_a_command_past_its_room_is_refused", 644);
+  run_test(test_a_window_on_the_tree_answers, "test_a_window_on_the_tree_answers", 170);
+  run_test(test_a_command_of_another_program_is_none_of_the_window, "test_a_command_of_another_program_is_none_of_the_window", 182);
+  run_test(test_no_window_answers_on_another_tree, "test_no_window_answers_on_another_tree", 198);
+  run_test(test_the_only_window_answers_with_no_tree_named, "test_the_only_window_answers_with_no_tree_named", 208);
+  run_test(test_a_window_is_stored, "test_a_window_is_stored", 218);
+  run_test(test_a_window_whose_ipc_is_closed_does_not_answer, "test_a_window_whose_ipc_is_closed_does_not_answer", 224);
+  run_test(test_a_window_whose_ipc_is_closed_is_forgotten, "test_a_window_whose_ipc_is_closed_is_forgotten", 232);
+  run_test(test_the_request_goes_to_no_window_where_the_home_has_none, "test_the_request_goes_to_no_window_where_the_home_has_none", 370);
+  run_test(test_files_that_are_no_window_are_passed_over, "test_files_that_are_no_window_are_passed_over", 387);
+  run_test(test_a_window_that_cannot_be_stored_says_why, "test_a_window_that_cannot_be_stored_says_why", 430);
+  run_test(test_posix_the_stored_file_is_readable_only_by_its_owner, "test_posix_the_stored_file_is_readable_only_by_its_owner", 459);
+  run_test(test_posix_the_stored_folder_is_readable_only_by_its_owner, "test_posix_the_stored_folder_is_readable_only_by_its_owner", 474);
+  run_test(test_an_answer_of_no_bytes_is_not_done, "test_an_answer_of_no_bytes_is_not_done", 489);
+  run_test(test_a_request_for_the_others_passes_the_window_of_this_process, "test_a_request_for_the_others_passes_the_window_of_this_process", 506);
+  run_test(test_a_command_that_comes_during_a_take_waits_for_the_next, "test_a_command_that_comes_during_a_take_waits_for_the_next", 538);
+  run_test(test_a_window_that_this_process_cannot_join_keeps_its_file, "test_a_window_that_this_process_cannot_join_keeps_its_file", 579);
+  run_test(test_a_program_with_no_folder_stores_no_window, "test_a_program_with_no_folder_stores_no_window", 621);
+  run_test(test_each_refusal_of_a_read_of_the_windows, "test_each_refusal_of_a_read_of_the_windows", 630);
+  run_test(test_each_call_of_a_read_of_the_windows_that_the_kernel_refuses, "test_each_call_of_a_read_of_the_windows_that_the_kernel_refuses", 639);
+  run_test(test_a_command_past_its_room_is_refused, "test_a_command_past_its_room_is_refused", 648);
+  run_test(test_a_window_that_refuses_or_ends_before_its_answer_says_which, "test_a_window_that_refuses_or_ends_before_its_answer_says_which", 710);
 
   return UNITY_END();
 }
