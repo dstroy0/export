@@ -36,20 +36,23 @@ typedef struct
 
 // A locale: its tag in lower case, which orders the table, and its name as the name of its catalog has it. Then the
 // catalog that comes with the program, EMBED_NULL for none, and 1 where the folder beside the program holds a file of
-// the locale. Last, its column, EMBED_NULL until the code reads it, and EMBED_NULL for English where the entries hold
-// every text
+// the locale. `bundled_read` and `file_read` are 1 once the column of the locale has the texts of each
 typedef struct
 {
     char tag[MESSAGES_TAG];
     char name[MESSAGES_TAG];
     const MessagesBundled *bundled;
     int on_disk;
-    const char **column;
+    int bundled_read;
+    int file_read;
 } MessagesLocale;
 
 // The catalog: the entries in the order of their IDs, and how many there are. Then the locales in the order of their
 // tags, how many there are, and the place of English. Then the folder of the catalogs beside the program, and the
-// separator of its path. Last, the place of the locale that the reads take, and 1 once the entries are whole
+// separator of its path. Then the place of the locale that the reads take, and 1 once the entries are whole.
+//
+// Last, the address of the column of each locale, at the place of the locale. It is 0 until the code reads a catalog
+// of it, and 0 for English where the entries hold every text. A read of a text can take it at any time
 static struct
 {
     MessageEntry *entry;
@@ -61,6 +64,7 @@ static struct
     char separator;
     embed_atomic_u32 taken;
     embed_atomic_u32 ready;
+    embed_atomic_uptr column[MESSAGES_LOCALES];
 } s_messages = {.english = MESSAGES_NONE, .taken = EMBED_ATOMIC_INIT(MESSAGES_NONE), .ready = EMBED_ATOMIC_INIT(0u)};
 
 static JobRing s_messages_jobs = JOB_RING_INIT(s_messages_jobs);
@@ -317,11 +321,32 @@ EMBED_INLINE int messages_file_read(const MessagesCtx *args)
     return read;
 }
 
-// The column of the locale at `at` made. English goes in each place first. Then come the texts of the catalog that
-// comes with the program, then those of the file beside it. 1, or 0 with why put on `err_msg`
+// the column of the locale at `at`, EMBED_NULL where it has none
+static const char **messages_column(unsigned int at)
+{
+    // Explicit casts read the address back as the column that messages_column_made put there
+    return (const char **)(embed_word)EMBED_ATOMIC_LOAD(&s_messages.column[at]);
+}
+
+// 1 where the locale at `at` has the texts of each of its catalogs. The entries hold those of the English one that
+// comes with the program
+static int messages_locale_whole(unsigned int at)
+{
+    const MessagesLocale *const locale = &s_messages.locale[at];
+    return ((locale->bundled == EMBED_NULL) || (at == s_messages.english) || locale->bundled_read) &&
+           (!locale->on_disk || locale->file_read);
+}
+
+// The column of the locale at `at` made. The texts that the locale has already go in first, and English where it has
+// none. Then come the texts of the catalog that comes with the program, then those of the file beside it. 1, or 0 with
+// why put on `err_msg`.
+//
+// The next take of a locale reads each catalog again that did not read. A reader can hold the column before this one,
+// and thus that column stays as it is
 EMBED_INLINE int messages_column_made(const MessagesCtx *args)
 {
     MessagesLocale *const locale = &s_messages.locale[args->at];
+    const char **const before = messages_column(args->at);
     // The process keeps the column of each locale that it reads: the persistent tier
     const char **const column = g_platform_guard->persistent_buf_alloc(
         ((unsigned long long)s_messages.count + 1ULL) * EMBED_SIZEOF(const char *), g_messages_owner);
@@ -331,18 +356,34 @@ EMBED_INLINE int messages_column_made(const MessagesCtx *args)
     }
     for (unsigned int at = 0u; at < s_messages.count; at += 1u)
     {
-        column[at] = s_messages.entry[at].english;
+        column[at] = (before != EMBED_NULL) ? before[at] : s_messages.entry[at].english;
     }
-    const int bundled =
-        (locale->bundled == EMBED_NULL) || (args->at == s_messages.english) ||
-        EMBED_CALL(messages_text_read, MessagesCtx, .text = (const char *)locale->bundled->text,
-                   .size = locale->bundled->size, .tag = locale->name, .column = column, .err_msg = args->err_msg);
+    const int bundled = (locale->bundled != EMBED_NULL) && (args->at != s_messages.english) && !locale->bundled_read;
+    int gained = 0;
+    if (bundled)
+    {
+        locale->bundled_read =
+            EMBED_CALL(messages_text_read, MessagesCtx, .text = (const char *)locale->bundled->text,
+                       .size = locale->bundled->size, .tag = locale->name, .column = column, .err_msg = args->err_msg);
+        gained = locale->bundled_read;
+    }
     // a file beside the program that does not read leaves the texts that came with the program, and reports why
-    const int filed =
-        !bundled || !locale->on_disk ||
-        EMBED_CALL(messages_file_read, MessagesCtx, .at = args->at, .column = column, .err_msg = args->err_msg);
-    locale->column = column;
-    return bundled && filed;
+    if (locale->on_disk && !locale->file_read && (!bundled || gained))
+    {
+        locale->file_read =
+            EMBED_CALL(messages_file_read, MessagesCtx, .at = args->at, .column = column, .err_msg = args->err_msg);
+        gained = gained || locale->file_read;
+    }
+    if (gained)
+    {
+        // Explicit casts carry the address of the column as the word that the readers load
+        EMBED_ATOMIC_STORE(&s_messages.column[args->at], (embed_atomic_uptr_value)(embed_word)column);
+    }
+    else
+    {
+        g_platform_guard->buf_release(column, g_messages_owner);
+    }
+    return messages_locale_whole(args->at);
 }
 
 // The locale `name` put on the end of the table, with the catalog `bundled` that comes with the program. Where
@@ -361,7 +402,8 @@ EMBED_INLINE void messages_locale_put(const char *name, unsigned long long size,
     messages_text_lowered(locale->tag, size);
     locale->bundled = bundled;
     locale->on_disk = (bundled == EMBED_NULL);
-    locale->column = EMBED_NULL;
+    locale->bundled_read = 0;
+    locale->file_read = 0;
     s_messages.locales += 1u;
 }
 
@@ -458,10 +500,13 @@ EMBED_INLINE int messages_english_read(const MessagesCtx *args)
     {
         return 0;
     }
-    // an en.json beside the program changes the English texts
+    // An en.json beside the program changes the English texts. One that does not read leaves them as they are, and the
+    // take of English reads it again and says why
     if (s_messages.locale[s_messages.english].on_disk)
     {
-        (void)EMBED_CALL(messages_column_made, MessagesCtx, .at = s_messages.english, .err_msg = args->err_msg);
+        char why[ERR_MSG_MAX_LEN];
+        VerbaLinea unsaid = {why, EMBED_SIZEOF(why), 0ULL};
+        (void)EMBED_CALL(messages_column_made, MessagesCtx, .at = s_messages.english, .err_msg = &unsaid);
     }
     EMBED_ATOMIC_STORE(&s_messages.taken, s_messages.english);
     EMBED_ATOMIC_STORE(&s_messages.ready, 1u);
@@ -505,7 +550,7 @@ static void messages_locale_job(void *context)
                         .size = cellul.span_not(&(CatenaFinitaCfg){.src = tag, .other = "-", .cap = size}));
     }
     at = (at == MESSAGES_NONE) ? s_messages.english : at;
-    if ((at != s_messages.english) && (s_messages.locale[at].column == EMBED_NULL))
+    if (!messages_locale_whole(at))
     {
         job->out = EMBED_CALL(messages_column_made, MessagesCtx, .at = at, .err_msg = job->err_msg);
     }
@@ -533,7 +578,7 @@ const char *command_line_message(const char *id)
         return id;
     }
     const unsigned int taken = EMBED_ATOMIC_LOAD(&s_messages.taken);
-    const char **const column = (taken < s_messages.locales) ? s_messages.locale[taken].column : EMBED_NULL;
+    const char **const column = (taken < s_messages.locales) ? messages_column(taken) : EMBED_NULL;
     return (column != EMBED_NULL) ? column[found] : s_messages.entry[found].english;
 }
 

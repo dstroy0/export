@@ -174,6 +174,78 @@ void test_a_folder_with_more_catalogs_than_places_gives_those_that_fit(void)
 #endif
 }
 
+#if defined(__linux__)
+// 1 where the program shows `wanted` for the message `id`
+static int shows(const char *id, const char *wanted)
+{
+    return cellul.eq(&(CatenaFinitaCfg){.src = command_line_message(id), .other = wanted, .cap = 64u});
+}
+
+// a locale taken with no memory, and then again with memory
+static int child_taken_again(void)
+{
+    if (!taken("en"))
+    {
+        return 1;
+    }
+    cli_unity_pool_filled(g_checks_owner);
+    const int read = taken("xx");
+    cli_unity_pool_emptied();
+    if (read || !why_has("Not enough memory") || !shows("settings.file-not-found", "{file}: file not found"))
+    {
+        return 2;
+    }
+    if (!taken("xx") || !shows("settings.file-not-found", "xx {file} {count} {none} {open"))
+    {
+        return 3;
+    }
+    // a locale that is whole takes no memory
+    cli_unity_pool_filled(g_checks_owner);
+    const int again = taken("en") && taken("xx");
+    cli_unity_pool_emptied();
+    return again ? 0 : 4;
+}
+
+// an English file with a fault, which another program then corrects
+static int child_english_corrected(void)
+{
+    char path[PATH_MAX_LEN];
+    path_beside("en.json", path);
+    for (unsigned int turn = 0u; turn < 2u; turn += 1u)
+    {
+        if (taken("en") || !why_has("not valid JSON") || !shows("settings.file-not-found", "{file}: file not found"))
+        {
+            return 1;
+        }
+    }
+    if (!platform_file_written(path, s_files[0][1], CLI_UNITY_LENGTH(s_files[0][1])) || !taken("en"))
+    {
+        return 2;
+    }
+    return shows("settings.file-not-found", "{file}: changed") ? 0 : 3;
+}
+#endif
+
+void test_a_catalog_that_did_not_read_reads_at_the_next_take(void)
+{
+#if defined(__linux__)
+    char path[PATH_MAX_LEN];
+    cli_unity_begun();
+    beside_found();
+    (void)platform_folder_made(s_beside);
+    path_beside(s_files[1][0], path);
+    TEST_ASSERT_EQUAL_INT(1, platform_file_written(path, s_files[1][1], CLI_UNITY_LENGTH(s_files[1][1])));
+    TEST_ASSERT_EQUAL_INT(0, cli_unity_refused(EMBED_NULL, 0u, child_taken_again));
+    path_beside("en.json", path);
+    TEST_ASSERT_EQUAL_INT(1, platform_file_written(path, "{\"messages\": ", 13ULL));
+    const int corrected = cli_unity_refused(EMBED_NULL, 0u, child_english_corrected);
+    TEST_ASSERT_EQUAL_INT(1, platform_file_removed(path));
+    TEST_ASSERT_EQUAL_INT(0, corrected);
+#else
+    TEST_IGNORE_MESSAGE("the suites start a child on Linux alone");
+#endif
+}
+
 void test_a_first_read_that_the_pool_refuses_says_why(void)
 {
 #if defined(__linux__)
