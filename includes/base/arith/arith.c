@@ -661,23 +661,26 @@ long long arith_ceil_whole(double value)
     return (long long)arith_ceil(value);
 }
 
-// The root a bit at a time from the highest pair of bits, each step a compare and a subtraction of whole numbers
+// the largest root whose square a word of 64 bits holds
+#define ARITH_ROOT_WHOLE_MAX 0xFFFFFFFFULL
+
+// The root of the double nearest `square` is the first guess, limited to the largest root a word squares. Each step
+// moves it by one until its square is at most `square` and the square of the next is past it
 embed_u64 arith_root_whole(embed_u64 square)
 {
-    embed_u64 left = square;
-    embed_u64 root = 0ULL;
-    embed_u64 bit = 1ULL << 62u;
-    while (bit > left)
+    // Explicit casts widen the square to the nearest double, and read its root, at most 2^32, as the whole part of it
+    embed_u64 root = (embed_u64)arith_root((double)square);
+    if (root > ARITH_ROOT_WHOLE_MAX)
     {
-        bit >>= 2u;
+        root = ARITH_ROOT_WHOLE_MAX;
     }
-    while (bit != 0ULL)
+    while ((root * root) > square)
     {
-        const embed_u64 step = root + bit;
-        const int fits = left >= step;
-        left -= fits ? step : 0ULL;
-        root = (root >> 1u) + (fits ? bit : 0ULL);
-        bit >>= 2u;
+        root -= 1ULL;
+    }
+    while ((root < ARITH_ROOT_WHOLE_MAX) && (((root + 1ULL) * (root + 1ULL)) <= square))
+    {
+        root += 1ULL;
     }
     return root;
 }
