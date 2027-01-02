@@ -17,6 +17,7 @@ extern void test_the_link_of_an_engine_breaks_a_list_with_no_room_for_it(void);
 extern void test_a_list_with_one_word_too_many_starts_no_program_and_says_why(void);
 extern void test_a_list_with_no_word_starts_no_program(void);
 extern void test_the_words_of_a_command_go_in_until_one_does_not_fit(void);
+extern void test_the_time_of_a_query_is_that_of_the_system(void);
 
 
 /*=======Mock Management=====*/
@@ -100,6 +101,8 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
       UNITY_PRINT_EOL();
       UnityPrint("  test_the_words_of_a_command_go_in_until_one_does_not_fit");
       UNITY_PRINT_EOL();
+      UnityPrint("  test_the_time_of_a_query_is_that_of_the_system");
+      UNITY_PRINT_EOL();
       return 0;
     }
     return parse_status;
@@ -113,6 +116,7 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
   run_test(test_a_list_with_one_word_too_many_starts_no_program_and_says_why, "test_a_list_with_one_word_too_many_starts_no_program_and_says_why", 147);
   run_test(test_a_list_with_no_word_starts_no_program, "test_a_list_with_no_word_starts_no_program", 164);
   run_test(test_the_words_of_a_command_go_in_until_one_does_not_fit, "test_the_words_of_a_command_go_in_until_one_does_not_fit", 170);
+  run_test(test_the_time_of_a_query_is_that_of_the_system, "test_the_time_of_a_query_is_that_of_the_system", 212);
 
   return UNITY_END();
 }

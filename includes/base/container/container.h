@@ -29,9 +29,8 @@ typedef struct
     unsigned int deaths;
 } Restarts;
 
-// the processes that the system lists, a cell counted to `owner`, with their count into `count`. While a list fills its
-// cell, the call lists them again in a cell twice as large, up to PROCESSES_MAX. The cell, or EMBED_NULL with none
-// counted where the cellblock could not meet it
+// The processes that the system lists, a cell counted to `owner` with room for PROCESSES_MAX, and their count into
+// `count`. The cell, or EMBED_NULL with none counted where the cellblock could not meet it
 Process *container_processes_alloc(const ContainerCfg *args);
 // 1 where the process `id` is `root` or is under it in the tree `parents` gives, `count` of them
 int container_under(const ContainerRootIdCfg *args);

@@ -12,6 +12,7 @@
 // write of a hidden file
 #include "base/callback_cfg/callback_cfg.h"
 #include "base/job_ring/job_ring.h"
+#include "platform/folder_watch.h"
 #include "utils/test/support/suite.h"
 #if defined(__linux__)
 #include "platform/posix/linux/linux_kernel.h"
@@ -197,4 +198,12 @@ void test_no_more_watches_start_than_there_are_places(void)
     TEST_ASSERT_TRUE(folder_watch_start(&(FolderWatchCtx){.folder = s_root, .changed = folder_changed}));
     folder_watch_stop();
     folder_watch_stop();
+}
+
+void test_a_watch_tells_whether_its_stop_came(void)
+{
+    static FolderWatch s_watch;
+    TEST_ASSERT_EQUAL_INT(0, folder_watch_stopping(&s_watch));
+    s_watch.stop = 1;
+    TEST_ASSERT_EQUAL_INT(1, folder_watch_stopping(&s_watch));
 }

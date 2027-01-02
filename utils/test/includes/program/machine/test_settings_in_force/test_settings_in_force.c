@@ -476,3 +476,27 @@ void test_more_settings_than_a_list_has_room_for_are_a_problem_of_their_file(voi
     TEST_ASSERT_TRUE(s_layers.problems != 0u);
     TEST_ASSERT_NOT_NULL(problem_with("memory"));
 }
+
+void test_more_types_of_files_than_the_list_has_room_for_are_a_problem(void)
+{
+    static char s_types[FILE_ROOM];
+    file_put("tree.json", "{}");
+    for (unsigned int more = 0u; more < 2u; more += 1u)
+    {
+        VerbaLinea line = mmgr_line_over(s_types, sizeof(s_types));
+        for (unsigned int at = 0u; at < (LAYERS_KEYS + more); at += 1u)
+        {
+            mmgr_line_put(&line, (at == 0u) ? "{\"[t" : ", \"[t");
+            mmgr_line_decimal(&line, at, 1u);
+            mmgr_line_put(&line, "]\": {\"theme.dark\": \"x\"}");
+        }
+        mmgr_line_ch(&line, '}');
+        TEST_ASSERT_NOT_EQUAL(0, mmgr_line_finish(&line));
+        file_put("reader.json", s_types);
+        layers_read();
+        TEST_ASSERT_EQUAL_UINT(LAYERS_KEYS, s_layers.types);
+        // the list is full with no problem, and one type more is a problem of its file
+        TEST_ASSERT_EQUAL_UINT(more, s_layers.problems);
+        TEST_ASSERT_TRUE((more == 0u) || (problem_with("reader.json") != EMBED_NULL));
+    }
+}

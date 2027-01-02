@@ -208,3 +208,10 @@ void test_the_words_of_a_command_go_in_until_one_does_not_fit(void)
         TEST_ASSERT_EQUAL_UINT(2u - longer, s_command.count);
     }
 }
+
+void test_the_time_of_a_query_is_that_of_the_system(void)
+{
+    const unsigned long long before = platform_epoch_microseconds() / 1000000ULL;
+    const unsigned long long now = query_now();
+    TEST_ASSERT_TRUE((now >= before) && (now <= ((platform_epoch_microseconds() / 1000000ULL))));
+}

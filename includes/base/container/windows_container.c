@@ -175,9 +175,13 @@ unsigned long long standard_output(void)
     return windows_standard_handle(STD_OUTPUT_HANDLE);
 }
 
+// The bytes of the words of a command line as UTF-8. CreateProcess bounds a command line at 32768 units of UTF-16. Each
+// is 3 bytes at most, and the terminator of a word takes the place of a unit between words
+#define ARGUMENTS_TEXT (4u * 32768u)
+
 unsigned int command_line_arguments(const CapacityCountCtx *args)
 {
-    static char s_text[1u << 16u];
+    static char s_text[ARGUMENTS_TEXT];
     int wide_count = 0;
     LPWSTR *const pixel_width = CommandLineToArgvW(GetCommandLineW(), &wide_count);
     if (pixel_width == EMBED_NULL)
