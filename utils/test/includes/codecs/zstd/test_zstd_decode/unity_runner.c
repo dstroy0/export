@@ -133,7 +133,7 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
   run_test(test_a_stream_gives_the_same_bytes_in_pieces, "test_a_stream_gives_the_same_bytes_in_pieces", 1738);
   run_test(test_a_stream_with_no_whole_file_ends_with_an_error, "test_a_stream_with_no_whole_file_ends_with_an_error", 1777);
   run_test(test_a_pool_with_no_cell_decodes_nothing, "test_a_pool_with_no_cell_decodes_nothing", 1799);
-  run_test(test_a_block_that_breaks_a_rule_is_refused, "test_a_block_that_breaks_a_rule_is_refused", 1827);
+  run_test(test_a_block_that_breaks_a_rule_is_refused, "test_a_block_that_breaks_a_rule_is_refused", 1828);
 
   return UNITY_END();
 }

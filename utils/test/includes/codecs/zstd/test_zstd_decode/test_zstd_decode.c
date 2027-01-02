@@ -1811,10 +1811,11 @@ void test_a_pool_with_no_cell_decodes_nothing(void)
     TEST_ASSERT_EQUAL_UINT64(zstd_stream_held(1ULL << 20u) + 1ULL, zstd_stream_held((1ULL << 20u) + 1ULL));
 }
 
-// the answer for a frame of one compressed block with the `size` bytes at `body`, whose head counts 2 bytes of content
+// The answer for a frame of one compressed block with the `size` bytes at `body`. The window has 1024 bytes, and a
+// block is no larger than its window
 static long long block_decoded(const unsigned char *body, unsigned int size)
 {
-    static const unsigned char s_head[] = {0x28u, 0xB5u, 0x2Fu, 0xFDu, 0x20u, 2u};
+    static const unsigned char s_head[] = {0x28u, 0xB5u, 0x2Fu, 0xFDu, 0u, 0u};
     memor.cpy(&(MemoriaCfg){.dst = s_in, .src = s_head, .bytes = sizeof(s_head)});
     // the last block, of the compressed kind. The body of each case is shorter than 32 bytes
     s_in[6] = (unsigned char)(5u | (size << 3u));
