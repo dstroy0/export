@@ -74,6 +74,28 @@ void test_the_settings_say_whether_the_network_is_off_until_the_window_does(void
     TEST_ASSERT_FALSE(net_is_disable());
 }
 
+#if defined(__linux__)
+// the settings of the user have the network off, and no refusal of the system or of the pool lets it on
+static int child_network_off(void)
+{
+    return (net_is_disable() && !reached("https://example.com/")) ? 0 : 1;
+}
+#endif
+
+// before a case that sets the switch for good, as the settings count until then
+void test_a_network_that_is_off_stays_off_where_the_settings_do_not_read(void)
+{
+#if defined(__linux__)
+    home_made();
+    cli_unity_file(s_home, "settings.json", "{\"network\": \"off\"}");
+    cli_unity_takes_swept_apart(child_network_off);
+    const CliUnityRefusal reads = {.call = LINUX_CALL_READ, .error = KERNEL_EIO};
+    TEST_ASSERT_EQUAL_INT(0, cli_unity_refused(&reads, 1u, child_network_off));
+#else
+    TEST_IGNORE_MESSAGE("the suites refuse one take on Linux alone");
+#endif
+}
+
 void test_host_of_a_url_drops_scheme_port_path_and_query(void)
 {
     assert_host("api.example.com", "https://api.example.com:8443/v1/items?x=1");

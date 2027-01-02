@@ -54,7 +54,8 @@ void net_disable(const NetCfg *args)
     EMBED_ATOMIC_STORE(&s_disabled, args->off ? 2u : 1u);
 }
 
-// `settings.json` in the program's folder read as JSON with comments: whether its `network` is `off`
+// `settings.json` in the program's folder read as JSON with comments: whether its `network` is `off`. A file that is
+// there and that this read cannot hold can say so, and the network is then off too
 static int settings_off(void)
 {
     char folder[PATH_MAX_LEN];
@@ -73,7 +74,7 @@ static int settings_off(void)
                                            : EMBED_NULL;
     if (bytes == EMBED_NULL)
     {
-        return 0;
+        return EMBED_CALL(query_path_seconds_internal.is_file, QueryPathSecondsCtx, .path = path);
     }
     // a text made plain is never longer than the text, as it only leaves comments and commas out
     char *const plain_text = g_platform_guard->temporary_buf_alloc(size + 1ULL, g_machine_owner);
@@ -90,8 +91,10 @@ static int settings_off(void)
                                   cfg_json_parse_metadata(plain_text, plain.at, tokens, count, &parse))
                                      ? cfg_json_member(plain_text, tokens, 0u, "network")
                                      : 0u;
-    const int off = (network != 0u) && cfg_json_string(plain_text, &tokens[network], value, EMBED_SIZEOF(value)) &&
-                    (cellul.eq(&(CatenaFinitaCfg){.src = value, .other = "off", .cap = POOL_BYTES}));
+    const int held = (plain_text != EMBED_NULL) && (tokens != EMBED_NULL);
+    const int off =
+        !held || ((network != 0u) && cfg_json_string(plain_text, &tokens[network], value, EMBED_SIZEOF(value)) &&
+                  cellul.eq(&(CatenaFinitaCfg){.src = value, .other = "off", .cap = POOL_BYTES}));
     g_platform_guard->buf_release(tokens, g_machine_owner);
     g_platform_guard->buf_release(plain_text, g_machine_owner);
     return off;

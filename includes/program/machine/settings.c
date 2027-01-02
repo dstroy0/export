@@ -436,14 +436,22 @@ void settings_chain(const SettingsPathCfg *args)
                .node_json_node_pointer = EMBED_NULL, .nodes_max = 0u, .text_out = EMBED_NULL, .text_max = 0ULL);
     args->chain->files = 0u;
     args->chain->problems = 0u;
+    char next[PATH_MAX_LEN];
+    EMBED_CALL(machine_tidy, SettingsCtx, .path = args->path, .out = next);
     ChainWalk *const walk = g_platform_guard->temporary_buf_alloc(EMBED_SIZEOF(*walk), g_settings_owner);
     if (walk == EMBED_NULL)
     {
+        // the settings of a file that is there do not go without a word, and a file that is not there has none
+        if (EMBED_CALL(query_path_seconds_internal.is_file, QueryPathSecondsCtx, .path = next))
+        {
+            char named[PATH_MAX_LEN];
+            EMBED_CALL(machine_show, SettingsCtx, .path = next, .root = args->root, .out = named);
+            EMBED_CALL(machine_problem, SettingsCtx, .chain = args->chain, .named = named,
+                       .detail = "settings.chain-no-memory");
+        }
         return;
     }
     walk->count = 0u;
-    char next[PATH_MAX_LEN];
-    EMBED_CALL(machine_tidy, SettingsCtx, .path = args->path, .out = next);
     int first = 1;
     int going = 1;
     while (going)
