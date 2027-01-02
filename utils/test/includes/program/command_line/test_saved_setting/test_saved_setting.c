@@ -89,3 +89,25 @@ void test_a_save_that_fails_leaves_no_new_setting(void)
     saved_setting_save(&(SavedSettingCfg){.key = "suite-on", .value = "true"});
     TEST_ASSERT_EQUAL_INT(0, taken());
 }
+
+#if defined(__linux__)
+// a program with no folder of its own saves no setting, and has none
+static int child_without_a_home(void)
+{
+    (void)platform_environment_set(PROGRAM_SHARED_SETTING "_HOME", "");
+    (void)platform_environment_set(PROGRAM_SETTING "_HOME", "");
+    (void)platform_environment_set("XDG_CONFIG_HOME", "");
+    (void)platform_environment_set("HOME", "");
+    saved_setting_save(&(SavedSettingCfg){.key = "suite-on", .value = "true"});
+    return (!taken() && !saved_setting_on(&(SavedSettingCfg){.key = "suite-on"})) ? 0 : 1;
+}
+#endif
+
+void test_a_program_with_no_folder_saves_no_setting(void)
+{
+#if defined(__linux__)
+    TEST_ASSERT_EQUAL_INT(0, cli_unity_refused(EMBED_NULL, 0u, child_without_a_home));
+#else
+    TEST_IGNORE_MESSAGE("the suites start a child on Linux alone");
+#endif
+}

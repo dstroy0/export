@@ -612,3 +612,5 @@ number	source
 0x0263	utils/test/includes/platform/posix/linux/test_platform_linux/test_platform_linux.c
 0x0264	utils/test/includes/platform/posix/linux/test_platform_linux/unity_runner.c
 0x0265	includes/text/file_paging/file_paging_line.c
+0x0266	utils/test/includes/base/job_ring/test_job_workers/test_job_workers.c
+0x0267	utils/test/includes/base/job_ring/test_job_workers/unity_runner.c

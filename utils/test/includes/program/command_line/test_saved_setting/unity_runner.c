@@ -17,6 +17,7 @@ extern void test_a_setting_with_another_value_or_with_none_is_not_on(void);
 extern void test_a_language_with_no_catalog_leaves_english(void);
 extern void test_a_setting_that_another_program_saved_is_new_until_it_is_passed(void);
 extern void test_a_save_that_fails_leaves_no_new_setting(void);
+extern void test_a_program_with_no_folder_saves_no_setting(void);
 
 
 /*=======Mock Management=====*/
@@ -96,6 +97,8 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
       UNITY_PRINT_EOL();
       UnityPrint("  test_a_save_that_fails_leaves_no_new_setting");
       UNITY_PRINT_EOL();
+      UnityPrint("  test_a_program_with_no_folder_saves_no_setting");
+      UNITY_PRINT_EOL();
       return 0;
     }
     return parse_status;
@@ -107,6 +110,7 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
   run_test(test_a_language_with_no_catalog_leaves_english, "test_a_language_with_no_catalog_leaves_english", 56);
   run_test(test_a_setting_that_another_program_saved_is_new_until_it_is_passed, "test_a_setting_that_another_program_saved_is_new_until_it_is_passed", 65);
   run_test(test_a_save_that_fails_leaves_no_new_setting, "test_a_save_that_fails_leaves_no_new_setting", 79);
+  run_test(test_a_program_with_no_folder_saves_no_setting, "test_a_program_with_no_folder_saves_no_setting", 106);
 
   return UNITY_END();
 }

@@ -11,6 +11,8 @@ extern void test_a_product_in_a_full_ring_gives_the_answer_of_python(void);
 extern void test_a_product_by_the_last_element_of_the_ring_changes_the_sign(void);
 extern void test_the_ring_of_the_pieces_has_room_for_each_coefficient(void);
 extern void test_each_cell_of_a_product_that_the_pool_refuses(void);
+extern void test_a_sum_below_zero_wraps_to_the_end_of_the_ring(void);
+extern void test_a_product_with_a_number_of_no_limbs_is_zero(void);
 
 
 /*=======Mock Management=====*/
@@ -88,6 +90,10 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
       UNITY_PRINT_EOL();
       UnityPrint("  test_each_cell_of_a_product_that_the_pool_refuses");
       UNITY_PRINT_EOL();
+      UnityPrint("  test_a_sum_below_zero_wraps_to_the_end_of_the_ring");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_product_with_a_number_of_no_limbs_is_zero");
+      UNITY_PRINT_EOL();
       return 0;
     }
     return parse_status;
@@ -98,6 +104,8 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
   run_test(test_a_product_by_the_last_element_of_the_ring_changes_the_sign, "test_a_product_by_the_last_element_of_the_ring_changes_the_sign", 89);
   run_test(test_the_ring_of_the_pieces_has_room_for_each_coefficient, "test_the_ring_of_the_pieces_has_room_for_each_coefficient", 118);
   run_test(test_each_cell_of_a_product_that_the_pool_refuses, "test_each_cell_of_a_product_that_the_pool_refuses", 162);
+  run_test(test_a_sum_below_zero_wraps_to_the_end_of_the_ring, "test_a_sum_below_zero_wraps_to_the_end_of_the_ring", 172);
+  run_test(test_a_product_with_a_number_of_no_limbs_is_zero, "test_a_product_with_a_number_of_no_limbs_is_zero", 191);
 
   return UNITY_END();
 }

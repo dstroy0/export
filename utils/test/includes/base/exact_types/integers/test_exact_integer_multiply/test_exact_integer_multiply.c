@@ -168,3 +168,34 @@ void test_each_cell_of_a_product_that_the_pool_refuses(void)
     TEST_IGNORE_MESSAGE("the suites refuse one take on Linux alone");
 #endif
 }
+
+void test_a_sum_below_zero_wraps_to_the_end_of_the_ring(void)
+{
+    // in the ring 2^128 + 1, the number 2^128 is -1, and each sum of two of them is the end of the ring less a few
+    embed_u32 left[5] = {0u, 0u, 0u, 0u, 1u};
+    embed_u32 right[5] = {0u, 0u, 0u, 0u, 0u};
+    embed_u32 sum[5];
+    // -1 and 0 are -1
+    fermat_add(sum, left, right, 4u);
+    TEST_ASSERT_EQUAL_HEX32_ARRAY(left, sum, 5u);
+    // -1 and 1 are 0
+    right[0] = 1u;
+    fermat_add(sum, left, right, 4u);
+    TEST_ASSERT_EACH_EQUAL_HEX32(0u, sum, 5u);
+    // -1 and -1 are -2, which is 2^128 - 1
+    fermat_add(sum, left, left, 4u);
+    TEST_ASSERT_EACH_EQUAL_HEX32(0xFFFFFFFFu, sum, 4u);
+    TEST_ASSERT_EQUAL_HEX32(0u, sum[4]);
+}
+
+void test_a_product_with_a_number_of_no_limbs_is_zero(void)
+{
+    static const embed_u32 s_number[3] = {1u, 2u, 3u};
+    embed_u32 product[4] = {9u, 9u, 9u, 9u};
+    limbs_long_product(product, s_number, 3u, s_number, 0u);
+    TEST_ASSERT_EACH_EQUAL_HEX32(0u, product, 3u);
+    TEST_ASSERT_EQUAL_HEX32(9u, product[3]);
+    product[0] = 9u;
+    limbs_long_product(product, s_number, 0u, s_number, 1u);
+    TEST_ASSERT_EQUAL_HEX32(0u, product[0]);
+}

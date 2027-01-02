@@ -845,3 +845,42 @@ void test_each_bound_of_a_head_a_frame_and_a_sound_of_webm(void)
     frame.lasts = 0x100000000ULL;
     TEST_ASSERT_EQUAL_UINT(WEBM_RANGE, webm_frame(&frame));
 }
+
+// The filter takes an edge where no two pixels next to each other beside it differ by more than this. Section 15.2 of
+// RFC 6386 makes the limit from the strength of a macroblock and the sharpness of the frame
+static unsigned int step_most(unsigned int strength, unsigned int sharpness)
+{
+    static const unsigned int s_shifts[8] = {0u, 1u, 1u, 1u, 1u, 2u, 2u, 2u};
+    unsigned int most = strength >> s_shifts[sharpness];
+    most = ((sharpness != 0u) && (most > (9u - sharpness))) ? (9u - sharpness) : most;
+    return (most == 0u) ? 1u : most;
+}
+
+void test_a_sharper_filter_takes_smaller_steps(void)
+{
+    static unsigned char s_luma[32u * 16u];
+    static unsigned char s_chroma[2][16u * 8u];
+    const Vp8Plane planes[3] = {{s_luma, 32u}, {s_chroma[0], 16u}, {s_chroma[1], 16u}};
+    for (unsigned int sharpness = 0u; sharpness < 8u; sharpness += 1u)
+    {
+        for (unsigned int strength = 1u; strength < 64u; strength += 1u)
+        {
+            // the edge between two macroblocks, for the second one alone
+            const Vp8Edge edges[2] = {{0u, 0u}, {(unsigned char)strength, 0u}};
+            unsigned int most = 0u;
+            for (unsigned int step = 1u; step <= 70u; step += 1u)
+            {
+                memor.set(&(MemoriaCfg){.dst = s_chroma, .val = 100, .bytes = sizeof(s_chroma)});
+                for (unsigned int at = 0u; at < sizeof(s_luma); at += 1u)
+                {
+                    // a low step of 2 over the edge, and the step of the case three pixels before it
+                    const unsigned int across = at % 32u;
+                    s_luma[at] = (unsigned char)((across >= 16u) ? 102u : ((across == 12u) ? (100u + step) : 100u));
+                }
+                vp8_filtered(planes, edges, 2u, 1u, 0u, sharpness, 0u);
+                most = (s_luma[16] != 102u) ? step : most;
+            }
+            TEST_ASSERT_EQUAL_UINT(step_most(strength, sharpness), most);
+        }
+    }
+}
