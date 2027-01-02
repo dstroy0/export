@@ -618,3 +618,5 @@ number	source
 0x0269	utils/test/includes/text/messages/test_messages_bundled/unity_runner.c
 0x026a	utils/test/includes/base/rings/test_rings/test_rings.c
 0x026b	utils/test/includes/base/rings/test_rings/unity_runner.c
+0x026c	utils/test/includes/network/comms/test_comms_threads/test_comms_threads.c
+0x026d	utils/test/includes/network/comms/test_comms_threads/unity_runner.c

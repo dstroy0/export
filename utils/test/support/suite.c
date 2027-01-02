@@ -135,8 +135,10 @@ void cli_unity_pool_emptied(void)
 // the refusals of one child at most, each of 5 instructions of the filter
 #define REFUSALS_MAX 16u
 
-// the filter of `refusals` taken by the process that calls, for good: 1, or 0
-static int refusals_taken(const CliUnityRefusal *refusals, unsigned int count)
+// The filter of `refusals` taken by the thread that calls, for good: 1, or 0. With `flags` as REFUSALS_OF_ALL, each
+// other thread of the process takes it too
+#define REFUSALS_OF_ALL 1L
+static int refusals_taken(const CliUnityRefusal *refusals, unsigned int count, long flags)
 {
     ConfineStep steps[(REFUSALS_MAX * 5u) + 1u];
     unsigned int made = 0u;
@@ -158,7 +160,12 @@ static int refusals_taken(const CliUnityRefusal *refusals, unsigned int count)
     steps[made] = (ConfineStep){CONFINE_ANSWER, 0u, 0u, CONFINE_ALLOWS};
     const ConfineFilter filter = {(embed_u16)(made + 1u), steps};
     return (linux_call6(LINUX_CALL_PRCTL, CONFINE_NO_NEW_RIGHTS, 1L, 0L, 0L, 0L, 0L) == 0L) &&
-           (linux_call6(LINUX_CALL_SECCOMP, CONFINE_FILTER_SET, 0L, (long)&filter, 0L, 0L, 0L) == 0L);
+           (linux_call6(LINUX_CALL_SECCOMP, CONFINE_FILTER_SET, flags, (long)&filter, 0L, 0L, 0L) == 0L);
+}
+
+int cli_unity_refused_now(const CliUnityRefusal *refusals, unsigned int count)
+{
+    return (count <= REFUSALS_MAX) && refusals_taken(refusals, count, REFUSALS_OF_ALL);
 }
 
 int cli_unity_refused(const CliUnityRefusal *refusals, unsigned int count, int (*run)(void))
@@ -166,7 +173,7 @@ int cli_unity_refused(const CliUnityRefusal *refusals, unsigned int count, int (
     const kernel_pid child = (count <= REFUSALS_MAX) ? kernel_fork() : -1;
     if (child == 0)
     {
-        kernel_exit(refusals_taken(refusals, count) ? run() : 255);
+        kernel_exit(refusals_taken(refusals, count, 0L) ? run() : 255);
     }
     int status = 0;
     return ((child > 0) && (kernel_waitpid(child, &status, 0) == child) && KERNEL_WIFEXITED(status))

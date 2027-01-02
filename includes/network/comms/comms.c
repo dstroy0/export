@@ -1996,8 +1996,22 @@ static int serve_drain_job(void *job)
     return 1;
 }
 
-// the processes that join, taken each into a place of its own, a cell, with its two threads. The code refuses one where
-// every place is in use or the cellblock cannot meet one
+// The end `end` of a process that cannot join sent the message `id` as why, and closed. The process did not ask yet,
+// and its first frame then goes unread
+static void serve_end_refused(IpcEnd *end, const char *id)
+{
+    char why[ERR_MSG_MAX_LEN + 8u];
+    VerbaLinea line = {why, EMBED_SIZEOF(why), 0ULL};
+    mmgr_line_ch(&line, IPC_TYPE_REFUSED);
+    mmgr_line_put(&line, command_line_message(id));
+    (void)EMBED_CALL(ipc_end_internal.frame_write, IpcEndCtx, .end = end, .bytes = why, .size = line.at,
+                     .region = EMBED_NULL);
+    EMBED_CALL(ipc_internal.close, IpcCtx, .end = end);
+}
+
+// The processes that join, taken each into a place of its own, a cell, with its two threads. The code refuses one where
+// every place is in use, and where the system gives no thread. This thread serves no process itself, as the others
+// that join would then wait for its end
 static int serve_accept_job(void *job)
 {
     (void)job;
@@ -2024,13 +2038,14 @@ static int serve_accept_job(void *job)
                                                       (unsigned char *)s_places, EMBED_SIZEOF(s_places[0]), &stamp);
         if (place == IPC_JOINED)
         {
-            char full[ERR_MSG_MAX_LEN + 8u];
-            VerbaLinea full_line = {full, EMBED_SIZEOF(full), 0ULL};
-            mmgr_line_ch(&full_line, IPC_TYPE_REFUSED);
-            mmgr_line_put(&full_line, command_line_message("interface-serve.process-limit"));
-            (void)EMBED_CALL(ipc_end_internal.frame_write, IpcEndCtx, .end = &end, .bytes = full, .size = full_line.at,
-                             .region = EMBED_NULL);
-            EMBED_CALL(ipc_internal.close, IpcCtx, .end = &end);
+            serve_end_refused(&end, "interface-serve.process-limit");
+            continue;
+        }
+        // a place has both of its threads before the process gets it
+        if ((job_workers_started(&s_writers[place], 1u) == 0u) || (job_workers_started(&s_readers[place], 1u) == 0u))
+        {
+            serve_end_refused(&end, "interface-serve.interface-s-thread-did");
+            ticket_place_given(&s_place_ring, &s_place_turnstiles, stamp);
             continue;
         }
         IpcJoined *const joined = &s_places[place];
@@ -2064,23 +2079,8 @@ static int serve_accept_job(void *job)
         joined->listens = 0u;
         EMBED_ATOMIC_STORE(&joined->read_state, 1u);
         EMBED_ATOMIC_STORE(&joined->sending, 1u);
-        if (job_workers_started(&s_writers[place], 1u) != 0u)
-        {
-            (void)job_workers_push(&s_writers[place], joined);
-        }
-        else
-        {
-            EMBED_ATOMIC_STORE(&joined->sending, 0u);
-            EMBED_CALL(serve_thread_end, InterfaceServeCtx, .joined = joined);
-        }
-        if (job_workers_started(&s_readers[place], 1u) != 0u)
-        {
-            (void)job_workers_push(&s_readers[place], joined);
-        }
-        else
-        {
-            serve_read(joined);
-        }
+        (void)job_workers_push(&s_writers[place], joined);
+        (void)job_workers_push(&s_readers[place], joined);
     }
 }
 

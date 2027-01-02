@@ -83,6 +83,9 @@ typedef struct
 // from 0 to 255, or -1 where the child did not start or a signal ended it. A case judges the answer, as the child has
 // no judge
 int cli_unity_refused(const CliUnityRefusal *refusals, unsigned int count, int (*run)(void));
+// The same refusals from now on, in each thread of the process that calls: 1, or 0 where the kernel takes none. They
+// hold for good, and thus a child alone calls this, after the threads that it needs start
+int cli_unity_refused_now(const CliUnityRefusal *refusals, unsigned int count);
 
 // From here on, the pool counts each take of a cell, of each tier, from 1. It refuses the take with the number `at`,
 // and it meets each other take. A case runs one call again and again, with `at` one higher each time, and thus meets
