@@ -11,9 +11,16 @@
 #define RUN_RESULT_PIECE (8u << 10u)
 #define RUN_RESULT_MOST (1ULL << 40u)
 
+// what the jobs of a run wait for: the program runs, or none started and they end
+#define RUN_RESULT_WAITS 0u
+#define RUN_RESULT_RUNS 1u
+#define RUN_RESULT_NONE 2u
+
 // A work state that a run takes: the process, and the jobs that read its errors, write its input and watch its time.
 // The run waits on their tickets. Also the input. Then the milliseconds that it can run, and 1 in `finished` once its
-// output ended. The run wakes the watcher on `ended` as it sets `finished`. Last, what it gave
+// output ended. The run wakes the watcher on `ended` as it sets `finished`.
+//
+// `begun` is one of RUN_RESULT_*, and the run wakes its jobs on `began` as it sets it. Last, what it gave
 typedef struct
 {
     PlatformProgram spawned;
@@ -25,6 +32,8 @@ typedef struct
     unsigned long long limit;
     embed_atomic_u32 finished;
     Wake ended;
+    embed_atomic_u32 begun;
+    Wake began;
     RunResult run_result;
 } RunResultWorkState;
 
@@ -128,10 +137,29 @@ static void pipe_read(const RanCtx *args)
     *args->size = (joined != EMBED_NULL) ? total : 0ULL;
 }
 
+// the wait of a job until the program runs: 1, or 0 where none started
+static int run_begun(RunResultWorkState *work_state)
+{
+    for (;;)
+    {
+        const unsigned int seen = EMBED_CALL(wake_internal.wake_read, WakeCtx, .wake = &work_state->began);
+        const embed_u32 begun = EMBED_ATOMIC_LOAD(&work_state->begun);
+        if (begun != RUN_RESULT_WAITS)
+        {
+            return begun == RUN_RESULT_RUNS;
+        }
+        EMBED_CALL(wake_internal.wake_wait_seen, WakeCtx, .wake = &work_state->began, .seen = seen);
+    }
+}
+
 // what the program reports went wrong read until it ends
 static void errors_read(void *context)
 {
     RunResultWorkState *const work_state = (RunResultWorkState *)context;
+    if (!run_begun(work_state))
+    {
+        return;
+    }
     RunResult *const run_result = &work_state->run_result;
     int whole = 1;
     EMBED_CALL(pipe_read, RanCtx, .pipe = work_state->spawned.err, .text = &run_result->err,
@@ -143,6 +171,10 @@ static void errors_read(void *context)
 static void input_write(void *context)
 {
     RunResultWorkState *const work_state = (RunResultWorkState *)context;
+    if (!run_begun(work_state))
+    {
+        return;
+    }
     EMBED_CALL(pipe_handle_internal.spawn_write, PipeHandleCtx, .pipe_handle = work_state->spawned.in,
                .bytes = work_state->input, .size = work_state->length);
     EMBED_CALL(spawned_internal.spawn_input_close, SpawnedCtx, .spawned = &work_state->spawned);
@@ -153,6 +185,10 @@ static void input_write(void *context)
 static void on_watch(void *context)
 {
     RunResultWorkState *const work_state = (RunResultWorkState *)context;
+    if (!run_begun(work_state))
+    {
+        return;
+    }
     const unsigned long long until = clock_milliseconds() + work_state->limit;
     for (;;)
     {
@@ -212,60 +248,69 @@ int runner_run_result_within(const WordsCtx *args)
     args->run_result->whole = 1;
     args->run_result->code = -1LL;
     args->run_result->stopped = 0;
-    const int started =
-        (input != EMBED_NULL)
-            ? EMBED_CALL(words_err_msg_internal.spawn_piped_as, WordsErrMsgCtx, .spawned = &work_state->spawned,
-                         .words = args->words, .folder = args->folder, .settings = args->settings, .count = args->count,
-                         .detached = 1, .priority = args->priority, .err_msg = args->err_msg)
-            : EMBED_CALL(words_err_msg_internal.spawn_as, WordsErrMsgCtx, .spawned = &work_state->spawned,
-                         .words = args->words, .folder = args->folder, .settings = args->settings, .count = args->count,
-                         .detached = 1, .priority = args->priority, .err_msg = args->err_msg);
-    if (!started)
-    {
-        return 0;
-    }
     work_state->input = input;
     work_state->length = length;
     work_state->reader = (Thread){errors_read, work_state};
     work_state->writer = (Thread){input_write, work_state};
     work_state->limit = args->milliseconds_u64;
     EMBED_ATOMIC_STORE(&work_state->finished, 0u);
-    // the wake starts at its first generation before any job of the run reads it
+    EMBED_ATOMIC_STORE(&work_state->begun, RUN_RESULT_WAITS);
+    // each wake starts at its first generation before any job of the run reads it
     memor.set(&(MemoriaCfg){.dst = &work_state->ended, .val = 0, .bytes = EMBED_SIZEOF(work_state->ended)});
+    memor.set(&(MemoriaCfg){.dst = &work_state->began, .val = 0, .bytes = EMBED_SIZEOF(work_state->began)});
     work_state->watcher = (Thread){on_watch, work_state};
-    // The reader, the writer and the watcher run as jobs of their own, the reader and the writer here where no thread
-    // starts. A watcher that cannot start leaves the run to take its time. The run waits on their tickets before it
-    // gives the work state back
-    const int watching = (args->milliseconds_u64 != 0ULL) &&
-                         EMBED_CALL(thread_internal.job_start, ThreadCtx, .thread = &work_state->watcher);
-    const int read_state = EMBED_CALL(thread_internal.job_start, ThreadCtx, .thread = &work_state->reader);
-    const int write_state =
-        (input != EMBED_NULL) && EMBED_CALL(thread_internal.job_start, ThreadCtx, .thread = &work_state->writer);
-    if ((input != EMBED_NULL) && !write_state)
+    // The reader, the writer and the watcher run as jobs of their own, and they start before the program. A program
+    // with no job for its errors or its input can wait on a full pipe with no end. One with no watcher has no limit.
+    // Thus no program starts where one of the jobs does not. The run waits on their tickets before it gives the work
+    // state back
+    const int limited = args->milliseconds_u64 != 0ULL;
+    const int reading = EMBED_CALL(thread_internal.job_start, ThreadCtx, .thread = &work_state->reader);
+    const int writing = reading && (input != EMBED_NULL) &&
+                        EMBED_CALL(thread_internal.job_start, ThreadCtx, .thread = &work_state->writer);
+    const int fed = reading && (writing || (input == EMBED_NULL));
+    const int watching =
+        fed && limited && EMBED_CALL(thread_internal.job_start, ThreadCtx, .thread = &work_state->watcher);
+    const int ready = fed && (watching || !limited);
+    if (!ready)
     {
-        input_write(work_state);
+        mmgr_line_put(args->err_msg, command_line_message("ran.not-enough-memory-run"));
     }
+    const int started =
+        ready &&
+        ((input != EMBED_NULL)
+             ? EMBED_CALL(words_err_msg_internal.spawn_piped_as, WordsErrMsgCtx, .spawned = &work_state->spawned,
+                          .words = args->words, .folder = args->folder, .settings = args->settings,
+                          .count = args->count, .detached = 1, .priority = args->priority, .err_msg = args->err_msg)
+             : EMBED_CALL(words_err_msg_internal.spawn_as, WordsErrMsgCtx, .spawned = &work_state->spawned,
+                          .words = args->words, .folder = args->folder, .settings = args->settings,
+                          .count = args->count, .detached = 1, .priority = args->priority, .err_msg = args->err_msg));
+    EMBED_ATOMIC_STORE(&work_state->begun, started ? RUN_RESULT_RUNS : RUN_RESULT_NONE);
+    EMBED_CALL(wake_internal.wake_all, WakeCtx, .wake = &work_state->began);
     int whole = 1;
     char *out = s_nothing;
     unsigned long long out_size = 0ULL;
-    EMBED_CALL(pipe_read, RanCtx, .pipe = work_state->spawned.out, .text = &out, .size = &out_size, .whole = &whole);
-    if (!read_state)
+    if (started)
     {
-        errors_read(work_state);
+        EMBED_CALL(pipe_read, RanCtx, .pipe = work_state->spawned.out, .text = &out, .size = &out_size,
+                   .whole = &whole);
     }
     EMBED_ATOMIC_STORE(&work_state->finished, 1u);
     EMBED_CALL(wake_internal.wake_all, WakeCtx, .wake = &work_state->ended);
-    if (read_state)
+    if (reading)
     {
         EMBED_CALL(thread_internal.job_waited, ThreadCtx, .thread = &work_state->reader);
     }
-    if (write_state)
+    if (writing)
     {
         EMBED_CALL(thread_internal.job_waited, ThreadCtx, .thread = &work_state->writer);
     }
     if (watching)
     {
         EMBED_CALL(thread_internal.job_waited, ThreadCtx, .thread = &work_state->watcher);
+    }
+    if (!started)
+    {
+        return 0;
     }
     args->run_result->out = out;
     args->run_result->out_size = out_size;

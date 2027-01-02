@@ -5,7 +5,12 @@
 // the same time, and ends it past its time
 #include "base/system_calls/command_line_base.h"
 #include "platform/platform.h"
+#include "text/messages/messages.h"
 #include "utils/test/support/suite.h"
+#if defined(__linux__) && defined(__x86_64__)
+#include "platform/posix/linux/linux_kernel.h"
+#include "platform/posix/posix_kernel.h"
+#endif
 
 // more bytes than one piece of the store holds, and more than a pipe holds
 #define BIG_BYTES 300000u
@@ -102,6 +107,44 @@ void tearDown(void)
     runner_run_result_free(&(WordsCtx){.run_result = s_run});
 }
 
+#if defined(__linux__) && defined(__x86_64__)
+// the flags of a clone that is a thread, the first argument of the call. A clone that is a process has others
+#define THREAD_CLONE 0x003D0F00u
+
+// A run whose program gives back each byte of its input, in a child that gets no thread. A program with no writer of
+// its input waits on a full pipe, and the run must not start one
+static int child_without_a_thread(void)
+{
+    static const unsigned long long s_limits[2] = {0ULL, 20000ULL};
+    for (unsigned int at = 0u; at < 2u; at += 1u)
+    {
+        if (run_within(words_of_input(), s_big, s_limits[at]) ||
+            !cellul.eq(&(CatenaFinitaCfg){
+                .src = s_why, .other = command_line_message("ran.not-enough-memory-run"), .cap = sizeof(s_why)}))
+        {
+            return 1;
+        }
+        if (run_within(words_of_file(), EMBED_NULL, s_limits[at]))
+        {
+            return 2;
+        }
+    }
+    return 0;
+}
+#endif
+
+// The first case, as the threads of the jobs stay for each later run
+void test_a_run_with_no_thread_for_its_jobs_starts_no_program(void)
+{
+#if defined(__linux__) && defined(__x86_64__)
+    const CliUnityRefusal refused = {
+        .call = LINUX_CALL_CLONE, .error = KERNEL_EAGAIN, .argument = 1u, .value = THREAD_CLONE};
+    TEST_ASSERT_EQUAL_INT(0, cli_unity_refused(&refused, 1u, child_without_a_thread));
+#else
+    TEST_IGNORE_MESSAGE("the kernel of Linux alone takes a list of calls to refuse");
+#endif
+}
+
 void test_an_output_of_many_pieces_is_whole(void)
 {
     CLI_UNITY_NEEDS_PROGRAMS();
@@ -193,4 +236,18 @@ void test_a_run_with_no_cell_says_so(void)
     s_run = kept;
     TEST_ASSERT_EQUAL_INT(0, ran);
     TEST_ASSERT_TRUE(s_why[0] != '\0');
+}
+
+void test_a_run_after_one_that_did_not_start_is_whole(void)
+{
+    CLI_UNITY_NEEDS_PROGRAMS();
+    static const char *const s_none[2] = {"no-such-program-here", EMBED_NULL};
+    for (unsigned int turn = 0u; turn < 40u; turn += 1u)
+    {
+        // more runs than there are threads for the jobs, each with its three jobs
+        TEST_ASSERT_EQUAL_INT(0, run_within(s_none, s_big, 20000ULL));
+    }
+    TEST_ASSERT_EQUAL_INT_MESSAGE(1, run_within(words_of_file(), EMBED_NULL, 20000ULL), s_why);
+    TEST_ASSERT_TRUE(s_run->whole);
+    TEST_ASSERT_EQUAL_UINT64(BIG_BYTES, s_run->out_size);
 }

@@ -4,11 +4,15 @@
 #include "unity.h"
 #include "base/system_calls/command_line_base.h"
 #include "platform/platform.h"
+#include "text/messages/messages.h"
 #include "utils/test/support/suite.h"
+#include "platform/posix/linux/linux_kernel.h"
+#include "platform/posix/posix_kernel.h"
 
 /*=======External Functions This Runner Calls=====*/
 extern void setUp(void);
 extern void tearDown(void);
+extern void test_a_run_with_no_thread_for_its_jobs_starts_no_program(void);
 extern void test_an_output_of_many_pieces_is_whole(void);
 extern void test_the_errors_and_the_code_of_a_program_come_back(void);
 extern void test_a_program_gets_its_input_to_its_end(void);
@@ -17,6 +21,7 @@ extern void test_a_program_within_its_time_is_not_ended(void);
 extern void test_a_program_that_is_not_there_does_not_run(void);
 extern void test_an_output_with_no_cell_is_not_whole(void);
 extern void test_a_run_with_no_cell_says_so(void);
+extern void test_a_run_after_one_that_did_not_start_is_whole(void);
 
 
 /*=======Mock Management=====*/
@@ -86,6 +91,8 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
     {
       UnityPrint("utils/test/includes/base/system_calls/test_run_result/test_run_result.");
       UNITY_PRINT_EOL();
+      UnityPrint("  test_a_run_with_no_thread_for_its_jobs_starts_no_program");
+      UNITY_PRINT_EOL();
       UnityPrint("  test_an_output_of_many_pieces_is_whole");
       UNITY_PRINT_EOL();
       UnityPrint("  test_the_errors_and_the_code_of_a_program_come_back");
@@ -102,20 +109,24 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
       UNITY_PRINT_EOL();
       UnityPrint("  test_a_run_with_no_cell_says_so");
       UNITY_PRINT_EOL();
+      UnityPrint("  test_a_run_after_one_that_did_not_start_is_whole");
+      UNITY_PRINT_EOL();
       return 0;
     }
     return parse_status;
   }
 #endif
   UnityBegin("utils/test/includes/base/system_calls/test_run_result/test_run_result.c");
-  run_test(test_an_output_of_many_pieces_is_whole, "test_an_output_of_many_pieces_is_whole", 105);
-  run_test(test_the_errors_and_the_code_of_a_program_come_back, "test_the_errors_and_the_code_of_a_program_come_back", 119);
-  run_test(test_a_program_gets_its_input_to_its_end, "test_a_program_gets_its_input_to_its_end", 133);
-  run_test(test_a_program_past_its_time_is_ended, "test_a_program_past_its_time_is_ended", 146);
-  run_test(test_a_program_within_its_time_is_not_ended, "test_a_program_within_its_time_is_not_ended", 155);
-  run_test(test_a_program_that_is_not_there_does_not_run, "test_a_program_that_is_not_there_does_not_run", 163);
-  run_test(test_an_output_with_no_cell_is_not_whole, "test_an_output_with_no_cell_is_not_whole", 170);
-  run_test(test_a_run_with_no_cell_says_so, "test_a_run_with_no_cell_says_so", 185);
+  run_test(test_a_run_with_no_thread_for_its_jobs_starts_no_program, "test_a_run_with_no_thread_for_its_jobs_starts_no_program", 137);
+  run_test(test_an_output_of_many_pieces_is_whole, "test_an_output_of_many_pieces_is_whole", 148);
+  run_test(test_the_errors_and_the_code_of_a_program_come_back, "test_the_errors_and_the_code_of_a_program_come_back", 162);
+  run_test(test_a_program_gets_its_input_to_its_end, "test_a_program_gets_its_input_to_its_end", 176);
+  run_test(test_a_program_past_its_time_is_ended, "test_a_program_past_its_time_is_ended", 189);
+  run_test(test_a_program_within_its_time_is_not_ended, "test_a_program_within_its_time_is_not_ended", 198);
+  run_test(test_a_program_that_is_not_there_does_not_run, "test_a_program_that_is_not_there_does_not_run", 206);
+  run_test(test_an_output_with_no_cell_is_not_whole, "test_an_output_with_no_cell_is_not_whole", 213);
+  run_test(test_a_run_with_no_cell_says_so, "test_a_run_with_no_cell_says_so", 228);
+  run_test(test_a_run_after_one_that_did_not_start_is_whole, "test_a_run_after_one_that_did_not_start_is_whole", 241);
 
   return UNITY_END();
 }
