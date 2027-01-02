@@ -762,8 +762,9 @@ static int child_with_a_wrong_owner(void)
     void *const cell = g_platform_guard->persistent_buf_alloc(64u, g_checks_owner);
     const unsigned long long held = mmgr_owner_in_use(g_checks_owner);
     g_platform_guard->buf_release(cell, g_text_owner);
+    mmgr_carcer_owner_misnamed(EMBED_NULL, EMBED_NULL, 7u);
     return ((cell != EMBED_NULL) && (mmgr_owner_in_use(g_checks_owner) == held) &&
-            errors_have("went back as a cell of"))
+            errors_have("went back as a cell of") && errors_have("7 bytes went back as a cell of no owner"))
                ? 0
                : 1;
 }
@@ -981,5 +982,37 @@ void test_a_cell_taken_again_at_another_size_has_its_first_bytes(void)
     void *const fresh = platform_cell_grown(EMBED_NULL, 0ULL, 64ULL, platform_place_g_checks_owner, 1);
     TEST_ASSERT_NOT_NULL(fresh);
     platform_cell_released(fresh, platform_place_g_checks_owner);
+    TEST_ASSERT_EQUAL_UINT64(0ULL, mmgr_owner_in_use(g_checks_owner));
+}
+
+void test_a_cell_of_no_bytes_and_a_growth_take_what_they_say(void)
+{
+    const unsigned int place = platform_place_g_checks_owner;
+    // a count of elements with no bytes, and no bytes in a pool with no room
+    void *const none = platform_cell_cleared(5ULL, 0ULL, place, 1);
+    platform_cell_released(none, place);
+    cli_unity_pool_filled(g_checks_owner);
+    void *const empty = platform_cell_taken(0ULL, place, 0);
+    const void *const empty_movable = platform_movable_taken(0ULL, place);
+    cli_unity_pool_emptied();
+    TEST_ASSERT_NULL(empty);
+    TEST_ASSERT_NULL(empty_movable);
+    // a cell with another one after it grows into a new cell, with the bytes that the call names
+    unsigned char *cell = (unsigned char *)platform_cell_taken(64ULL, place, 0);
+    void *const after = platform_cell_taken(64ULL, place, 0);
+    TEST_ASSERT_NOT_NULL(cell);
+    TEST_ASSERT_NOT_NULL(after);
+    memor.set(&(MemoriaCfg){.dst = cell, .val = 5, .bytes = 64u});
+    cell = (unsigned char *)platform_cell_grown(cell, 64ULL, 4096ULL, place, 0);
+    TEST_ASSERT_NOT_NULL(cell);
+    TEST_ASSERT_EACH_EQUAL_UINT8(5u, cell, 64u);
+    // a growth that names no bytes gives none to the new cell
+    void *const last = platform_cell_taken(64ULL, place, 0);
+    TEST_ASSERT_NOT_NULL(last);
+    void *const fresh = platform_cell_grown(cell, 0ULL, 65536ULL, place, 0);
+    TEST_ASSERT_NOT_NULL(fresh);
+    platform_cell_released(fresh, place);
+    platform_cell_released(last, place);
+    platform_cell_released(after, place);
     TEST_ASSERT_EQUAL_UINT64(0ULL, mmgr_owner_in_use(g_checks_owner));
 }

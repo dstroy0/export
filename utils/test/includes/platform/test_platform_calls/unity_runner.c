@@ -183,14 +183,14 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
   run_test(test_a_stream_has_the_type_that_opened_it, "test_a_stream_has_the_type_that_opened_it", 312);
   run_test(test_a_folder_lists_its_files_and_its_folders, "test_a_folder_lists_its_files_and_its_folders", 358);
   run_test(test_a_program_runs_in_its_folder_with_its_output_in_a_file, "test_a_program_runs_in_its_folder_with_its_output_in_a_file", 389);
-  run_test(test_the_process_knows_its_program_and_its_time, "test_the_process_knows_its_program_and_its_time", 424);
-  run_test(test_each_call_gives_the_refusal_of_the_kernel, "test_each_call_gives_the_refusal_of_the_kernel", 557);
-  run_test(test_a_program_does_not_run_where_the_kernel_makes_no_process, "test_a_program_does_not_run_where_the_kernel_makes_no_process", 578);
-  run_test(test_the_ends_of_a_process_have_their_codes, "test_the_ends_of_a_process_have_their_codes", 593);
-  run_test(test_a_run_of_items_tells_of_one_that_failed, "test_a_run_of_items_tells_of_one_that_failed", 615);
-  run_test(test_the_seconds_are_those_of_the_microseconds, "test_the_seconds_are_those_of_the_microseconds", 626);
-  run_test(test_folders_with_a_path_past_its_bound_are_not_made, "test_folders_with_a_path_past_its_bound_are_not_made", 634);
-  run_test(test_a_folder_that_stops_before_its_last_entry_is_not_listed, "test_a_folder_that_stops_before_its_last_entry_is_not_listed", 651);
+  run_test(test_the_process_knows_its_program_and_its_time, "test_the_process_knows_its_program_and_its_time", 430);
+  run_test(test_each_call_gives_the_refusal_of_the_kernel, "test_each_call_gives_the_refusal_of_the_kernel", 569);
+  run_test(test_a_program_does_not_run_where_the_kernel_makes_no_process, "test_a_program_does_not_run_where_the_kernel_makes_no_process", 595);
+  run_test(test_the_ends_of_a_process_have_their_codes, "test_the_ends_of_a_process_have_their_codes", 610);
+  run_test(test_a_run_of_items_tells_of_one_that_failed, "test_a_run_of_items_tells_of_one_that_failed", 632);
+  run_test(test_the_seconds_are_those_of_the_microseconds, "test_the_seconds_are_those_of_the_microseconds", 643);
+  run_test(test_folders_with_a_path_past_its_bound_are_not_made, "test_folders_with_a_path_past_its_bound_are_not_made", 651);
+  run_test(test_a_folder_that_stops_before_its_last_entry_is_not_listed, "test_a_folder_that_stops_before_its_last_entry_is_not_listed", 668);
 
   return UNITY_END();
 }

@@ -52,6 +52,7 @@ extern void test_a_pool_that_closes_gives_nothing_and_opens_again(void);
 extern void test_each_span_of_a_text_reads_and_takes_bytes_or_is_refused(void);
 extern void test_an_array_that_shrinks_has_new_elements_at_zero_again(void);
 extern void test_a_cell_taken_again_at_another_size_has_its_first_bytes(void);
+extern void test_a_cell_of_no_bytes_and_a_growth_take_what_they_say(void);
 
 
 /*=======Mock Management=====*/
@@ -195,6 +196,8 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
       UNITY_PRINT_EOL();
       UnityPrint("  test_a_cell_taken_again_at_another_size_has_its_first_bytes");
       UNITY_PRINT_EOL();
+      UnityPrint("  test_a_cell_of_no_bytes_and_a_growth_take_what_they_say");
+      UNITY_PRINT_EOL();
       return 0;
     }
     return parse_status;
@@ -233,11 +236,12 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
   run_test(test_a_movable_cell_moves_at_a_quiet_time_with_its_bytes, "test_a_movable_cell_moves_at_a_quiet_time_with_its_bytes", 675);
   run_test(test_a_thread_gets_the_place_that_it_gave_back, "test_a_thread_gets_the_place_that_it_gave_back", 723);
   run_test(test_an_array_of_empty_elements_counts_them, "test_an_array_of_empty_elements_counts_them", 734);
-  run_test(test_a_cell_given_back_by_another_owner_stays_and_is_told, "test_a_cell_given_back_by_another_owner_stays_and_is_told", 772);
-  run_test(test_a_pool_that_closes_gives_nothing_and_opens_again, "test_a_pool_that_closes_gives_nothing_and_opens_again", 832);
-  run_test(test_each_span_of_a_text_reads_and_takes_bytes_or_is_refused, "test_each_span_of_a_text_reads_and_takes_bytes_or_is_refused", 874);
-  run_test(test_an_array_that_shrinks_has_new_elements_at_zero_again, "test_an_array_that_shrinks_has_new_elements_at_zero_again", 921);
-  run_test(test_a_cell_taken_again_at_another_size_has_its_first_bytes, "test_a_cell_taken_again_at_another_size_has_its_first_bytes", 953);
+  run_test(test_a_cell_given_back_by_another_owner_stays_and_is_told, "test_a_cell_given_back_by_another_owner_stays_and_is_told", 773);
+  run_test(test_a_pool_that_closes_gives_nothing_and_opens_again, "test_a_pool_that_closes_gives_nothing_and_opens_again", 833);
+  run_test(test_each_span_of_a_text_reads_and_takes_bytes_or_is_refused, "test_each_span_of_a_text_reads_and_takes_bytes_or_is_refused", 875);
+  run_test(test_an_array_that_shrinks_has_new_elements_at_zero_again, "test_an_array_that_shrinks_has_new_elements_at_zero_again", 922);
+  run_test(test_a_cell_taken_again_at_another_size_has_its_first_bytes, "test_a_cell_taken_again_at_another_size_has_its_first_bytes", 954);
+  run_test(test_a_cell_of_no_bytes_and_a_growth_take_what_they_say, "test_a_cell_of_no_bytes_and_a_growth_take_what_they_say", 988);
 
   return UNITY_END();
 }

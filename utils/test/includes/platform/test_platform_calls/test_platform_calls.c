@@ -413,8 +413,14 @@ void test_a_program_runs_in_its_folder_with_its_output_in_a_file(void)
     TEST_ASSERT_EQUAL_INT64(3L, platform_program_run(words, s_other));
     TEST_ASSERT_EQUAL_INT64(-1L, platform_program_run(s_none, s_other));
     TEST_ASSERT_EQUAL_INT64(-1L, platform_program_run_in(words, "/no/such/folder", s_other, EMBED_NULL, 0));
+#if !defined(_WIN32)
+    // a program that a signal ends has no code
+    static const char *const s_killed[] = {"/bin/sh", "-c", "kill -9 $$", EMBED_NULL};
+    TEST_ASSERT_EQUAL_INT64(-1L, platform_program_run(s_killed, s_other));
+#endif
     // no file for the output, and none for the errors
     path_named(errors, "none/errors.txt");
+    TEST_ASSERT_EQUAL_INT64(-1L, platform_program_run_in(words, EMBED_NULL, errors, s_other, 0));
     TEST_ASSERT_EQUAL_INT64(-1L, platform_program_run(words, errors));
     TEST_ASSERT_EQUAL_INT64(-1L, platform_program_run_in(words, EMBED_NULL, s_other, errors, 0));
 }
@@ -524,6 +530,12 @@ static int child_without_pipes(void)
     return 0;
 }
 
+static int child_without_ends(void)
+{
+    static const char *const s_words[2] = {"true", EMBED_NULL};
+    return (platform_program_run(s_words, s_other) == -1L) ? 0 : 1;
+}
+
 static int child_without_forks(void)
 {
     static const char *const s_words[2] = {"true", EMBED_NULL};
@@ -564,12 +576,17 @@ void test_each_call_gives_the_refusal_of_the_kernel(void)
     static const long s_maps[4] = {LINUX_CALL_FTRUNCATE, LINUX_CALL_MMAP, LINUX_CALL_RENAMEAT2,
                                    LINUX_CALL_CLOCK_GETTIME};
     static const long s_pipes[1] = {LINUX_CALL_PIPE2};
+    static const long s_ends[1] = {LINUX_CALL_DUP3};
+    static const long s_waits[1] = {LINUX_CALL_WAIT4};
     TEST_ASSERT_EQUAL_INT(0, refused(s_reads, 2u, KERNEL_EIO, child_without_reads));
     TEST_ASSERT_EQUAL_INT(0, refused(s_facts, 1u, KERNEL_EACCES, child_without_facts));
     TEST_ASSERT_EQUAL_INT(0, refused(s_writes, 2u, KERNEL_ENOSPC, child_without_writes));
     TEST_ASSERT_EQUAL_INT(0, refused(s_closes, 1u, KERNEL_EIO, child_without_closes));
     TEST_ASSERT_EQUAL_INT(0, refused(s_maps, 4u, KERNEL_EXDEV, child_without_cuts_and_maps));
     TEST_ASSERT_EQUAL_INT(0, refused(s_pipes, 1u, KERNEL_EMFILE, child_without_pipes));
+    // the output goes to no file, and the end of a program does not come
+    TEST_ASSERT_EQUAL_INT(0, refused(s_ends, 1u, KERNEL_EMFILE, child_without_ends));
+    TEST_ASSERT_EQUAL_INT(0, refused(s_waits, 1u, KERNEL_ECHILD, child_without_ends));
 #else
     TEST_IGNORE_MESSAGE("the kernel of Linux alone takes a list of calls to refuse");
 #endif
