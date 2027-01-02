@@ -680,7 +680,7 @@ static unsigned long long text_tabled(unsigned int copies, unsigned long long si
     }
     const unsigned long long placed =
         file_paging_table_put(&(FilePagingTableCfg){.table = &table, .paged = &s_paged, .owner = g_checks_owner});
-    TEST_ASSERT_NULL(table.run);
+    TEST_ASSERT_NULL(table.cell);
     return placed;
 }
 
@@ -1331,9 +1331,18 @@ static void starts_are_the_index(const FilePageStarts *made, const char *text)
     TEST_ASSERT_EQUAL_UINT64(have.size, made->size);
     TEST_ASSERT_EQUAL_INT(have.crlf, made->crlf);
     TEST_ASSERT_EQUAL_INT(have.mixed, made->mixed);
-    const embed_word bytes = (embed_word)have.count * EMBED_SIZEOF(*have.at);
-    TEST_ASSERT_EQUAL_INT(0, memor.cmp(&(MemoriaCfg){.src = have.at, .other = made->at, .bytes = bytes}));
-    TEST_ASSERT_EQUAL_INT(0, memor.cmp(&(MemoriaCfg){.src = have.line, .other = made->line, .bytes = bytes}));
+    for (unsigned long long at = 0ULL; at < have.count; at += 1ULL)
+    {
+        unsigned long long found[4] = {1ULL, 2ULL, 3ULL, 4ULL};
+        const void *const cells[4] = {have.at, made->at, have.line, made->line};
+        for (unsigned int cell = 0u; cell < 4u; cell += 1u)
+        {
+            TEST_ASSERT_TRUE(
+                platform_movable_read(cells[cell], at * EMBED_SIZEOF(found[0]), &found[cell], EMBED_SIZEOF(found[0])));
+        }
+        TEST_ASSERT_EQUAL_UINT64(found[0], found[1]);
+        TEST_ASSERT_EQUAL_UINT64(found[2], found[3]);
+    }
     file_paging_starts_free(&have);
     char path[PLATFORM_PATH_BYTES];
     memor.cpy(&(MemoriaCfg){.dst = path, .src = s_paged.path, .bytes = EMBED_SIZEOF(path)});

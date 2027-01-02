@@ -104,6 +104,7 @@ void tearDown(void)
 
 void test_an_output_of_many_pieces_is_whole(void)
 {
+    CLI_UNITY_NEEDS_PROGRAMS();
     TEST_ASSERT_EQUAL_INT_MESSAGE(1, run_within(words_of_file(), EMBED_NULL, 0ULL), s_why);
     TEST_ASSERT_EQUAL_INT(1, s_run->whole);
     TEST_ASSERT_EQUAL_INT64(0LL, s_run->code);
@@ -117,6 +118,7 @@ void test_an_output_of_many_pieces_is_whole(void)
 
 void test_the_errors_and_the_code_of_a_program_come_back(void)
 {
+    CLI_UNITY_NEEDS_PROGRAMS();
     // the second run gives back the cells of the first one
     for (unsigned int round = 0u; round < 2u; round += 1u)
     {
@@ -130,6 +132,7 @@ void test_the_errors_and_the_code_of_a_program_come_back(void)
 
 void test_a_program_gets_its_input_to_its_end(void)
 {
+    CLI_UNITY_NEEDS_PROGRAMS();
     VerbaLinea err_msg = mmgr_line_over(s_why, sizeof(s_why));
     TEST_ASSERT_EQUAL_INT(1, runner_run_result_feed(&(WordsCtx){.words = words_of_input(),
                                                                 .run_result = s_run,
@@ -142,6 +145,7 @@ void test_a_program_gets_its_input_to_its_end(void)
 
 void test_a_program_past_its_time_is_ended(void)
 {
+    CLI_UNITY_NEEDS_PROGRAMS();
     const unsigned long long start = clock_milliseconds();
     TEST_ASSERT_EQUAL_INT_MESSAGE(1, run_within(words_of_wait(), EMBED_NULL, 200ULL), s_why);
     TEST_ASSERT_EQUAL_INT(1, s_run->stopped);
@@ -150,6 +154,7 @@ void test_a_program_past_its_time_is_ended(void)
 
 void test_a_program_within_its_time_is_not_ended(void)
 {
+    CLI_UNITY_NEEDS_PROGRAMS();
     TEST_ASSERT_EQUAL_INT_MESSAGE(1, run_within(words_of_input(), "text", 60000ULL), s_why);
     TEST_ASSERT_EQUAL_INT(0, s_run->stopped);
     TEST_ASSERT_EQUAL_MEMORY("text", s_run->out, 4u);
@@ -164,6 +169,7 @@ void test_a_program_that_is_not_there_does_not_run(void)
 
 void test_an_output_with_no_cell_is_not_whole(void)
 {
+    CLI_UNITY_NEEDS_PROGRAMS();
 #if defined(_WIN32)
     TEST_IGNORE_MESSAGE("the start of a program of Windows takes cells of its own");
 #else

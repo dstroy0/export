@@ -4,10 +4,10 @@
 #include "suite.h"
 #include "embed_types.h"
 #include "platform/platform.h"
+#include "platform/posix/posix_kernel.h"
 #if defined(__linux__)
 #include "platform/posix/linux/linux_confine.h"
 #include "platform/posix/linux/linux_kernel.h"
-#include "platform/posix/posix_kernel.h"
 #endif
 
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
@@ -49,6 +49,15 @@ unsigned int cli_unity_words_crc(const unsigned int *words, unsigned long long c
     }
     // a CRC-32 has 32 bits
     return (unsigned int)zip_crc32(s_bytes, 4ULL * count);
+}
+
+int cli_unity_peers(void)
+{
+#if defined(KERNEL_IOS)
+    return 0;
+#else
+    return 1;
+#endif
 }
 
 void cli_unity_begun(void)

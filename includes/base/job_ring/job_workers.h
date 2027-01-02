@@ -8,7 +8,7 @@
 #include "../system_calls/system_calls.h"
 
 // the most workers of one ring
-#define JOB_WORKERS_MOST 16u
+#define JOB_WORKERS_MOST 32u
 
 // The ring of the jobs over the places of its owner, behind its turnstiles. Then the next ticket that a caller takes,
 // and the next that a worker takes. `ended` counts the jobs that ran to their end. `claimed` counts the workers whose

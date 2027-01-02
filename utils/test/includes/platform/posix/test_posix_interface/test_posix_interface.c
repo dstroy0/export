@@ -141,7 +141,7 @@ void test_the_interface_of_ios_is_a_port_of_the_loopback(void)
         TEST_ASSERT_EQUAL_INT_MESSAGE(
             0, ipc_connect(&(IpcCtx){.address_read = s_wrong[at], .end = &end, .absent = &absent, .err_msg = &err_msg}),
             s_wrong[at]);
-        TEST_ASSERT_EQUAL_INT(0, absent);
+        TEST_ASSERT_EQUAL_INT(1, absent);
     }
     // a body that needs a descriptor does not go, and the call says why
     char said[256];

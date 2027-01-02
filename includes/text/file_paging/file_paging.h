@@ -117,11 +117,12 @@ typedef struct
     void *context;
 } FilePageTakenCfg;
 
-// the starts that FilePageStarts has room for at first. It doubles as it is full
+// the starts that FilePageStarts has room for at first. It doubles where it is full
 #define FILE_PAGE_STARTS_FIRST 512ULL
 
-// The index of a file as its write made it, for the open of that file. The first `count` numbers at `at` are the
-// bytes of the starts, and those at `line` are their lines. One cell has both, with room for `capacity` of each.
+// The index of a file as its write made it, for the open of that file. The first `count` numbers of the cell `at` are
+// the bytes of the starts, and those of the cell `line` are their lines. The list grows from one call to the next. Thus
+// each is a movable cell, with room for `capacity` numbers. `last_at` and `last_line` are the last start.
 //
 // Then the lines and the bytes of the file. `mixed` is as in FilePageIndex, and `crlf` is 1 where the lines end in
 // "\r\n". `known` is 0 where the write made no index, and the open then reads the file for it.
@@ -130,8 +131,10 @@ typedef struct
 // file_paging_starts_read took
 typedef struct
 {
-    unsigned long long *at;
-    unsigned long long *line;
+    const CarcerMovableEntry *at;
+    const CarcerMovableEntry *line;
+    unsigned long long last_at;
+    unsigned long long last_line;
     unsigned long long count;
     unsigned long long capacity;
     unsigned long long lines;
@@ -166,8 +169,9 @@ typedef struct
 // gives, and `size` is the bytes that came. The byte past the first line end follows, then the open piece: its start,
 // the last line end and its lines. These four count from `at`.
 //
-// `opened` is 1 past the first line end. Then come the whole pieces, their count and the room for them. `lost` is 1
-// where the pool had no room for one.
+// `opened` is 1 past the first line end. Then come the whole pieces, their count and the room for them. They are in the
+// movable cell `cell`, as they grow from one call to the next, or at `run`, where the caller has room for every piece.
+// `lost` is 1 where the pool had no room for one.
 //
 // The table of a scattered text begins with `at` as FILE_PAGE_SCATTERED and `opened` as 1. The caller put its first
 // line at `opening_at`, with `opening` bytes, and `size` begins as those. Its last line is at `tail_at`, with `tail`
@@ -182,6 +186,7 @@ typedef struct
     unsigned long long lines;
     int opened;
     int lost;
+    const CarcerMovableEntry *cell;
     FilePagePiece *run;
     unsigned long long runs;
     unsigned long long capacity;
@@ -319,7 +324,7 @@ FilePageAnswer file_paging_put_each(const FilePagingPutEachCfg *args);
 // The index of the new file goes into `starts` where the caller has one, and the caller frees it
 // (file_paging_write.c)
 FilePageAnswer file_paging_write(const FilePagingOpenCfg *args);
-// `starts` made as the index of a file with no byte yet, in a cell of `owner`. 1, or 0 where the pool has no room
+// `starts` made as the index of a file with no byte yet, in cells of `owner`. 1, or 0 where the pool has no room
 // (file_paging_write.c)
 int file_paging_starts_begun(FilePageStarts *starts, const CellOwner *owner);
 // The next `size` bytes of the file of `starts` put in it. A caller that reads a file for its own use makes the index
@@ -328,7 +333,7 @@ void file_paging_starts_read(FilePageStarts *starts, const unsigned char *bytes,
 // The index of `paged` copied into `starts`, for the next open of its file. 1, or 0 where it is not whole, the text has
 // an edit or the pool has no room (file_paging_write.c)
 int file_paging_starts_of(const FilePaged *paged, FilePageStarts *starts);
-// the cell of `starts` given back (file_paging_write.c)
+// the cells of `starts` given back (file_paging_write.c)
 void file_paging_starts_free(FilePageStarts *starts);
 // The text of `paged_read` as it is now, into `copy`, whose index must be whole. The copy has its own pieces, and it
 // reads the file, the shadow and the index of `paged_read`. Thus a write of the copy gives this text while edits change

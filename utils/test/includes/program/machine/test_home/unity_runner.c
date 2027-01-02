@@ -117,8 +117,8 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
   run_test(test_a_path_past_its_room_makes_no_file, "test_a_path_past_its_room_makes_no_file", 73);
   run_test(test_each_folder_of_the_home_is_under_it, "test_each_folder_of_the_home_is_under_it", 90);
   run_test(test_the_home_comes_from_the_folders_of_the_system, "test_the_home_comes_from_the_folders_of_the_system", 103);
-  run_test(test_a_file_of_the_home_is_made_one_time, "test_a_file_of_the_home_is_made_one_time", 136);
-  run_test(test_a_folder_with_no_opener_says_so, "test_a_folder_with_no_opener_says_so", 163);
+  run_test(test_a_file_of_the_home_is_made_one_time, "test_a_file_of_the_home_is_made_one_time", 142);
+  run_test(test_a_folder_with_no_opener_says_so, "test_a_folder_with_no_opener_says_so", 169);
 
   return UNITY_END();
 }

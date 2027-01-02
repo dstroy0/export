@@ -137,15 +137,15 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
   run_test(test_a_file_that_is_no_object_and_a_takes_that_is_no_path_are_problems, "test_a_file_that_is_no_object_and_a_takes_that_is_no_path_are_problems", 78);
   run_test(test_a_tree_with_no_settings_has_an_empty_chain_and_no_problem, "test_a_tree_with_no_settings_has_an_empty_chain_and_no_problem", 98);
   run_test(test_a_settings_files_own_keys_are_no_settings, "test_a_settings_files_own_keys_are_no_settings", 105);
-  run_test(test_a_path_taken_can_climb_and_can_pass_through_any_count_of_folders, "test_a_path_taken_can_climb_and_can_pass_through_any_count_of_folders", 136);
-  run_test(test_a_path_taken_can_name_the_home_folder_and_a_variable, "test_a_path_taken_can_name_the_home_folder_and_a_variable", 163);
-  run_test(test_a_chain_past_its_depth_and_a_file_past_its_size_are_problems, "test_a_chain_past_its_depth_and_a_file_past_its_size_are_problems", 193);
-  run_test(test_the_settings_of_the_reader_are_a_chain_with_whole_paths, "test_the_settings_of_the_reader_are_a_chain_with_whole_paths", 217);
-  run_test(test_a_reader_with_no_folder_has_an_empty_chain, "test_a_reader_with_no_folder_has_an_empty_chain", 244);
-  run_test(test_a_chain_that_the_pool_refuses_leaves_no_cell, "test_a_chain_that_the_pool_refuses_leaves_no_cell", 253);
-  run_test(test_the_key_of_a_type_has_both_brackets, "test_the_key_of_a_type_has_both_brackets", 276);
-  run_test(test_a_chain_takes_a_path_from_the_working_directory, "test_a_chain_takes_a_path_from_the_working_directory", 293);
-  run_test(test_a_chain_takes_a_file_beside_a_file_with_no_folder, "test_a_chain_takes_a_file_beside_a_file_with_no_folder", 320);
+  run_test(test_a_path_taken_can_climb_and_can_pass_through_any_count_of_folders, "test_a_path_taken_can_climb_and_can_pass_through_any_count_of_folders", 141);
+  run_test(test_a_path_taken_can_name_the_home_folder_and_a_variable, "test_a_path_taken_can_name_the_home_folder_and_a_variable", 168);
+  run_test(test_a_chain_past_its_depth_and_a_file_past_its_size_are_problems, "test_a_chain_past_its_depth_and_a_file_past_its_size_are_problems", 198);
+  run_test(test_the_settings_of_the_reader_are_a_chain_with_whole_paths, "test_the_settings_of_the_reader_are_a_chain_with_whole_paths", 222);
+  run_test(test_a_reader_with_no_folder_has_an_empty_chain, "test_a_reader_with_no_folder_has_an_empty_chain", 249);
+  run_test(test_a_chain_that_the_pool_refuses_leaves_no_cell, "test_a_chain_that_the_pool_refuses_leaves_no_cell", 258);
+  run_test(test_the_key_of_a_type_has_both_brackets, "test_the_key_of_a_type_has_both_brackets", 281);
+  run_test(test_a_chain_takes_a_path_from_the_working_directory, "test_a_chain_takes_a_path_from_the_working_directory", 298);
+  run_test(test_a_chain_takes_a_file_beside_a_file_with_no_folder, "test_a_chain_takes_a_file_beside_a_file_with_no_folder", 325);
 
   return UNITY_END();
 }

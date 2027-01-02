@@ -34,7 +34,9 @@ static const char s_allocs[] = "takes";
 
 static const char s_machine[] = "machine";
 
-static const char *const s_systems[3] = {"windows", "linux", "macos"};
+// the names that the systems of the platform give themselves, each the part of a file for that system alone
+static const char *const s_systems[] = {"windows", "linux", "macos", "ios", "playstation", "switch"};
+#define SETTINGS_SYSTEMS (EMBED_SIZEOF(s_systems) / EMBED_SIZEOF(s_systems[0]))
 
 // the max bytes of a settings file read
 #define SETTINGS_FILE (1u << 20u)
@@ -67,7 +69,7 @@ int settings_is_file_key(const SettingsKeyCfg *args)
                 EMBED_CALL(settings_key_internal.type_get, SettingsKeyCtx, .key = args->key, .type = &type,
                            .length_pointer = &length);
     unsigned int at = 0u;
-    while (!found && (at < 3u))
+    while (!found && (at < SETTINGS_SYSTEMS))
     {
         found = cellul.eq(&(CatenaFinitaCfg){.src = args->key, .other = s_systems[at], .cap = POOL_BYTES});
         at += 1u;

@@ -109,11 +109,9 @@ static void index_given(FilePaged *paged, const FilePageStarts *starts)
     {
         return;
     }
-    const embed_word bytes = (embed_word)starts->count * EMBED_SIZEOF(*starts->at);
-    (void)g_platform_guard->movable_buf_write(
-        &(CarcerMovableCfg){.cell = index->start, .offset = 0u, .src = starts->at, .bytes = bytes});
-    (void)g_platform_guard->movable_buf_write(
-        &(CarcerMovableCfg){.cell = index->line, .offset = 0u, .src = starts->line, .bytes = bytes});
+    const unsigned long long held = starts->count * EMBED_SIZEOF(unsigned long long);
+    platform_movable_copied(starts->at, index->start, held);
+    platform_movable_copied(starts->line, index->line, held);
     index->mixed = starts->mixed;
     index->read_to = starts->size;
     const unsigned long long tail = (starts->size < FILE_PAGE_TAIL) ? starts->size : FILE_PAGE_TAIL;

@@ -109,13 +109,13 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
 #endif
   UnityBegin("utils/test/includes/base/system_calls/test_run_result/test_run_result.c");
   run_test(test_an_output_of_many_pieces_is_whole, "test_an_output_of_many_pieces_is_whole", 105);
-  run_test(test_the_errors_and_the_code_of_a_program_come_back, "test_the_errors_and_the_code_of_a_program_come_back", 118);
-  run_test(test_a_program_gets_its_input_to_its_end, "test_a_program_gets_its_input_to_its_end", 131);
-  run_test(test_a_program_past_its_time_is_ended, "test_a_program_past_its_time_is_ended", 143);
-  run_test(test_a_program_within_its_time_is_not_ended, "test_a_program_within_its_time_is_not_ended", 151);
-  run_test(test_a_program_that_is_not_there_does_not_run, "test_a_program_that_is_not_there_does_not_run", 158);
-  run_test(test_an_output_with_no_cell_is_not_whole, "test_an_output_with_no_cell_is_not_whole", 165);
-  run_test(test_a_run_with_no_cell_says_so, "test_a_run_with_no_cell_says_so", 179);
+  run_test(test_the_errors_and_the_code_of_a_program_come_back, "test_the_errors_and_the_code_of_a_program_come_back", 119);
+  run_test(test_a_program_gets_its_input_to_its_end, "test_a_program_gets_its_input_to_its_end", 133);
+  run_test(test_a_program_past_its_time_is_ended, "test_a_program_past_its_time_is_ended", 146);
+  run_test(test_a_program_within_its_time_is_not_ended, "test_a_program_within_its_time_is_not_ended", 155);
+  run_test(test_a_program_that_is_not_there_does_not_run, "test_a_program_that_is_not_there_does_not_run", 163);
+  run_test(test_an_output_with_no_cell_is_not_whole, "test_an_output_with_no_cell_is_not_whole", 170);
+  run_test(test_a_run_with_no_cell_says_so, "test_a_run_with_no_cell_says_so", 185);
 
   return UNITY_END();
 }

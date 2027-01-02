@@ -258,13 +258,13 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
   run_test(test_a_file_that_grows_has_its_new_bytes_read_alone, "test_a_file_that_grows_has_its_new_bytes_read_alone", 1247);
   run_test(test_a_file_that_grows_many_times_reads_as_one_opened_whole, "test_a_file_that_grows_many_times_reads_as_one_opened_whole", 1271);
   run_test(test_a_file_with_other_bytes_before_its_growth_is_not_taken_as_grown, "test_a_file_with_other_bytes_before_its_growth_is_not_taken_as_grown", 1314);
-  run_test(test_a_reader_of_a_file_makes_the_index_that_its_open_takes, "test_a_reader_of_a_file_makes_the_index_that_its_open_takes", 1348);
-  run_test(test_a_text_with_an_edit_gives_no_index_of_its_file, "test_a_text_with_an_edit_gives_no_index_of_its_file", 1381);
-  run_test(test_a_shadow_with_no_text_gives_its_bytes_back, "test_a_shadow_with_no_text_gives_its_bytes_back", 1390);
-  run_test(test_a_sweep_keeps_the_shadow_of_this_process_alone, "test_a_sweep_keeps_the_shadow_of_this_process_alone", 1417);
-  run_test(test_a_small_text_is_written_by_ranges_as_by_lines, "test_a_small_text_is_written_by_ranges_as_by_lines", 1440);
-  run_test(test_a_cell_that_the_pool_refuses_loses_no_line_of_a_text, "test_a_cell_that_the_pool_refuses_loses_no_line_of_a_text", 1613);
-  run_test(test_a_call_that_the_kernel_refuses_loses_no_line_of_a_text, "test_a_call_that_the_kernel_refuses_loses_no_line_of_a_text", 1626);
+  run_test(test_a_reader_of_a_file_makes_the_index_that_its_open_takes, "test_a_reader_of_a_file_makes_the_index_that_its_open_takes", 1357);
+  run_test(test_a_text_with_an_edit_gives_no_index_of_its_file, "test_a_text_with_an_edit_gives_no_index_of_its_file", 1390);
+  run_test(test_a_shadow_with_no_text_gives_its_bytes_back, "test_a_shadow_with_no_text_gives_its_bytes_back", 1399);
+  run_test(test_a_sweep_keeps_the_shadow_of_this_process_alone, "test_a_sweep_keeps_the_shadow_of_this_process_alone", 1426);
+  run_test(test_a_small_text_is_written_by_ranges_as_by_lines, "test_a_small_text_is_written_by_ranges_as_by_lines", 1449);
+  run_test(test_a_cell_that_the_pool_refuses_loses_no_line_of_a_text, "test_a_cell_that_the_pool_refuses_loses_no_line_of_a_text", 1622);
+  run_test(test_a_call_that_the_kernel_refuses_loses_no_line_of_a_text, "test_a_call_that_the_kernel_refuses_loses_no_line_of_a_text", 1635);
 
   return UNITY_END();
 }

@@ -5,11 +5,11 @@
 // which the threads of the platform use. The platform, the command line, the query and the window take them from here
 #ifndef SYSTEM_CALLS_H
 #define SYSTEM_CALLS_H
-#include "../whole_file/whole_file.h"
 #include "../../platform/platform_internal.h"
 #include "../bounds/bounds.h"
 #include "../callback_cfg/callback_cfg.h"
 #include "../ticket_order/ticket_order.h"
+#include "../whole_file/whole_file.h"
 #include "embed_dispatch_layout.h"
 #include "embed_ticket_ring.h"
 #include "query_calls.h"
@@ -121,8 +121,8 @@ unsigned int platform_processes_list(const CapacityProcessesCtx *args);
 void container_members_end(void);
 // the id of this process
 unsigned int process_own(void);
-// The path of a new temporary file into `path`, PATH_MAX_LEN bytes. `separator` goes before its name, and `end` ends it.
-// 0 where the system gives no random bytes or the path does not fit (file_writing.c)
+// The path of a new temporary file into `path`, PATH_MAX_LEN bytes. `separator` goes before its name, and `end` ends
+// it. 0 where the system gives no random bytes or the path does not fit (file_writing.c)
 int temporary_path_named(char *path, char separator, const char *end);
 // the path of the program that this process runs
 int platform_program_own(const PathCapacityCtx *args);
@@ -532,10 +532,10 @@ int folder_watch_start(const FolderWatchCtx *args);
 void folder_watch_stop(void);
 // a thread started on `thread`, let go to end on its own. The return is 1, or 0 where it could not start
 int system_calls_thread_start(const ThreadCtx *args);
-// A bounded job started on a thread of its own, under a ticket of the jobs' ring of threads.c, which goes into
-// `thread`. The thread releases the ticket's place as its last act on the job. The caller keeps `thread` and the job's
-// state until thread_job_waited returns. The return is 1, or 0 where the thread could not start. Then the start
-// releases the ticket, and the caller runs the job itself
+// A bounded job given to a worker of its own, under a ticket of a job ring of threads.c, which goes into `thread`. The
+// worker releases the ticket's place as its last act on the job. The caller keeps `thread` and the job's state until
+// thread_job_waited returns. The return is 1, or 0 where no worker is free and none could start. Then the caller runs
+// the job itself
 int thread_job_start(const ThreadCtx *args);
 // The wait for the job of `thread` to end. It reads the place of the job's ticket in the ring's own memory. Thus the
 // caller can give back the job's state once it returns

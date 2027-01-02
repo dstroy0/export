@@ -6,6 +6,8 @@
 
 // the pieces that the cell of a table has room for at first. It doubles as it is full
 #define TABLE_RUNS_FIRST 64ULL
+// the pieces that one put of the table into the shadow has at most
+#define TABLE_STAGE_RUNS 32ULL
 
 // The head of a table in the shadow, with its pieces after it. A read compares the place and the
 // bytes of its text, as a table of another text would give wrong lines
@@ -20,7 +22,8 @@ typedef struct
     unsigned long long runs;
 } FilePageTableHead;
 
-// room for one piece more: 1, or 0 where the pool has no cell for it
+// Room for one piece more: 1, or 0 where the pool has no cell for it. The room of a caller has every piece, and it
+// never grows
 static int table_room(FilePageTable *table, const CellOwner *owner)
 {
     if (table->runs < table->capacity)
@@ -28,17 +31,18 @@ static int table_room(FilePageTable *table, const CellOwner *owner)
         return 1;
     }
     const unsigned long long capacity = (table->capacity == 0ULL) ? TABLE_RUNS_FIRST : (2ULL * table->capacity);
-    FilePagePiece *const grown = g_platform_guard->temporary_buf_alloc(capacity * EMBED_SIZEOF(*grown), owner);
+    const CarcerMovableEntry *const grown =
+        g_platform_guard->movable_buf_alloc(capacity * EMBED_SIZEOF(FilePagePiece), owner);
     if (grown == EMBED_NULL)
     {
         return 0;
     }
-    if (table->run != EMBED_NULL)
+    if (table->cell != EMBED_NULL)
     {
-        memor.cpy(&(MemoriaCfg){.dst = grown, .src = table->run, .bytes = table->runs * EMBED_SIZEOF(*grown)});
+        platform_movable_copied(table->cell, grown, table->runs * EMBED_SIZEOF(FilePagePiece));
+        (void)g_platform_guard->movable_buf_release(table->cell, owner);
     }
-    g_platform_guard->buf_release(table->run, owner);
-    table->run = grown;
+    table->cell = grown;
     table->capacity = capacity;
     return 1;
 }
@@ -52,13 +56,25 @@ static void table_run(FilePageTable *table, const CellOwner *owner, unsigned lon
         table->lost = table->lost || (lines != 0ULL);
         return;
     }
-    FilePagePiece *const piece = &table->run[table->runs];
+    FilePagePiece piece;
     // the bytes between the members go to the shadow too, and they are zeros there
-    memor.set(&(MemoriaCfg){.dst = piece, .val = 0, .bytes = EMBED_SIZEOF(*piece)});
-    piece->written = 1;
-    piece->from = from;
-    piece->to = to;
-    piece->lines = lines;
+    memor.set(&(MemoriaCfg){.dst = &piece, .val = 0, .bytes = EMBED_SIZEOF(piece)});
+    piece.written = 1;
+    piece.from = from;
+    piece.to = to;
+    piece.lines = lines;
+    if (table->run != EMBED_NULL)
+    {
+        memor.cpy(&(MemoriaCfg){.dst = &table->run[table->runs], .src = &piece, .bytes = EMBED_SIZEOF(piece)});
+    }
+    else
+    {
+        (void)g_platform_guard->movable_buf_write(
+            &(CarcerMovableCfg){.cell = table->cell,
+                                .offset = (embed_word)table->runs * EMBED_SIZEOF(piece),
+                                .src = &piece,
+                                .bytes = EMBED_SIZEOF(piece)});
+    }
     table->runs += 1ULL;
 }
 
@@ -247,8 +263,36 @@ static FilePageTableHead table_ended(FilePageTable *table, const CellOwner *owne
 
 void file_paging_table_free(const FilePagingTableCfg *args)
 {
-    g_platform_guard->buf_release(args->table->run, args->owner);
+    if (args->table->cell != EMBED_NULL)
+    {
+        (void)g_platform_guard->movable_buf_release(args->table->cell, args->owner);
+    }
     *args->table = (FilePageTable){0};
+}
+
+// The `runs` pieces of the table put into the shadow after its head, a stage at a time, as their cell can move. 1, or 0
+// where the shadow took less than all of them
+static int table_runs_put(const FilePagingTableCfg *args, unsigned long long runs)
+{
+    FilePagePiece stage[TABLE_STAGE_RUNS];
+    int put = 1;
+    for (unsigned long long at = 0ULL; put && (at < runs); at += TABLE_STAGE_RUNS)
+    {
+        const unsigned long long most = runs - at;
+        const unsigned long long size =
+            ((most < TABLE_STAGE_RUNS) ? most : TABLE_STAGE_RUNS) * EMBED_SIZEOF(FilePagePiece);
+        unsigned long long placed = 0ULL;
+        // Explicit cast reads the records as the bytes that the shadow takes
+        put = g_platform_guard->movable_buf_read(
+                  &(CarcerMovableCfg){.cell = args->table->cell,
+                                      .offset = (embed_word)(at * EMBED_SIZEOF(FilePagePiece)),
+                                      .dst = stage,
+                                      .bytes = (embed_word)size}) &&
+              (file_paging_shadow_put(&(FilePagingShadowCfg){
+                   .paged = args->paged, .text = (const char *)stage, .size = size, .at_out = &placed}) ==
+               FILE_PAGE_DONE);
+    }
+    return put;
 }
 
 unsigned long long file_paging_table_put(const FilePagingTableCfg *args)
@@ -256,16 +300,12 @@ unsigned long long file_paging_table_put(const FilePagingTableCfg *args)
     FilePaged *const paged = args->paged;
     const FilePageTableHead head = table_ended(args->table, args->owner);
     unsigned long long at = 0ULL;
-    unsigned long long after = 0ULL;
-    // Explicit casts read the records as the bytes that the shadow takes
+    // Explicit cast reads the record as the bytes that the shadow takes
     const int put = !args->table->lost &&
                     (file_paging_shadow_put(&(FilePagingShadowCfg){
                          .paged = paged, .text = (const char *)&head, .size = EMBED_SIZEOF(head), .at_out = &at}) ==
                      FILE_PAGE_DONE) &&
-                    (file_paging_shadow_put(&(FilePagingShadowCfg){.paged = paged,
-                                                                   .text = (const char *)args->table->run,
-                                                                   .size = head.runs * EMBED_SIZEOF(FilePagePiece),
-                                                                   .at_out = &after}) == FILE_PAGE_DONE);
+                    table_runs_put(args, head.runs);
     file_paging_table_free(args);
     return put ? at : 0ULL;
 }

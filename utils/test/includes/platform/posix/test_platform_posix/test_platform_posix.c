@@ -111,6 +111,7 @@ void test_a_process_has_one_start_time_and_no_process_has_none(void)
 
 void test_a_process_that_ended_has_no_start_time(void)
 {
+    CLI_UNITY_NEEDS_PROGRAMS();
 #if !defined(_WIN32)
     int gate[2];
     TEST_ASSERT_EQUAL_INT(0, kernel_pipe2(gate, 0));

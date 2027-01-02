@@ -54,8 +54,14 @@ embed_u32 job_workers_started(JobWorkers *workers, embed_u32 count)
             if (EMBED_CALL(thread_internal.thread_start, ThreadCtx, .thread = thread))
             {
                 (void)EMBED_ATOMIC_ADD_32(&workers->running, 1u);
+                claimed += 1u;
+                continue;
             }
-            claimed += 1u;
+            // The system refused the thread. The record goes back where no other caller took the next one, and a later
+            // call tries again
+            embed_u32 taken = claimed + 1u;
+            (void)EMBED_ATOMIC_CAS_32(&workers->claimed, &taken, claimed);
+            break;
         }
     }
     return EMBED_ATOMIC_LOAD(&workers->running);

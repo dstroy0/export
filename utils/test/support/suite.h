@@ -6,6 +6,7 @@
 #define SUITE_H
 
 #include "base/system_calls/command_line_base.h"
+#include "platform/platform.h"
 #include "suite_jump.h"
 #include "text/json_tree/json_tree.h"
 #include "unity.h"
@@ -31,6 +32,27 @@
 #define CLI_TEST_ASSERT_NOT_CONTAINS(part_, text_)                                                                     \
     TEST_ASSERT_NULL(                                                                                                  \
         cellul.find(&(CatenaFinitaCfg){.src = (text_), .cap = POOL_BYTES, .other = (part_), .other_cap = POOL_BYTES}))
+
+// A case that starts a program ends here where the system lets none start, as on iOS
+#define CLI_UNITY_NEEDS_PROGRAMS()                                                                                     \
+    do                                                                                                                 \
+    {                                                                                                                  \
+        if (!platform_programs_open())                                                                                 \
+        {                                                                                                              \
+            TEST_IGNORE_MESSAGE("the system starts no program");                                                       \
+        }                                                                                                              \
+    } while (0)
+// A case that needs the process at the other end of a join ends here where the system reports none, as on iOS
+#define CLI_UNITY_NEEDS_PEERS()                                                                                        \
+    do                                                                                                                 \
+    {                                                                                                                  \
+        if (!cli_unity_peers())                                                                                        \
+        {                                                                                                              \
+            TEST_IGNORE_MESSAGE("the system reports no process for a join");                                           \
+        }                                                                                                              \
+    } while (0)
+// 1 where the system reports the process at the other end of a join of the interface, else 0
+int cli_unity_peers(void);
 
 // the memory pool started, once for the process: every suite's setUp calls it
 void cli_unity_begun(void);

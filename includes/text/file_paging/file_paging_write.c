@@ -94,6 +94,46 @@ static void bytes_put(WriteGoing *going, const unsigned char *bytes, unsigned lo
     }
 }
 
+// The two cells of `starts` taken with room for `capacity` starts, with those so far copied into them, and the old
+// cells given back. 1, or 0 where the pool has no room, and `starts` then stays as it was
+static int starts_roomed(FilePageStarts *starts, unsigned long long capacity)
+{
+    const embed_word room = (embed_word)capacity * EMBED_SIZEOF(unsigned long long);
+    const CarcerMovableEntry *const at = g_platform_guard->movable_buf_alloc(room, starts->owner);
+    const CarcerMovableEntry *const line =
+        (at != EMBED_NULL) ? g_platform_guard->movable_buf_alloc(room, starts->owner) : EMBED_NULL;
+    if (line == EMBED_NULL)
+    {
+        (void)g_platform_guard->movable_buf_release(at, starts->owner);
+        return 0;
+    }
+    if (starts->count != 0ULL)
+    {
+        const unsigned long long held = starts->count * EMBED_SIZEOF(unsigned long long);
+        platform_movable_copied(starts->at, at, held);
+        platform_movable_copied(starts->line, line, held);
+        (void)g_platform_guard->movable_buf_release(starts->at, starts->owner);
+        (void)g_platform_guard->movable_buf_release(starts->line, starts->owner);
+    }
+    starts->at = at;
+    starts->line = line;
+    starts->capacity = capacity;
+    return 1;
+}
+
+// the start of the line `line` at the byte `at` put after the last one of `starts`, which has room for it
+static void start_put(FilePageStarts *starts, unsigned long long at, unsigned long long line)
+{
+    const embed_word place = (embed_word)starts->count * EMBED_SIZEOF(unsigned long long);
+    (void)g_platform_guard->movable_buf_write(
+        &(CarcerMovableCfg){.cell = starts->at, .offset = place, .src = &at, .bytes = EMBED_SIZEOF(at)});
+    (void)g_platform_guard->movable_buf_write(
+        &(CarcerMovableCfg){.cell = starts->line, .offset = place, .src = &line, .bytes = EMBED_SIZEOF(line)});
+    starts->last_at = at;
+    starts->last_line = line;
+    starts->count += 1ULL;
+}
+
 // The start of the line `line` at the byte `at` of the file of `starts`, noted where it lies as far after the last one
 // as file_paging_index_read asks
 static void start_noted(FilePageStarts *starts, unsigned long long at, unsigned long long line)
@@ -102,8 +142,7 @@ static void start_noted(FilePageStarts *starts, unsigned long long at, unsigned 
     {
         return;
     }
-    const unsigned long long last = starts->count - 1ULL;
-    if (((line - starts->line[last]) < FILE_PAGE_STEP) && ((at - starts->at[last]) < FILE_PAGE_SPAN))
+    if (((line - starts->last_line) < FILE_PAGE_STEP) && ((at - starts->last_at) < FILE_PAGE_SPAN))
     {
         return;
     }
@@ -113,26 +152,12 @@ static void start_noted(FilePageStarts *starts, unsigned long long at, unsigned 
         starts->known = 0;
         return;
     }
-    if (starts->count == starts->capacity)
+    if ((starts->count == starts->capacity) && !starts_roomed(starts, 2ULL * starts->capacity))
     {
-        const embed_word bytes = (embed_word)starts->capacity * EMBED_SIZEOF(unsigned long long);
-        // the bytes of the starts and then their lines, in one cell of twice the size
-        unsigned long long *const grown = g_platform_guard->temporary_buf_alloc(4u * bytes, starts->owner);
-        starts->known = grown != EMBED_NULL;
-        if (grown == EMBED_NULL)
-        {
-            return;
-        }
-        memor.cpy(&(MemoriaCfg){.dst = grown, .src = starts->at, .bytes = bytes});
-        memor.cpy(&(MemoriaCfg){.dst = grown + (2ULL * starts->capacity), .src = starts->line, .bytes = bytes});
-        g_platform_guard->buf_release(starts->at, starts->owner);
-        starts->at = grown;
-        starts->line = grown + (2ULL * starts->capacity);
-        starts->capacity *= 2ULL;
+        starts->known = 0;
+        return;
     }
-    starts->at[starts->count] = at;
-    starts->line[starts->count] = line;
-    starts->count += 1ULL;
+    start_put(starts, at, line);
 }
 
 // The end of the line that goes on put, and the start of the next one noted. A carriage return that the line ends in
@@ -312,7 +337,11 @@ static void pieces_put(WriteGoing *going)
 
 void file_paging_starts_free(FilePageStarts *starts)
 {
-    g_platform_guard->buf_release(starts->at, starts->owner);
+    if (starts->at != EMBED_NULL)
+    {
+        (void)g_platform_guard->movable_buf_release(starts->at, starts->owner);
+        (void)g_platform_guard->movable_buf_release(starts->line, starts->owner);
+    }
     memor.set(&(MemoriaCfg){.dst = starts, .val = 0, .bytes = EMBED_SIZEOF(*starts)});
 }
 
@@ -320,17 +349,11 @@ int file_paging_starts_begun(FilePageStarts *starts, const CellOwner *owner)
 {
     memor.set(&(MemoriaCfg){.dst = starts, .val = 0, .bytes = EMBED_SIZEOF(*starts)});
     starts->owner = owner;
-    starts->at =
-        g_platform_guard->temporary_buf_alloc(2ULL * FILE_PAGE_STARTS_FIRST * EMBED_SIZEOF(*starts->at), owner);
-    if (starts->at == EMBED_NULL)
+    if (!starts_roomed(starts, FILE_PAGE_STARTS_FIRST))
     {
         return 0;
     }
-    starts->capacity = FILE_PAGE_STARTS_FIRST;
-    starts->line = starts->at + FILE_PAGE_STARTS_FIRST;
-    starts->at[0] = 0ULL;
-    starts->line[0] = 0ULL;
-    starts->count = 1ULL;
+    start_put(starts, 0ULL, 0ULL);
     starts->lines = 1ULL;
     starts->known = 1;
     return 1;
@@ -370,29 +393,26 @@ int file_paging_starts_of(const FilePaged *paged, FilePageStarts *starts)
         return 0;
     }
     const unsigned long long count = EMBED_ATOMIC_LOAD(&index->starts);
-    const embed_word bytes = (embed_word)count * EMBED_SIZEOF(*starts->at);
+    const unsigned long long held = count * EMBED_SIZEOF(unsigned long long);
     starts->owner = paged->owner;
-    starts->at = g_platform_guard->temporary_buf_alloc(2u * bytes, paged->owner);
-    if (starts->at == EMBED_NULL)
+    if (!starts_roomed(starts, count))
     {
         return 0;
     }
-    starts->line = starts->at + count;
+    platform_movable_copied(index->start, starts->at, held);
+    platform_movable_copied(index->line, starts->line, held);
+    const embed_word last = (embed_word)(held - EMBED_SIZEOF(unsigned long long));
+    (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){
+        .cell = starts->at, .offset = last, .dst = &starts->last_at, .bytes = EMBED_SIZEOF(starts->last_at)});
+    (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){
+        .cell = starts->line, .offset = last, .dst = &starts->last_line, .bytes = EMBED_SIZEOF(starts->last_line)});
     starts->count = count;
-    starts->capacity = count;
     starts->lines = EMBED_ATOMIC_LOAD(&index->lines);
     starts->size = paged->size;
     starts->mixed = index->mixed;
     starts->crlf = paged->eol[0] == '\r';
-    starts->known = g_platform_guard->movable_buf_read(
-                        &(CarcerMovableCfg){.cell = index->start, .offset = 0u, .dst = starts->at, .bytes = bytes}) &&
-                    g_platform_guard->movable_buf_read(
-                        &(CarcerMovableCfg){.cell = index->line, .offset = 0u, .dst = starts->line, .bytes = bytes});
-    if (!starts->known)
-    {
-        file_paging_starts_free(starts);
-    }
-    return starts->known;
+    starts->known = 1;
+    return 1;
 }
 
 FilePageAnswer file_paging_write(const FilePagingOpenCfg *args)

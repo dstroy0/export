@@ -137,22 +137,22 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
 #endif
   UnityBegin("utils/test/includes/platform/posix/test_platform_posix_programs/test_platform_posix_programs.c");
   run_test(test_a_program_gives_its_exit_code, "test_a_program_gives_its_exit_code", 152);
-  run_test(test_a_program_that_cannot_run_gives_the_error_and_no_code, "test_a_program_that_cannot_run_gives_the_error_and_no_code", 171);
-  run_test(test_a_script_that_is_open_to_write_runs_once_it_closes, "test_a_script_that_is_open_to_write_runs_once_it_closes", 214);
-  run_test(test_a_script_runs_beside_a_thread_that_starts_programs, "test_a_script_runs_beside_a_thread_that_starts_programs", 238);
-  run_test(test_a_program_gets_its_input_its_output_and_its_errors_alone, "test_a_program_gets_its_input_its_output_and_its_errors_alone", 260);
-  run_test(test_a_descriptor_given_to_itself_goes_to_a_program, "test_a_descriptor_given_to_itself_goes_to_a_program", 321);
-  run_test(test_a_program_that_ended_before_it_was_let_go_ends_nothing_else, "test_a_program_that_ended_before_it_was_let_go_ends_nothing_else", 336);
-  run_test(test_a_socket_that_the_service_manager_handed_goes_to_no_program, "test_a_socket_that_the_service_manager_handed_goes_to_no_program", 357);
-  run_test(test_the_output_and_the_errors_go_where_the_start_sends_them, "test_the_output_and_the_errors_go_where_the_start_sends_them", 413);
-  run_test(test_the_input_of_a_program_comes_from_its_pipe, "test_the_input_of_a_program_comes_from_its_pipe", 452);
-  run_test(test_a_program_has_the_settings_the_folder_and_the_priority_of_its_start, "test_a_program_has_the_settings_the_folder_and_the_priority_of_its_start", 500);
-  run_test(test_a_start_with_no_words_refuses, "test_a_start_with_no_words_refuses", 539);
-  run_test(test_the_end_of_a_program_is_there_to_read_once, "test_the_end_of_a_program_is_there_to_read_once", 567);
-  run_test(test_a_program_let_go_before_its_end_leaves_no_child, "test_a_program_let_go_before_its_end_leaves_no_child", 608);
-  run_test(test_a_tree_of_programs_ends_whole, "test_a_tree_of_programs_ends_whole", 633);
-  run_test(test_a_program_has_a_terminal_of_the_size_that_it_gets, "test_a_program_has_a_terminal_of_the_size_that_it_gets", 695);
-  run_test(test_a_process_in_the_remote_mode_starts_its_link_alone, "test_a_process_in_the_remote_mode_starts_its_link_alone", 741);
+  run_test(test_a_program_that_cannot_run_gives_the_error_and_no_code, "test_a_program_that_cannot_run_gives_the_error_and_no_code", 172);
+  run_test(test_a_script_that_is_open_to_write_runs_once_it_closes, "test_a_script_that_is_open_to_write_runs_once_it_closes", 216);
+  run_test(test_a_script_runs_beside_a_thread_that_starts_programs, "test_a_script_runs_beside_a_thread_that_starts_programs", 240);
+  run_test(test_a_program_gets_its_input_its_output_and_its_errors_alone, "test_a_program_gets_its_input_its_output_and_its_errors_alone", 263);
+  run_test(test_a_descriptor_given_to_itself_goes_to_a_program, "test_a_descriptor_given_to_itself_goes_to_a_program", 325);
+  run_test(test_a_program_that_ended_before_it_was_let_go_ends_nothing_else, "test_a_program_that_ended_before_it_was_let_go_ends_nothing_else", 340);
+  run_test(test_a_socket_that_the_service_manager_handed_goes_to_no_program, "test_a_socket_that_the_service_manager_handed_goes_to_no_program", 362);
+  run_test(test_the_output_and_the_errors_go_where_the_start_sends_them, "test_the_output_and_the_errors_go_where_the_start_sends_them", 418);
+  run_test(test_the_input_of_a_program_comes_from_its_pipe, "test_the_input_of_a_program_comes_from_its_pipe", 458);
+  run_test(test_a_program_has_the_settings_the_folder_and_the_priority_of_its_start, "test_a_program_has_the_settings_the_folder_and_the_priority_of_its_start", 507);
+  run_test(test_a_start_with_no_words_refuses, "test_a_start_with_no_words_refuses", 547);
+  run_test(test_the_end_of_a_program_is_there_to_read_once, "test_the_end_of_a_program_is_there_to_read_once", 576);
+  run_test(test_a_program_let_go_before_its_end_leaves_no_child, "test_a_program_let_go_before_its_end_leaves_no_child", 618);
+  run_test(test_a_tree_of_programs_ends_whole, "test_a_tree_of_programs_ends_whole", 644);
+  run_test(test_a_program_has_a_terminal_of_the_size_that_it_gets, "test_a_program_has_a_terminal_of_the_size_that_it_gets", 707);
+  run_test(test_a_process_in_the_remote_mode_starts_its_link_alone, "test_a_process_in_the_remote_mode_starts_its_link_alone", 754);
 
   return UNITY_END();
 }

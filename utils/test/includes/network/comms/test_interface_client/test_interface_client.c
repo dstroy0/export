@@ -366,6 +366,7 @@ void tearDown(void)
 
 void test_a_process_joins_by_its_key(void)
 {
+    CLI_UNITY_NEEDS_PEERS();
     channels_run_result();
     TEST_ASSERT_TRUE(s_tracker_joined);
     TEST_ASSERT_EQUAL_STRING("tracker", s_tracker_name);
@@ -373,18 +374,21 @@ void test_a_process_joins_by_its_key(void)
 
 void test_a_process_listens_on_its_channels(void)
 {
+    CLI_UNITY_NEEDS_PEERS();
     channels_run_result();
     TEST_ASSERT_TRUE(s_tracker_listened);
 }
 
 void test_a_message_on_its_channel_reaches_it(void)
 {
+    CLI_UNITY_NEEDS_PEERS();
     channels_run_result();
     TEST_ASSERT_EQUAL_UINT64(1ULL, s_channel_delivered);
 }
 
 void test_a_message_is_received_with_its_speaker(void)
 {
+    CLI_UNITY_NEEDS_PEERS();
     channels_run_result();
     TEST_ASSERT_TRUE(s_next_read);
     TEST_ASSERT_EQUAL_STRING("runs/7", s_next_channel);
@@ -395,6 +399,7 @@ void test_a_message_is_received_with_its_speaker(void)
 
 void test_a_note_is_received_by_both_its_listeners(void)
 {
+    CLI_UNITY_NEEDS_PEERS();
     channels_run_result();
     TEST_ASSERT_TRUE(s_note_sent);
     TEST_ASSERT_TRUE(s_note_read);
@@ -404,6 +409,7 @@ void test_a_note_is_received_by_both_its_listeners(void)
 
 void test_a_part_may_not_send_where_its_key_does_not_permit(void)
 {
+    CLI_UNITY_NEEDS_PEERS();
     channels_run_result();
     TEST_ASSERT_TRUE(s_send_refused);
     CLI_TEST_ASSERT_CONTAINS("cannot send on runs/7", s_send_error);
@@ -411,6 +417,7 @@ void test_a_part_may_not_send_where_its_key_does_not_permit(void)
 
 void test_a_part_may_not_listen_where_its_key_does_not_permit(void)
 {
+    CLI_UNITY_NEEDS_PEERS();
     channels_run_result();
     TEST_ASSERT_TRUE(s_listen_refused);
     CLI_TEST_ASSERT_CONTAINS("cannot listen on lsp/rust", s_listen_error);
@@ -475,6 +482,7 @@ void test_a_key_not_persistent_is_accepted_from_its_own_process_alone(void)
 
 void test_a_key_of_a_process_is_accepted_from_every_process_under_it(void)
 {
+    CLI_UNITY_NEEDS_PEERS();
     static const char *const s_runs[1] = {"runs/*"};
     static Process s_processes[4096];
     char shell[COMMS_KEY];

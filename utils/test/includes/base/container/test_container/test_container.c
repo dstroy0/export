@@ -178,6 +178,7 @@ void test_a_loop_of_reused_ids_ends_the_walk(void)
 
 void test_this_process_is_under_its_parent(void)
 {
+    CLI_UNITY_NEEDS_PROGRAMS();
     const unsigned int list_entries =
         EMBED_CALL(capacity_processes_internal.processes_list, CapacityProcessesCtx, .processes = s_list_result,
                    .capacity_u32 = EMBED_SIZEOF(s_list_result) / EMBED_SIZEOF(s_list_result[0]));
@@ -235,6 +236,7 @@ void test_deaths_long_end_are_not_counted(void)
 
 void test_a_container_ends_its_members_and_no_other_process(void)
 {
+    CLI_UNITY_NEEDS_PROGRAMS();
     char program[PATH_MAX_LEN];
     char why[256];
     char said[64];
@@ -275,10 +277,5 @@ void test_a_container_ends_its_members_and_no_other_process(void)
         inside = command_line_process_running(&(PidCtx){.pid = ids[0]});
         EMBED_CALL(query_milliseconds_internal.pause, QueryMillisecondsCtx, .milliseconds = 20u);
     }
-#if defined(__APPLE__)
-    // the system has no /proc, and the call takes each process as one that runs there
-    TEST_ASSERT_TRUE(inside);
-#else
     TEST_ASSERT_FALSE(inside);
-#endif
 }

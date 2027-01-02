@@ -107,14 +107,14 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
   }
 #endif
   UnityBegin("utils/test/includes/platform/posix/test_posix_resolver/test_posix_resolver.c");
-  run_test(test_a_dotted_address_is_its_own_address, "test_a_dotted_address_is_its_own_address", 101);
-  run_test(test_a_name_that_no_host_can_have_is_refused, "test_a_name_that_no_host_can_have_is_refused", 123);
-  run_test(test_a_file_of_hosts_gives_the_address_of_each_of_its_names, "test_a_file_of_hosts_gives_the_address_of_each_of_its_names", 136);
-  run_test(test_a_question_has_the_form_of_dns, "test_a_question_has_the_form_of_dns", 163);
-  run_test(test_an_answer_gives_its_first_address, "test_an_answer_gives_its_first_address", 190);
-  run_test(test_a_server_that_answers_gives_the_address, "test_a_server_that_answers_gives_the_address", 228);
-  run_test(test_the_system_gives_the_address_of_this_machine_by_its_name, "test_the_system_gives_the_address_of_this_machine_by_its_name", 258);
-  run_test(test_a_file_of_servers_with_none_that_answers_gives_no_address, "test_a_file_of_servers_with_none_that_answers_gives_no_address", 272);
+  run_test(test_a_dotted_address_is_its_own_address, "test_a_dotted_address_is_its_own_address", 107);
+  run_test(test_a_name_that_no_host_can_have_is_refused, "test_a_name_that_no_host_can_have_is_refused", 129);
+  run_test(test_a_file_of_hosts_gives_the_address_of_each_of_its_names, "test_a_file_of_hosts_gives_the_address_of_each_of_its_names", 142);
+  run_test(test_a_question_has_the_form_of_dns, "test_a_question_has_the_form_of_dns", 169);
+  run_test(test_an_answer_gives_its_first_address, "test_an_answer_gives_its_first_address", 196);
+  run_test(test_a_server_that_answers_gives_the_address, "test_a_server_that_answers_gives_the_address", 234);
+  run_test(test_the_system_gives_the_address_of_this_machine_by_its_name, "test_the_system_gives_the_address_of_this_machine_by_its_name", 264);
+  run_test(test_a_file_of_servers_with_none_that_answers_gives_no_address, "test_a_file_of_servers_with_none_that_answers_gives_no_address", 278);
 
   return UNITY_END();
 }

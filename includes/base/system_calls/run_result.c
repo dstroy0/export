@@ -1,22 +1,15 @@
 // export - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // run_result.c: a program run, and what it gave, read. Its errors go on a thread of their own while the code reads its
-// output. Thus neither waits on a pipe that the other fills. The code reads each a piece at a time into cells of the
-// pieces' own. Once the pipe ends, it joins the pieces in one cell the size of what came, and gives the pieces back
+// output. Thus neither waits on a pipe that the other fills. The code reads each a piece at a time into a movable text.
+// Once the pipe ends, it copies the text into one cell the size of what came, and gives the text back
 #include "../../text/messages/messages.h"
 #include "../pool/pool.h"
 #include "command_line_base.h"
 
-// the bytes that the code reads one piece of what a run gives into
-#define RUN_RESULT_PIECE (64u << 10u)
-
-// A piece of what a run gave: the piece after it, its bytes read, and its bytes, after it in its cell
-typedef struct RunResultPieceStruct
-{
-    struct RunResultPieceStruct *next;
-    unsigned long long size;
-    char *bytes;
-} RunResultPiece;
+// the bytes that the code reads one piece of what a run gives into, and the most bytes of all of them
+#define RUN_RESULT_PIECE (8u << 10u)
+#define RUN_RESULT_MOST (1ULL << 40u)
 
 // A work state that a run takes: the process, and the jobs that read its errors, write its input and watch its time.
 // The run waits on their tickets. Also the input. Then the milliseconds that it can run, and 1 in `finished` once its
@@ -99,76 +92,40 @@ EMBED_INLINE void pipe_drain(const RanCtx *args)
     }
 }
 
-// what `pipe` gives, read until it ends, a piece at a time, then joined in one cell of its size with a 0 after. The
-// text goes into `text`, the empty one where nothing came, and its size into `size`. 0 goes into `whole` where the pool
-// could not give a cell and the code did not store all that came
+// What `pipe` gives, read until it ends, a piece at a time, into a movable text, as it grows with no bound known
+// before. Then the whole goes into one temporary cell of its size with a 0 after, which the call of the run gives back.
+// That text goes into `text`, the empty one where nothing came, and its size into `size`. 0 goes into `whole` where the
+// pool could not give a cell and the code did not store all that came
 static void pipe_read(const RanCtx *args)
 {
-    char **text = args->text;
-    unsigned long long *size = args->size;
-    int *whole = args->whole;
-    RunResultPiece *first = EMBED_NULL;
-    RunResultPiece *last = EMBED_NULL;
-    unsigned long long total = 0ULL;
-    int going = 1;
-    while (going)
+    PlatformText came;
+    platform_text_begun(&came, RUN_RESULT_MOST, platform_place_g_runs_owner, PLATFORM_TIER_MOVABLE);
+    unsigned long long got = 1ULL;
+    while ((got != 0ULL) && mmgr_line_ok(&came.line))
     {
-        if ((last == EMBED_NULL) || (last->size == RUN_RESULT_PIECE))
-        {
-            RunResultPiece *const piece =
-                g_platform_guard->temporary_buf_alloc(EMBED_SIZEOF(RunResultPiece) + RUN_RESULT_PIECE, g_runs_owner);
-            if (piece == EMBED_NULL)
-            {
-                *whole = 0;
-                EMBED_CALL(pipe_drain, RanCtx, .pipe = args->pipe);
-                going = 0;
-                continue;
-            }
-            piece->bytes = (char *)(void *)(piece + 1);
-            piece->next = EMBED_NULL;
-            piece->size = 0ULL;
-            if (last != EMBED_NULL)
-            {
-                last->next = piece;
-            }
-            else
-            {
-                first = piece;
-            }
-            last = piece;
-        }
-        const unsigned long long got =
-            EMBED_CALL(capacity_pipe_handle_internal.spawn_read, CapacityPipeHandleCtx, .pipe_handle = args->pipe,
-                       .piece = last->bytes + last->size, .capacity = RUN_RESULT_PIECE - last->size);
-        if (got == 0ULL)
-        {
-            going = 0;
-            continue;
-        }
-        last->size += got;
-        total += got;
+        char piece[RUN_RESULT_PIECE];
+        got = EMBED_CALL(capacity_pipe_handle_internal.spawn_read, CapacityPipeHandleCtx, .pipe_handle = args->pipe,
+                         .piece = piece, .capacity = EMBED_SIZEOF(piece));
+        mmgr_line_put_n(&came.line, piece, (embed_word)got);
     }
+    int whole = mmgr_line_ok(&came.line);
+    if (!whole)
+    {
+        EMBED_CALL(pipe_drain, RanCtx, .pipe = args->pipe);
+    }
+    const unsigned long long total = platform_text_size(&came);
     char *const joined =
         (total != 0ULL) ? g_platform_guard->temporary_buf_alloc(total + 1ULL, g_runs_owner) : EMBED_NULL;
-    *whole = *whole && ((total == 0ULL) || (joined != EMBED_NULL));
-    unsigned long long at = 0ULL;
-    for (RunResultPiece *piece = first; piece != EMBED_NULL;)
-    {
-        RunResultPiece *const next = piece->next;
-        if (joined != EMBED_NULL)
-        {
-            memor.cpy(&(MemoriaCfg){.dst = joined + at, .src = piece->bytes, .bytes = (embed_word)piece->size});
-            at += piece->size;
-        }
-        g_platform_guard->buf_release(piece, g_runs_owner);
-        piece = next;
-    }
     if (joined != EMBED_NULL)
     {
-        joined[at] = '\0';
+        (void)platform_text_read(&came, 0ULL, joined, total);
+        joined[total] = '\0';
     }
-    *text = (joined != EMBED_NULL) ? joined : s_nothing;
-    *size = (joined != EMBED_NULL) ? at : 0ULL;
+    platform_text_ended(&came);
+    whole = whole && ((total == 0ULL) || (joined != EMBED_NULL));
+    *args->whole = *args->whole && whole;
+    *args->text = (joined != EMBED_NULL) ? joined : s_nothing;
+    *args->size = (joined != EMBED_NULL) ? total : 0ULL;
 }
 
 // what the program reports went wrong read until it ends

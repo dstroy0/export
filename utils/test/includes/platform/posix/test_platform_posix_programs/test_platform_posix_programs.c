@@ -151,6 +151,7 @@ void tearDown(void)
 
 void test_a_program_gives_its_exit_code(void)
 {
+    CLI_UNITY_NEEDS_PROGRAMS();
 #if !defined(_WIN32)
     long long code = -5LL;
     const char *const words[] = {s_script, EMBED_NULL};
@@ -170,6 +171,7 @@ void test_a_program_gives_its_exit_code(void)
 
 void test_a_program_that_cannot_run_gives_the_error_and_no_code(void)
 {
+    CLI_UNITY_NEEDS_PROGRAMS();
 #if !defined(_WIN32)
     long long code = -5LL;
     PlatformRefusal refusal = {0};
@@ -237,6 +239,7 @@ void test_a_script_that_is_open_to_write_runs_once_it_closes(void)
 
 void test_a_script_runs_beside_a_thread_that_starts_programs(void)
 {
+    CLI_UNITY_NEEDS_PROGRAMS();
 #if !defined(_WIN32)
     EMBED_ATOMIC_STORE(&s_racing, 1u);
     EMBED_ATOMIC_STORE(&s_raced, 0u);
@@ -259,6 +262,7 @@ void test_a_script_runs_beside_a_thread_that_starts_programs(void)
 
 void test_a_program_gets_its_input_its_output_and_its_errors_alone(void)
 {
+    CLI_UNITY_NEEDS_PROGRAMS();
 #if !defined(_WIN32)
     // a file, a file of a stream, a second number of it, a folder, a socket that listens and one that it accepted
     script_written("open", "text");
@@ -335,6 +339,7 @@ void test_a_descriptor_given_to_itself_goes_to_a_program(void)
 
 void test_a_program_that_ended_before_it_was_let_go_ends_nothing_else(void)
 {
+    CLI_UNITY_NEEDS_PROGRAMS();
 #if !defined(_WIN32)
     // the signal at its default, which ends the process
     (void)kernel_signal(KERNEL_SIGPIPE, KERNEL_SIG_DFL);
@@ -412,6 +417,7 @@ void test_a_socket_that_the_service_manager_handed_goes_to_no_program(void)
 
 void test_the_output_and_the_errors_go_where_the_start_sends_them(void)
 {
+    CLI_UNITY_NEEDS_PROGRAMS();
 #if !defined(_WIN32)
     static const char *const s_words[] = {"/bin/sh", "-c", "echo one; echo two >&2", EMBED_NULL};
     PlatformProgram program;
@@ -451,6 +457,7 @@ void test_the_output_and_the_errors_go_where_the_start_sends_them(void)
 
 void test_the_input_of_a_program_comes_from_its_pipe(void)
 {
+    CLI_UNITY_NEEDS_PROGRAMS();
 #if !defined(_WIN32)
     static const char *const s_words[] = {"/bin/cat", EMBED_NULL};
     PlatformStart start = {.words = s_words, .output = PLATFORM_OUTPUT_ALONE, .input_piped = 1};
@@ -499,6 +506,7 @@ void test_the_input_of_a_program_comes_from_its_pipe(void)
 
 void test_a_program_has_the_settings_the_folder_and_the_priority_of_its_start(void)
 {
+    CLI_UNITY_NEEDS_PROGRAMS();
 #if !defined(_WIN32)
     static const char *const s_words[] = {"/bin/sh", "-c", "echo \"$EXPORT_ONE ${EXPORT_GONE-none}\"; pwd", EMBED_NULL};
     static const PlatformSetting s_settings[] = {{"EXPORT_ONE", "two"}, {"EXPORT_GONE", EMBED_NULL}};
@@ -538,6 +546,7 @@ void test_a_program_has_the_settings_the_folder_and_the_priority_of_its_start(vo
 
 void test_a_start_with_no_words_refuses(void)
 {
+    CLI_UNITY_NEEDS_PROGRAMS();
 #if !defined(_WIN32)
     static const char *const s_none[] = {EMBED_NULL};
     PlatformRefusal refusal = {0};
@@ -566,6 +575,7 @@ void test_a_start_with_no_words_refuses(void)
 
 void test_the_end_of_a_program_is_there_to_read_once(void)
 {
+    CLI_UNITY_NEEDS_PROGRAMS();
 #if !defined(_WIN32)
     static const char *const s_waits[] = {"/bin/sleep", "60", EMBED_NULL};
     static const char *const s_five[] = {"/bin/sh", "-c", "exit 5", EMBED_NULL};
@@ -607,6 +617,7 @@ void test_the_end_of_a_program_is_there_to_read_once(void)
 
 void test_a_program_let_go_before_its_end_leaves_no_child(void)
 {
+    CLI_UNITY_NEEDS_PROGRAMS();
 #if !defined(_WIN32)
     static const char *const s_short[] = {"/bin/sleep", "0.05", EMBED_NULL};
     PlatformStart start = {.words = s_short, .output = PLATFORM_OUTPUT_NONE};
@@ -632,6 +643,7 @@ void test_a_program_let_go_before_its_end_leaves_no_child(void)
 
 void test_a_tree_of_programs_ends_whole(void)
 {
+    CLI_UNITY_NEEDS_PROGRAMS();
 #if !defined(_WIN32)
     static const char *const s_tree[] = {"/bin/sh", "-c", "sleep 60 & echo up; wait", EMBED_NULL};
     static const char *const s_deaf[] = {"/bin/sh", "-c", "trap '' TERM; sleep 60 & echo up; while :; do wait; done",
@@ -694,6 +706,7 @@ void test_a_tree_of_programs_ends_whole(void)
 
 void test_a_program_has_a_terminal_of_the_size_that_it_gets(void)
 {
+    CLI_UNITY_NEEDS_PROGRAMS();
 #if !defined(_WIN32)
     static const char *const s_words[] = {"/bin/sh", "-c", "stty size; read line; stty size; echo \"got $line\"",
                                           EMBED_NULL};
@@ -740,6 +753,7 @@ void test_a_program_has_a_terminal_of_the_size_that_it_gets(void)
 
 void test_a_process_in_the_remote_mode_starts_its_link_alone(void)
 {
+    CLI_UNITY_NEEDS_PROGRAMS();
 #if !defined(_WIN32)
     // the mode has no end, and a child of the suite takes it
     const kernel_pid child = kernel_fork();

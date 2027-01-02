@@ -127,14 +127,14 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
   run_test(test_a_box_of_a_bare_name_runs_no_folder, "test_a_box_of_a_bare_name_runs_no_folder", 101);
   run_test(test_a_box_that_does_not_fit_says_why, "test_a_box_that_does_not_fit_says_why", 109);
   run_test(test_a_program_gets_its_input_and_gives_its_output, "test_a_program_gets_its_input_and_gives_its_output", 134);
-  run_test(test_a_program_that_waits_is_still_there_until_it_is_ended, "test_a_program_that_waits_is_still_there_until_it_is_ended", 159);
-  run_test(test_a_group_of_programs_ends_as_one, "test_a_group_of_programs_ends_as_one", 171);
-  run_test(test_a_program_is_interrupted, "test_a_program_is_interrupted", 185);
-  run_test(test_a_program_shares_the_console_of_the_suite, "test_a_program_shares_the_console_of_the_suite", 198);
-  run_test(test_a_program_runs_in_a_terminal_until_its_end, "test_a_program_runs_in_a_terminal_until_its_end", 222);
-  run_test(test_the_folders_of_the_path_split_and_join, "test_the_folders_of_the_path_split_and_join", 239);
-  run_test(test_a_shared_program_needs_a_pipe_and_a_process, "test_a_shared_program_needs_a_pipe_and_a_process", 305);
-  run_test(test_a_start_says_what_the_kernel_did_not_give, "test_a_start_says_what_the_kernel_did_not_give", 351);
+  run_test(test_a_program_that_waits_is_still_there_until_it_is_ended, "test_a_program_that_waits_is_still_there_until_it_is_ended", 160);
+  run_test(test_a_group_of_programs_ends_as_one, "test_a_group_of_programs_ends_as_one", 173);
+  run_test(test_a_program_is_interrupted, "test_a_program_is_interrupted", 188);
+  run_test(test_a_program_shares_the_console_of_the_suite, "test_a_program_shares_the_console_of_the_suite", 202);
+  run_test(test_a_program_runs_in_a_terminal_until_its_end, "test_a_program_runs_in_a_terminal_until_its_end", 227);
+  run_test(test_the_folders_of_the_path_split_and_join, "test_the_folders_of_the_path_split_and_join", 245);
+  run_test(test_a_shared_program_needs_a_pipe_and_a_process, "test_a_shared_program_needs_a_pipe_and_a_process", 311);
+  run_test(test_a_start_says_what_the_kernel_did_not_give, "test_a_start_says_what_the_kernel_did_not_give", 357);
 
   return UNITY_END();
 }

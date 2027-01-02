@@ -116,8 +116,14 @@ void test_the_home_comes_from_the_folders_of_the_system(void)
     TEST_ASSERT_EQUAL_INT(1, platform_environment_set("XDG_CONFIG_HOME", ""));
     TEST_ASSERT_EQUAL_INT(1, platform_environment_set("HOME", "/home/suite"));
     const int second = machine_home_folder(&(FolderCtx){.folder_out = path});
-    const int is_second = cellul.eq(
-        &(CatenaFinitaCfg){.src = path, .other = "/home/suite/.config/" PROGRAM_HOME_NAME, .cap = PATH_MAX_LEN});
+    // the folder of the settings under the home is the system's own
+    char under[PATH_MAX_LEN];
+    VerbaLinea wanted = mmgr_line_over(under, sizeof(under));
+    mmgr_line_put(&wanted, "/home/suite");
+    mmgr_line_put(&wanted, system_facts()->config_folders[1].path);
+    mmgr_line_put(&wanted, "/" PROGRAM_HOME_NAME);
+    (void)mmgr_line_finish(&wanted);
+    const int is_second = cellul.eq(&(CatenaFinitaCfg){.src = path, .other = under, .cap = PATH_MAX_LEN});
     TEST_ASSERT_EQUAL_INT(1, platform_environment_set("HOME", ""));
     const int none = machine_home_folder(&(FolderCtx){.folder_out = path});
     const int no_plugins = machine_home_plugins(&(FolderCtx){.folder_out = path});

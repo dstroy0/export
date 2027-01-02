@@ -145,6 +145,7 @@ static void no_start(const char *const *words)
 
 void test_a_list_with_one_word_too_many_starts_no_program_and_says_why(void)
 {
+    CLI_UNITY_NEEDS_PROGRAMS();
     // the list with each place in use starts
     PlatformProgram program;
     program_put(QUERY_WORDS_MAX - 4u);
@@ -161,5 +162,6 @@ void test_a_list_with_one_word_too_many_starts_no_program_and_says_why(void)
 
 void test_a_list_with_no_word_starts_no_program(void)
 {
+    CLI_UNITY_NEEDS_PROGRAMS();
     no_start(s_words.word_text);
 }

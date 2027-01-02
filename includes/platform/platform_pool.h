@@ -28,6 +28,10 @@ const SeriesCellularum *platform_pool_series(void);
 // the sorts of the cellblock that the mover started since the program began
 unsigned long long platform_pool_sorts(void);
 
+// the first `held` bytes of the movable cell `from` copied into `to`, a stage at a time. Both cells have that many. A
+// list that grows on the movable tier takes a larger cell, copies its bytes there, and gives the old cell back
+void platform_movable_copied(const CarcerMovableEntry *from, const CarcerMovableEntry *to, unsigned long long held);
+
 // The movable cells of the cellblock moved down into the free runs below them, until no run takes one. The mover does
 // that only where nothing passes through the cellblock for three of its readings. A program that passes through it at
 // each frame thus calls this itself. The call opens the cellblock and yields between two moves. The mover ends before

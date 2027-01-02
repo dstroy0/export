@@ -11,6 +11,19 @@
 #define COUNT_OF(items) ((unsigned int)(sizeof(items) / sizeof((items)[0])))
 
 static char s_folder[PATH_MAX_LEN];
+
+// the 4 bytes of `address` as one number, the first part first
+static embed_u32 address_number(embed_u32 address)
+{
+    unsigned char bytes[4];
+    memor.cpy(&(MemoriaCfg){.dst = bytes, .src = &address, .bytes = 4u});
+    return ((embed_u32)bytes[0] << 24u) | ((embed_u32)bytes[1] << 16u) | ((embed_u32)bytes[2] << 8u) | bytes[3];
+}
+
+// iOS asks its own system for a name, and the source has no question of its own there
+#if !defined(KERNEL_IOS)
+#define RESOLVER_ASKS 1
+
 static char s_path[PATH_MAX_LEN];
 
 // the file of the suite with `text`, its path in s_path
@@ -23,14 +36,6 @@ static void file_made(const char *text)
 static embed_word text_length(const char *text)
 {
     return cellul.len(&(CatenaFinitaCfg){.src = text, .cap = 1024u});
-}
-
-// the 4 bytes of `address` as one number, the first part first
-static embed_u32 address_number(embed_u32 address)
-{
-    unsigned char bytes[4];
-    memor.cpy(&(MemoriaCfg){.dst = bytes, .src = &address, .bytes = 4u});
-    return ((embed_u32)bytes[0] << 24u) | ((embed_u32)bytes[1] << 16u) | ((embed_u32)bytes[2] << 8u) | bytes[3];
 }
 
 static int hosts_give(const char *host, embed_u32 *number)
@@ -85,6 +90,7 @@ static void pair_made(int pair[2])
     TEST_ASSERT_EQUAL_INT(0, kernel_connect(pair[1], &address[0], sizeof(address[0])));
 }
 #endif
+#endif
 
 void setUp(void)
 {
@@ -135,7 +141,7 @@ void test_a_name_that_no_host_can_have_is_refused(void)
 
 void test_a_file_of_hosts_gives_the_address_of_each_of_its_names(void)
 {
-#if !defined(_WIN32)
+#if defined(RESOLVER_ASKS)
     embed_u32 number = 0u;
     file_made("# 9.9.9.9 commented\n\n::1 six\n10.0.0.1\tone  One.example # 9.9.9.9\r\n  10.0.0.2 two alias\nbad.address three\n10.0.0.3 last");
     TEST_ASSERT_EQUAL_INT(1, hosts_give("one", &number));
@@ -162,7 +168,7 @@ void test_a_file_of_hosts_gives_the_address_of_each_of_its_names(void)
 
 void test_a_question_has_the_form_of_dns(void)
 {
-#if !defined(_WIN32)
+#if defined(RESOLVER_ASKS)
     static unsigned char s_message[RESOLVER_MESSAGE_BYTES];
     static const unsigned char s_want[] = {0x12u, 0x34u, 1u, 0u, 0u, 1u, 0u, 0u, 0u, 0u, 0u, 0u,
                                            1u, 'a', 2u, 'b', 'c', 0u, 0u, 1u, 0u, 1u};
@@ -189,7 +195,7 @@ void test_a_question_has_the_form_of_dns(void)
 
 void test_an_answer_gives_its_first_address(void)
 {
-#if !defined(_WIN32)
+#if defined(RESOLVER_ASKS)
     embed_u32 address = 0u;
     TEST_ASSERT_EQUAL_INT(1, resolver_answer_read(at_the_end(s_answer, sizeof(s_answer)), sizeof(s_answer), 0x1234u, &address));
     TEST_ASSERT_EQUAL_HEX32(0xC0000221u, address_number(address));
@@ -227,7 +233,7 @@ void test_an_answer_gives_its_first_address(void)
 
 void test_a_server_that_answers_gives_the_address(void)
 {
-#if !defined(_WIN32)
+#if defined(RESOLVER_ASKS)
     int pair[2];
     pair_made(pair);
     // the answer waits in the socket before the question goes out
@@ -271,7 +277,7 @@ void test_the_system_gives_the_address_of_this_machine_by_its_name(void)
 
 void test_a_file_of_servers_with_none_that_answers_gives_no_address(void)
 {
-#if !defined(_WIN32)
+#if defined(RESOLVER_ASKS)
     embed_u32 address = 0u;
     // no line names a server that the resolver can ask
     file_made("# nameserver 127.0.0.1\nsearch example\nnameserver\nnameserver ::1\nnameservers 127.0.0.1\nNAMESERVER 127.0.0.1\n");

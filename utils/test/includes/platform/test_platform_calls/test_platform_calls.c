@@ -388,6 +388,7 @@ void test_a_folder_lists_its_files_and_its_folders(void)
 
 void test_a_program_runs_in_its_folder_with_its_output_in_a_file(void)
 {
+    CLI_UNITY_NEEDS_PROGRAMS();
 #if defined(_WIN32)
     char script[PATH_MAX_LEN];
     cli_unity_file(s_folder, "run.cmd", "@cd\r\n@echo bad 1>&2\r\n@exit 3\r\n");

@@ -230,14 +230,15 @@ static unsigned int ipc_port(const char *text)
     return ((port > 0L) && (port <= 65535L)) ? (unsigned int)port : 0u;
 }
 
-// a stream to the interface at `text` on iOS: its descriptor, or -1 with the error of the system
+// A stream to the interface at `text` on iOS: its descriptor, or -1 with the error of the system. Nothing listens at a
+// text that is no address of an interface, and the error is that of a port where nothing listens
 static int ipc_joined(const char *text)
 {
     const unsigned int port = ipc_port(text);
     KernelAddressIp joined;
     if ((port == 0u) || (kernel_host_address("127.0.0.1", port, &joined) != 0))
     {
-        kernel_error_set(KERNEL_EINVAL);
+        kernel_error_set(KERNEL_ECONNREFUSED);
         return -1;
     }
     const int fd = kernel_socket(KERNEL_AF_INET, KERNEL_SOCK_STREAM, KERNEL_IPPROTO_TCP);

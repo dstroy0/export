@@ -108,6 +108,11 @@ void test_a_settings_files_own_keys_are_no_settings(void)
     TEST_ASSERT_TRUE(EMBED_CALL(settings_key.is_file_key, SettingsKeyCfg, .key = "takes"));
     TEST_ASSERT_TRUE(EMBED_CALL(settings_key.is_file_key, SettingsKeyCfg, .key = "machine"));
     TEST_ASSERT_TRUE(EMBED_CALL(settings_key.is_file_key, SettingsKeyCfg, .key = settings_system()));
+    static const char *const s_names[] = {"windows", "linux", "macos", "ios", "playstation", "switch"};
+    for (unsigned int at = 0u; at < (sizeof(s_names) / sizeof(s_names[0])); at += 1u)
+    {
+        TEST_ASSERT_TRUE_MESSAGE(settings_is_file_key(&(SettingsKeyCfg){.key = s_names[at]}), s_names[at]);
+    }
     TEST_ASSERT_FALSE(EMBED_CALL(settings_key.is_file_key, SettingsKeyCfg, .key = "editor.fontSize"));
 }
 

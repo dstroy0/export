@@ -763,9 +763,7 @@ static const CarcerMovableEntry *platform_text_movable(const PlatformText *text)
     return (const CarcerMovableEntry *)text->movable;
 }
 
-// the first `held` bytes of the movable cell `from` copied into `to`, a stage at a time. Both cells have that many
-static void platform_movable_copied(const CarcerMovableEntry *from, const CarcerMovableEntry *to,
-                                    unsigned long long held)
+void platform_movable_copied(const CarcerMovableEntry *from, const CarcerMovableEntry *to, unsigned long long held)
 {
     for (unsigned long long at = 0ULL; at < held; at += PLATFORM_TEXT_STAGE_BYTES)
     {

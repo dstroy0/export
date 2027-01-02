@@ -133,6 +133,7 @@ void test_a_box_that_does_not_fit_says_why(void)
 
 void test_a_program_gets_its_input_and_gives_its_output(void)
 {
+    CLI_UNITY_NEEDS_PROGRAMS();
     char held[32];
     unsigned long long size = 0ULL;
     WordsErrMsgCtx start = start_of(words_of_input());
@@ -158,6 +159,7 @@ void test_a_program_gets_its_input_and_gives_its_output(void)
 
 void test_a_program_that_waits_is_still_there_until_it_is_ended(void)
 {
+    CLI_UNITY_NEEDS_PROGRAMS();
     long long code = 7LL;
     WordsErrMsgCtx start = start_of(words_of_wait());
     start.priority = PLATFORM_PRIORITY_GUEST;
@@ -170,6 +172,7 @@ void test_a_program_that_waits_is_still_there_until_it_is_ended(void)
 
 void test_a_group_of_programs_ends_as_one(void)
 {
+    CLI_UNITY_NEEDS_PROGRAMS();
     WordsErrMsgCtx start = start_of(words_of_wait());
     start.detached = 1;
     TEST_ASSERT_EQUAL_INT_MESSAGE(1, command_line_spawn(&start), s_why);
@@ -184,6 +187,7 @@ void test_a_group_of_programs_ends_as_one(void)
 
 void test_a_program_is_interrupted(void)
 {
+    CLI_UNITY_NEEDS_PROGRAMS();
 #if defined(_WIN32)
     TEST_IGNORE_MESSAGE("an interrupt of Windows goes to each program of the console, the suite among them");
 #else
@@ -197,6 +201,7 @@ void test_a_program_is_interrupted(void)
 
 void test_a_program_shares_the_console_of_the_suite(void)
 {
+    CLI_UNITY_NEEDS_PROGRAMS();
 #if defined(_WIN32)
     static const char *const s_words[5] = {"cmd", "/c", "exit", "5", EMBED_NULL};
 #else
@@ -221,6 +226,7 @@ void test_a_program_shares_the_console_of_the_suite(void)
 
 void test_a_program_runs_in_a_terminal_until_its_end(void)
 {
+    CLI_UNITY_NEEDS_PROGRAMS();
     TEST_ASSERT_EQUAL_INT_MESSAGE(
         1,
         command_line_spawn_terminal(&(WordsErrMsgSpawnedCtx){
