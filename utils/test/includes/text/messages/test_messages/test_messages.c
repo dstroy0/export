@@ -108,6 +108,10 @@ void test_a_read_with_no_memory_says_so_and_a_later_one_reads(void)
         path_beside(s_files[at][0], path);
         TEST_ASSERT_EQUAL_INT(1, platform_file_written(path, s_files[at][1], CLI_UNITY_LENGTH(s_files[at][1])));
     }
+    // a catalog that goes away after the program listed it
+    char gone[PATH_MAX_LEN];
+    path_beside("ww.json", gone);
+    TEST_ASSERT_EQUAL_INT(1, platform_file_written(gone, "{}", 2ULL));
     cli_unity_pool_filled(g_checks_owner);
     const int read = taken("en");
     const char *const text = command_line_message("settings.file-not-found");
@@ -117,6 +121,7 @@ void test_a_read_with_no_memory_says_so_and_a_later_one_reads(void)
     // a text that no catalog has yet shows its ID
     TEST_ASSERT_EQUAL_STRING("settings.file-not-found", text);
     TEST_ASSERT_EQUAL_INT_MESSAGE(1, taken("en"), s_why);
+    TEST_ASSERT_EQUAL_INT(1, platform_file_removed(gone));
 }
 
 void test_the_file_beside_the_program_changes_the_english_texts(void)
@@ -158,6 +163,10 @@ void test_a_catalog_that_does_not_read_says_why_and_leaves_english(void)
 {
     TEST_ASSERT_EQUAL_INT(0, taken("yy"));
     TEST_ASSERT_TRUE_MESSAGE(why_has("not valid JSON"), s_why);
+    TEST_ASSERT_EQUAL_STRING("{file}: cannot read the file", command_line_message("settings.file-unreadable"));
+    // the catalog that went away
+    TEST_ASSERT_EQUAL_INT(0, taken("ww"));
+    TEST_ASSERT_TRUE_MESSAGE(why_has("ww.json"), s_why);
     TEST_ASSERT_EQUAL_STRING("{file}: cannot read the file", command_line_message("settings.file-unreadable"));
     // a file with no messages has no text of its own
     TEST_ASSERT_EQUAL_INT_MESSAGE(1, taken("zz"), s_why);

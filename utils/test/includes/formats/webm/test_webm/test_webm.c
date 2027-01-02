@@ -25,6 +25,8 @@
 #define PIXELS (WIDTH * HEIGHT)
 #define FILE_BYTES (1u << 20u)
 #define VIDEO_SUM 0x43c82e25u
+#define MOVES_SUM 0x549ee009u
+#define MOVES_FRAMES 6u
 #define RATE 44100u
 #define COUNT 22050u
 
@@ -88,6 +90,114 @@ void test_the_frames_of_a_video_have_the_sum_that_a_decoder_reads(void)
     }
     g_platform_guard->buf_release(video.video, g_checks_owner);
     TEST_ASSERT_EQUAL_UINT64(VIDEO_SUM, zip_crc32(s_file, at));
+}
+
+// The value 0 to 255 of a soft pattern at `x`, `y`. The corners of each square of 8 pixels have values of their own,
+// and the pixels between them go from one to the next
+static unsigned int soft_at(unsigned int x, unsigned int y, unsigned int seed)
+{
+    unsigned int corners[4];
+    for (unsigned int corner = 0u; corner < 4u; corner += 1u)
+    {
+        unsigned int value = ((x / 8u) + (corner & 1u) + (((y / 8u) + (corner >> 1u)) * 977u) + seed) * 2654435761u;
+        value ^= value >> 15u;
+        corners[corner] = (value * 2246822519u) >> 24u;
+    }
+    const unsigned int across = x % 8u;
+    const unsigned int down = y % 8u;
+    const unsigned int above = (corners[0] * (8u - across)) + (corners[1] * across);
+    const unsigned int below = (corners[2] * (8u - across)) + (corners[3] * across);
+    return ((above * (8u - down)) + (below * down)) / 64u;
+}
+
+// the soft pattern, where each macroblock went its own one of four ways for `frame` frames
+static void moves_drawn(unsigned int frame)
+{
+    static const int s_moves[4][2] = {{3, 1}, {-2, 5}, {-6, -4}, {7, -3}};
+    for (unsigned int at = 0u; at < PIXELS; at += 1u)
+    {
+        const unsigned int x = at % WIDTH;
+        const unsigned int y = at / WIDTH;
+        const unsigned int macro = (((x / 16u) + ((y / 16u) * 31u) + 5u) * 2654435761u) >> 30u;
+        // the pattern starts 256 pixels before the frame, and no macroblock goes that far
+        const unsigned int from_x = (unsigned int)((int)(x + 256u) + (s_moves[macro][0] * (int)frame));
+        const unsigned int from_y = (unsigned int)((int)(y + 256u) + (s_moves[macro][1] * (int)frame));
+        s_pixels[at] =
+            RGBA(soft_at(from_x, from_y, 1u), soft_at(from_x, from_y, 5000u), soft_at(from_x, from_y, 90000u), 255u);
+    }
+}
+
+// `value` in `size` bytes at `to`, the low byte first
+static void low_first(unsigned char *to, unsigned long long value, unsigned int size)
+{
+    for (unsigned int at = 0u; at < size; at += 1u)
+    {
+        to[at] = (unsigned char)((value >> (8u * at)) & 255u);
+    }
+}
+
+// each plane of the frame that a decoder has now, its rows of the picture alone, after `at` in `planes`
+static unsigned long long planes_put(const Vp8Work *work, unsigned char *planes, unsigned long long at)
+{
+    for (unsigned int plane = 0u; plane < 3u; plane += 1u)
+    {
+        const unsigned int width = (plane == 0u) ? WIDTH : ((WIDTH + 1u) / 2u);
+        const unsigned int height = (plane == 0u) ? HEIGHT : ((HEIGHT + 1u) / 2u);
+        for (unsigned int row = 0u; row < height; row += 1u)
+        {
+            memor.cpy(
+                &(MemoriaCfg){.dst = &planes[at],
+                              .src = work->last[plane].pixels + ((unsigned long long)row * work->last[plane].stride),
+                              .bytes = width});
+            at += width;
+        }
+    }
+    return at;
+}
+
+void test_a_video_whose_parts_go_four_ways_has_the_sum_that_a_decoder_reads(void)
+{
+    static unsigned char s_planes[MOVES_FRAMES * PIXELS * 2u];
+    const Raster raster = {.width = WIDTH, .height = HEIGHT, .pixels = s_pixels};
+    unsigned long long size = 0ULL;
+    Vp8Cfg video = {.width = WIDTH,
+                    .height = HEIGHT,
+                    .quality = 60u,
+                    .effort = VP8_EFFORT_MOST,
+                    .raster = &raster,
+                    .size_out = &size,
+                    .owner = g_checks_owner};
+    video.video = cell_taken(vp8_video_bytes(&video));
+    TEST_ASSERT_EQUAL_UINT(VP8_WRITTEN, vp8_video_begun(&video));
+    // the head of an IVF file, which a decoder reads
+    memor.set(&(MemoriaCfg){.dst = s_file, .val = 0, .bytes = 32u});
+    memor.cpy(&(MemoriaCfg){.dst = s_file, .src = "DKIF", .bytes = 4u});
+    low_first(&s_file[6], 32ULL, 2u);
+    memor.cpy(&(MemoriaCfg){.dst = &s_file[8], .src = "VP80", .bytes = 4u});
+    low_first(&s_file[12], WIDTH, 2u);
+    low_first(&s_file[14], HEIGHT, 2u);
+    low_first(&s_file[16], 30ULL, 4u);
+    low_first(&s_file[20], 1ULL, 4u);
+    low_first(&s_file[24], MOVES_FRAMES, 4u);
+    unsigned long long at = 32ULL;
+    unsigned long long planes = 0ULL;
+    for (unsigned int frame = 0u; frame < MOVES_FRAMES; frame += 1u)
+    {
+        moves_drawn(frame);
+        video.key = (frame == 0u) ? 1u : 0u;
+        video.out = &s_file[at + 12ULL];
+        video.room = FILE_BYTES - at - 12ULL;
+        TEST_ASSERT_EQUAL_UINT(VP8_WRITTEN, vp8_video_frame(&video));
+        low_first(&s_file[at], size, 4u);
+        low_first(&s_file[at + 4ULL], frame, 8u);
+        at += 12ULL + size;
+        // the cell of a video has the work at its start
+        planes = planes_put((const Vp8Work *)video.video, s_planes, planes);
+    }
+    g_platform_guard->buf_release(video.video, g_checks_owner);
+    TEST_ASSERT_TRUE(platform_file_written("vp8_moves.ivf", s_file, at));
+    TEST_ASSERT_TRUE(platform_file_written("vp8_moves.yuv", s_planes, planes));
+    TEST_ASSERT_EQUAL_HEX32(MOVES_SUM, zip_crc32(s_file, at));
 }
 
 void test_a_frame_that_does_not_change_takes_few_bytes(void)

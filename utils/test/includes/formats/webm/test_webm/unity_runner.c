@@ -16,6 +16,7 @@
 extern void setUp(void);
 extern void tearDown(void);
 extern void test_the_frames_of_a_video_have_the_sum_that_a_decoder_reads(void);
+extern void test_a_video_whose_parts_go_four_ways_has_the_sum_that_a_decoder_reads(void);
 extern void test_a_frame_that_does_not_change_takes_few_bytes(void);
 extern void test_a_tone_comes_back_near_what_it_was(void);
 extern void test_a_stream_outside_its_range_is_a_refusal(void);
@@ -99,6 +100,8 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
       UNITY_PRINT_EOL();
       UnityPrint("  test_the_frames_of_a_video_have_the_sum_that_a_decoder_reads");
       UNITY_PRINT_EOL();
+      UnityPrint("  test_a_video_whose_parts_go_four_ways_has_the_sum_that_a_decoder_reads");
+      UNITY_PRINT_EOL();
       UnityPrint("  test_a_frame_that_does_not_change_takes_few_bytes");
       UNITY_PRINT_EOL();
       UnityPrint("  test_a_tone_comes_back_near_what_it_was");
@@ -129,19 +132,20 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
   }
 #endif
   UnityBegin("utils/test/includes/formats/webm/test_webm/test_webm.c");
-  run_test(test_the_frames_of_a_video_have_the_sum_that_a_decoder_reads, "test_the_frames_of_a_video_have_the_sum_that_a_decoder_reads", 66);
-  run_test(test_a_frame_that_does_not_change_takes_few_bytes, "test_a_frame_that_does_not_change_takes_few_bytes", 93);
-  run_test(test_a_tone_comes_back_near_what_it_was, "test_a_tone_comes_back_near_what_it_was", 122);
-  run_test(test_a_stream_outside_its_range_is_a_refusal, "test_a_stream_outside_its_range_is_a_refusal", 191);
-  run_test(test_the_head_of_a_file_has_the_same_size_at_the_end, "test_the_head_of_a_file_has_the_same_size_at_the_end", 212);
-  run_test(test_a_video_of_av1_has_its_setup_and_no_alpha, "test_a_video_of_av1_has_its_setup_and_no_alpha", 242);
-  run_test(test_a_frame_has_its_bytes_round_it, "test_a_frame_has_its_bytes_round_it", 280);
-  run_test(test_the_clusters_the_sounds_and_the_cues_have_their_sizes, "test_the_clusters_the_sounds_and_the_cues_have_their_sizes", 312);
-  run_test(test_the_head_packets_of_a_sound_join_with_their_sizes, "test_the_head_packets_of_a_sound_join_with_their_sizes", 339);
-  run_test(test_two_channels_come_back_each_near_what_it_was, "test_two_channels_come_back_each_near_what_it_was", 465);
-  run_test(test_each_value_of_a_sound_stream_has_its_range, "test_each_value_of_a_sound_stream_has_its_range", 479);
-  run_test(test_a_frame_of_the_alpha_has_it_as_its_luma, "test_a_frame_of_the_alpha_has_it_as_its_luma", 528);
-  run_test(test_a_frame_out_of_its_range_is_a_refusal, "test_a_frame_out_of_its_range_is_a_refusal", 575);
+  run_test(test_the_frames_of_a_video_have_the_sum_that_a_decoder_reads, "test_the_frames_of_a_video_have_the_sum_that_a_decoder_reads", 68);
+  run_test(test_a_video_whose_parts_go_four_ways_has_the_sum_that_a_decoder_reads, "test_a_video_whose_parts_go_four_ways_has_the_sum_that_a_decoder_reads", 158);
+  run_test(test_a_frame_that_does_not_change_takes_few_bytes, "test_a_frame_that_does_not_change_takes_few_bytes", 203);
+  run_test(test_a_tone_comes_back_near_what_it_was, "test_a_tone_comes_back_near_what_it_was", 232);
+  run_test(test_a_stream_outside_its_range_is_a_refusal, "test_a_stream_outside_its_range_is_a_refusal", 301);
+  run_test(test_the_head_of_a_file_has_the_same_size_at_the_end, "test_the_head_of_a_file_has_the_same_size_at_the_end", 322);
+  run_test(test_a_video_of_av1_has_its_setup_and_no_alpha, "test_a_video_of_av1_has_its_setup_and_no_alpha", 352);
+  run_test(test_a_frame_has_its_bytes_round_it, "test_a_frame_has_its_bytes_round_it", 390);
+  run_test(test_the_clusters_the_sounds_and_the_cues_have_their_sizes, "test_the_clusters_the_sounds_and_the_cues_have_their_sizes", 422);
+  run_test(test_the_head_packets_of_a_sound_join_with_their_sizes, "test_the_head_packets_of_a_sound_join_with_their_sizes", 449);
+  run_test(test_two_channels_come_back_each_near_what_it_was, "test_two_channels_come_back_each_near_what_it_was", 575);
+  run_test(test_each_value_of_a_sound_stream_has_its_range, "test_each_value_of_a_sound_stream_has_its_range", 589);
+  run_test(test_a_frame_of_the_alpha_has_it_as_its_luma, "test_a_frame_of_the_alpha_has_it_as_its_luma", 638);
+  run_test(test_a_frame_out_of_its_range_is_a_refusal, "test_a_frame_out_of_its_range_is_a_refusal", 685);
 
   return UNITY_END();
 }

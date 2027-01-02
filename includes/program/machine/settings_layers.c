@@ -270,7 +270,7 @@ static void json_expand(const SettingsLayersCtx *args)
                        .node = args->value, .length_pointer = &length);
         EMBED_CALL(settings_text_internal.expand, SettingsTextCtx, .text = text, .length = length, .look = layers_look,
                    .context = args->names, .out_verba_linea_pointer = &depth->line);
-        args->names->refused = args->names->refused || !mmgr_line_ok(&depth->line);
+        args->names->refused |= mmgr_line_ok(&depth->line) ? 0 : 1;
         EMBED_CALL(json_tree_text_length.json_quote, JsonTreeTextLengthCfg, .out = out,
                    .text = platform_text_bytes(depth), .length = platform_text_size(depth));
         return;
@@ -321,11 +321,15 @@ EMBED_INLINE void missing_report(const SettingsLayersCtx *args)
 }
 
 // a text put among the layers' over or under. The call reads the parts from the one in force first, and set_before
-// lets the first value of each key here alone
+// lets the first value of each key here alone. A key past the room of the list is a refusal, which the read reports
 EMBED_INLINE void layer_text_set(const SettingsLayersCtx *args)
 {
     unsigned int *count = args->count;
-    if (*count < LAYERS_KEYS)
+    if (*count == LAYERS_KEYS)
+    {
+        args->layers->refused = 1;
+    }
+    else
     {
         args->texts[*count] =
             (LayerText){EMBED_CALL(settings_text_length_internal.text_store, SettingsTextLengthCtx,
@@ -349,12 +353,16 @@ EMBED_INLINE int set_before(const SettingsLayersCtx *args)
     return 0;
 }
 
-// a part that sets `key` put after `from`
+// a part that sets `key` put after `from`. A part past the room of the list is a refusal, which the read reports
 EMBED_INLINE void source_append(const SettingsLayersCtx *args)
 {
     Layers *layers = args->layers;
     unsigned int text = args->text;
-    if (layers->froms < LAYERS_SOURCES)
+    if (layers->froms == LAYERS_SOURCES)
+    {
+        layers->refused = 1;
+    }
+    else
     {
         layers->from[layers->froms] = (LayerSource){
             EMBED_CALL(settings_text_length_internal.text_store, SettingsTextLengthCtx, .layers = layers,
@@ -458,7 +466,7 @@ EMBED_INLINE void value_ranked(const SettingsLayersCtx *args)
     platform_text_reset(back);
     EMBED_CALL(state_json.read_back, StateJsonCfg, .json = &part->chain->json, .value = args->value,
                .out = &back->line);
-    layers->refused = layers->refused || !mmgr_line_ok(&back->line);
+    layers->refused |= mmgr_line_ok(&back->line) ? 0 : 1;
     const int named =
         cellul.find(&(CatenaFinitaCfg){
             .src = platform_text_bytes(back), .cap = POOL_BYTES, .other = "${", .other_cap = POOL_BYTES}) != EMBED_NULL;
@@ -467,6 +475,7 @@ EMBED_INLINE void value_ranked(const SettingsLayersCtx *args)
         EMBED_CALL(layer_text_set, SettingsLayersCtx, .names = args->names, .lists = args->lists, .layers = layers,
                    .texts = layers->over, .count = &layers->overs, .key = args->key, .text = args->text);
     }
+    // the keys of the reader's own with a name are among those over the files, whose list says where it is full
     if ((part->rank == RANK_OWN) && named && (layers->owner < LAYERS_KEYS))
     {
         layers->own[layers->owner] = EMBED_CALL(
@@ -553,7 +562,11 @@ EMBED_INLINE void type_member_read(const SettingsLayersCtx *args)
         known = layers_text_is(layers, layers->type[each].type, args->type, args->type_length) &&
                 layers_text_is(layers, layers->type[each].key, key, key_length);
     }
-    if (!known && (layers->types < LAYERS_KEYS))
+    if (!known && (layers->types == LAYERS_KEYS))
+    {
+        layers->refused = 1;
+    }
+    else if (!known)
     {
         layers->type[layers->types] =
             (TypeText){type_text,

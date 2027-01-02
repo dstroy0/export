@@ -9,7 +9,7 @@
 #include "program/machine/settings_internal.h"
 #include "utils/test/support/suite.h"
 
-#define FILE_ROOM 65536u
+#define FILE_ROOM (1u << 18u)
 
 static char s_root[PATH_MAX_LEN];
 static MachineChain s_reader;
@@ -394,4 +394,44 @@ void test_no_file_and_a_full_pool_give_empty_layers(void)
     cli_unity_pool_emptied();
     TEST_ASSERT_EQUAL_UINT(0u, overs);
     TEST_ASSERT_TRUE(empty);
+}
+
+// `count` keys in the file `name`, each with the value `value`
+static void keys_put(const char *name, unsigned int count, const char *value)
+{
+    static char s_keys[FILE_ROOM];
+    VerbaLinea line = mmgr_line_over(s_keys, sizeof(s_keys));
+    for (unsigned int at = 0u; at < count; at += 1u)
+    {
+        mmgr_line_put(&line, (at == 0u) ? "{\"k" : ", \"k");
+        mmgr_line_decimal(&line, at, 1u);
+        mmgr_line_put(&line, "\": ");
+        mmgr_line_put(&line, value);
+    }
+    mmgr_line_ch(&line, '}');
+    TEST_ASSERT_NOT_EQUAL(0, mmgr_line_finish(&line));
+    file_put(name, s_keys);
+}
+
+void test_more_settings_than_a_list_has_room_for_are_a_problem_of_their_file(void)
+{
+    // as many as the list of the settings has room for, each from a name, are no problem
+    file_put("tree.json", "{}");
+    keys_put("reader.json", LAYERS_KEYS, "\"${system}\"");
+    layers_read();
+    TEST_ASSERT_EQUAL_UINT(0u, s_layers.problems);
+    TEST_ASSERT_EQUAL_UINT(LAYERS_KEYS, s_layers.overs);
+    // one more has no room, and the read says so
+    keys_put("reader.json", LAYERS_KEYS + 1u, "\"${system}\"");
+    layers_read();
+    TEST_ASSERT_EQUAL_UINT(LAYERS_KEYS, s_layers.overs);
+    TEST_ASSERT_EQUAL_UINT(1u, s_layers.problems);
+    TEST_ASSERT_NOT_NULL(problem_with("reader.json"));
+    // two files that set more keys together than the list of the parts has room for
+    keys_put("reader.json", LAYERS_KEYS + 1u, "1");
+    keys_put("tree.json", LAYERS_KEYS + 1u, "2");
+    layers_read();
+    TEST_ASSERT_EQUAL_UINT(LAYERS_SOURCES, s_layers.froms);
+    TEST_ASSERT_TRUE(s_layers.problems != 0u);
+    TEST_ASSERT_NOT_NULL(problem_with("memory"));
 }

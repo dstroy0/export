@@ -1894,3 +1894,113 @@ void test_a_file_cut_short_gives_no_empty_lines_in_place_of_its_own(void)
     TEST_ASSERT_EQUAL_MEMORY("all\r\nnew", bytes, 8u);
     g_platform_guard->buf_release(bytes, g_checks_owner);
 }
+
+// the file `name` with one line of `first` parts of 256 KiB, one of `second` of them, and a short one, open and indexed
+static void long_lines_opened(const char *name, unsigned int first, unsigned int second)
+{
+    char path[PLATFORM_PATH_BYTES];
+    path_joined(name, path);
+    TEST_ASSERT_TRUE(platform_file_written(path, "", 0ULL));
+    const unsigned int parts[2] = {first, second};
+    for (unsigned int line = 0u; line < 2u; line += 1u)
+    {
+        memor.set(&(MemoriaCfg){.dst = s_text, .val = (line == 0u) ? 'a' : 'b', .bytes = EMBED_SIZEOF(s_text)});
+        for (unsigned int part = 0u; part < parts[line]; part += 1u)
+        {
+            TEST_ASSERT_TRUE(platform_file_appended(path, s_text, EMBED_SIZEOF(s_text)));
+        }
+        TEST_ASSERT_TRUE(platform_file_appended(path, "\n", 1ULL));
+    }
+    TEST_ASSERT_TRUE(platform_file_appended(path, "end\n", 4ULL));
+    TEST_ASSERT_EQUAL_INT(FILE_PAGE_DONE, EMBED_CALL(file_paging_open, FilePagingOpenCfg, .paged = &s_paged,
+                                                     .path = path, .shadow = "", .owner = g_checks_owner));
+    s_open = 1;
+    EMBED_CALL(file_paging_index_read, FilePagingCfg, .paged = &s_paged);
+    TEST_ASSERT_EQUAL_UINT64(4ULL, total_whole());
+}
+
+void test_two_lines_that_one_read_does_not_hold_go_out_in_two(void)
+{
+    // each line fits a read of 16 MiB, and the two together do not
+    long_lines_opened("long.txt", 40u, 30u);
+    char from[PLATFORM_PATH_BYTES];
+    char out[PLATFORM_PATH_BYTES];
+    path_joined("long.txt", from);
+    path_joined("long_out.txt", out);
+    TEST_ASSERT_EQUAL_INT(FILE_PAGE_DONE,
+                          EMBED_CALL(file_paging_lines_write, FilePagingOpenCfg, .paged = &s_paged, .path = out));
+    unsigned long long size = 0ULL;
+    unsigned long long out_size = 0ULL;
+    char *const bytes = file_whole(from, &size);
+    char *const out_bytes = file_whole(out, &out_size);
+    const int same = (size == out_size) &&
+                     (memor.cmp(&(MemoriaCfg){.src = bytes, .other = out_bytes, .bytes = (embed_word)size}) == 0);
+    g_platform_guard->buf_release(bytes, g_checks_owner);
+    g_platform_guard->buf_release(out_bytes, g_checks_owner);
+    TEST_ASSERT_EQUAL_UINT64((70ULL << 18u) + 6ULL, size);
+    TEST_ASSERT_TRUE(same);
+}
+
+void test_a_line_longer_than_a_read_is_named_and_not_cut(void)
+{
+    long_lines_opened("longer.txt", 1u, 65u);
+    FilePageLines lines = {0};
+    lines.owner = g_checks_owner;
+    unsigned long long block = FILE_PAGE_BLOCK;
+    unsigned long long to = 0ULL;
+    unsigned long long longer = 0ULL;
+    // the line before it comes alone
+    TEST_ASSERT_EQUAL_INT(FILE_PAGE_DONE,
+                          EMBED_CALL(file_paging_block_read, FilePagingBlockCfg, .paged = &s_paged, .from = 0ULL,
+                                     .total = 4ULL, .block_max = &block, .to = &to, .line = &longer, .lines = &lines));
+    TEST_ASSERT_EQUAL_UINT64(1ULL, to);
+    TEST_ASSERT_EQUAL_UINT64(1ULL, lines.count);
+    TEST_ASSERT_EQUAL_UINT64(1ULL << 18u, lines.length[0]);
+    TEST_ASSERT_EQUAL_INT(FILE_PAGE_LINE_LONGER,
+                          EMBED_CALL(file_paging_block_read, FilePagingBlockCfg, .paged = &s_paged, .from = 1ULL,
+                                     .total = 4ULL, .block_max = &block, .to = &to, .line = &longer, .lines = &lines));
+    // the lines count from 1 for a reader
+    TEST_ASSERT_EQUAL_UINT64(2ULL, longer);
+    EMBED_CALL(file_paging_lines_free, FilePagingLinesCfg, .lines = &lines);
+    char out[PLATFORM_PATH_BYTES];
+    path_joined("longer_out.txt", out);
+    TEST_ASSERT_EQUAL_INT(FILE_PAGE_LINE_LONGER,
+                          EMBED_CALL(file_paging_lines_write, FilePagingOpenCfg, .paged = &s_paged, .path = out));
+}
+
+void test_a_list_with_a_range_past_the_text_has_the_lines_before_it(void)
+{
+    file_opened("few.txt", "one\ntwo\nthree\n", 14ULL);
+    FilePageLines lines = {0};
+    lines.owner = g_checks_owner;
+    const FilePageRange ranges[2] = {{1ULL, 2ULL}, {100ULL, 101ULL}};
+    TEST_ASSERT_EQUAL_INT(FILE_PAGE_DONE, ranges_read(ranges, 2ULL, &lines));
+    TEST_ASSERT_EQUAL_UINT64(1ULL, lines.count);
+    CLI_TEST_ASSERT_TEXT("two", lines.text + lines.start[0], lines.length[0]);
+    EMBED_CALL(file_paging_lines_free, FilePagingLinesCfg, .lines = &lines);
+}
+
+void test_the_lines_that_a_file_lost_read_as_empty(void)
+{
+    file_opened("lost.txt", "one\ntwo\nthree\nfour\n", 19ULL);
+    char path[PLATFORM_PATH_BYTES];
+    path_joined("lost.txt", path);
+    // another program cuts the file in its second line
+    TEST_ASSERT_TRUE(platform_file_written(path, "one\ntw", 6ULL));
+    FilePageLines lines = {0};
+    lines.owner = g_checks_owner;
+    const FilePageRange range[1] = {{0ULL, 4ULL}};
+    TEST_ASSERT_EQUAL_INT(FILE_PAGE_DONE, ranges_read(range, 1ULL, &lines));
+    TEST_ASSERT_EQUAL_UINT64(4ULL, lines.count);
+    CLI_TEST_ASSERT_TEXT("one", lines.text + lines.start[0], lines.length[0]);
+    CLI_TEST_ASSERT_TEXT("tw", lines.text + lines.start[1], lines.length[1]);
+    TEST_ASSERT_EQUAL_UINT64(0ULL, lines.length[2]);
+    TEST_ASSERT_EQUAL_UINT64(0ULL, lines.length[3]);
+    // a list that starts past its end has empty lines alone
+    const FilePageRange rest[1] = {{2ULL, 4ULL}};
+    TEST_ASSERT_EQUAL_INT(FILE_PAGE_DONE, ranges_read(rest, 1ULL, &lines));
+    TEST_ASSERT_EQUAL_UINT64(2ULL, lines.count);
+    TEST_ASSERT_EQUAL_UINT64(0ULL, lines.length[0]);
+    TEST_ASSERT_EQUAL_UINT64(0ULL, lines.length[1]);
+    EMBED_CALL(file_paging_lines_free, FilePagingLinesCfg, .lines = &lines);
+}
