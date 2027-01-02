@@ -614,3 +614,5 @@ number	source
 0x0265	includes/text/file_paging/file_paging_line.c
 0x0266	utils/test/includes/base/job_ring/test_job_workers/test_job_workers.c
 0x0267	utils/test/includes/base/job_ring/test_job_workers/unity_runner.c
+0x0268	utils/test/includes/text/messages/test_messages_bundled/test_messages_bundled.c
+0x0269	utils/test/includes/text/messages/test_messages_bundled/unity_runner.c
