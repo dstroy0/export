@@ -231,8 +231,8 @@ cache keeps the mask.
 
 A frame (`font_bake_frame`) draws one glyph at a height in pixels, for a locale and with the pen in percent of its
 width. The cell is a byte of coverage for each pixel, one column wide for a width of 1 and two for a width of 2. A
-column is half the height, rounded up. The frame draws in a room that the caller gives, and `font_bake_frame_bytes`
-gives the size of the room.
+column is half the height, rounded up. The frame draws each share into the
+bytes that the caller gives.
 
 A frame draws its glyph as its order array teaches it, for a stroke of the order and a share of that stroke in
 thousandths. The strokes before that stroke are whole, and the frame draws no stroke after it. The pen draws the

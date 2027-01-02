@@ -384,10 +384,9 @@ unsigned long long font_bake_bytes(const FontBakeCfg *args);
 // `stroke` past the last stroke draws the whole glyph.
 //
 // The cell goes into `cover_out`, a byte a pixel, `pixels` rows of the glyph's width in columns. The glyph's record
-// goes into `glyph_out`. The draw works in `room`, `room_bytes` of it, and the second call gives the bytes it needs.
-// The answer is FONT_READ, or FONT_NAME_UNKNOWN where no glyph has the character. Else it is the reason of the refusal
+// goes into `glyph_out`. The answer is FONT_READ, or FONT_NAME_UNKNOWN where no glyph has the character. Else it is the
+// reason of the refusal
 unsigned int font_bake_frame(const FontBakeCfg *args);
-unsigned long long font_bake_frame_bytes(const FontBakeCfg *args);
 struct FontBakeCfg
 {
     const FontProgram *program;
@@ -402,8 +401,6 @@ struct FontBakeCfg
     unsigned int share;
     FontSheetGlyph *glyph_out;
     unsigned char *cover_out;
-    unsigned char *room;
-    unsigned long long room_bytes;
 };
 
 // The record of `code` read from the sheet into `glyph`: 1, or 0 where the sheet has none. Then the kern between two
@@ -442,14 +439,12 @@ typedef struct
     unsigned int (*bake)(const FontBakeCfg *args);
     unsigned long long (*bytes)(const FontBakeCfg *args);
     unsigned int (*frame)(const FontBakeCfg *args);
-    unsigned long long (*frame_bytes)(const FontBakeCfg *args);
 } FontBakeNs;
-EMBED_TABLE_LAYOUT(FontBakeNs, bake, bytes, frame, frame_bytes);
+EMBED_TABLE_LAYOUT(FontBakeNs, bake, bytes, frame);
 EMBED_TABLE_STORAGE FontBakeNs font_bake_table EMBED_UNUSED = {
     .bake = font_bake,
     .bytes = font_bake_bytes,
     .frame = font_bake_frame,
-    .frame_bytes = font_bake_frame_bytes,
 };
 
 typedef struct

@@ -323,21 +323,19 @@ static unsigned int bake_whole(const char *tag, unsigned long long budget)
                       .budget = budget, .owner = g_checks_owner, .sheet_out = &s_sheet);
 }
 
-// one frame of `code` from the program at 32 pixels for `tag` into s_frame, with the pen at `pen` percent and
-// `room_bytes` of room: the answer
+// one frame of `code` from the program at 32 pixels for `tag` into s_frame, with the pen at `pen` percent: the answer
 static unsigned char s_frame[32u * 32u];
-static unsigned char s_room[1u << 20u];
 static FontSheetGlyph s_frame_glyph;
 static unsigned int frame_drawn(unsigned int code, const char *tag, unsigned int stroke, unsigned int share,
-                                unsigned int pen, unsigned long long room_bytes)
+                                unsigned int pen)
 {
     return EMBED_CALL(font_bake_table.frame, FontBakeCfg, .program = &s_program, .pixels = 32u, .tag = tag, .pen = pen,
-                      .code = code, .stroke = stroke, .share = share, .glyph_out = &s_frame_glyph, .cover_out = s_frame,
-                      .room = s_room, .room_bytes = room_bytes);
+                      .code = code, .stroke = stroke, .share = share, .glyph_out = &s_frame_glyph,
+                      .cover_out = s_frame);
 }
 static unsigned int frame_of(unsigned int code, const char *tag, unsigned int stroke, unsigned int share)
 {
-    return frame_drawn(code, tag, stroke, share, 100u, EMBED_SIZEOF(s_room));
+    return frame_drawn(code, tag, stroke, share, 100u);
 }
 
 void test_a_bake_keeps_a_record_for_each_character(void)
@@ -416,11 +414,7 @@ void test_a_frame_draws_the_strokes_before_it_and_part_of_its_own(void)
     TEST_ASSERT_EQUAL_UINT8(0u, s_frame[(14u * 32u) + 8u]);
     TEST_ASSERT_EQUAL_UINT(FONT_NAME_UNKNOWN, frame_of(0x41u, "", 0u, 0u));
     TEST_ASSERT_EQUAL_UINT(FONT_RANGE, frame_of(0x5341u, "", 0u, 1001u));
-    TEST_ASSERT_EQUAL_UINT(FONT_RANGE, frame_drawn(0x5341u, "", 0u, 0u, 0u, EMBED_SIZEOF(s_room)));
-    const unsigned long long needed =
-        EMBED_CALL(font_bake_table.frame_bytes, FontBakeCfg, .program = &s_program, .pixels = 32u);
-    TEST_ASSERT_EQUAL_UINT(FONT_NO_CELL, frame_drawn(0x5341u, "", 0u, 0u, 100u, needed - 1ULL));
-    TEST_ASSERT_EQUAL_UINT(FONT_READ, frame_drawn(0x5341u, "", 0u, 0u, 100u, needed));
+    TEST_ASSERT_EQUAL_UINT(FONT_RANGE, frame_drawn(0x5341u, "", 0u, 0u, 0u));
 }
 
 // the pixels of s_frame with at least half their cover, and the pixels with all of it
@@ -970,31 +964,23 @@ void test_a_bake_and_a_frame_out_of_their_ranges_are_refused(void)
     static const unsigned int s_pixels[2] = {FONT_PROGRAM_PIXELS_MIN - 1u, FONT_PROGRAM_PIXELS_MAX + 1u};
     for (unsigned int at = 0u; at < 2u; at += 1u)
     {
-        FontBakeCfg bake = {.program = &s_program,
-                            .pixels = s_pixels[at],
-                            .pen = 100u,
-                            .code = 0x41u,
-                            .share = 1u,
-                            .budget = 1ULL << 20u,
-                            .owner = g_checks_owner,
-                            .sheet_out = &s_sheet,
-                            .glyph_out = &s_frame_glyph,
-                            .cover_out = s_frame,
-                            .room = s_room,
-                            .room_bytes = EMBED_SIZEOF(s_room)};
+        const FontBakeCfg bake = {.program = &s_program,
+                                  .pixels = s_pixels[at],
+                                  .pen = 100u,
+                                  .code = 0x41u,
+                                  .share = 1u,
+                                  .budget = 1ULL << 20u,
+                                  .owner = g_checks_owner,
+                                  .sheet_out = &s_sheet,
+                                  .glyph_out = &s_frame_glyph,
+                                  .cover_out = s_frame};
         TEST_ASSERT_EQUAL_UINT64(0ULL, font_bake_bytes(&bake));
-        TEST_ASSERT_EQUAL_UINT64(0ULL, font_bake_frame_bytes(&bake));
         TEST_ASSERT_EQUAL_UINT(FONT_PIXELS, font_bake(&bake));
         TEST_ASSERT_EQUAL_UINT(FONT_PIXELS, font_bake_frame(&bake));
-        bake.pixels = 16u;
-        bake.room = EMBED_NULL;
-        TEST_ASSERT_EQUAL_UINT(FONT_NO_CELL, font_bake_frame(&bake));
     }
-    TEST_ASSERT_EQUAL_UINT(FONT_RANGE,
-                           frame_drawn(0x41u, "", 0u, 1000u, FONT_PROGRAM_PEN_MIN - 1u, EMBED_SIZEOF(s_room)));
-    TEST_ASSERT_EQUAL_UINT(FONT_RANGE,
-                           frame_drawn(0x41u, "", 0u, 1000u, FONT_PROGRAM_PEN_MAX + 1u, EMBED_SIZEOF(s_room)));
-    TEST_ASSERT_EQUAL_UINT(FONT_RANGE, frame_drawn(0x41u, "", 0u, 1001u, 100u, EMBED_SIZEOF(s_room)));
+    TEST_ASSERT_EQUAL_UINT(FONT_RANGE, frame_drawn(0x41u, "", 0u, 1000u, FONT_PROGRAM_PEN_MIN - 1u));
+    TEST_ASSERT_EQUAL_UINT(FONT_RANGE, frame_drawn(0x41u, "", 0u, 1000u, FONT_PROGRAM_PEN_MAX + 1u));
+    TEST_ASSERT_EQUAL_UINT(FONT_RANGE, frame_drawn(0x41u, "", 0u, 1001u, 100u));
     TEST_ASSERT_EQUAL_UINT(FONT_NAME_UNKNOWN, frame_of(0x42u, "", 0u, 1000u));
     // a pool with no room gives no sheet, and a program with no character needs none
     const FontBakeCfg bake = {

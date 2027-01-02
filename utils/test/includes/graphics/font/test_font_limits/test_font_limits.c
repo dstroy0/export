@@ -223,8 +223,9 @@ static void outlined(unsigned int glyph)
     s_contours.points = 0u;
     s_contours.contours = 0u;
     s_contours.matrices = 0u;
-    static const float s_unit[6] = {1.0f, 0.0f, 0.0f, 1.0f, 0.0f, 0.0f};
-    EMBED_CALL(font_glyph_matrix.outline, FontGlyphMatrixCfg, .font = &s_font, .glyph = glyph, .matrix = s_unit,
+    s_contours.refused = 0u;
+    static const FontMatrix s_unit = {1, 0, 0, 1, 0, 0, 1};
+    EMBED_CALL(font_glyph_matrix.outline, FontGlyphMatrixCfg, .font = &s_font, .glyph = glyph, .matrix = &s_unit,
                .out = &s_contours);
 }
 
@@ -253,7 +254,7 @@ void test_the_parts_of_a_glyph_have_a_bound(void)
     TEST_ASSERT_EQUAL_UINT(60u, s_contours.contours);
 }
 
-static float s_cover[(64u * 64u) + 4u];
+static unsigned char s_cover[(64u * 64u) + 4u];
 static FontInverseCurve s_scratch[256];
 static FontMask s_mask;
 
@@ -274,11 +275,12 @@ static void drawn(void)
     rasterized(sizeof(s_cover) / sizeof(s_cover[0]), s_scratch, sizeof(s_scratch));
 }
 
-static void outlined_by(unsigned int glyph, const float *matrix)
+static void outlined_by(unsigned int glyph, const FontMatrix *matrix)
 {
     s_contours.points = 0u;
     s_contours.contours = 0u;
     s_contours.matrices = 0u;
+    s_contours.refused = 0u;
     font_outline(&(FontGlyphMatrixCfg){.font = &s_font, .glyph = glyph, .matrix = matrix, .out = &s_contours});
 }
 
@@ -318,12 +320,12 @@ void test_a_glyph_past_what_a_place_can_be_draws_none(void)
     map_put();
     triangle_put(loca, table_put("glyf", 0u), 0u);
     TEST_ASSERT_EQUAL_INT(1, font_taken(s_end, FONT_STYLE_REGULAR));
-    static const float s_scales[5][2] = {
-        {1.0e9f, 1.0e9f}, {-1.0e9f, 1.0f}, {1.0f, -1.0e9f}, {1.0f, 3.0e30f}, {1.0e7f, 1.0e7f}};
+    static const embed_i64 s_scales[5][2] = {
+        {1000000000, 1000000000}, {-1000000000, 1}, {1, -1000000000}, {1, 1LL << 59u}, {10000000, 10000000}};
     for (unsigned int at = 0u; at < 5u; at += 1u)
     {
-        const float matrix[6] = {s_scales[at][0], 0.0f, 0.0f, s_scales[at][1], 0.0f, 0.0f};
-        outlined_by(0u, matrix);
+        const FontMatrix matrix = {s_scales[at][0], 0, 0, s_scales[at][1], 0, 0, 1};
+        outlined_by(0u, &matrix);
         TEST_ASSERT_EQUAL_UINT(1u, s_contours.contours);
         drawn();
         TEST_ASSERT_EQUAL_UINT64(0ULL, s_mask.width);
@@ -346,14 +348,13 @@ void test_an_outline_draws_where_its_room_is_enough(void)
     drawn();
     TEST_ASSERT_EQUAL_UINT64(measured.width, s_mask.width);
     TEST_ASSERT_EQUAL_UINT64(measured.height, s_mask.height);
-    float ink = 0.0f;
+    unsigned int ink = 0u;
     for (unsigned int at = 0u; at < (s_mask.width * s_mask.height); at += 1u)
     {
-        TEST_ASSERT_TRUE((s_cover[at] >= 0.0f) && (s_cover[at] <= 1.0f));
         ink += s_cover[at];
     }
     // the corners are (0, 0), (10, 10) and (20, 15)
-    TEST_ASSERT_FLOAT_WITHIN(2.0f, 25.0f, ink);
+    TEST_ASSERT_UINT_WITHIN(2u * 255u, 25u * 255u, ink);
     // a room of one pixel less, no scratch and a scratch of one byte less draw none
     rasterized((measured.width * measured.height) + 3ULL, s_scratch, sizeof(s_scratch));
     TEST_ASSERT_EQUAL_UINT64(0ULL, s_mask.width);
@@ -393,13 +394,13 @@ void test_a_contour_with_controls_alone_starts_between_two_of_them(void)
     outlined(0u);
     TEST_ASSERT_EQUAL_UINT(1u, s_contours.contours);
     drawn();
-    float ink = 0.0f;
+    unsigned int ink = 0u;
     for (unsigned int at = 0u; at < (s_mask.width * s_mask.height); at += 1u)
     {
         ink += s_cover[at];
     }
     // the four curves leave five sixths of the square
-    TEST_ASSERT_FLOAT_WITHIN(8.0f, 333.0f, ink);
+    TEST_ASSERT_UINT_WITHIN(8u * 255u, 333u * 255u, ink);
     for (unsigned int glyph = 1u; glyph < 4u; glyph += 1u)
     {
         outlined(glyph);
@@ -418,20 +419,20 @@ void test_each_form_of_a_part_has_its_own_matrix(void)
     {
         unsigned char part[24];
         unsigned int count;
-        float matrix[6];
+        FontMatrix matrix;
     } s_parts[] = {{{0xffu, 0xffu, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 3u, 0u, 0u, 0xffu, 0xfeu, 0u, 7u},
                     18u,
-                    {1.0f, 0.0f, 0.0f, 1.0f, -2.0f, 7.0f}},
+                    {1, 0, 0, 1, -2, 7, 1}},
                    {{0xffu, 0xffu, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0x0au, 0u, 0u, 0xfeu, 7u, 0x20u, 0u},
                     18u,
-                    {0.5f, 0.0f, 0.0f, 0.5f, -2.0f, 7.0f}},
+                    {1, 0, 0, 1, -4, 14, 2}},
                    {{0xffu, 0xffu, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0x42u, 0u, 0u, 1u, 2u, 0x20u, 0u, 0xc0u, 0u},
                     20u,
-                    {0.5f, 0.0f, 0.0f, -1.0f, 1.0f, 2.0f}},
+                    {1, 0, 0, -2, 2, 4, 2}},
                    {{0xffu, 0xffu, 0u, 0u, 0u, 0u, 0u,    0u, 0u,    0u, 0u, 0x82u,
                      0u,    0u,    0u, 0u, 0u, 0u, 0x40u, 0u, 0xc0u, 0u, 0u, 0u},
                     24u,
-                    {0.0f, 1.0f, -1.0f, 0.0f, 0.0f, 0.0f}}};
+                    {0, 1, -1, 0, 0, 0, 1}}};
     const unsigned int loca = font_begun(5u, 1000u);
     map_put();
     const unsigned int glyf = table_put("glyf", 0u);
@@ -445,15 +446,14 @@ void test_each_form_of_a_part_has_its_own_matrix(void)
     {
         outlined(part + 1u);
         TEST_ASSERT_EQUAL_UINT(1u, s_contours.matrices);
-        for (unsigned int at = 0u; at < 6u; at += 1u)
-        {
-            TEST_ASSERT_EQUAL_FLOAT(s_parts[part].matrix[at], s_contours.matrix[0][at]);
-        }
+        TEST_ASSERT_EQUAL_UINT(0u, s_contours.refused);
+        TEST_ASSERT_EQUAL_INT64_ARRAY(&s_parts[part].matrix.a, &s_contours.matrix[0].a, 7u);
     }
     // a part that is the glyph itself ends at its depth
     u16_put(glyf + 24u + 12u, 1u);
     outlined(1u);
     TEST_ASSERT_EQUAL_UINT(0u, s_contours.contours);
+    TEST_ASSERT_TRUE(s_contours.refused != 0u);
 }
 
 void test_a_font_with_a_table_of_the_short_form_and_a_width_reads(void)
@@ -473,7 +473,7 @@ void test_a_font_with_a_table_of_the_short_form_and_a_width_reads(void)
     outlined(1u);
     TEST_ASSERT_EQUAL_UINT(0u, s_contours.contours);
     // with no widths each glyph is half an em wide, and else the last width goes for each glyph after it
-    TEST_ASSERT_EQUAL_FLOAT(500.0f, font_advance(&(FontGlyphCfg){.font = &s_font, .glyph = 0u}));
+    TEST_ASSERT_EQUAL_UINT(500u, font_advance(&(FontGlyphCfg){.font = &s_font, .glyph = 0u}));
     const unsigned int hmtx = table_put("hmtx", 8u);
     u16_put(hmtx, 600u);
     u16_put(hmtx + 4u, 700u);
@@ -481,9 +481,9 @@ void test_a_font_with_a_table_of_the_short_form_and_a_width_reads(void)
     {
         s_bytes[TABLES_START + 56u + 35u] = (unsigned char)metrics;
         TEST_ASSERT_EQUAL_INT(1, font_taken(s_end, FONT_STYLE_REGULAR));
-        TEST_ASSERT_EQUAL_FLOAT(600.0f, font_advance(&(FontGlyphCfg){.font = &s_font, .glyph = 0u}));
-        TEST_ASSERT_EQUAL_FLOAT((metrics == 2u) ? 700.0f : 600.0f,
-                                font_advance(&(FontGlyphCfg){.font = &s_font, .glyph = 2u}));
+        TEST_ASSERT_EQUAL_UINT(600u, font_advance(&(FontGlyphCfg){.font = &s_font, .glyph = 0u}));
+        TEST_ASSERT_EQUAL_UINT((metrics == 2u) ? 700u : 600u,
+                               font_advance(&(FontGlyphCfg){.font = &s_font, .glyph = 2u}));
     }
 }
 
@@ -652,7 +652,8 @@ void test_a_damaged_font_stays_inside_its_bytes(void)
             (void)font_glyph(&(FontCfg){.font = &s_font, .character = 'A'});
             for (unsigned int glyph = 0u; glyph < 4u; glyph += 1u)
             {
-                TEST_ASSERT_TRUE(font_advance(&(FontGlyphCfg){.font = &s_font, .glyph = glyph}) >= 0.0f);
+                // an advance of a font has 16 bits
+                TEST_ASSERT_TRUE(font_advance(&(FontGlyphCfg){.font = &s_font, .glyph = glyph}) <= 0xffffu);
                 outlined(glyph);
                 TEST_ASSERT_TRUE((s_contours.points <= FONT_OUTLINE_POINTS) &&
                                  (s_contours.contours <= FONT_OUTLINE_CONTOURS));
@@ -679,11 +680,10 @@ void test_a_damaged_font_stays_inside_its_bytes(void)
 void test_a_curve_with_no_matrix_or_no_inverse_draws_nothing(void)
 {
     // a round stroke of the matrix 0, and the same one with a matrix past the draw, past the bound and with no inverse
-    static float s_matrices[FONT_INVERSE_MATRICES + 1u][6];
+    static FontMatrix s_matrices[FONT_INVERSE_MATRICES + 1u];
     for (unsigned int at = 0u; at <= FONT_INVERSE_MATRICES; at += 1u)
     {
-        s_matrices[at][0] = (at == 1u) ? 0.0f : 1.0f;
-        s_matrices[at][3] = 1.0f;
+        s_matrices[at] = (FontMatrix){(at == 1u) ? 0 : 1, 0, 0, 1, 0, 0, 1};
     }
     static const struct
     {
@@ -694,23 +694,23 @@ void test_a_curve_with_no_matrix_or_no_inverse_draws_nothing(void)
         {0u, 1u, 1}, {1u, 1u, 0}, {1u, 2u, 0}, {2u, 3u, 1}, {FONT_INVERSE_MATRICES, FONT_INVERSE_MATRICES + 1u, 0}};
     for (unsigned int row = 0u; row < (sizeof(s_rows) / sizeof(s_rows[0])); row += 1u)
     {
-        FontInverseCurve curve = {.x = {8.0f, 8.0f},
-                                  .y = {8.0f, 8.0f},
+        FontInverseCurve curve = {.x = {8 * FONT_INVERSE_UNIT, 8 * FONT_INVERSE_UNIT},
+                                  .y = {8 * FONT_INVERSE_UNIT, 8 * FONT_INVERSE_UNIT},
                                   .degree = 1u,
                                   .matrix = s_rows[row].matrix,
-                                  .half_from = 3.0f,
-                                  .half_to = 3.0f,
-                                  .end = 1.0f};
+                                  .half_from = 3 * 65536,
+                                  .half_to = 3 * 65536,
+                                  .end = FONT_INVERSE_WHOLE};
         font_inverse_draw(&(FontInverseCfg){.curves = &curve,
                                             .count = 1u,
-                                            .matrix = (const float (*)[6])s_matrices,
+                                            .matrix = s_matrices,
                                             .matrices = s_rows[row].matrices,
-                                            .origin_y = 16.0f,
+                                            .origin_y = 16,
                                             .cover = s_cover,
                                             .width = 16ULL,
                                             .height = 16ULL});
-        TEST_ASSERT_EQUAL_FLOAT((s_rows[row].drawn != 0) ? 1.0f : 0.0f, s_cover[(8u * 16u) + 8u]);
-        TEST_ASSERT_EQUAL_FLOAT(0.0f, s_cover[0]);
+        TEST_ASSERT_EQUAL_UINT8((s_rows[row].drawn != 0) ? 255u : 0u, s_cover[(8u * 16u) + 8u]);
+        TEST_ASSERT_EQUAL_UINT8(0u, s_cover[0]);
     }
 }
 
@@ -777,53 +777,56 @@ void test_a_cubic_edge_that_turns_two_times_fills_its_shape(void)
     // A cubic edge from the left side to the right side, closed by lines along the right side and the floor. The first
     // edge turns one time. The next one goes up, down and up again, and the one after it the other way around. The
     // last one has no turn
-    static const float s_rise[4][4] = {{2.0f, 10.0f, 12.0f, 4.0f},
-                                       {2.0f, 30.0f, -14.0f, 14.0f},
-                                       {14.0f, -14.0f, 30.0f, 2.0f},
-                                       {2.0f, 6.0f, 10.0f, 14.0f}};
-    static const float s_unit[1][6] = {{1.0f, 0.0f, 0.0f, 1.0f, 0.0f, 0.0f}};
+    static const embed_i32 s_rise[4][4] = {{2, 10, 12, 4}, {2, 30, -14, 14}, {14, -14, 30, 2}, {2, 6, 10, 14}};
+    static const FontMatrix s_pixel = {1, 0, 0, 1, 0, 0, 1};
     for (unsigned int shape = 0u; shape < 4u; shape += 1u)
     {
-        FontInverseCurve curves[4] = {{.x = {2.0f, 6.0f, 10.0f, 14.0f}, .degree = 3u},
-                                      {.x = {14.0f, 14.0f}, .y = {s_rise[shape][3], -4.0f}, .degree = 1u},
-                                      {.x = {14.0f, 2.0f}, .y = {-4.0f, -4.0f}, .degree = 1u},
-                                      {.x = {2.0f, 2.0f}, .y = {-4.0f, s_rise[shape][0]}, .degree = 1u}};
+        FontInverseCurve curves[4] = {{.x = {2, 6, 10, 14}, .degree = 3u},
+                                      {.x = {14, 14}, .y = {s_rise[shape][3], -4}, .degree = 1u},
+                                      {.x = {14, 2}, .y = {-4, -4}, .degree = 1u},
+                                      {.x = {2, 2}, .y = {-4, s_rise[shape][0]}, .degree = 1u}};
         for (unsigned int point = 0u; point < 4u; point += 1u)
         {
             curves[0].y[point] = s_rise[shape][point];
-            curves[point].end = 1.0f;
+            curves[point].end = FONT_INVERSE_WHOLE;
+        }
+        for (unsigned int point = 0u; point < 16u; point += 1u)
+        {
+            curves[point / 4u].x[point % 4u] *= FONT_INVERSE_UNIT;
+            curves[point / 4u].y[point % 4u] *= FONT_INVERSE_UNIT;
         }
         font_inverse_draw(&(FontInverseCfg){.curves = curves,
                                             .count = 4u,
-                                            .matrix = s_unit,
+                                            .matrix = &s_pixel,
                                             .matrices = 1u,
                                             .fill = 1,
-                                            .origin_y = 20.0f,
+                                            .origin_y = 20,
                                             .cover = s_cover,
                                             .width = 16ULL,
                                             .height = 26ULL});
         for (unsigned int column = 2u; column < 14u; column += 1u)
         {
-            // the y of the edge at the center of the column, whose x goes straight from 2 to 14
-            const float at = ((float)column + 0.5f - 2.0f) / 12.0f;
-            const float back = 1.0f - at;
-            const float edge = (back * back * back * s_rise[shape][0]) + (3.0f * back * back * at * s_rise[shape][1]) +
-                               (3.0f * back * at * at * s_rise[shape][2]) + (at * at * at * s_rise[shape][3]);
+            // the y of the edge at the center of the column, whose x goes straight from 2 to 14. It counts 13824 parts,
+            // the cube of the 24 halves of the way
+            const embed_i64 at = (2 * (embed_i64)column) - 3;
+            const embed_i64 back = 24 - at;
+            const embed_i64 edge = (back * back * back * s_rise[shape][0]) + (3 * back * back * at * s_rise[shape][1]) +
+                                   (3 * back * at * at * s_rise[shape][2]) + (at * at * at * s_rise[shape][3]);
             for (unsigned int row = 0u; row < 26u; row += 1u)
             {
-                const float y = 20.0f - (float)row - 0.5f;
-                const float share = s_cover[(row * 16u) + column];
-                if (y < -4.0f)
+                const embed_i64 y = (39 - (2 * (embed_i64)row)) * 6912;
+                const unsigned int share = s_cover[(row * 16u) + column];
+                if (y < (-4 * 13824))
                 {
-                    TEST_ASSERT_TRUE(share < 0.01f);
+                    TEST_ASSERT_TRUE(share < 3u);
                 }
-                else if (y > (edge + 2.5f))
+                else if (y > (edge + 34560))
                 {
-                    TEST_ASSERT_TRUE(share < 0.5f);
+                    TEST_ASSERT_TRUE(share < 128u);
                 }
-                else if ((y > -3.0f) && (y < (edge - 2.5f)))
+                else if ((y > (-3 * 13824)) && (y < (edge - 34560)))
                 {
-                    TEST_ASSERT_TRUE(share > 0.5f);
+                    TEST_ASSERT_TRUE(share >= 128u);
                 }
             }
         }
@@ -869,4 +872,33 @@ void test_a_flag_that_repeats_at_the_end_of_the_font_repeats_no_time(void)
     TEST_ASSERT_EQUAL_INT(1, font_taken(s_end, FONT_STYLE_REGULAR));
     outlined(0u);
     TEST_ASSERT_EQUAL_UINT(1u, s_contours.contours);
+}
+
+void test_an_outline_counts_what_it_lacks(void)
+{
+    // a triangle, a glyph with a part at 1/16384 of its size in each of 5 levels, and one with a point past 16 bits
+    static const unsigned char s_far[] = {0u, 1u, 0u, 0u, 0u,    0u,    0u,    0u,    0u, 0u, 0u, 1u,
+                                          0u, 0u, 1u, 1u, 0x7fu, 0xffu, 0x7fu, 0xffu, 0u, 0u, 0u, 0u};
+    const unsigned int loca = font_begun(7u, 1000u);
+    map_put();
+    const unsigned int glyf = table_put("glyf", 0u);
+    triangle_put(loca, glyf, 0u);
+    for (unsigned int level = 1u; level < 6u; level += 1u)
+    {
+        const unsigned char part[] = {
+            0xffu, 0xffu, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0x0au, 0u, (unsigned char)(level - 1u), 0u, 0u, 0u, 1u};
+        glyph_put(loca, glyf, level, part, sizeof(part));
+    }
+    glyph_put(loca, glyf, 6u, s_far, sizeof(s_far));
+    TEST_ASSERT_EQUAL_INT(1, font_taken(s_end, FONT_STYLE_REGULAR));
+    outlined(4u);
+    TEST_ASSERT_EQUAL_UINT(1u, s_contours.contours);
+    TEST_ASSERT_EQUAL_UINT(0u, s_contours.refused);
+    TEST_ASSERT_EQUAL_INT64(1LL << 56u, s_contours.matrix[0].over);
+    outlined(5u);
+    TEST_ASSERT_EQUAL_UINT(0u, s_contours.contours);
+    TEST_ASSERT_EQUAL_UINT(1u, s_contours.refused);
+    outlined(6u);
+    TEST_ASSERT_EQUAL_UINT(0u, s_contours.contours);
+    TEST_ASSERT_EQUAL_UINT(1u, s_contours.refused);
 }

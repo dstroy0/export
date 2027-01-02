@@ -111,15 +111,15 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
   }
 #endif
   UnityBegin("utils/test/includes/graphics/font/test_font/test_font.c");
-  run_test(test_the_system_font_has_a_glyph_for_h, "test_the_system_font_has_a_glyph_for_h", 63);
-  run_test(test_the_system_font_is_monospace, "test_the_system_font_is_monospace", 69);
-  run_test(test_a_character_the_font_lacks_has_no_glyph, "test_a_character_the_font_lacks_has_no_glyph", 79);
-  run_test(test_an_accented_character_has_an_outline, "test_an_accented_character_has_an_outline", 85);
-  run_test(test_a_collection_gives_the_font_of_a_style, "test_a_collection_gives_the_font_of_a_style", 127);
-  run_test(test_a_file_of_one_font_has_no_other_style, "test_a_file_of_one_font_has_no_other_style", 159);
-  run_test(test_a_collection_of_the_system_has_four_styles, "test_a_collection_of_the_system_has_four_styles", 197);
-  run_test(test_a_font_comes_from_the_folder_of_a_variable, "test_a_font_comes_from_the_folder_of_a_variable", 220);
-  run_test(test_the_symbol_font_is_one_file_or_none, "test_the_symbol_font_is_one_file_or_none", 303);
+  run_test(test_the_system_font_has_a_glyph_for_h, "test_the_system_font_has_a_glyph_for_h", 62);
+  run_test(test_the_system_font_is_monospace, "test_the_system_font_is_monospace", 68);
+  run_test(test_a_character_the_font_lacks_has_no_glyph, "test_a_character_the_font_lacks_has_no_glyph", 78);
+  run_test(test_an_accented_character_has_an_outline, "test_an_accented_character_has_an_outline", 84);
+  run_test(test_a_collection_gives_the_font_of_a_style, "test_a_collection_gives_the_font_of_a_style", 126);
+  run_test(test_a_file_of_one_font_has_no_other_style, "test_a_file_of_one_font_has_no_other_style", 158);
+  run_test(test_a_collection_of_the_system_has_four_styles, "test_a_collection_of_the_system_has_four_styles", 196);
+  run_test(test_a_font_comes_from_the_folder_of_a_variable, "test_a_font_comes_from_the_folder_of_a_variable", 219);
+  run_test(test_the_symbol_font_is_one_file_or_none, "test_the_symbol_font_is_one_file_or_none", 302);
 
   return UNITY_END();
 }

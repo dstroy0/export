@@ -8,6 +8,8 @@
 #ifndef FONT_H
 #define FONT_H
 #include "embed_dispatch_layout.h"
+#include "embed_types.h"
+#include "font_inverse.h"
 
 typedef struct FontGlyphMatrixCfg FontGlyphMatrixCfg;
 typedef struct FontGlyphCfg FontGlyphCfg;
@@ -31,8 +33,8 @@ typedef struct FontPartsCfg FontPartsCfg;
 
 #define FONT_OUTLINE_CONTOURS (1u << 11u)
 
-// The farthest place of a mask's edge from the pen, in pixels. A float holds each whole number up to it
-#define FONT_MASK_PLACE 16777216.0f
+// the farthest place of a mask's edge from the pen, in pixels
+#define FONT_MASK_PLACE 16384
 
 // The style of a font as the bits of macStyle in its head table. A collection holds the regular font first
 #define FONT_STYLE_REGULAR 0u
@@ -67,9 +69,9 @@ typedef struct
     unsigned char tag[FONT_TABLES][4];
     unsigned long long table[FONT_TABLES];
     unsigned int tables;
-    float units;
-    float ascent;
-    float descent;
+    unsigned int units;
+    int ascent;
+    int descent;
     int long_loca;
     unsigned int glyphs;
     unsigned int metrics;
@@ -87,34 +89,37 @@ typedef struct
 // the most parts of a glyph made of other glyphs, those of its parts too
 #define FONT_OUTLINE_PARTS 512u
 
-// A glyph's outline: closed contours of points in font units, each contour's last point's place after the one
-// before's. A point with `control` 1 is the control of a quadratic curve between the points on each side of it. The
-// other points are on the outline, and a line joins two of them that come one after the other. The last point of a
-// contour goes back to its first.
+// A glyph's outline: closed contours of points, each contour's last point's place after the one before's. A point
+// counts FONT_INVERSE_UNIT parts of a font unit, and the middle of two points is thus exact. A point with `control` 1
+// is the control of a quadratic curve between the points on each side of it. The other points are on the outline, and a
+// line joins two of them that come one after the other. The last point of a contour goes back to its first.
 //
-// `placed` names the matrix of each contour, of the `matrices` in `matrix`
+// `placed` names the matrix of each contour, of the `matrices` in `matrix`. `refused` counts the glyphs and the parts
+// that the outline lacks, as they go past a bound of it. The caller puts it at 0 with the other counts, and a glyph
+// with a count above 0 is not whole
 typedef struct
 {
-    float x[FONT_OUTLINE_POINTS];
-    float y[FONT_OUTLINE_POINTS];
+    embed_i32 x[FONT_OUTLINE_POINTS];
+    embed_i32 y[FONT_OUTLINE_POINTS];
     unsigned char control[FONT_OUTLINE_POINTS];
     unsigned int points;
     unsigned int end[FONT_OUTLINE_CONTOURS];
     unsigned char placed[FONT_OUTLINE_CONTOURS];
     unsigned int contours;
-    float matrix[FONT_OUTLINE_MATRICES][6];
+    FontMatrix matrix[FONT_OUTLINE_MATRICES];
     unsigned int matrices;
+    unsigned int refused;
 } FontContours;
 
 // A glyph drawn as coverage: its width and height in pixels, and where its top left is from the pen on the baseline.
-// Then the share of it in each pixel, from 0 to 1
+// Then the share of it in each pixel, of 255 and rounded to the nearest. A half goes up
 typedef struct
 {
     unsigned long long width;
     unsigned long long height;
     int left;
     int top;
-    float *cover;
+    unsigned char *cover;
 } FontMask;
 
 // The font in `size` bytes of `data`, a TrueType font or one of a collection. Its ranges go in `ranges`, sized for
@@ -126,21 +131,24 @@ typedef struct
 int font_read(const FontDataCfg *args);
 // the glyph that draws `character`, 0 where the font has none; how far a glyph moves the pen, in font units
 unsigned int font_glyph(const FontCfg *args);
-float font_advance(const FontGlyphCfg *args);
+unsigned int font_advance(const FontGlyphCfg *args);
 // where a glyph's outline is in glyf, `from` and `to`: 1, or 0 where it has none
 int font_glyph_range(const FontGlyphCfg *args);
 unsigned int font_u16(const FontAtCfg *args);
 int font_i16(const FontAtCfg *args);
 // The outline of a glyph, put after the contours of `out` in font units, with `matrix` after the matrices of `out`.
-// The matrix is [a, b, c, d, e, f]. It gives x' = a x + c y + e, y' = b x + d y + f, in pixels with y up. A glyph past
-// FONT_OUTLINE_MATRICES puts no contour, and a part past FONT_OUTLINE_PARTS does not either. A glyph with more
-// contours than FONT_OUTLINE_CONTOURS or more points than FONT_OUTLINE_POINTS puts none. The outline counts its
-// parts in `parts`, which the caller leaves at EMBED_NULL (font_outline.c)
+// The matrix gives pixels with y up for font units. A part of a glyph joins its own matrix to it, and no number of the
+// two rounds. The outline counts its parts in `parts`, which the caller leaves at EMBED_NULL (font_outline.c).
+//
+// A glyph past FONT_OUTLINE_MATRICES puts no contour, and a part past FONT_OUTLINE_PARTS does not either. A part puts
+// none where the numbers of its matrix do not fit 64 bits (font_matrix_joined). A glyph puts none where it has more
+// contours than FONT_OUTLINE_CONTOURS, more points than FONT_OUTLINE_POINTS, or a point past 16 bits. Each of these
+// adds to the `refused` of `out`
 void font_outline(const FontGlyphMatrixCfg *args);
 // `contours`, with their matrices, drawn as coverage into `mask` by the inverse-mapped rasterizer (font_inverse.h).
-// `reach` moves each edge away from the ink, in pixels. The cover goes in `cover`, sized for `capacity`. The curves go
-// in `scratch` of `scratch_bytes`, as `font_rasterize_bytes` counts them. A mask too large for the capacity draws as
-// none, and so does one with an edge past FONT_MASK_PLACE.
+// `reach` moves each edge away from the ink, in 65536 parts of a pixel. The cover goes in `cover`, sized for
+// `capacity`. The curves go in `scratch` of `scratch_bytes`, as `font_rasterize_bytes` counts them. A mask too large
+// for the capacity draws as none, and so does one with an edge past FONT_MASK_PLACE.
 //
 // With `cover` EMBED_NULL, the call only measures the mask. It sets its size and place, and draws nothing. The caller
 // can then take a cover of `width` by `height` and four more for it
@@ -151,7 +159,7 @@ struct FontGlyphMatrixCfg
 {
     const Font *font;
     unsigned int glyph;
-    const float *matrix;
+    const FontMatrix *matrix;
     unsigned int depth;
     FontContours *out;
     unsigned int *parts;
@@ -168,9 +176,9 @@ struct FontGlyphCfg
 struct FontContoursCfg
 {
     const FontContours *contours;
-    float reach;
+    embed_i32 reach;
     FontMask *mask_bits;
-    float *cover;
+    unsigned char *cover;
     unsigned long long capacity;
     void *scratch;
     unsigned long long scratch_bytes;
@@ -236,7 +244,7 @@ EMBED_TABLE_STORAGE FontLetterNs font_character EMBED_UNUSED = {
 
 typedef struct
 {
-    float (*advance)(const FontGlyphCfg *args);
+    unsigned int (*advance)(const FontGlyphCfg *args);
     int (*glyph_range)(const FontGlyphCfg *args);
 } FontGlyphNs;
 EMBED_TABLE_LAYOUT(FontGlyphNs, advance, glyph_range);

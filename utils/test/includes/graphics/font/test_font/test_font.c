@@ -42,12 +42,11 @@ static void system_font_read(void)
 // the outline of `glyph` at 32 pixels into the contours
 static void outlined(unsigned int glyph)
 {
-    const float scale = 32.0f / s_font.units;
-    const float matrix[6] = {scale, 0.0f, 0.0f, scale, 0.0f, 0.0f};
+    const FontMatrix matrix = {32, 0, 0, 32, 0, 0, s_font.units};
     s_contours.points = 0u;
     s_contours.contours = 0u;
     s_contours.matrices = 0u;
-    EMBED_CALL(font_glyph_matrix.outline, FontGlyphMatrixCfg, .font = &s_font, .glyph = glyph, .matrix = matrix,
+    EMBED_CALL(font_glyph_matrix.outline, FontGlyphMatrixCfg, .font = &s_font, .glyph = glyph, .matrix = &matrix,
                .depth = 0u, .out = &s_contours);
 }
 
@@ -69,7 +68,7 @@ void test_the_system_font_has_a_glyph_for_h(void)
 void test_the_system_font_is_monospace(void)
 {
     system_font_read();
-    TEST_ASSERT_EQUAL_FLOAT(
+    TEST_ASSERT_EQUAL_UINT(
         EMBED_CALL(font_glyph_table.advance, FontGlyphCfg, .font = &s_font,
                    .glyph = EMBED_CALL(font_character.glyph, FontCfg, .font = &s_font, .character = 'H')),
         EMBED_CALL(font_glyph_table.advance, FontGlyphCfg, .font = &s_font,

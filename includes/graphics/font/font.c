@@ -360,15 +360,15 @@ int font_read(const FontDataCfg *args)
     {
         return 0;
     }
-    font->units = (float)EMBED_CALL(font_at.u16, FontAtCfg, .font = font, .at = head + 18u);
+    font->units = EMBED_CALL(font_at.u16, FontAtCfg, .font = font, .at = head + 18u);
     // each caller divides by the units
-    if (font->units <= 0.0f)
+    if (font->units == 0u)
     {
         return 0;
     }
     font->long_loca = EMBED_CALL(font_at.i16, FontAtCfg, .font = font, .at = head + 50u) == 1;
-    font->ascent = (float)EMBED_CALL(font_at.i16, FontAtCfg, .font = font, .at = hhea + 4u);
-    font->descent = (float)EMBED_CALL(font_at.i16, FontAtCfg, .font = font, .at = hhea + 6u);
+    font->ascent = EMBED_CALL(font_at.i16, FontAtCfg, .font = font, .at = hhea + 4u);
+    font->descent = EMBED_CALL(font_at.i16, FontAtCfg, .font = font, .at = hhea + 6u);
     font->metrics = EMBED_CALL(font_at.u16, FontAtCfg, .font = font, .at = hhea + 34u);
     font->glyphs = EMBED_CALL(font_at.u16, FontAtCfg, .font = font, .at = maxp + 4u);
     // XeTeX shapes with the kern and liga features. It takes onum where fontspec asks for old style figures, and smcp
@@ -408,16 +408,16 @@ unsigned int font_glyph(const FontCfg *args)
     return 0u;
 }
 
-float font_advance(const FontGlyphCfg *args)
+unsigned int font_advance(const FontGlyphCfg *args)
 {
     unsigned long long hmtx = 0ULL;
     if (!EMBED_CALL(font_table_find, FontCtx, .font = args->font, .tag = "hmtx", .at_pointer = &hmtx))
     {
-        return args->font->units / 2.0f;
+        return args->font->units / 2u;
     }
     const unsigned int last = (args->font->metrics > 0u) ? (args->font->metrics - 1u) : 0u;
     const unsigned int index = (args->glyph < last) ? args->glyph : last;
-    return (float)EMBED_CALL(font_at.u16, FontAtCfg, .font = args->font, .at = hmtx + (index * 4ULL));
+    return EMBED_CALL(font_at.u16, FontAtCfg, .font = args->font, .at = hmtx + (index * 4ULL));
 }
 
 int font_glyph_range(const FontGlyphCfg *args)

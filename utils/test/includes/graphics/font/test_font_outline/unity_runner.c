@@ -17,6 +17,11 @@ extern void test_a_pixel_halved_by_the_edge_is_half_covered(void);
 extern void test_a_slope_across_two_cells_of_a_row_covers_each_by_its_area(void);
 extern void test_a_slope_in_the_top_row_covers_each_cell_by_its_area(void);
 extern void test_h_draws_ink_and_not_everywhere(void);
+extern void test_a_straight_edge_covers_each_pixel_by_its_exact_area(void);
+extern void test_a_reach_moves_a_straight_edge_by_its_exact_length(void);
+extern void test_a_quadratic_edge_covers_each_pixel_by_its_exact_area(void);
+extern void test_a_reach_that_grows_takes_no_ink_away(void);
+extern void test_matrices_join_with_no_round_or_say_that_they_do_not_fit(void);
 
 
 /*=======Mock Management=====*/
@@ -100,19 +105,34 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
       UNITY_PRINT_EOL();
       UnityPrint("  test_h_draws_ink_and_not_everywhere");
       UNITY_PRINT_EOL();
+      UnityPrint("  test_a_straight_edge_covers_each_pixel_by_its_exact_area");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_reach_moves_a_straight_edge_by_its_exact_length");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_quadratic_edge_covers_each_pixel_by_its_exact_area");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_reach_that_grows_takes_no_ink_away");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_matrices_join_with_no_round_or_say_that_they_do_not_fit");
+      UNITY_PRINT_EOL();
       return 0;
     }
     return parse_status;
   }
 #endif
   UnityBegin("utils/test/includes/graphics/font/test_font_outline/test_font_outline.c");
-  run_test(test_a_square_of_four_draws_five_by_four, "test_a_square_of_four_draws_five_by_four", 117);
-  run_test(test_a_pixel_inside_is_fully_covered, "test_a_pixel_inside_is_fully_covered", 125);
-  run_test(test_a_pixel_end_the_edge_is_not_covered, "test_a_pixel_end_the_edge_is_not_covered", 132);
-  run_test(test_a_pixel_halved_by_the_edge_is_half_covered, "test_a_pixel_halved_by_the_edge_is_half_covered", 139);
-  run_test(test_a_slope_across_two_cells_of_a_row_covers_each_by_its_area, "test_a_slope_across_two_cells_of_a_row_covers_each_by_its_area", 146);
-  run_test(test_a_slope_in_the_top_row_covers_each_cell_by_its_area, "test_a_slope_in_the_top_row_covers_each_cell_by_its_area", 157);
-  run_test(test_h_draws_ink_and_not_everywhere, "test_h_draws_ink_and_not_everywhere", 166);
+  run_test(test_a_square_of_four_draws_five_by_four, "test_a_square_of_four_draws_five_by_four", 106);
+  run_test(test_a_pixel_inside_is_fully_covered, "test_a_pixel_inside_is_fully_covered", 114);
+  run_test(test_a_pixel_end_the_edge_is_not_covered, "test_a_pixel_end_the_edge_is_not_covered", 121);
+  run_test(test_a_pixel_halved_by_the_edge_is_half_covered, "test_a_pixel_halved_by_the_edge_is_half_covered", 128);
+  run_test(test_a_slope_across_two_cells_of_a_row_covers_each_by_its_area, "test_a_slope_across_two_cells_of_a_row_covers_each_by_its_area", 135);
+  run_test(test_a_slope_in_the_top_row_covers_each_cell_by_its_area, "test_a_slope_in_the_top_row_covers_each_cell_by_its_area", 146);
+  run_test(test_h_draws_ink_and_not_everywhere, "test_h_draws_ink_and_not_everywhere", 155);
+  run_test(test_a_straight_edge_covers_each_pixel_by_its_exact_area, "test_a_straight_edge_covers_each_pixel_by_its_exact_area", 270);
+  run_test(test_a_reach_moves_a_straight_edge_by_its_exact_length, "test_a_reach_moves_a_straight_edge_by_its_exact_length", 288);
+  run_test(test_a_quadratic_edge_covers_each_pixel_by_its_exact_area, "test_a_quadratic_edge_covers_each_pixel_by_its_exact_area", 297);
+  run_test(test_a_reach_that_grows_takes_no_ink_away, "test_a_reach_that_grows_takes_no_ink_away", 350);
+  run_test(test_matrices_join_with_no_round_or_say_that_they_do_not_fit, "test_matrices_join_with_no_round_or_say_that_they_do_not_fit", 369);
 
   return UNITY_END();
 }
