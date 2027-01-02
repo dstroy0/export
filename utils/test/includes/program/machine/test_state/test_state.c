@@ -503,3 +503,111 @@ void test_the_entries_of_no_folder_have_nothing(void)
     TEST_ASSERT_NULL(state_entry_value(&small));
     state_entries_release(&(StateEntriesCfg){.entries = &entries, .owner = g_state_owner});
 }
+
+void test_themes_with_no_state_beside_them_stay_at_a_save(void)
+{
+    char themes[PATH_MAX_LEN];
+    VerbaLinea read = {s_read, EMBED_SIZEOF(s_read), 0ULL};
+    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = s_folder, .relative = "themes", .joined = themes);
+    TEST_ASSERT_TRUE(platform_folder_made(themes));
+    cli_unity_file(s_folder, "themes/Night.json", "{\"name\": \"Night\"}");
+    TEST_ASSERT_FALSE(file_exists("state.json"));
+    TEST_ASSERT_EQUAL_INT(0, EMBED_CALL(machine_state_out.read, StateOutCfg, .folder = s_folder, .out = &read));
+    // the window has no theme, and it makes one and then takes it away
+    TEST_ASSERT_EQUAL_INT_MESSAGE(1, value_saved("themes", "[{\"name\":\"New\"}]"), s_error);
+    TEST_ASSERT_TRUE(file_exists("themes/Night.json") && file_exists("themes/New.json"));
+    TEST_ASSERT_EQUAL_INT_MESSAGE(1, value_saved("themes", "[]"), s_error);
+    TEST_ASSERT_TRUE(file_exists("themes/Night.json"));
+    TEST_ASSERT_FALSE(file_exists("themes/New.json"));
+    // a read that gives the theme lets the window take it away
+    cli_unity_file(s_folder, "state.json", "{}");
+    CLI_TEST_ASSERT_CONTAINS("Night", (state_read(), s_read));
+    TEST_ASSERT_EQUAL_INT_MESSAGE(1, value_saved("themes", "[]"), s_error);
+    TEST_ASSERT_FALSE(file_exists("themes/Night.json"));
+}
+
+void test_more_unread_themes_than_a_read_notes_all_stay(void)
+{
+    char themes[PATH_MAX_LEN];
+    char name[NAME_MAX_LEN];
+    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = s_folder, .relative = "themes", .joined = themes);
+    TEST_ASSERT_TRUE(platform_folder_made(themes));
+    cli_unity_file(s_folder, "state.json", "{}");
+    for (unsigned int at = 0u; at < 70u; at += 1u)
+    {
+        VerbaLinea line = mmgr_line_over(name, sizeof(name));
+        mmgr_line_put(&line, "themes/fault");
+        mmgr_line_decimal(&line, at, 2u);
+        mmgr_line_put(&line, ".json");
+        TEST_ASSERT_TRUE(mmgr_line_finish(&line) != 0u);
+        cli_unity_file(s_folder, name, "{\"name\": ");
+    }
+    (void)state_read();
+    // the last of them reads now, and the window does not know it
+    cli_unity_file(s_folder, name, "{\"name\": \"Late\"}");
+    TEST_ASSERT_EQUAL_INT_MESSAGE(1, value_saved("themes", "[]"), s_error);
+    TEST_ASSERT_TRUE(file_exists(name));
+}
+
+#if defined(__linux__)
+// 1 where the list of themes `list` has no theme `name`, and no file of it is there
+static int swept_lost(const char *list, const char *name)
+{
+    char path[PATH_MAX_LEN];
+    char relative[NAME_MAX_LEN];
+    unsigned long long size = 0ULL;
+    VerbaLinea line = mmgr_line_over(relative, sizeof(relative));
+    mmgr_line_put(&line, "themes/");
+    mmgr_line_put(&line, name);
+    mmgr_line_put(&line, ".json");
+    (void)mmgr_line_finish(&line);
+    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = s_swept_folder, .relative = relative, .joined = path);
+    const int known =
+        (list != EMBED_NULL) &&
+        (cellul.find(&(CatenaFinitaCfg){.src = list, .cap = 256u, .other = name, .other_cap = NAME_MAX_LEN}) !=
+         EMBED_NULL);
+    return !known && !platform_file_size(path, &size);
+}
+
+// The entries read, and then a list of themes with none of those that are there. Each theme that the read did not give
+// has its file after the save. 0, or the number of the step that is wrong
+static int unread_run(void)
+{
+    static const char s_changes[] = "{\"themes\":\"[{\\\"name\\\":\\\"New\\\"}]\"}";
+    char themes[PATH_MAX_LEN];
+    char why[1024];
+    char value[256];
+    VerbaLinea err_msg = mmgr_line_over(why, sizeof(why));
+    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = s_swept_folder, .relative = "themes", .joined = themes);
+    if (!platform_folder_made(themes) || !swept_written("state.json", "{\"macro.one\": \"keys\"}") ||
+        !swept_written("themes/Night.json", "{\"name\": \"Night\"}") ||
+        !swept_written("themes/Day.json", "{\"name\": \"Day\"}"))
+    {
+        return 0;
+    }
+    StateEntries entries = state_entries_alloc(&(StateEntriesCfg){.folder = s_swept_folder, .owner = g_state_owner});
+    const char *const list = (entries.cell != EMBED_NULL)
+                                 ? state_entry_value(&(StateEntryCfg){
+                                       .entries = &entries, .key = "themes", .out = value, .capacity = sizeof(value)})
+                                 : EMBED_NULL;
+    (void)state_save(&(StateFolderCfg){
+        .folder = s_swept_folder, .changes = s_changes, .length = sizeof(s_changes) - 1u, .err_msg = &err_msg});
+    int wrong = swept_lost(list, "Night") ? 1 : 0;
+    wrong = swept_lost(list, "Day") ? 2 : wrong;
+    state_entries_release(&(StateEntriesCfg){.entries = &entries, .owner = g_state_owner});
+    return wrong;
+}
+#endif
+
+void test_a_theme_that_a_read_did_not_give_stays_at_the_save_after_it(void)
+{
+#if defined(__linux__)
+    cli_unity_folder("state_unread", s_swept_folder);
+    TEST_ASSERT_EQUAL_INT(0, unread_run());
+    // with each cell, the window knows both, and its list takes them out
+    TEST_ASSERT_TRUE(swept_lost(EMBED_NULL, "Night") && swept_lost(EMBED_NULL, "Day"));
+    cli_unity_takes_swept(g_state_owner, unread_run);
+#else
+    TEST_IGNORE_MESSAGE("the suites refuse one take on Linux alone");
+#endif
+}

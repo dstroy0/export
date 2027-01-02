@@ -40,8 +40,14 @@ unsigned int state_position(const MachineStateCtx *args);
 // with. It is an empty one where the file is not there or does not read. Its root, JSON_NONE where the pool refuses
 // the tree's cell. The call releases the tree through buf_release either way
 unsigned int state_map_read(const StateJsonCtx *args);
-// the JSON files of `folder` into `files`, by name, in order, with the cell that holds them given back
-void state_json_files(const StateFolderCtx *args);
+// The JSON files of `folder` into `files`, by name, in order, with the cell that holds them given back. 1 where the
+// list has each of them, as one of a folder that is not there, and 0 where it can lack one
+int state_json_files(const StateFolderCtx *args);
+// the hash of `text`, the same for the same text
+unsigned long long state_text_hash(const char *text);
+// 1 where the theme in the file at `path`, of the folder `folder` of themes, was not in the last read of the entries.
+// The window does not know that theme, and its list is no reason to take the file out (state.c)
+int state_theme_unread(const char *folder, const char *path);
 
 // The theme in the file at `path` read into `json`, a tree of its own: its node. JSON_NONE where the file passes
 // STATE_BYTES, where it does not read as JSON, and where the pool has no cell. The caller gives the tree back (state.c)
@@ -100,7 +106,7 @@ EMBED_TABLE_STORAGE StateJsonNsTable state_json_internal EMBED_UNUSED = {
 
 typedef struct
 {
-    void (*json_files)(const StateFolderCtx *args);
+    int (*json_files)(const StateFolderCtx *args);
 } StateFolderNsTable;
 EMBED_TABLE_LAYOUT(StateFolderNsTable, json_files);
 EMBED_TABLE_STORAGE StateFolderNsTable state_folder_internal EMBED_UNUSED = {

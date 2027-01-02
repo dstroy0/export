@@ -218,13 +218,8 @@ EMBED_INLINE void theme_file(const StateSaveCtx *args)
 // a change not saved's file name: a hash of its key, the same for the same key, into `out`, sized for 22
 EMBED_INLINE void backup_file(const StateSaveCtx *args)
 {
-    unsigned long long hash = 0xcbf29ce484222325ULL;
-    for (const char *at = args->key; at[0] != '\0'; at += 1)
-    {
-        hash = (hash ^ (unsigned char)at[0]) * 0x100000001b3ULL;
-    }
     VerbaLinea line = {args->out, 22u, 0ULL};
-    mmgr_line_hex(&line, hash, 16u);
+    mmgr_line_hex(&line, state_text_hash(args->key), 16u);
     mmgr_line_put(&line, ".json");
     mmgr_line_finish(&line);
 }
@@ -233,7 +228,8 @@ EMBED_INLINE void backup_file(const StateSaveCtx *args)
 // is no list, or a list with no cell, takes no file out: 0 with why given. No text, or an empty one, is a list of no
 // themes.
 //
-// A file that does not read as a theme was in no list, and it stays. The reader can then correct its fault
+// A file that does not read as a theme was in no list, and it stays. The reader can then correct its fault. A theme
+// that the last read of the entries did not give was in no list either, and its file stays too
 EMBED_INLINE int themes_save(const StateSaveCtx *args)
 {
     const char *folder = args->folder;
@@ -350,7 +346,7 @@ EMBED_INLINE int themes_save(const StateSaveCtx *args)
     }
     g_platform_guard->buf_release(written, g_state_owner);
     JsonFiles files = {EMBED_NULL, 0u};
-    EMBED_CALL(state_folder_internal.json_files, StateFolderCtx, .folder = folder, .files = &files);
+    (void)EMBED_CALL(state_folder_internal.json_files, StateFolderCtx, .folder = folder, .files = &files);
     for (unsigned int at = 0u; at < files.count; at += 1u)
     {
         int saved_count = 0;
@@ -366,7 +362,8 @@ EMBED_INLINE int themes_save(const StateSaveCtx *args)
             char path[PATH_MAX_LEN];
             Json there;
             EMBED_CALL(executables_in, StateSaveCtx, .folder = folder, .name = files.name[at], .out = path);
-            const int listed_before = state_theme_read(&there, path) != JSON_NONE;
+            const int listed_before =
+                (state_theme_read(&there, path) != JSON_NONE) && !state_theme_unread(folder, path);
             g_platform_guard->buf_release(there.node, mmgr_owner_of_buf(platform_pool_series(), there.node));
             if (listed_before)
             {

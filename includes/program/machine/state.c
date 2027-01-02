@@ -14,6 +14,69 @@ static const char s_themes[] = "themes";
 
 static const char s_backup[] = "backup.";
 
+// The files of themes that a read notes one by one. A read that leaves more of them out notes the whole folder
+#define STATE_UNREAD 64u
+
+// The themes that the last read did not give, as the hash of the path of each file, and their count. `s_unread_folder`
+// is the hash of their folder from the start of a read until the read is whole, and 0 after it. Until then, the
+// window knows no theme of the folder
+static embed_atomic_u64 s_unread[STATE_UNREAD];
+static embed_atomic_u32 s_unread_count = EMBED_ATOMIC_INIT(0u);
+static embed_atomic_u64 s_unread_folder = EMBED_ATOMIC_INIT(0u);
+
+unsigned long long state_text_hash(const char *text)
+{
+    unsigned long long hash = 0xcbf29ce484222325ULL;
+    for (const char *at = text; at[0] != '\0'; at += 1)
+    {
+        hash = (hash ^ (unsigned char)at[0]) * 0x100000001b3ULL;
+    }
+    return hash;
+}
+
+// a read of the themes of the folder `folder` begun, with no theme of it known yet
+static void themes_unread_begun(const char *folder)
+{
+    EMBED_CALL(embed_atomic_u64_table.store, EmbedAtomicU64StoreCfg, .word = &s_unread_folder,
+               .value = state_text_hash(folder));
+    EMBED_ATOMIC_STORE(&s_unread_count, 0u);
+}
+
+// the theme in the file at `path` noted as one that the read does not give
+static void theme_unread_noted(const char *path)
+{
+    const unsigned int count = EMBED_ATOMIC_LOAD(&s_unread_count);
+    if (count < STATE_UNREAD)
+    {
+        EMBED_CALL(embed_atomic_u64_table.store, EmbedAtomicU64StoreCfg, .word = &s_unread[count],
+                   .value = state_text_hash(path));
+    }
+    EMBED_ATOMIC_STORE(&s_unread_count, count + 1u);
+}
+
+// the read of the themes ended. Where `whole` is 1, each theme that it does not give has a note
+static void themes_unread_ended(int whole)
+{
+    if (whole && (EMBED_ATOMIC_LOAD(&s_unread_count) <= STATE_UNREAD))
+    {
+        EMBED_CALL(embed_atomic_u64_table.store, EmbedAtomicU64StoreCfg, .word = &s_unread_folder, .value = 0ULL);
+    }
+}
+
+int state_theme_unread(const char *folder, const char *path)
+{
+    int unread = EMBED_CALL(embed_atomic_u64_table.load, EmbedAtomicU64LoadCfg, .word = &s_unread_folder) ==
+                 state_text_hash(folder);
+    const unsigned int noted = EMBED_ATOMIC_LOAD(&s_unread_count);
+    const unsigned int count = (noted < STATE_UNREAD) ? noted : STATE_UNREAD;
+    const unsigned long long hash = state_text_hash(path);
+    for (unsigned int at = 0u; !unread && (at < count); at += 1u)
+    {
+        unread = EMBED_CALL(embed_atomic_u64_table.load, EmbedAtomicU64LoadCfg, .word = &s_unread[at]) == hash;
+    }
+    return unread;
+}
+
 unsigned int state_position(const MachineStateCtx *args)
 {
     if (cellul.eq(&(CatenaFinitaCfg){.src = args->key, .other = s_themes, .cap = POOL_BYTES}))
@@ -101,6 +164,7 @@ typedef struct
 {
     JsonFiles *files;
     unsigned int capacity;
+    int past;
 } JsonFilesWalk;
 
 typedef struct
@@ -135,10 +199,9 @@ static void json_file_count(const EachNameIsFolderCfg *args)
     const char *name = args->name;
     int is_folder = args->is_folder;
     JsonFilesWalk *const walk = (JsonFilesWalk *)args->context;
-    walk->capacity += (EMBED_CALL(json_file_include, StateCtx, .name = name, .is_folder = is_folder) &&
-                       (walk->capacity < STATE_FILES))
-                          ? 1u
-                          : 0u;
+    const int included = EMBED_CALL(json_file_include, StateCtx, .name = name, .is_folder = is_folder);
+    walk->past = walk->past || (included && (walk->capacity >= STATE_FILES));
+    walk->capacity += (included && (walk->capacity < STATE_FILES)) ? 1u : 0u;
 }
 
 // a JSON file's name put among a folder's, in order
@@ -148,9 +211,13 @@ static void json_file_each(const EachNameIsFolderCfg *args)
     int is_folder = args->is_folder;
     JsonFilesWalk *const walk = (JsonFilesWalk *)args->context;
     JsonFiles *const files = walk->files;
-    if (!EMBED_CALL(json_file_include, StateCtx, .name = name, .is_folder = is_folder) ||
-        (files->count >= walk->capacity))
+    if (!EMBED_CALL(json_file_include, StateCtx, .name = name, .is_folder = is_folder))
     {
+        return;
+    }
+    if (files->count >= walk->capacity)
+    {
+        walk->past = 1;
         return;
     }
     unsigned int place = files->count;
@@ -169,19 +236,22 @@ static void json_file_each(const EachNameIsFolderCfg *args)
     files->count += 1u;
 }
 
-void state_json_files(const StateFolderCtx *args)
+int state_json_files(const StateFolderCtx *args)
 {
     args->files->count = 0u;
-    JsonFilesWalk walk = {args->files, 0u};
-    EMBED_CALL(query_folder_each_internal.folder_each, QueryFolderEachCtx, .folder = args->folder,
-               .each = json_file_count, .context_bytess = &walk);
+    JsonFilesWalk walk = {args->files, 0u, 0};
+    int listed = EMBED_CALL(query_folder_each_internal.folder_each, QueryFolderEachCtx, .folder = args->folder,
+                            .each = json_file_count, .context_bytess = &walk);
     args->files->name = (walk.capacity != 0u)
                             ? g_platform_guard->temporary_buf_alloc(
                                   (unsigned long long)walk.capacity * ENTRY_NAME_MAX_LEN, g_state_owner)
                             : EMBED_NULL;
     walk.capacity = (args->files->name != EMBED_NULL) ? walk.capacity : 0u;
-    EMBED_CALL(query_folder_each_internal.folder_each, QueryFolderEachCtx, .folder = args->folder,
-               .each = json_file_each, .context_bytess = &walk);
+    listed = EMBED_CALL(query_folder_each_internal.folder_each, QueryFolderEachCtx, .folder = args->folder,
+                        .each = json_file_each, .context_bytess = &walk) &&
+             listed;
+    return listed ? !walk.past
+                  : !EMBED_CALL(query_path_seconds_internal.is_folder, QueryPathSecondsCtx, .path = args->folder);
 }
 
 // `name` under `folder` into `out`, sized for PATH_MAX_LEN
@@ -242,20 +312,30 @@ unsigned int state_theme_read(Json *json, const char *path)
 int machine_state_read(const StateOutCfg *args)
 {
     char path[PATH_MAX_LEN];
+    char themes_folder[PATH_MAX_LEN];
+    EMBED_CALL(executables_in, StateCtx, .folder = args->folder, .name = "themes", .out = themes_folder);
+    themes_unread_begun(themes_folder);
+    JsonFiles themes_files = {EMBED_NULL, 0u};
+    int themes_whole =
+        EMBED_CALL(state_folder_internal.json_files, StateFolderCtx, .folder = themes_folder, .files = &themes_files);
     EMBED_CALL(executables_in, StateCtx, .folder = args->folder, .name = "state.json", .out = path);
     if (!EMBED_CALL(query_path_seconds_internal.is_file, QueryPathSecondsCtx, .path = path))
     {
+        // the window gets no theme, and the files of themes that are there stay
+        for (unsigned int at = 0u; at < themes_files.count; at += 1u)
+        {
+            EMBED_CALL(executables_in, StateCtx, .folder = themes_folder, .name = themes_files.name[at], .out = path);
+            theme_unread_noted(path);
+        }
+        g_platform_guard->buf_release(themes_files.name, g_state_owner);
+        themes_unread_ended(themes_whole);
         return 0;
     }
     static const char *const s_files[2] = {"settings.json", "state.json"};
-    char themes_folder[PATH_MAX_LEN];
     char backups[PATH_MAX_LEN];
-    EMBED_CALL(executables_in, StateCtx, .folder = args->folder, .name = "themes", .out = themes_folder);
     EMBED_CALL(executables_in, StateCtx, .folder = args->folder, .name = "backups", .out = backups);
-    JsonFiles themes_files = {EMBED_NULL, 0u};
     JsonFiles backup_files = {EMBED_NULL, 0u};
-    EMBED_CALL(state_folder_internal.json_files, StateFolderCtx, .folder = themes_folder, .files = &themes_files);
-    EMBED_CALL(state_folder_internal.json_files, StateFolderCtx, .folder = backups, .files = &backup_files);
+    (void)EMBED_CALL(state_folder_internal.json_files, StateFolderCtx, .folder = backups, .files = &backup_files);
     // every read entry is a key and a text of the read files. The entries' tree contains at max as many nodes as their
     // bytes, and at max twice them in text. A value goes back in place of its text
     unsigned long long bytes = EMBED_CALL(state_files_size, StateCtx, .folder = themes_folder, .files = &themes_files) +
@@ -332,11 +412,16 @@ int machine_state_read(const StateOutCfg *args)
                        .out = &themes, .indent = 0u, .sorted = 0);
             themed += 1u;
         }
+        else
+        {
+            theme_unread_noted(path);
+        }
         g_platform_guard->buf_release(map.node, mmgr_owner_of_buf(platform_pool_series(), map.node));
         EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = (&map),
                    .node_json_node_pointer = EMBED_NULL, .nodes_max = 0u, .text_out = EMBED_NULL, .text_max = 0ULL);
     }
     mmgr_line_ch(&themes, ']');
+    themes_whole = themes_whole && ((themed == 0u) || mmgr_line_ok(&themes));
     if ((themed != 0u) && mmgr_line_ok(&themes))
     {
         EMBED_CALL(entry_append, StateCtx, .entries = &entries, .object = object, .key = s_themes, .text = themes.out,
@@ -380,6 +465,7 @@ int machine_state_read(const StateOutCfg *args)
     g_platform_guard->buf_release(entries.node, mmgr_owner_of_buf(platform_pool_series(), entries.node));
     EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = (&entries),
                .node_json_node_pointer = EMBED_NULL, .nodes_max = 0u, .text_out = EMBED_NULL, .text_max = 0ULL);
+    themes_unread_ended(themes_whole && mmgr_line_ok(args->out));
     return 1;
 }
 
@@ -389,10 +475,17 @@ int machine_state_read(const StateOutCfg *args)
 StateEntries state_entries_alloc(const StateEntriesCfg *args)
 {
     StateEntries entries = {EMBED_NULL, args->owner, 0u};
+    char themes_folder[PATH_MAX_LEN];
+    EMBED_CALL(executables_in, StateCtx, .folder = args->folder, .name = "themes", .out = themes_folder);
     PlatformText read;
     platform_text_begun(&read, STATE_ENTRIES_TEXT, platform_place_g_state_owner, PLATFORM_TIER_TEMPORARY);
-    if ((read.cell == EMBED_NULL) ||
-        !EMBED_CALL(machine_state_out.read, StateOutCfg, .folder = args->folder, .out = &read.line) ||
+    if (read.cell == EMBED_NULL)
+    {
+        themes_unread_begun(themes_folder);
+        platform_text_ended(&read);
+        return entries;
+    }
+    if (!EMBED_CALL(machine_state_out.read, StateOutCfg, .folder = args->folder, .out = &read.line) ||
         !mmgr_line_ok(&read.line))
     {
         platform_text_ended(&read);
@@ -409,6 +502,7 @@ StateEntries state_entries_alloc(const StateEntriesCfg *args)
     if (!EMBED_CALL(json_tree_node_type.json_is, JsonTreeNodeTypeCfg, .json_read = &json, .node = root,
                     .type = CFG_JSON_OBJECT))
     {
+        themes_unread_begun(themes_folder);
         g_platform_guard->buf_release(json.node, mmgr_owner_of_buf(platform_pool_series(), json.node));
         EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = (&json),
                    .node_json_node_pointer = EMBED_NULL, .nodes_max = 0u, .text_out = EMBED_NULL, .text_max = 0ULL);
@@ -427,7 +521,11 @@ StateEntries state_entries_alloc(const StateEntriesCfg *args)
         count += 1u;
     }
     entries.cell = g_platform_guard->movable_buf_alloc(STATE_ENTRY_AT(count) + bytes + 1ULL, args->owner);
-    if (entries.cell != EMBED_NULL)
+    if (entries.cell == EMBED_NULL)
+    {
+        themes_unread_begun(themes_folder);
+    }
+    else
     {
         const char zero = '\0';
         unsigned long long place = STATE_ENTRY_AT(count);
