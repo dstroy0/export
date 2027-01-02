@@ -7,6 +7,7 @@
 #include "network/comms/interface_internal.h"
 #include "network/comms/interface_serve.h"
 #include "program/machine/reach.h"
+#include "text/messages/messages.h"
 #include "utils/test/support/suite.h"
 #include "platform/posix/linux/linux_kernel.h"
 #include "platform/posix/posix_kernel.h"
@@ -98,9 +99,9 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
   }
 #endif
   UnityBegin("utils/test/includes/network/comms/test_comms_threads/test_comms_threads.c");
-  run_test(test_a_process_that_joins_with_no_thread_left_is_refused_and_the_next_one_is_heard, "test_a_process_that_joins_with_no_thread_left_is_refused_and_the_next_one_is_heard", 213);
-  run_test(test_a_join_whose_first_frame_does_not_go_ends_with_why, "test_a_join_whose_first_frame_does_not_go_ends_with_why", 222);
-  run_test(test_a_window_asked_or_opened_with_no_random_bytes_says_why, "test_a_window_asked_or_opened_with_no_random_bytes_says_why", 231);
+  run_test(test_a_process_that_joins_with_no_thread_left_is_refused_and_the_next_one_is_heard, "test_a_process_that_joins_with_no_thread_left_is_refused_and_the_next_one_is_heard", 231);
+  run_test(test_a_join_whose_first_frame_does_not_go_ends_with_why, "test_a_join_whose_first_frame_does_not_go_ends_with_why", 240);
+  run_test(test_a_window_asked_or_opened_with_no_random_bytes_says_why, "test_a_window_asked_or_opened_with_no_random_bytes_says_why", 249);
 
   return UNITY_END();
 }

@@ -7,6 +7,7 @@
 #include "network/comms/interface_internal.h"
 #include "network/comms/interface_serve.h"
 #include "program/machine/reach.h"
+#include "text/messages/messages.h"
 #include "utils/test/support/suite.h"
 #if defined(__linux__)
 #include "platform/posix/linux/linux_kernel.h"
@@ -24,6 +25,13 @@ static char s_home[PATH_MAX_LEN];
 static VerbaLinea why_begun(void)
 {
     return mmgr_line_over(s_why, sizeof(s_why));
+}
+
+// 1 where the reason `err_msg` is the message `id`, and no other
+static int why_is(VerbaLinea *err_msg, const char *id)
+{
+    return (mmgr_line_finish(err_msg) != 0ULL) &&
+           cellul.eq(&(CatenaFinitaCfg){.src = s_why, .other = command_line_message(id), .cap = sizeof(s_why)});
 }
 
 // The type of the next frame that the interface sends to `end`, or 0 where the end broke
@@ -155,13 +163,20 @@ static int child_with_no_writes(void)
     }
     const IpcClient *const client = ipc_join(
         &(IpcErrMsgAddressCfg){.address_read = s_address, .key = s_line, .absent = &absent, .err_msg = &err_msg});
-    return ((client == EMBED_NULL) && !absent && (err_msg.at != 0ULL)) ? 0 : 2;
+    return ((client == EMBED_NULL) && !absent && why_is(&err_msg, "interface.interface-s-end-closed")) ? 0 : 2;
 }
 
-// A window asked, and an interface opened, where the system gives no random bytes. Each fails with why
+// the bytes of the secret of one command, and of the secret of one key
+#define COMMAND_SECRET 8u
+#define KEY_SECRET 32u
+
+// A window asked, and an interface opened, where the system gives no random bytes. Each fails with why. The kernel
+// refuses the reads of those two sizes alone, and the file of the window still reads
 static int child_with_no_secrets(void)
 {
-    static const CliUnityRefusal s_secrets = {.call = LINUX_CALL_GETRANDOM, .error = KERNEL_EIO};
+    static const CliUnityRefusal s_secrets[2] = {
+        {.call = LINUX_CALL_READ, .error = KERNEL_EIO, .argument = 3u, .value = COMMAND_SECRET},
+        {.call = LINUX_CALL_READ, .error = KERNEL_EIO, .argument = 3u, .value = KEY_SECRET}};
     static ReachAnswer s_answer;
     VerbaLinea err_msg = why_begun();
     if (!interface_opened() ||
@@ -170,7 +185,7 @@ static int child_with_no_secrets(void)
     {
         return 1;
     }
-    if (!cli_unity_refused_now(&s_secrets, 1u))
+    if (!cli_unity_refused_now(s_secrets, 2u))
     {
         return NO_REFUSALS;
     }
@@ -181,12 +196,15 @@ static int child_with_no_secrets(void)
                                           .command = "step",
                                           .answer = &s_answer,
                                           .err_msg = &err_msg}) != 0) ||
-        (err_msg.at == 0ULL))
+        !why_is(&err_msg, "comms.system-did-not-give"))
     {
         return 2;
     }
     err_msg = why_begun();
-    return (!reach_open(&(ReachCfg){.root = s_home, .err_msg = &err_msg}) && (err_msg.at != 0ULL)) ? 0 : 3;
+    return (!reach_open(&(ReachCfg){.root = s_home, .err_msg = &err_msg}) &&
+            why_is(&err_msg, "comms.system-did-not-give"))
+               ? 0
+               : 3;
 }
 
 // `run` in a child: each step of it is right
