@@ -2640,3 +2640,49 @@ void test_a_program_with_no_folder_names_no_shadow(void)
     TEST_IGNORE_MESSAGE("the suites start a child on Linux alone");
 #endif
 }
+
+void test_an_edit_with_a_part_that_is_no_line_changes_nothing(void)
+{
+    file_opened("unended.txt", "one\ntwo\n", 8ULL);
+    static const char *const s_texts[3] = {"new", "new\nmore", "\r"};
+    for (unsigned int at = 0u; at < 3u; at += 1u)
+    {
+        TEST_ASSERT_EQUAL_INT(FILE_PAGE_PAST_TEXT, put(0ULL, 1ULL, s_texts[at]));
+    }
+    // the second edit alone has the fault, and the first one does not go in either
+    const FilePageEdit edits[2] = {{0ULL, 1ULL, "good\n", 5ULL}, {1ULL, 2ULL, "bad", 3ULL}};
+    TEST_ASSERT_EQUAL_INT(FILE_PAGE_PAST_TEXT, edits_put(edits, 2ULL));
+    TEST_ASSERT_EQUAL_UINT64(3ULL, total_whole());
+    line_is(0ULL, "one");
+    line_is(1ULL, "two");
+    // an edit with no text takes lines out
+    TEST_ASSERT_EQUAL_INT(FILE_PAGE_DONE, put(0ULL, 1ULL, ""));
+    line_is(0ULL, "two");
+}
+
+void test_an_edit_with_a_piece_that_the_shadow_cannot_have_changes_nothing(void)
+{
+    file_opened("pieces_wrong.txt", "one\ntwo\n", 8ULL);
+    TEST_ASSERT_EQUAL_INT(FILE_PAGE_DONE, put(0ULL, 0ULL, "zero\n"));
+    const FilePagePiece wrong[3] = {{.written = 0, .from = 0ULL, .to = 5ULL, .lines = 1ULL},
+                                    {.written = 1, .from = 5ULL, .to = 0ULL, .lines = 1ULL},
+                                    {.written = 1, .from = 0ULL, .to = 6ULL, .lines = 1ULL}};
+    for (unsigned int at = 0u; at < 3u; at += 1u)
+    {
+        const FilePageEdit edit = {.from = 1ULL, .to = 2ULL, .run = &wrong[at], .runs = 1ULL};
+        TEST_ASSERT_EQUAL_INT(FILE_PAGE_SHADOW_UNREAD, edits_put(&edit, 1ULL));
+    }
+    TEST_ASSERT_EQUAL_UINT64(4ULL, total_whole());
+    line_is(1ULL, "one");
+    // a piece of no line adds nothing in place of the line, and so does a text of no byte
+    const FilePagePiece none = {.written = 1, .from = 5ULL, .to = 5ULL};
+    const FilePageEdit empty = {.from = 1ULL, .to = 2ULL, .run = &none, .runs = 1ULL};
+    TEST_ASSERT_EQUAL_INT(FILE_PAGE_DONE, edits_put(&empty, 1ULL));
+    TEST_ASSERT_EQUAL_UINT64(3ULL, total_whole());
+    line_is(1ULL, "two");
+    FilePagePiece run[4];
+    unsigned long long runs = 0ULL;
+    TEST_ASSERT_EQUAL_INT(FILE_PAGE_DONE, file_paging_shadow_lines(&(FilePagingShadowCfg){
+                                              .paged = &s_paged, .text = "", .size = 0ULL, .run = run, .runs = &runs}));
+    TEST_ASSERT_TRUE((runs == 0ULL) || (run[0].lines == 0ULL));
+}

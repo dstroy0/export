@@ -88,6 +88,8 @@ extern void test_a_part_that_the_shadow_refuses_ends_a_copy_of_long_lines(void);
 extern void test_an_index_with_no_room_for_a_start_is_not_known(void);
 extern void test_a_text_with_no_shadow_takes_no_bytes_for_it(void);
 extern void test_a_program_with_no_folder_names_no_shadow(void);
+extern void test_an_edit_with_a_part_that_is_no_line_changes_nothing(void);
+extern void test_an_edit_with_a_piece_that_the_shadow_cannot_have_changes_nothing(void);
 
 
 /*=======Mock Management=====*/
@@ -301,6 +303,10 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
       UNITY_PRINT_EOL();
       UnityPrint("  test_a_program_with_no_folder_names_no_shadow");
       UNITY_PRINT_EOL();
+      UnityPrint("  test_an_edit_with_a_part_that_is_no_line_changes_nothing");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_an_edit_with_a_piece_that_the_shadow_cannot_have_changes_nothing");
+      UNITY_PRINT_EOL();
       return 0;
     }
     return parse_status;
@@ -379,6 +385,8 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
   run_test(test_an_index_with_no_room_for_a_start_is_not_known, "test_an_index_with_no_room_for_a_start_is_not_known", 2589);
   run_test(test_a_text_with_no_shadow_takes_no_bytes_for_it, "test_a_text_with_no_shadow_takes_no_bytes_for_it", 2609);
   run_test(test_a_program_with_no_folder_names_no_shadow, "test_a_program_with_no_folder_names_no_shadow", 2635);
+  run_test(test_an_edit_with_a_part_that_is_no_line_changes_nothing, "test_an_edit_with_a_part_that_is_no_line_changes_nothing", 2644);
+  run_test(test_an_edit_with_a_piece_that_the_shadow_cannot_have_changes_nothing, "test_an_edit_with_a_piece_that_the_shadow_cannot_have_changes_nothing", 2663);
 
   return UNITY_END();
 }

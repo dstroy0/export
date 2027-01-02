@@ -323,7 +323,7 @@ void file_paging_lines_free(const FilePagingLinesCfg *args);
 FilePageAnswer file_paging_put(const FilePagingPutCfg *args);
 // The `count` edits at `edit` put as one put, in one walk over the pieces. The lines of each edit are the lines of the
 // text before the call. No edit starts before the end of the edit before it. Every edit goes in, or the text stays as
-// it is with the refusal given (file_paging_edit.c)
+// it is with the refusal given. A text whose last line has no "\n" gives FILE_PAGE_PAST_TEXT (file_paging_edit.c)
 FilePageAnswer file_paging_put_each(const FilePagingPutEachCfg *args);
 // every line of `paged` written to the file at `path`, which the call makes or replaces. The lines end in the end of
 // line of the file's first line. The index must be whole.

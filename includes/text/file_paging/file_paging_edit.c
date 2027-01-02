@@ -400,6 +400,11 @@ FilePageAnswer file_paging_put_each(const FilePagingPutEachCfg *args)
         {
             return FILE_PAGE_PUT_LARGER;
         }
+        // bytes past the last line end are in no line, and a put that took them would lose them
+        if ((edit->size != 0ULL) && (edit->text[edit->size - 1ULL] != '\n'))
+        {
+            return FILE_PAGE_PAST_TEXT;
+        }
         before = edit->to;
         size += edit->size;
     }

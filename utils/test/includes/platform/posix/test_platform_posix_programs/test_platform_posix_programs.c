@@ -1067,3 +1067,108 @@ void test_a_process_with_no_standard_streams_starts_programs(void)
     TEST_IGNORE_MESSAGE("a POSIX call");
 #endif
 }
+
+#if !defined(_WIN32)
+// The starts of a process with no descriptor left, and then with room for one pipe more each time. A start needs four
+// pipes here. 0, or the number of the step that is wrong
+static int descriptorless_run(void)
+{
+    static const char *const s_words[] = {"/bin/sh", "-c", ":", EMBED_NULL};
+    static int s_held[1u << 16u];
+    unsigned int held = 0u;
+    int descriptor = 0;
+    while ((descriptor >= 0) && (held < (sizeof(s_held) / sizeof(s_held[0]))))
+    {
+        descriptor = kernel_open("/dev/null", KERNEL_O_RDONLY | KERNEL_O_CLOEXEC, 0u);
+        s_held[held] = descriptor;
+        held += (descriptor >= 0) ? 1u : 0u;
+    }
+    // a process that can have more descriptors than the case holds tells nothing
+    if (descriptor >= 0)
+    {
+        return 0;
+    }
+    PlatformRefusal refusal = {0};
+    PlatformProgram program;
+    PlatformStart start = {.words = s_words, .output = PLATFORM_OUTPUT_FILE, .output_path = "/dev/null"};
+    start.refusal = &refusal;
+    if (begun(&start, &program) || (refusal.stage != PLATFORM_REFUSED_ENDS) || (refusal.code != KERNEL_EMFILE))
+    {
+        return 1;
+    }
+    start.output = PLATFORM_OUTPUT_APART;
+    start.input_piped = 1;
+    start.suspended = 1;
+    for (unsigned int pipes = 0u; pipes < 4u; pipes += 1u)
+    {
+        refusal = (PlatformRefusal){0};
+        if (begun(&start, &program) || (refusal.stage != PLATFORM_REFUSED_ENDS) || (refusal.code != KERNEL_EMFILE))
+        {
+            return 2 + (int)pipes;
+        }
+        // the start gave back each pipe that it made, and the next one has room for one more
+        (void)kernel_close(s_held[held - 1u]);
+        (void)kernel_close(s_held[held - 2u]);
+        held -= 2u;
+    }
+    return 0;
+}
+#endif
+
+void test_a_start_with_no_descriptor_left_gives_back_those_that_it_made(void)
+{
+    CLI_UNITY_NEEDS_PROGRAMS();
+#if !defined(_WIN32)
+    const kernel_pid child = kernel_fork();
+    if (child == 0)
+    {
+        kernel_exit(descriptorless_run());
+    }
+    int status = 0;
+    TEST_ASSERT_TRUE(child > 0);
+    TEST_ASSERT_EQUAL_INT((int)child, (int)kernel_waitpid(child, &status, 0));
+    TEST_ASSERT_TRUE(KERNEL_WIFEXITED(status));
+    TEST_ASSERT_EQUAL_INT(0, KERNEL_WEXITSTATUS(status));
+#else
+    TEST_IGNORE_MESSAGE("a POSIX call");
+#endif
+}
+
+void test_a_suspended_program_that_is_let_go_runs_nothing(void)
+{
+    CLI_UNITY_NEEDS_PROGRAMS();
+#if !defined(_WIN32)
+    char made[PATH_MAX_LEN];
+    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = s_folder, .relative = "made", .joined = made);
+    const char *const words[] = {"/bin/sh", "-c", ": > \"$1\"", "suspended", made, EMBED_NULL};
+    PlatformStart start = {.words = words, .output = PLATFORM_OUTPUT_NONE, .suspended = 1};
+    PlatformProgram program;
+    unsigned long long size = 0ULL;
+    TEST_ASSERT_EQUAL_INT_MESSAGE(1, begun(&start, &program), s_why);
+    platform_program_closed(&program);
+    platform_paused(300ULL);
+    TEST_ASSERT_FALSE(platform_file_size(made, &size));
+    // the same start runs where the caller lets it go on
+    TEST_ASSERT_EQUAL_INT_MESSAGE(1, begun(&start, &program), s_why);
+    platform_program_resumed(&program);
+    platform_program_resumed(&program);
+    TEST_ASSERT_EQUAL_INT64(0LL, platform_program_waited(&program));
+    TEST_ASSERT_TRUE(platform_file_size(made, &size));
+    // a program that a wait read already is at its end, and its group has nothing to end
+    TEST_ASSERT_EQUAL_INT(1, platform_program_ended_within(&program, 0ULL));
+    platform_program_group_killed(&program);
+    PlatformProgram gone = program;
+    gone.waited = 0ULL;
+    TEST_ASSERT_EQUAL_INT(1, platform_program_ended_within(&gone, 0ULL));
+    platform_program_closed(&program);
+    // no pipe, and one that this process does not have, have no byte that waits
+    TEST_ASSERT_EQUAL_UINT64(0ULL, platform_program_waiting(0ULL));
+    TEST_ASSERT_EQUAL_UINT64(0ULL, platform_program_waiting(1ULL << 20u));
+    // the input of this process goes to the program where the start says so
+    static const char *const s_code[] = {"/bin/sh", "-c", "exit 3", EMBED_NULL};
+    PlatformStart own = {.words = s_code, .output = PLATFORM_OUTPUT_ALONE, .input_own = 1};
+    TEST_ASSERT_EQUAL_INT64(3LL, code_of(&own));
+#else
+    TEST_IGNORE_MESSAGE("a POSIX call");
+#endif
+}

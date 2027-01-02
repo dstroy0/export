@@ -32,6 +32,8 @@ extern void test_a_program_whose_settings_do_not_fit_does_not_start(void);
 extern void test_a_program_of_more_entries_than_places_does_not_start(void);
 extern void test_a_stop_ends_each_process_that_the_program_leaves(void);
 extern void test_a_process_with_no_standard_streams_starts_programs(void);
+extern void test_a_start_with_no_descriptor_left_gives_back_those_that_it_made(void);
+extern void test_a_suspended_program_that_is_let_go_runs_nothing(void);
 
 
 /*=======Mock Management=====*/
@@ -145,6 +147,10 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
       UNITY_PRINT_EOL();
       UnityPrint("  test_a_process_with_no_standard_streams_starts_programs");
       UNITY_PRINT_EOL();
+      UnityPrint("  test_a_start_with_no_descriptor_left_gives_back_those_that_it_made");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_suspended_program_that_is_let_go_runs_nothing");
+      UNITY_PRINT_EOL();
       return 0;
     }
     return parse_status;
@@ -173,6 +179,8 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
   run_test(test_a_program_of_more_entries_than_places_does_not_start, "test_a_program_of_more_entries_than_places_does_not_start", 889);
   run_test(test_a_stop_ends_each_process_that_the_program_leaves, "test_a_stop_ends_each_process_that_the_program_leaves", 936);
   run_test(test_a_process_with_no_standard_streams_starts_programs, "test_a_process_with_no_standard_streams_starts_programs", 1052);
+  run_test(test_a_start_with_no_descriptor_left_gives_back_those_that_it_made, "test_a_start_with_no_descriptor_left_gives_back_those_that_it_made", 1118);
+  run_test(test_a_suspended_program_that_is_let_go_runs_nothing, "test_a_suspended_program_that_is_let_go_runs_nothing", 1137);
 
   return UNITY_END();
 }
