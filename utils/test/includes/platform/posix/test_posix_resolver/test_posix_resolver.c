@@ -12,6 +12,11 @@
 
 static char s_folder[PATH_MAX_LEN];
 
+static embed_word text_length(const char *text)
+{
+    return cellul.len(&(CatenaFinitaCfg){.src = text, .cap = 1024u});
+}
+
 // the 4 bytes of `address` as one number, the first part first
 static embed_u32 address_number(embed_u32 address)
 {
@@ -31,11 +36,6 @@ static void file_made(const char *text)
 {
     EMBED_CALL(root_internal.full, JupyterRootCtx, .root = s_folder, .relative = "names", .joined = s_path);
     TEST_ASSERT_EQUAL_INT(1, platform_file_written(s_path, text, cellul.len(&(CatenaFinitaCfg){.src = text, .cap = 4096u})));
-}
-
-static embed_word text_length(const char *text)
-{
-    return cellul.len(&(CatenaFinitaCfg){.src = text, .cap = 1024u});
 }
 
 static int hosts_give(const char *host, embed_u32 *number)
