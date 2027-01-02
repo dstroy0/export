@@ -2308,3 +2308,130 @@ void test_a_write_whose_index_finds_no_room_has_its_file_whole(void)
     TEST_IGNORE_MESSAGE("the suites refuse one take on Linux alone");
 #endif
 }
+
+#if CLI_UNITY_CALLS_SWEPT
+// 1 where the files at `one` and at `other` have the same bytes. The maps of the two take few calls of the system, and
+// a sweep runs one time for each call
+static int files_same(const char *one, const char *other)
+{
+    unsigned long long size = 0ULL;
+    unsigned long long other_size = 0ULL;
+    const unsigned char *const bytes = platform_file_mapped(one, &size);
+    const unsigned char *const other_bytes = platform_file_mapped(other, &other_size);
+    const int same = (bytes != EMBED_NULL) && (other_bytes != EMBED_NULL) && (size == other_size) &&
+                     (memor.cmp(&(MemoriaCfg){.src = bytes, .other = other_bytes, .bytes = (embed_word)size}) == 0);
+    if (bytes != EMBED_NULL)
+    {
+        platform_file_unmapped(bytes, size);
+    }
+    if (other_bytes != EMBED_NULL)
+    {
+        platform_file_unmapped(other_bytes, other_size);
+    }
+    return same;
+}
+
+// the file that the save of the open text must give, and the one that it gives
+static char s_save_wanted[PLATFORM_PATH_BYTES];
+static char s_save_out[PLATFORM_PATH_BYTES];
+
+// The open text saved a line at a time. A save that succeeds gives the whole file, and one that fails leaves none. The
+// kernel refuses one call alone, and thus a second look at the files tells. 0, or the number of the step that is wrong
+static int save_run(void)
+{
+    (void)platform_file_removed(s_save_out);
+    const FilePageAnswer answer =
+        EMBED_CALL(file_paging_lines_write, FilePagingOpenCfg, .paged = &s_paged, .path = s_save_out);
+    if (answer == FILE_PAGE_DONE)
+    {
+        return (files_same(s_save_wanted, s_save_out) || files_same(s_save_wanted, s_save_out)) ? 0 : 1;
+    }
+    unsigned long long size = 0ULL;
+    return (platform_file_size(s_save_out, &size) || platform_file_size(s_save_out, &size)) ? 2 : 0;
+}
+#endif
+
+void test_a_save_by_lines_with_a_call_refused_is_whole_or_leaves_no_file(void)
+{
+#if CLI_UNITY_CALLS_SWEPT
+    // lines of the file and of the shadow, and then a line that no read holds
+    file_opened("swept_save.txt", "one\ntwo\nthree\n", 14ULL);
+    TEST_ASSERT_EQUAL_INT(FILE_PAGE_DONE, put(1ULL, 2ULL, "TWO\n"));
+    path_joined("swept_wanted.txt", s_save_wanted);
+    path_joined("swept_out.txt", s_save_out);
+    TEST_ASSERT_TRUE(platform_file_written(s_save_wanted, "one\nTWO\nthree\n", 14ULL));
+    cli_unity_calls_swept(KERNEL_EIO, save_run);
+    EMBED_CALL(file_paging_close, FilePagingCfg, .paged = &s_paged);
+    s_open = 0;
+    long_lines_opened("swept_long.txt", 1u, 65u);
+    path_joined("swept_long.txt", s_save_wanted);
+    cli_unity_calls_swept(KERNEL_ENOSPC, save_run);
+#else
+    TEST_IGNORE_MESSAGE("the suites refuse one call on Linux on x86-64 alone");
+#endif
+}
+
+void test_a_file_grows_for_no_index_that_is_open_or_stopped(void)
+{
+    file_opened("grows.txt", "one\ntwo\nthree\n", 14ULL);
+    file_appended("four\n", 5ULL);
+    const FilePagingCfg grown = {.paged = &s_paged};
+    EMBED_ATOMIC_STORE(&s_paged.index.done, 0u);
+    TEST_ASSERT_FALSE(file_paging_grown(&grown));
+    EMBED_ATOMIC_STORE(&s_paged.index.done, 1u);
+    EMBED_ATOMIC_STORE(&s_paged.index.read_state, 1u);
+    TEST_ASSERT_FALSE(file_paging_grown(&grown));
+    EMBED_ATOMIC_STORE(&s_paged.index.read_state, 0u);
+    EMBED_ATOMIC_STORE(&s_paged.index.cancel, 1u);
+    TEST_ASSERT_FALSE(file_paging_grown(&grown));
+    EMBED_ATOMIC_STORE(&s_paged.index.cancel, 0u);
+    TEST_ASSERT_TRUE(file_paging_grown(&grown));
+    EMBED_CALL(file_paging_index_read, FilePagingCfg, .paged = &s_paged);
+    TEST_ASSERT_EQUAL_UINT64(5ULL, total_whole());
+    // a file that went away, and one cut short
+    char path[PLATFORM_PATH_BYTES];
+    path_joined("grows.txt", path);
+    TEST_ASSERT_TRUE(platform_file_written(path, "one\n", 4ULL));
+    TEST_ASSERT_FALSE(file_paging_grown(&grown));
+    TEST_ASSERT_TRUE(platform_file_removed(path));
+    TEST_ASSERT_FALSE(file_paging_grown(&grown));
+    EMBED_CALL(file_paging_close, FilePagingCfg, .paged = &s_paged);
+    // a file with one line does not tell its end of line, and an empty one has no last bytes
+    file_opened("line.txt", "one", 3ULL);
+    file_appended("\r\n", 2ULL);
+    TEST_ASSERT_FALSE(file_paging_grown(&grown));
+    EMBED_CALL(file_paging_close, FilePagingCfg, .paged = &s_paged);
+    file_opened("empty.txt", "", 0ULL);
+    file_appended("one\ntwo\n", 8ULL);
+    TEST_ASSERT_FALSE(file_paging_grown(&grown));
+}
+
+void test_an_index_of_another_file_is_not_taken(void)
+{
+    char out[PLATFORM_PATH_BYTES];
+    file_opened("starts_of.txt", "one\ntwo\nthree\n", 14ULL);
+    path_joined("starts_to.txt", out);
+    FilePageStarts starts = {0};
+    TEST_ASSERT_EQUAL_INT(FILE_PAGE_DONE, EMBED_CALL(file_paging_write, FilePagingOpenCfg, .paged = &s_paged,
+                                                     .path = out, .starts = &starts));
+    TEST_ASSERT_TRUE(starts.known);
+    // the index as it is, of no known file, of a file of another size, of another end of line, and of too many starts
+    for (unsigned int each = 0u; each < 5u; each += 1u)
+    {
+        static FilePaged s_taken;
+        FilePageStarts other = starts;
+        other.known = (each == 1u) ? 0 : starts.known;
+        other.size += (each == 2u) ? 1ULL : 0ULL;
+        other.crlf = (each == 3u) ? !starts.crlf : starts.crlf;
+        other.count = (each == 4u) ? (FILE_PAGE_STARTS + 1ULL) : starts.count;
+        TEST_ASSERT_EQUAL_INT(FILE_PAGE_DONE,
+                              EMBED_CALL(file_paging_open, FilePagingOpenCfg, .paged = &s_taken, .path = out,
+                                         .shadow = "", .starts = &other, .owner = g_checks_owner));
+        TEST_ASSERT_EQUAL_INT(each == 0u, EMBED_ATOMIC_LOAD(&s_taken.index.done) != 0u);
+        // the text has the same lines either way
+        EMBED_CALL(file_paging_index_read, FilePagingCfg, .paged = &s_taken);
+        TEST_ASSERT_EQUAL_UINT64(4ULL, EMBED_ATOMIC_LOAD(&s_taken.index.lines));
+        EMBED_CALL(file_paging_close, FilePagingCfg, .paged = &s_taken);
+    }
+    file_paging_starts_free(&starts);
+}

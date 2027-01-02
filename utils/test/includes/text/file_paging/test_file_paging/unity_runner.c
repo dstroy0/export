@@ -77,6 +77,9 @@ extern void test_the_lines_that_a_file_lost_read_as_empty(void);
 extern void test_each_cell_of_a_copy_of_long_lines_that_the_pool_refuses(void);
 extern void test_a_read_of_lines_with_a_call_refused_gives_them_whole_or_says_so(void);
 extern void test_a_write_whose_index_finds_no_room_has_its_file_whole(void);
+extern void test_a_save_by_lines_with_a_call_refused_is_whole_or_leaves_no_file(void);
+extern void test_a_file_grows_for_no_index_that_is_open_or_stopped(void);
+extern void test_an_index_of_another_file_is_not_taken(void);
 
 
 /*=======Mock Management=====*/
@@ -270,6 +273,12 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
       UNITY_PRINT_EOL();
       UnityPrint("  test_a_write_whose_index_finds_no_room_has_its_file_whole");
       UNITY_PRINT_EOL();
+      UnityPrint("  test_a_save_by_lines_with_a_call_refused_is_whole_or_leaves_no_file");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_file_grows_for_no_index_that_is_open_or_stopped");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_an_index_of_another_file_is_not_taken");
+      UNITY_PRINT_EOL();
       return 0;
     }
     return parse_status;
@@ -338,6 +347,9 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
   run_test(test_each_cell_of_a_copy_of_long_lines_that_the_pool_refuses, "test_each_cell_of_a_copy_of_long_lines_that_the_pool_refuses", 2188);
   run_test(test_a_read_of_lines_with_a_call_refused_gives_them_whole_or_says_so, "test_a_read_of_lines_with_a_call_refused_gives_them_whole_or_says_so", 2256);
   run_test(test_a_write_whose_index_finds_no_room_has_its_file_whole, "test_a_write_whose_index_finds_no_room_has_its_file_whole", 2292);
+  run_test(test_a_save_by_lines_with_a_call_refused_is_whole_or_leaves_no_file, "test_a_save_by_lines_with_a_call_refused_is_whole_or_leaves_no_file", 2354);
+  run_test(test_a_file_grows_for_no_index_that_is_open_or_stopped, "test_a_file_grows_for_no_index_that_is_open_or_stopped", 2374);
+  run_test(test_an_index_of_another_file_is_not_taken, "test_an_index_of_another_file_is_not_taken", 2409);
 
   return UNITY_END();
 }

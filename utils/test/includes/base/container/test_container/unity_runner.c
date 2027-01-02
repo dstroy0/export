@@ -27,6 +27,7 @@ extern void test_a_fourth_death_within_a_minute_stops_restarts_and_is_counted(vo
 extern void test_deaths_long_end_are_not_counted(void);
 extern void test_a_container_ends_its_members_and_no_other_process(void);
 extern void test_a_death_past_the_largest_maximum_stops_restarts(void);
+extern void test_a_program_reads_the_words_that_it_started_with(void);
 
 
 /*=======Mock Management=====*/
@@ -122,25 +123,28 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
       UNITY_PRINT_EOL();
       UnityPrint("  test_a_death_past_the_largest_maximum_stops_restarts");
       UNITY_PRINT_EOL();
+      UnityPrint("  test_a_program_reads_the_words_that_it_started_with");
+      UNITY_PRINT_EOL();
       return 0;
     }
     return parse_status;
   }
 #endif
   UnityBegin("utils/test/includes/base/container/test_container/test_container.c");
-  run_test(test_descendants_are_every_process_under_a_root, "test_descendants_are_every_process_under_a_root", 126);
-  run_test(test_a_leaf_has_no_descendants, "test_a_leaf_has_no_descendants", 137);
-  run_test(test_children_come_after_their_parents, "test_children_come_after_their_parents", 143);
-  run_test(test_a_process_is_under_each_process_above_it, "test_a_process_is_under_each_process_above_it", 151);
-  run_test(test_a_process_is_under_no_other, "test_a_process_is_under_no_other", 159);
-  run_test(test_a_process_listing_as_its_own_parent_ends_the_walk, "test_a_process_listing_as_its_own_parent_ends_the_walk", 167);
-  run_test(test_a_loop_of_reused_ids_ends_the_walk, "test_a_loop_of_reused_ids_ends_the_walk", 173);
-  run_test(test_this_process_is_under_its_parent, "test_this_process_is_under_its_parent", 179);
-  run_test(test_a_process_may_die_three_times_a_minute, "test_a_process_may_die_three_times_a_minute", 196);
-  run_test(test_a_fourth_death_within_a_minute_stops_restarts_and_is_counted, "test_a_fourth_death_within_a_minute_stops_restarts_and_is_counted", 207);
-  run_test(test_deaths_long_end_are_not_counted, "test_deaths_long_end_are_not_counted", 221);
-  run_test(test_a_container_ends_its_members_and_no_other_process, "test_a_container_ends_its_members_and_no_other_process", 237);
-  run_test(test_a_death_past_the_largest_maximum_stops_restarts, "test_a_death_past_the_largest_maximum_stops_restarts", 283);
+  run_test(test_descendants_are_every_process_under_a_root, "test_descendants_are_every_process_under_a_root", 159);
+  run_test(test_a_leaf_has_no_descendants, "test_a_leaf_has_no_descendants", 170);
+  run_test(test_children_come_after_their_parents, "test_children_come_after_their_parents", 176);
+  run_test(test_a_process_is_under_each_process_above_it, "test_a_process_is_under_each_process_above_it", 184);
+  run_test(test_a_process_is_under_no_other, "test_a_process_is_under_no_other", 192);
+  run_test(test_a_process_listing_as_its_own_parent_ends_the_walk, "test_a_process_listing_as_its_own_parent_ends_the_walk", 200);
+  run_test(test_a_loop_of_reused_ids_ends_the_walk, "test_a_loop_of_reused_ids_ends_the_walk", 206);
+  run_test(test_this_process_is_under_its_parent, "test_this_process_is_under_its_parent", 212);
+  run_test(test_a_process_may_die_three_times_a_minute, "test_a_process_may_die_three_times_a_minute", 229);
+  run_test(test_a_fourth_death_within_a_minute_stops_restarts_and_is_counted, "test_a_fourth_death_within_a_minute_stops_restarts_and_is_counted", 240);
+  run_test(test_deaths_long_end_are_not_counted, "test_deaths_long_end_are_not_counted", 254);
+  run_test(test_a_container_ends_its_members_and_no_other_process, "test_a_container_ends_its_members_and_no_other_process", 270);
+  run_test(test_a_death_past_the_largest_maximum_stops_restarts, "test_a_death_past_the_largest_maximum_stops_restarts", 316);
+  run_test(test_a_program_reads_the_words_that_it_started_with, "test_a_program_reads_the_words_that_it_started_with", 336);
 
   return UNITY_END();
 }

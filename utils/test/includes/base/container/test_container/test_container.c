@@ -106,6 +106,33 @@ static int head_code(void)
     return 0;
 }
 
+#if !defined(_WIN32)
+// The words that a case gives to this program, which reads them with none from its entry. The return is the exit code
+// of the process
+static int words_code(void)
+{
+    static const char *const s_given[4] = {"one", "two words", "", "last"};
+    const char *words[8];
+    for (unsigned int most = 0u; most <= 8u; most += 4u)
+    {
+        const unsigned int count =
+            command_line_arguments(&(CapacityCountCtx){.words_read = words, .capacity_u32 = most});
+        if (count != ((most < 4u) ? most : 4u))
+        {
+            return 1;
+        }
+        for (unsigned int at = 0u; at < count; at += 1u)
+        {
+            if (!cellul.eq(&(CatenaFinitaCfg){.src = words[at], .other = s_given[at], .cap = 16u}))
+            {
+                return 2;
+            }
+        }
+    }
+    return 0;
+}
+#endif
+
 void setUp(void)
 {
     char head[8];
@@ -113,6 +140,12 @@ void setUp(void)
     if (EMBED_CALL(query_name_value_internal.environment_read, QueryNameValueCtx,
                    .name = PROGRAM_SETTING "_CONTAINER_HEAD", .value_out = head, .capacity = EMBED_SIZEOF(head)))
     {
+#if !defined(_WIN32)
+        if (head[0] == 'w')
+        {
+            platform_process_ended(words_code());
+        }
+#endif
         platform_process_ended(head_code());
     }
     EMBED_CALL(container_restarts.restarts_init, ContainerRestartsCfg, .restarts = &s_restarts, .max = 3u,
@@ -298,4 +331,24 @@ void test_a_death_past_the_largest_maximum_stops_restarts(void)
     // the deaths go out of the span, and the process can start again
     death.at += 70000ULL;
     TEST_ASSERT_TRUE(container_restarts_dy(&death));
+}
+
+void test_a_program_reads_the_words_that_it_started_with(void)
+{
+#if defined(_WIN32)
+    TEST_IGNORE_MESSAGE("the entry of a program of Windows has its words");
+#else
+    CLI_UNITY_NEEDS_PROGRAMS();
+    char program[PATH_MAX_LEN];
+    char why[256];
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
+    TEST_ASSERT_TRUE(platform_program_path(program, sizeof(program)) != 0u);
+    const char *const words[6] = {program, "one", "two words", "", "last", EMBED_NULL};
+    const PlatformSetting setting = {PROGRAM_SETTING "_CONTAINER_HEAD", "words"};
+    PlatformProgram head;
+    TEST_ASSERT_TRUE(EMBED_CALL(words_err_msg_internal.spawn, WordsErrMsgCtx, .spawned = &head, .words = words,
+                                .settings = &setting, .count = 1u, .err_msg = &err_msg));
+    TEST_ASSERT_EQUAL_INT64(0LL, command_line_spawn_wait(&(SpawnedCtx){.spawned = &head}));
+    command_line_spawn_close(&(SpawnedCtx){.spawned = &head});
+#endif
 }
