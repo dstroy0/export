@@ -135,6 +135,47 @@ void tearDown(void)
     chain_released(&s_tree);
 }
 
+#if defined(__linux__)
+// the settings of a tree read, where one of its keys runs a program of the user. The tree never sets it
+static int child_tree_read(void)
+{
+    layers_read();
+    return ((over("editor.runner") == EMBED_NULL) && (over("keys.save") == EMBED_NULL)) ? 0 : 1;
+}
+#endif
+
+// The first case, as the process reads the list of the settings once and keeps it
+void test_a_tree_sets_no_setting_of_the_user_where_the_list_has_no_room(void)
+{
+#if defined(__linux__)
+    file_put("reader.json", "{}");
+    file_put("tree.json", "{\"editor.runner\": \"a\", \"@\": {\"keys.save\": \"b\"}}");
+    cli_unity_takes_swept_apart(child_tree_read);
+#else
+    TEST_IGNORE_MESSAGE("the suites refuse one take on Linux alone");
+#endif
+}
+
+void test_a_tree_sets_no_setting_of_the_user(void)
+{
+    file_put("tree.json", "{\"editor.runner\": \"a\", \"size\": 3, \"@\": {\"keys.save\": \"b\", \"deep\": 4}}");
+    file_put("reader.json", "{}");
+    layers_read();
+    TEST_ASSERT_NULL(over("editor.runner"));
+    TEST_ASSERT_NULL(over("keys.save"));
+    TEST_ASSERT_EQUAL_STRING("3", over("size"));
+    TEST_ASSERT_EQUAL_STRING("4", over("deep"));
+    TEST_ASSERT_EQUAL_UINT(2u, s_layers.problems);
+    TEST_ASSERT_NOT_NULL(problem_with("editor.runner"));
+    TEST_ASSERT_NOT_NULL(problem_with("keys.save"));
+    // the file of the user sets the same keys, outside a part and in one
+    file_put("tree.json", "{}");
+    file_put("reader.json", "{\"editor.runner\": \"${system}\", \"@\": {\"keys.save\": \"${system}\"}}");
+    layers_read();
+    TEST_ASSERT_EQUAL_UINT(0u, s_layers.problems);
+    TEST_ASSERT_EQUAL_STRING(settings_system(), over("editor.runner"));
+}
+
 void test_the_part_that_goes_over_the_others_gives_the_value(void)
 {
     file_put("base.json", "{\"all\": \"base\", \"low\": 5, \"@\": {\"low\": 6, \"deep\": [1, null]}, \"machine\": {\"no\": 1}}");

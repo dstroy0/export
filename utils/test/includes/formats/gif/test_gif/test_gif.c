@@ -610,3 +610,22 @@ void test_each_cell_of_a_frame_that_the_pool_refuses(void)
     TEST_IGNORE_MESSAGE("the suites refuse one take on Linux alone");
 #endif
 }
+
+void test_the_picture_shown_is_the_one_that_a_reader_of_the_file_gets(void)
+{
+    static Color s_shown[64u * 64u];
+    Raster shown = {.width = 64u, .height = 64u, .pixels = s_shown};
+    unsigned long long size = 0ULL;
+    // more colors than the palette has, and each fifth pixel empty
+    for (unsigned int at = 0u; at < (64u * 64u); at += 1u)
+    {
+        s_pixels[at] = ((at % 5u) == 0u) ? 0u : FORMATS_RGB((at * 7u) & 0xffu, (at >> 4u) & 0xffu, (at * 3u) & 0xffu);
+    }
+    GifCfg call = frame_call(64u, 64u, &size);
+    call.colors = 32u;
+    call.shown = &shown;
+    frame_round(&call);
+    TEST_ASSERT_EQUAL_HEX32_ARRAY(s_read, s_shown, 64u * 64u);
+    TEST_ASSERT_EQUAL_HEX32(0u, s_shown[5]);
+    TEST_ASSERT_NOT_EQUAL_HEX32(0u, s_shown[6]);
+}

@@ -11,6 +11,8 @@
 /*=======External Functions This Runner Calls=====*/
 extern void setUp(void);
 extern void tearDown(void);
+extern void test_a_tree_sets_no_setting_of_the_user_where_the_list_has_no_room(void);
+extern void test_a_tree_sets_no_setting_of_the_user(void);
 extern void test_the_part_that_goes_over_the_others_gives_the_value(void);
 extern void test_each_part_that_sets_a_key_is_a_source_the_one_in_force_first(void);
 extern void test_a_name_in_a_value_reads_what_it_names(void);
@@ -92,6 +94,10 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
     {
       UnityPrint("utils/test/includes/program/machine/test_settings_in_force/test_settings_in_force.");
       UNITY_PRINT_EOL();
+      UnityPrint("  test_a_tree_sets_no_setting_of_the_user_where_the_list_has_no_room");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_tree_sets_no_setting_of_the_user");
+      UNITY_PRINT_EOL();
       UnityPrint("  test_the_part_that_goes_over_the_others_gives_the_value");
       UNITY_PRINT_EOL();
       UnityPrint("  test_each_part_that_sets_a_key_is_a_source_the_one_in_force_first");
@@ -122,18 +128,20 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
   }
 #endif
   UnityBegin("utils/test/includes/program/machine/test_settings_in_force/test_settings_in_force.c");
-  run_test(test_the_part_that_goes_over_the_others_gives_the_value, "test_the_part_that_goes_over_the_others_gives_the_value", 138);
-  run_test(test_each_part_that_sets_a_key_is_a_source_the_one_in_force_first, "test_each_part_that_sets_a_key_is_a_source_the_one_in_force_first", 171);
-  run_test(test_a_name_in_a_value_reads_what_it_names, "test_a_name_in_a_value_reads_what_it_names", 191);
-  run_test(test_a_name_that_nothing_gives_stays_and_is_a_problem, "test_a_name_that_nothing_gives_stays_and_is_a_problem", 224);
-  run_test(test_names_that_go_round_have_an_end, "test_names_that_go_round_have_an_end", 236);
-  run_test(test_names_of_many_names_have_an_end, "test_names_of_many_names_have_an_end", 244);
-  run_test(test_a_type_of_file_sets_its_theme_alone, "test_a_type_of_file_sets_its_theme_alone", 271);
-  run_test(test_the_problems_of_the_chains_come_too_each_one_time, "test_the_problems_of_the_chains_come_too_each_one_time", 298);
-  run_test(test_a_value_has_the_room_that_its_names_ask_for, "test_a_value_has_the_room_that_its_names_ask_for", 334);
-  run_test(test_a_value_with_no_room_left_is_a_problem_of_its_file, "test_a_value_with_no_room_left_is_a_problem_of_its_file", 350);
-  run_test(test_no_file_and_a_full_pool_give_empty_layers, "test_no_file_and_a_full_pool_give_empty_layers", 377);
-  run_test(test_more_settings_than_a_list_has_room_for_are_a_problem_of_their_file, "test_more_settings_than_a_list_has_room_for_are_a_problem_of_their_file", 416);
+  run_test(test_a_tree_sets_no_setting_of_the_user_where_the_list_has_no_room, "test_a_tree_sets_no_setting_of_the_user_where_the_list_has_no_room", 148);
+  run_test(test_a_tree_sets_no_setting_of_the_user, "test_a_tree_sets_no_setting_of_the_user", 159);
+  run_test(test_the_part_that_goes_over_the_others_gives_the_value, "test_the_part_that_goes_over_the_others_gives_the_value", 179);
+  run_test(test_each_part_that_sets_a_key_is_a_source_the_one_in_force_first, "test_each_part_that_sets_a_key_is_a_source_the_one_in_force_first", 212);
+  run_test(test_a_name_in_a_value_reads_what_it_names, "test_a_name_in_a_value_reads_what_it_names", 232);
+  run_test(test_a_name_that_nothing_gives_stays_and_is_a_problem, "test_a_name_that_nothing_gives_stays_and_is_a_problem", 265);
+  run_test(test_names_that_go_round_have_an_end, "test_names_that_go_round_have_an_end", 277);
+  run_test(test_names_of_many_names_have_an_end, "test_names_of_many_names_have_an_end", 285);
+  run_test(test_a_type_of_file_sets_its_theme_alone, "test_a_type_of_file_sets_its_theme_alone", 312);
+  run_test(test_the_problems_of_the_chains_come_too_each_one_time, "test_the_problems_of_the_chains_come_too_each_one_time", 339);
+  run_test(test_a_value_has_the_room_that_its_names_ask_for, "test_a_value_has_the_room_that_its_names_ask_for", 375);
+  run_test(test_a_value_with_no_room_left_is_a_problem_of_its_file, "test_a_value_with_no_room_left_is_a_problem_of_its_file", 391);
+  run_test(test_no_file_and_a_full_pool_give_empty_layers, "test_no_file_and_a_full_pool_give_empty_layers", 418);
+  run_test(test_more_settings_than_a_list_has_room_for_are_a_problem_of_their_file, "test_more_settings_than_a_list_has_room_for_are_a_problem_of_their_file", 457);
 
   return UNITY_END();
 }

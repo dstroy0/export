@@ -79,11 +79,16 @@ int settings_is_file_key(const SettingsKeyCfg *args)
 
 // whether `key` is a setting that a tree's file does not set, its node in commands.json marked `reader`. Such a setting
 // runs a program, names the reader's own, lets the program or a plugin reach out, or takes the reader's machine. A tree
-// cloned from anywhere would otherwise set it
+// cloned from anywhere would otherwise set it. The list that marks them can find no room in the pool. No mark is there
+// to read then, and a tree's file sets no key that the list does not give
 int settings_tree_scope(const SettingsKeyCtx *args)
 {
     CommandLineItem node;
-    return setting_node(&(CommandsMenuCfg){.word_text = args->key, .item = &node}) && node.reader;
+    char why[ERR_MSG_MAX_LEN];
+    VerbaLinea err_msg = {why, EMBED_SIZEOF(why), 0ULL};
+    const int listed =
+        (bundled_commands_json_size() == 0ULL) || command_line_commands_read(&(CommandsCfg){.err_msg = &err_msg});
+    return setting_node(&(CommandsMenuCfg){.word_text = args->key, .item = &node}) ? node.reader : !listed;
 }
 
 void settings_home(const MachineSettingsCtx *args)

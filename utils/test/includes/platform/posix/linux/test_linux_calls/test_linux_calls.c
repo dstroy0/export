@@ -8,6 +8,7 @@
 #if defined(__linux__)
 #include "platform/platform.h"
 #include "platform/posix/posix_kernel.h"
+#include "platform/posix/posix_systems.h"
 #endif
 
 void setUp(void)
@@ -141,6 +142,51 @@ void test_the_processors_and_the_name_of_the_machine(void)
     TEST_ASSERT_EQUAL_INT(0, kernel_gethostname(exact, length + 1u));
     TEST_ASSERT_EQUAL_STRING(name, exact);
     TEST_ASSERT_EQUAL_INT(-1, kernel_gethostname(exact, length));
+#else
+    TEST_IGNORE_MESSAGE("a Linux call");
+#endif
+}
+
+#if defined(__linux__)
+// the pieces of a read: their bytes, and how many more come before the end
+typedef struct
+{
+    unsigned long long bytes;
+    int left;
+} PiecesTaken;
+
+static int piece_taken(const ClipboardPiece *piece)
+{
+    PiecesTaken *const taken = piece->context;
+    taken->bytes += piece->size;
+    taken->left -= 1;
+    return taken->left > 0;
+}
+#endif
+
+void test_the_clipboard_of_a_window_is_there_from_its_set_to_its_end(void)
+{
+#if defined(__linux__)
+    static const ClipboardWindow s_window;
+    TEST_ASSERT_NULL(clipboard_window());
+    clipboard_window_set(&s_window);
+    TEST_ASSERT_EQUAL_PTR(&s_window, clipboard_window());
+    clipboard_window_set(EMBED_NULL);
+    TEST_ASSERT_NULL(clipboard_window());
+    // the bytes go to the caller's call, which ends the read, or into its line
+    PiecesTaken taken = {0ULL, 2};
+    ClipboardWindowCtx pieces = {.each = piece_taken, .context = &taken};
+    TEST_ASSERT_EQUAL_INT(1, clipboard_window_given(&pieces, "abc", 3ULL));
+    TEST_ASSERT_EQUAL_INT(1, clipboard_window_given(&pieces, "", 0ULL));
+    TEST_ASSERT_EQUAL_INT(0, clipboard_window_given(&pieces, "de", 2ULL));
+    TEST_ASSERT_EQUAL_UINT64(5ULL, taken.bytes);
+    char text[8];
+    VerbaLinea line = mmgr_line_over(text, sizeof(text));
+    const ClipboardWindowCtx whole = {.out = &line};
+    TEST_ASSERT_EQUAL_INT(1, clipboard_window_given(&whole, "abc", 3ULL));
+    TEST_ASSERT_EQUAL_INT(1, clipboard_window_given(&whole, "de", 2ULL));
+    TEST_ASSERT_NOT_EQUAL(0, mmgr_line_finish(&line));
+    TEST_ASSERT_EQUAL_STRING("abcde", text);
 #else
     TEST_IGNORE_MESSAGE("a Linux call");
 #endif

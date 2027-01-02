@@ -2261,3 +2261,50 @@ void test_a_read_of_lines_with_a_call_refused_gives_them_whole_or_says_so(void)
     TEST_IGNORE_MESSAGE("the suites refuse one call on Linux on x86-64 alone");
 #endif
 }
+
+#if defined(__linux__)
+// the lines of the open file, all of them empty
+#define EMPTY_LINES (3ULL << 18u)
+
+// The open file written with the index of the new one. The index needs more room as it grows. Where the pool has none,
+// the file is whole and has no index
+static int starts_run(void)
+{
+    char out[PLATFORM_PATH_BYTES];
+    path_joined("starts_out.txt", out);
+    FilePageStarts starts = {0};
+    const FilePageAnswer answer =
+        EMBED_CALL(file_paging_write, FilePagingOpenCfg, .paged = &s_paged, .path = out, .starts = &starts);
+    unsigned long long size = 0ULL;
+    int wrong = 0;
+    if (answer == FILE_PAGE_DONE)
+    {
+        wrong = (platform_file_size(out, &size) && (size == EMPTY_LINES)) ? 0 : 1;
+        wrong = (!starts.known || ((starts.lines == (EMPTY_LINES + 1ULL)) && (starts.count > FILE_PAGE_STARTS_FIRST)))
+                    ? wrong
+                    : 2;
+    }
+    file_paging_starts_free(&starts);
+    return wrong;
+}
+#endif
+
+void test_a_write_whose_index_finds_no_room_has_its_file_whole(void)
+{
+#if defined(__linux__)
+    char path[PLATFORM_PATH_BYTES];
+    path_joined("starts.txt", path);
+    memor.set(&(MemoriaCfg){.dst = s_text, .val = '\n', .bytes = EMBED_SIZEOF(s_text)});
+    TEST_ASSERT_TRUE(platform_file_written(path, s_text, EMBED_SIZEOF(s_text)));
+    TEST_ASSERT_TRUE(platform_file_appended(path, s_text, EMBED_SIZEOF(s_text)));
+    TEST_ASSERT_TRUE(platform_file_appended(path, s_text, EMBED_SIZEOF(s_text)));
+    TEST_ASSERT_EQUAL_INT(FILE_PAGE_DONE, EMBED_CALL(file_paging_open, FilePagingOpenCfg, .paged = &s_paged,
+                                                     .path = path, .shadow = "", .owner = g_checks_owner));
+    s_open = 1;
+    EMBED_CALL(file_paging_index_read, FilePagingCfg, .paged = &s_paged);
+    TEST_ASSERT_EQUAL_UINT64(EMPTY_LINES + 1ULL, total_whole());
+    cli_unity_takes_swept(g_checks_owner, starts_run);
+#else
+    TEST_IGNORE_MESSAGE("the suites refuse one take on Linux alone");
+#endif
+}

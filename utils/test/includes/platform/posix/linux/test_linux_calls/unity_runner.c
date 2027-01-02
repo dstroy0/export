@@ -5,6 +5,7 @@
 #include "utils/test/support/suite.h"
 #include "platform/platform.h"
 #include "platform/posix/posix_kernel.h"
+#include "platform/posix/posix_systems.h"
 
 /*=======External Functions This Runner Calls=====*/
 extern void setUp(void);
@@ -15,6 +16,7 @@ extern void test_a_static_program_opens_no_library(void);
 extern void test_shared_memory_has_a_name_with_one_slash(void);
 extern void test_a_second_name_of_a_file_is_the_same_file(void);
 extern void test_the_processors_and_the_name_of_the_machine(void);
+extern void test_the_clipboard_of_a_window_is_there_from_its_set_to_its_end(void);
 
 
 /*=======Mock Management=====*/
@@ -96,18 +98,21 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
       UNITY_PRINT_EOL();
       UnityPrint("  test_the_processors_and_the_name_of_the_machine");
       UNITY_PRINT_EOL();
+      UnityPrint("  test_the_clipboard_of_a_window_is_there_from_its_set_to_its_end");
+      UNITY_PRINT_EOL();
       return 0;
     }
     return parse_status;
   }
 #endif
   UnityBegin("utils/test/includes/platform/posix/linux/test_linux_calls/test_linux_calls.c");
-  run_test(test_linux_calls_fadvise_takes_the_advice_on_a_regular_file, "test_linux_calls_fadvise_takes_the_advice_on_a_regular_file", 24);
-  run_test(test_linux_calls_fadvise_refuses_a_closed_descriptor_and_a_pipe, "test_linux_calls_fadvise_refuses_a_closed_descriptor_and_a_pipe", 41);
-  run_test(test_a_static_program_opens_no_library, "test_a_static_program_opens_no_library", 55);
-  run_test(test_shared_memory_has_a_name_with_one_slash, "test_shared_memory_has_a_name_with_one_slash", 67);
-  run_test(test_a_second_name_of_a_file_is_the_same_file, "test_a_second_name_of_a_file_is_the_same_file", 107);
-  run_test(test_the_processors_and_the_name_of_the_machine, "test_the_processors_and_the_name_of_the_machine", 129);
+  run_test(test_linux_calls_fadvise_takes_the_advice_on_a_regular_file, "test_linux_calls_fadvise_takes_the_advice_on_a_regular_file", 25);
+  run_test(test_linux_calls_fadvise_refuses_a_closed_descriptor_and_a_pipe, "test_linux_calls_fadvise_refuses_a_closed_descriptor_and_a_pipe", 42);
+  run_test(test_a_static_program_opens_no_library, "test_a_static_program_opens_no_library", 56);
+  run_test(test_shared_memory_has_a_name_with_one_slash, "test_shared_memory_has_a_name_with_one_slash", 68);
+  run_test(test_a_second_name_of_a_file_is_the_same_file, "test_a_second_name_of_a_file_is_the_same_file", 108);
+  run_test(test_the_processors_and_the_name_of_the_machine, "test_the_processors_and_the_name_of_the_machine", 130);
+  run_test(test_the_clipboard_of_a_window_is_there_from_its_set_to_its_end, "test_the_clipboard_of_a_window_is_there_from_its_set_to_its_end", 167);
 
   return UNITY_END();
 }
