@@ -12,6 +12,7 @@
 #include "text/file_paging/file_saving.h"
 #include "utils/test/support/suite.h"
 #if defined(__linux__)
+#include "platform/posix/linux/linux_kernel.h"
 #include "platform/posix/posix_kernel.h"
 #endif
 
@@ -134,6 +135,96 @@ static FileSavingState save_ended(unsigned int text)
     return state;
 }
 
+#if defined(__linux__)
+// 1 where the file of the cases has `expected`
+static int file_has(const char *expected)
+{
+    unsigned long long size = 0ULL;
+    // the kernel refuses one call alone, and thus a second read tells whether the file is there
+    const int read = platform_file_read(s_path, s_read, sizeof(s_read) - 1u, &size) ||
+                     platform_file_read(s_path, s_read, sizeof(s_read) - 1u, &size);
+    s_read[read ? size : 0ULL] = '\0';
+    return read && cellul.eq(&(CatenaFinitaCfg){.src = s_read, .other = expected, .cap = sizeof(s_read)});
+}
+
+// 1 where the line `at` of the text is `expected`, or where the text does not read
+static int line_holds(FilePaged *paged, unsigned long long at, const char *expected)
+{
+    FilePageLines lines = {.owner = g_checks_owner};
+    const int read = EMBED_CALL(file_paging_lines_get, FilePagingReadCfg, .paged = paged, .from = at, .to = at + 1ULL,
+                                .lines = &lines) == FILE_PAGE_DONE;
+    const unsigned int length = CLI_UNITY_LENGTH(expected);
+    const int holds =
+        !read ||
+        ((lines.count == 1ULL) && (lines.length[0] == length) &&
+         (memor.cmp(&(MemoriaCfg){.src = lines.text + lines.start[0], .other = expected, .bytes = length}) == 0));
+    EMBED_CALL(file_paging_lines_free, FilePagingLinesCfg, .lines = &lines);
+    return holds;
+}
+
+// the file of the cases opened as `paged` and `saving`, with its index read: 1, or 0 where a call refused
+static int child_opened(FilePaged *paged, FileSaving *saving)
+{
+    char shadow[PLATFORM_PATH_BYTES];
+    const int opened = file_saving_adjacent(&(FileSavingPathCfg){
+                           .path = s_path, .ending = s_ending[0][0], .adjacent = shadow, .capacity = sizeof(shadow)}) &&
+                       file_saving_opened(&(FileSavingOpenCfg){.saving = saving,
+                                                               .paged = paged,
+                                                               .path = s_path,
+                                                               .ending_before = s_ending[0][1],
+                                                               .ending_next = s_ending[0][2],
+                                                               .shared = 1}) &&
+                       (EMBED_CALL(file_paging_open, FilePagingOpenCfg, .paged = paged, .path = s_path,
+                                   .shadow = shadow, .owner = g_checks_owner) == FILE_PAGE_DONE);
+    if (opened)
+    {
+        EMBED_CALL(file_paging_index_read, FilePagingCfg, .paged = paged);
+    }
+    return opened;
+}
+
+static FilePageAnswer child_put(FilePaged *paged, unsigned long long at, const char *line)
+{
+    return EMBED_CALL(file_paging_put, FilePagingPutCfg, .paged = paged, .from = at, .to = at + 1ULL, .text = line,
+                      .size = CLI_UNITY_LENGTH(line));
+}
+
+// a text with an edit in a child that gets no thread. The save refuses, and the file and the text stay
+static int child_without_a_thread(void)
+{
+    static FilePaged s_text;
+    static FileSaving s_record;
+    const FileSavingCfg saving = {.saving = &s_record};
+    if (!child_opened(&s_text, &s_record) || (file_saving_edit(&saving) != FILE_PAGE_DONE) ||
+        (child_put(&s_text, 0ULL, "ONE\n") != FILE_PAGE_DONE))
+    {
+        return 1;
+    }
+    for (unsigned int turn = 0u; turn < 2u; turn += 1u)
+    {
+        if ((file_saving_run(&saving) != FILE_PAGE_NO_ROOM) || !file_has("one\ntwo\n") ||
+            !line_holds(&s_text, 0ULL, "ONE") || !line_holds(&s_text, 1ULL, "two"))
+        {
+            return 2;
+        }
+    }
+    file_saving_close(&saving);
+    return file_has("one\ntwo\n") ? 0 : 3;
+}
+#endif
+
+// The first case, as the worker of the saves stays for each later one
+void test_a_save_with_no_thread_leaves_the_file_and_the_text(void)
+{
+#if defined(__linux__)
+    const CliUnityRefusal refused = {.call = LINUX_CALL_CLONE, .error = KERNEL_EAGAIN};
+    file_put("one\ntwo\n");
+    TEST_ASSERT_EQUAL_INT(0, cli_unity_refused(&refused, 1u, child_without_a_thread));
+#else
+    TEST_IGNORE_MESSAGE("the kernel of Linux alone takes a list of calls to refuse");
+#endif
+}
+
 void test_a_path_beside_a_file_is_in_its_folder_and_fits_or_is_refused(void)
 {
     char beside[16];
@@ -227,6 +318,110 @@ void test_a_call_that_the_kernel_refuses_loses_no_file(void)
 #else
     TEST_IGNORE_MESSAGE("the suites refuse one call on Linux on x86-64 alone");
 #endif
+}
+
+#if CLI_UNITY_CALLS_SWEPT
+// A text saved with an edit in the time of the save. The file before then takes a name beside, and the new file takes
+// its place. The file of the text is there at each end, whole, and each line of the text stays. 0, or the number of the
+// step that is wrong
+static int swept_edited_run(void)
+{
+    static FilePaged s_text;
+    static FileSaving s_record;
+    static const char s_first[] = "one\ntwo\nthree\n";
+    static const char s_between[] = "ONE\ntwo\nthree\n";
+    const FileSavingCfg saving = {.saving = &s_record};
+    if (!platform_file_written(s_path, s_first, sizeof(s_first) - 1u) || !child_opened(&s_text, &s_record) ||
+        (child_put(&s_text, 0ULL, "ONE\n") != FILE_PAGE_DONE) || (file_saving_begin(&saving) != FILE_PAGE_DONE))
+    {
+        return 0;
+    }
+    // no call of file_saving_edit comes before the edit, and thus no copy of the file is there
+    const int edited = child_put(&s_text, 1ULL, "TWO\n") == FILE_PAGE_DONE;
+    file_saving_ended(&saving);
+    const int first = file_has((s_record.answer == FILE_PAGE_DONE) ? s_between : s_first);
+    int wrong = first ? 0 : 1;
+    wrong = (line_holds(&s_text, 0ULL, "ONE") && line_holds(&s_text, 1ULL, edited ? "TWO" : "two") &&
+             line_holds(&s_text, 2ULL, "three"))
+                ? wrong
+                : 2;
+    const char *const last = edited ? "ONE\nTWO\nthree\n" : s_between;
+    if (file_saving_run(&saving) == FILE_PAGE_DONE)
+    {
+        wrong = file_has(last) ? wrong : 3;
+    }
+    else
+    {
+        wrong = (file_has(s_first) || file_has(s_between)) ? wrong : 4;
+    }
+    file_saving_close(&saving);
+    return wrong;
+}
+#endif
+
+void test_an_edit_in_the_time_of_a_save_that_the_kernel_refuses_loses_no_file(void)
+{
+#if CLI_UNITY_CALLS_SWEPT
+    file_put("");
+    cli_unity_calls_swept(KERNEL_EIO, swept_edited_run);
+#else
+    TEST_IGNORE_MESSAGE("the suites refuse one call on Linux on x86-64 alone");
+#endif
+}
+
+// more texts than the table of the work has places for
+#define SAVING_MANY 11u
+
+void test_more_texts_than_places_are_saved_each_to_its_own_file(void)
+{
+    static FilePaged s_many[SAVING_MANY];
+    static FileSaving s_many_saving[SAVING_MANY];
+    static char s_many_path[SAVING_MANY][PLATFORM_PATH_BYTES];
+    for (unsigned int text = 0u; text < SAVING_MANY; text += 1u)
+    {
+        char shadow[PLATFORM_PATH_BYTES];
+        VerbaLinea line = mmgr_line_over(s_many_path[text], sizeof(s_many_path[text]));
+        mmgr_line_put(&line, s_folder);
+        mmgr_line_put(&line, "/many");
+        mmgr_line_decimal(&line, text, 1u);
+        TEST_ASSERT_NOT_EQUAL_UINT64(0ULL, mmgr_line_finish(&line));
+        // each file has a line of its own
+        const char own[] = {(char)('a' + (int)text), '\n', 't', 'w', 'o', '\n'};
+        TEST_ASSERT_TRUE(platform_file_written(s_many_path[text], own, sizeof(own)));
+        TEST_ASSERT_TRUE(file_saving_adjacent(&(FileSavingPathCfg){
+            .path = s_many_path[text], .ending = s_ending[0][0], .adjacent = shadow, .capacity = sizeof(shadow)}));
+        TEST_ASSERT_TRUE(file_saving_opened(&(FileSavingOpenCfg){.saving = &s_many_saving[text],
+                                                                 .paged = &s_many[text],
+                                                                 .path = s_many_path[text],
+                                                                 .ending_before = s_ending[0][1],
+                                                                 .ending_next = s_ending[0][2],
+                                                                 .shared = 1}));
+        TEST_ASSERT_EQUAL_INT(FILE_PAGE_DONE,
+                              EMBED_CALL(file_paging_open, FilePagingOpenCfg, .paged = &s_many[text],
+                                         .path = s_many_path[text], .shadow = shadow, .owner = g_checks_owner));
+        EMBED_CALL(file_paging_index_read, FilePagingCfg, .paged = &s_many[text]);
+    }
+    for (unsigned int text = 0u; text < SAVING_MANY; text += 1u)
+    {
+        TEST_ASSERT_EQUAL_INT(FILE_PAGE_DONE, file_saving_edit(&(FileSavingCfg){.saving = &s_many_saving[text]}));
+        TEST_ASSERT_EQUAL_INT(FILE_PAGE_DONE, EMBED_CALL(file_paging_put, FilePagingPutCfg, .paged = &s_many[text],
+                                                         .from = 1ULL, .to = 2ULL, .text = "TWO\n", .size = 4ULL));
+    }
+    for (unsigned int text = 0u; text < SAVING_MANY; text += 1u)
+    {
+        TEST_ASSERT_EQUAL_INT(FILE_PAGE_DONE, file_saving_begin(&(FileSavingCfg){.saving = &s_many_saving[text]}));
+    }
+    for (unsigned int text = 0u; text < SAVING_MANY; text += 1u)
+    {
+        const char own[] = {(char)('a' + (int)text), '\n', 'T', 'W', 'O', '\n'};
+        unsigned long long size = 0ULL;
+        file_saving_ended(&(FileSavingCfg){.saving = &s_many_saving[text]});
+        TEST_ASSERT_EQUAL_INT(FILE_PAGE_DONE, s_many_saving[text].answer);
+        TEST_ASSERT_TRUE(platform_file_read(s_many_path[text], s_read, sizeof(s_read), &size));
+        TEST_ASSERT_EQUAL_UINT64(sizeof(own), size);
+        TEST_ASSERT_EQUAL_MEMORY(own, s_read, sizeof(own));
+        file_saving_close(&(FileSavingCfg){.saving = &s_many_saving[text]});
+    }
 }
 
 void test_a_save_run_puts_the_text_into_its_file(void)
