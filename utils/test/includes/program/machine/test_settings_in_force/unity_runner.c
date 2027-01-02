@@ -27,6 +27,7 @@ extern void test_no_file_and_a_full_pool_give_empty_layers(void);
 extern void test_more_settings_than_a_list_has_room_for_are_a_problem_of_their_file(void);
 extern void test_more_types_of_files_than_the_list_has_room_for_are_a_problem(void);
 extern void test_each_cell_of_the_layers_that_the_pool_refuses(void);
+extern void test_a_name_as_long_as_a_known_one_is_another_name(void);
 
 
 /*=======Mock Management=====*/
@@ -128,6 +129,8 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
       UNITY_PRINT_EOL();
       UnityPrint("  test_each_cell_of_the_layers_that_the_pool_refuses");
       UNITY_PRINT_EOL();
+      UnityPrint("  test_a_name_as_long_as_a_known_one_is_another_name");
+      UNITY_PRINT_EOL();
       return 0;
     }
     return parse_status;
@@ -150,6 +153,7 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
   run_test(test_more_settings_than_a_list_has_room_for_are_a_problem_of_their_file, "test_more_settings_than_a_list_has_room_for_are_a_problem_of_their_file", 465);
   run_test(test_more_types_of_files_than_the_list_has_room_for_are_a_problem, "test_more_types_of_files_than_the_list_has_room_for_are_a_problem", 488);
   run_test(test_each_cell_of_the_layers_that_the_pool_refuses, "test_each_cell_of_the_layers_that_the_pool_refuses", 537);
+  run_test(test_a_name_as_long_as_a_known_one_is_another_name, "test_a_name_as_long_as_a_known_one_is_another_name", 561);
 
   return UNITY_END();
 }

@@ -90,6 +90,10 @@ extern void test_a_text_with_no_shadow_takes_no_bytes_for_it(void);
 extern void test_a_program_with_no_folder_names_no_shadow(void);
 extern void test_an_edit_with_a_part_that_is_no_line_changes_nothing(void);
 extern void test_an_edit_with_a_piece_that_the_shadow_cannot_have_changes_nothing(void);
+extern void test_an_empty_range_of_a_list_gives_no_line(void);
+extern void test_a_shadow_that_another_program_changed_gives_no_byte_past_it(void);
+extern void test_lines_with_no_start_in_the_index_are_not_indexed(void);
+extern void test_lines_that_are_full_stay_full_until_they_are_clear(void);
 
 
 /*=======Mock Management=====*/
@@ -307,6 +311,14 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
       UNITY_PRINT_EOL();
       UnityPrint("  test_an_edit_with_a_piece_that_the_shadow_cannot_have_changes_nothing");
       UNITY_PRINT_EOL();
+      UnityPrint("  test_an_empty_range_of_a_list_gives_no_line");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_shadow_that_another_program_changed_gives_no_byte_past_it");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_lines_with_no_start_in_the_index_are_not_indexed");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_lines_that_are_full_stay_full_until_they_are_clear");
+      UNITY_PRINT_EOL();
       return 0;
     }
     return parse_status;
@@ -387,6 +399,10 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
   run_test(test_a_program_with_no_folder_names_no_shadow, "test_a_program_with_no_folder_names_no_shadow", 2635);
   run_test(test_an_edit_with_a_part_that_is_no_line_changes_nothing, "test_an_edit_with_a_part_that_is_no_line_changes_nothing", 2644);
   run_test(test_an_edit_with_a_piece_that_the_shadow_cannot_have_changes_nothing, "test_an_edit_with_a_piece_that_the_shadow_cannot_have_changes_nothing", 2663);
+  run_test(test_an_empty_range_of_a_list_gives_no_line, "test_an_empty_range_of_a_list_gives_no_line", 2690);
+  run_test(test_a_shadow_that_another_program_changed_gives_no_byte_past_it, "test_a_shadow_that_another_program_changed_gives_no_byte_past_it", 2712);
+  run_test(test_lines_with_no_start_in_the_index_are_not_indexed, "test_lines_with_no_start_in_the_index_are_not_indexed", 2730);
+  run_test(test_lines_that_are_full_stay_full_until_they_are_clear, "test_lines_that_are_full_stay_full_until_they_are_clear", 2752);
 
   return UNITY_END();
 }

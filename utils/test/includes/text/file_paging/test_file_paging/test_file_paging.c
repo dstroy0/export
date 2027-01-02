@@ -2686,3 +2686,85 @@ void test_an_edit_with_a_piece_that_the_shadow_cannot_have_changes_nothing(void)
                                               .paged = &s_paged, .text = "", .size = 0ULL, .run = run, .runs = &runs}));
     TEST_ASSERT_TRUE((runs == 0ULL) || (run[0].lines == 0ULL));
 }
+
+void test_an_empty_range_of_a_list_gives_no_line(void)
+{
+    file_opened("empty_ranges.txt", "one\ntwo\nthree\n", 14ULL);
+    FilePageLines lines = {0};
+    lines.owner = g_checks_owner;
+    // empty ranges at the start, and after it
+    const FilePageRange before[4] = {{0ULL, 0ULL}, {0ULL, 0ULL}, {1ULL, 1ULL}, {1ULL, 2ULL}};
+    TEST_ASSERT_EQUAL_INT(FILE_PAGE_DONE, ranges_read(before, 4ULL, &lines));
+    TEST_ASSERT_EQUAL_UINT64(1ULL, lines.count);
+    CLI_TEST_ASSERT_TEXT("two", lines.text + lines.start[0], lines.length[0]);
+    for (unsigned int count = 1u; count < 4u; count += 1u)
+    {
+        TEST_ASSERT_EQUAL_INT(FILE_PAGE_DONE, ranges_read(before, count, &lines));
+        TEST_ASSERT_EQUAL_UINT64(0ULL, lines.count);
+    }
+    // a read whose end lies before its start is an empty one
+    TEST_ASSERT_EQUAL_INT(FILE_PAGE_DONE, file_paging_lines_get(&(FilePagingReadCfg){
+                                              .paged = &s_paged, .from = 2ULL, .to = 1ULL, .lines = &lines}));
+    TEST_ASSERT_EQUAL_UINT64(0ULL, lines.count);
+    file_paging_lines_free(&(FilePagingLinesCfg){.lines = &lines});
+}
+
+void test_a_shadow_that_another_program_changed_gives_no_byte_past_it(void)
+{
+    file_opened("changed.txt", "one\ntwo\nthree\n", 14ULL);
+    TEST_ASSERT_EQUAL_INT(FILE_PAGE_DONE, put(1ULL, 2ULL, "TWO\nzwei\n"));
+    // the same count of bytes, with no line end in them
+    TEST_ASSERT_TRUE(platform_file_written(s_paged.shadow, "TWO-zwei-", 9ULL));
+    FilePageLines lines = {0};
+    lines.owner = g_checks_owner;
+    const FilePageRange range[1] = {{0ULL, 4ULL}};
+    TEST_ASSERT_EQUAL_INT(FILE_PAGE_DONE, ranges_read(range, 1ULL, &lines));
+    TEST_ASSERT_EQUAL_UINT64(4ULL, lines.count);
+    CLI_TEST_ASSERT_TEXT("one", lines.text + lines.start[0], lines.length[0]);
+    CLI_TEST_ASSERT_TEXT("TWO-zwei-", lines.text + lines.start[1], lines.length[1]);
+    TEST_ASSERT_EQUAL_UINT64(0ULL, lines.length[2]);
+    CLI_TEST_ASSERT_TEXT("three", lines.text + lines.start[3], lines.length[3]);
+    file_paging_lines_free(&(FilePagingLinesCfg){.lines = &lines});
+}
+
+void test_lines_with_no_start_in_the_index_are_not_indexed(void)
+{
+    file_opened("no_start.txt", "one\ntwo\nthree\n", 14ULL);
+    FilePageLines lines = {0};
+    lines.owner = g_checks_owner;
+    const FilePageRange range[1] = {{1ULL, 2ULL}};
+    const unsigned long long starts = EMBED_ATOMIC_LOAD(&s_paged.index.starts);
+    EMBED_ATOMIC_STORE(&s_paged.index.starts, 0ULL);
+    TEST_ASSERT_EQUAL_INT(FILE_PAGE_UNINDEXED, ranges_read(range, 1ULL, &lines));
+    EMBED_ATOMIC_STORE(&s_paged.index.starts, starts);
+    // an index with no room for a further start, which the read did not end yet, gives the lines up to the file's end
+    const unsigned long long most = s_paged.index.starts_max;
+    s_paged.index.starts_max = starts;
+    EMBED_ATOMIC_STORE(&s_paged.index.done, 0u);
+    TEST_ASSERT_EQUAL_INT(FILE_PAGE_DONE, ranges_read(range, 1ULL, &lines));
+    TEST_ASSERT_EQUAL_UINT64(1ULL, lines.count);
+    CLI_TEST_ASSERT_TEXT("two", lines.text + lines.start[0], lines.length[0]);
+    EMBED_ATOMIC_STORE(&s_paged.index.done, 1u);
+    s_paged.index.starts_max = most;
+    file_paging_lines_free(&(FilePagingLinesCfg){.lines = &lines});
+}
+
+void test_lines_that_are_full_stay_full_until_they_are_clear(void)
+{
+    FilePageLines lines = {0};
+    lines.owner = g_checks_owner;
+    // a room asked for with no line and no byte has one of each
+    TEST_ASSERT_EQUAL_INT(FILE_PAGE_DONE, file_paging_lines_reserve(&(FilePagingLinesCfg){.lines = &lines}));
+    TEST_ASSERT_EQUAL_UINT64(1ULL, lines.lines_max);
+    TEST_ASSERT_EQUAL_UINT64(1ULL, lines.text_max);
+    const FilePagingLinesCfg one = {.lines = &lines, .lines_more = 1ULL, .text_more = 1ULL};
+    const FilePagingLinesCfg two = {.lines = &lines, .lines_more = 2ULL, .text_more = 1ULL};
+    TEST_ASSERT_TRUE(file_paging_lines_capacity(&one));
+    TEST_ASSERT_FALSE(lines.full);
+    TEST_ASSERT_FALSE(file_paging_lines_capacity(&two));
+    TEST_ASSERT_TRUE(file_paging_lines_capacity(&one));
+    TEST_ASSERT_TRUE(lines.full);
+    file_paging_lines_clear(&one);
+    TEST_ASSERT_FALSE(lines.full);
+    file_paging_lines_free(&one);
+}

@@ -557,3 +557,21 @@ void test_each_cell_of_the_layers_that_the_pool_refuses(void)
     TEST_IGNORE_MESSAGE("the suites refuse one take on Linux alone");
 #endif
 }
+
+void test_a_name_as_long_as_a_known_one_is_another_name(void)
+{
+    // each has the length of a name that the settings know, or that name's start with nothing after it
+    static const char s_value[] = "<${abcd}> <${abcdef}> <${abcdefg}> <${abcdefghijk}> <${env:}> <${setting:}>";
+    char text[256];
+    VerbaLinea line = mmgr_line_over(text, sizeof(text));
+    mmgr_line_put(&line, "{\"a\": \"");
+    mmgr_line_put(&line, s_value);
+    mmgr_line_put(&line, "\"}");
+    TEST_ASSERT_NOT_EQUAL(0, mmgr_line_finish(&line));
+    file_put("tree.json", text);
+    layers_read();
+    TEST_ASSERT_EQUAL_STRING(s_value, over("a"));
+    TEST_ASSERT_EQUAL_UINT(6u, s_layers.problems);
+    TEST_ASSERT_NOT_NULL(problem_with("abcdefghijk"));
+    TEST_ASSERT_NOT_NULL(problem_with("env:"));
+}
