@@ -340,11 +340,8 @@ static int linux_shared_path(const char *name, char *path)
     VerbaLinea path_line = mmgr_line_over(path, KERNEL_PATH_BYTES);
     mmgr_line_put(&path_line, "/dev/shm");
     mmgr_line_put(&path_line, name);
-    if (mmgr_line_finish(&path_line) == 0u)
-    {
-        kernel_error_set(KERNEL_ENAMETOOLONG);
-        return 0;
-    }
+    // the path has room for the longest name and the folder before it
+    (void)mmgr_line_finish(&path_line);
     return 1;
 }
 

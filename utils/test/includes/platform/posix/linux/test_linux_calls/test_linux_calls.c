@@ -3,7 +3,7 @@
 // test_linux_calls.c: the cases of one source, named below.
 // Each function of the source gets a case that shows what it does. The source:
 // deps/export/includes/platform/posix/linux/linux_calls.c
-#include "unity.h"
+#include "utils/test/support/suite.h"
 
 #if defined(__linux__)
 #include "platform/platform.h"
@@ -12,6 +12,7 @@
 
 void setUp(void)
 {
+    cli_unity_begun();
 }
 
 void tearDown(void)
@@ -60,5 +61,67 @@ void test_a_static_program_opens_no_library(void)
     platform_library_closed(EMBED_NULL);
 #else
     TEST_IGNORE_MESSAGE("a Linux call");
+#endif
+}
+
+void test_shared_memory_has_a_name_with_one_slash(void)
+{
+#if defined(__linux__)
+    static char s_long[300];
+    static const char *const s_wrong[] = {"", "name", "/", "/.", "/..", "/a/b", "/a/"};
+    for (unsigned int at = 0u; at < (sizeof(s_wrong) / sizeof(s_wrong[0])); at += 1u)
+    {
+        TEST_ASSERT_EQUAL_INT_MESSAGE(-1, kernel_shm_open(s_wrong[at], KERNEL_O_RDWR | KERNEL_O_CREAT, 0600u),
+                                      s_wrong[at]);
+        TEST_ASSERT_EQUAL_INT_MESSAGE(KERNEL_EINVAL, kernel_error_last(), s_wrong[at]);
+        TEST_ASSERT_EQUAL_INT_MESSAGE(-1, kernel_shm_unlink(s_wrong[at]), s_wrong[at]);
+    }
+    memor.set(&(MemoriaCfg){.dst = s_long, .val = 'a', .bytes = sizeof(s_long) - 1u});
+    s_long[0] = '/';
+    TEST_ASSERT_EQUAL_INT(-1, kernel_shm_open(s_long, KERNEL_O_RDWR | KERNEL_O_CREAT, 0600u));
+    TEST_ASSERT_EQUAL_INT(KERNEL_ENAMETOOLONG, kernel_error_last());
+    char name[64];
+    VerbaLinea line = mmgr_line_over(name, sizeof(name));
+    mmgr_line_put(&line, "/orior-suite-");
+    mmgr_line_decimal(&line, process_own(), 1u);
+    TEST_ASSERT_TRUE(mmgr_line_finish(&line) != 0u);
+    const int made = kernel_shm_open(name, KERNEL_O_RDWR | KERNEL_O_CREAT | KERNEL_O_EXCL, 0600u);
+    TEST_ASSERT_TRUE(made >= 0);
+    TEST_ASSERT_EQUAL_INT(5, (int)kernel_write(made, "bytes", 5u));
+    // a second open of the name reads the same bytes
+    char held[5];
+    const int again = kernel_shm_open(name, KERNEL_O_RDONLY, 0u);
+    TEST_ASSERT_TRUE(again >= 0);
+    TEST_ASSERT_EQUAL_INT(5, (int)kernel_read(again, held, sizeof(held)));
+    TEST_ASSERT_EQUAL_MEMORY("bytes", held, sizeof(held));
+    TEST_ASSERT_EQUAL_INT(0, kernel_close(again));
+    TEST_ASSERT_EQUAL_INT(0, kernel_close(made));
+    TEST_ASSERT_EQUAL_INT(0, kernel_shm_unlink(name));
+    TEST_ASSERT_EQUAL_INT(-1, kernel_shm_open(name, KERNEL_O_RDONLY, 0u));
+    TEST_ASSERT_EQUAL_INT(KERNEL_ENOENT, kernel_error_last());
+#else
+    TEST_IGNORE_MESSAGE("a call of Linux");
+#endif
+}
+
+void test_a_second_name_of_a_file_is_the_same_file(void)
+{
+#if defined(__linux__)
+    char folder[PATH_MAX_LEN];
+    char one[PATH_MAX_LEN];
+    char two[PATH_MAX_LEN];
+    char held[4];
+    cli_unity_folder("linux_links", folder);
+    cli_unity_file(folder, "one", "text");
+    machine_full(&(JupyterRootCtx){.root = folder, .relative = "one", .joined = one});
+    machine_full(&(JupyterRootCtx){.root = folder, .relative = "two", .joined = two});
+    TEST_ASSERT_EQUAL_INT(0, kernel_link(one, two));
+    TEST_ASSERT_EQUAL_INT(-1, kernel_link(one, two));
+    TEST_ASSERT_EQUAL_INT(KERNEL_EEXIST, kernel_error_last());
+    TEST_ASSERT_EQUAL_INT(0, kernel_unlink(one));
+    TEST_ASSERT_EQUAL_UINT64(4ULL, platform_file_sized_read(two, (unsigned char *)held, sizeof(held)));
+    TEST_ASSERT_EQUAL_MEMORY("text", held, sizeof(held));
+#else
+    TEST_IGNORE_MESSAGE("a call of Linux");
 #endif
 }

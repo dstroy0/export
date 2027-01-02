@@ -36,6 +36,14 @@ extern void test_the_keys_of_the_reader_take_the_place_of_the_keys_of_the_list(v
 extern void test_a_list_with_a_fault_says_why_and_keeps_no_cell(void);
 extern void test_a_list_with_no_cell_says_why(void);
 extern void test_a_member_of_another_type_is_no_member(void);
+extern void test_a_member_of_the_menus_file_of_another_type_is_no_member(void);
+extern void test_a_file_of_the_same_size_with_another_text_is_a_change(void);
+extern void test_a_title_takes_a_character_that_no_title_before_it_has(void);
+extern void test_a_key_with_no_row_marked_moves_between_the_titles_alone(void);
+extern void test_a_window_with_no_answers_has_each_row_on(void);
+extern void test_a_row_of_a_part_with_no_text_or_a_long_one(void);
+extern void test_a_program_with_no_folder_has_its_own_menus(void);
+extern void test_each_cell_of_the_commands_that_the_pool_refuses(void);
 
 
 /*=======Mock Management=====*/
@@ -151,6 +159,22 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
       UNITY_PRINT_EOL();
       UnityPrint("  test_a_member_of_another_type_is_no_member");
       UNITY_PRINT_EOL();
+      UnityPrint("  test_a_member_of_the_menus_file_of_another_type_is_no_member");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_file_of_the_same_size_with_another_text_is_a_change");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_title_takes_a_character_that_no_title_before_it_has");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_key_with_no_row_marked_moves_between_the_titles_alone");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_window_with_no_answers_has_each_row_on");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_row_of_a_part_with_no_text_or_a_long_one");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_program_with_no_folder_has_its_own_menus");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_each_cell_of_the_commands_that_the_pool_refuses");
+      UNITY_PRINT_EOL();
       return 0;
     }
     return parse_status;
@@ -172,14 +196,22 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
   run_test(test_the_titles_that_do_not_fit_fold_into_a_last_one, "test_the_titles_that_do_not_fit_fold_into_a_last_one", 464);
   run_test(test_a_row_is_chosen_by_a_press_and_by_a_key, "test_a_row_is_chosen_by_a_press_and_by_a_key", 486);
   run_test(test_the_pointer_opens_and_closes_after_its_rest, "test_the_pointer_opens_and_closes_after_its_rest", 506);
-  run_test(test_a_part_opens_a_menu_of_its_own_rows, "test_a_part_opens_a_menu_of_its_own_rows", 539);
-  run_test(test_the_menus_of_the_reader_take_their_places_on_the_bar, "test_the_menus_of_the_reader_take_their_places_on_the_bar", 593);
-  run_test(test_a_menus_file_with_a_fault_says_why, "test_a_menus_file_with_a_fault_says_why", 650);
-  run_test(test_the_menus_of_the_reader_stay_inside_their_tables, "test_the_menus_of_the_reader_stay_inside_their_tables", 677);
-  run_test(test_the_keys_of_the_reader_take_the_place_of_the_keys_of_the_list, "test_the_keys_of_the_reader_take_the_place_of_the_keys_of_the_list", 712);
-  run_test(test_a_list_with_a_fault_says_why_and_keeps_no_cell, "test_a_list_with_a_fault_says_why_and_keeps_no_cell", 764);
-  run_test(test_a_list_with_no_cell_says_why, "test_a_list_with_no_cell_says_why", 786);
-  run_test(test_a_member_of_another_type_is_no_member, "test_a_member_of_another_type_is_no_member", 801);
+  run_test(test_a_part_opens_a_menu_of_its_own_rows, "test_a_part_opens_a_menu_of_its_own_rows", 540);
+  run_test(test_the_menus_of_the_reader_take_their_places_on_the_bar, "test_the_menus_of_the_reader_take_their_places_on_the_bar", 594);
+  run_test(test_a_menus_file_with_a_fault_says_why, "test_a_menus_file_with_a_fault_says_why", 651);
+  run_test(test_the_menus_of_the_reader_stay_inside_their_tables, "test_the_menus_of_the_reader_stay_inside_their_tables", 678);
+  run_test(test_the_keys_of_the_reader_take_the_place_of_the_keys_of_the_list, "test_the_keys_of_the_reader_take_the_place_of_the_keys_of_the_list", 735);
+  run_test(test_a_list_with_a_fault_says_why_and_keeps_no_cell, "test_a_list_with_a_fault_says_why_and_keeps_no_cell", 797);
+  run_test(test_a_list_with_no_cell_says_why, "test_a_list_with_no_cell_says_why", 819);
+  run_test(test_a_member_of_another_type_is_no_member, "test_a_member_of_another_type_is_no_member", 837);
+  run_test(test_a_member_of_the_menus_file_of_another_type_is_no_member, "test_a_member_of_the_menus_file_of_another_type_is_no_member", 903);
+  run_test(test_a_file_of_the_same_size_with_another_text_is_a_change, "test_a_file_of_the_same_size_with_another_text_is_a_change", 955);
+  run_test(test_a_title_takes_a_character_that_no_title_before_it_has, "test_a_title_takes_a_character_that_no_title_before_it_has", 971);
+  run_test(test_a_key_with_no_row_marked_moves_between_the_titles_alone, "test_a_key_with_no_row_marked_moves_between_the_titles_alone", 991);
+  run_test(test_a_window_with_no_answers_has_each_row_on, "test_a_window_with_no_answers_has_each_row_on", 1038);
+  run_test(test_a_row_of_a_part_with_no_text_or_a_long_one, "test_a_row_of_a_part_with_no_text_or_a_long_one", 1071);
+  run_test(test_a_program_with_no_folder_has_its_own_menus, "test_a_program_with_no_folder_has_its_own_menus", 1159);
+  run_test(test_each_cell_of_the_commands_that_the_pool_refuses, "test_each_cell_of_the_commands_that_the_pool_refuses", 1168);
 
   return UNITY_END();
 }

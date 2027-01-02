@@ -1468,9 +1468,10 @@ static unsigned int menu_titles_run(void)
 {
     unsigned int count = 0u;
     // the reader's menus.json sets the bar's titles out where it has menus or hides some
-    if (reader_titles(&(ReaderMenusCfg){.count_out = &count}))
+    unsigned int ordered = 0u;
+    if (reader_titles(&(ReaderMenusCfg){.count_out = &ordered}))
     {
-        return count;
+        return ordered;
     }
     for (unsigned int at = 0u; at < s_commands_menus; at += 1u)
     {
@@ -1619,7 +1620,7 @@ static const char *commands_list_fill(const CommandsCtx *args)
 {
     unsigned int token = args->list + 1u;
     // a list of the reader's has no row that the window fills
-    const int own = (args->list != 0u) && ((args->list & MENUS_READER) == 0u);
+    const int own = (args->list & MENUS_READER) == 0u;
     for (unsigned int each = 0u; own && (each < s_commands_tokens[args->list].count); each += 1u)
     {
         const char *const name = (s_commands_tokens[token].type == CFG_JSON_OBJECT)
@@ -2094,10 +2095,7 @@ static int menus_popup_run(const MenusCfg *args)
         for (unsigned int at = 0u; at < rows; at += 1u)
         {
             CommandLineItem item;
-            if (!EMBED_CALL(commands_list_row, CommandsCtx, .list = list, .at = at, .item = &item))
-            {
-                break;
-            }
+            (void)EMBED_CALL(commands_list_row, CommandsCtx, .list = list, .at = at, .item = &item);
             // a row runs with the part's word in place of the pattern the list gives
             item.args = item.line ? "" : args->item_args;
             menus_own_row(&(MenusCfg){.item = &item});
@@ -2319,22 +2317,23 @@ void menus_title_press(const MenusCfg *args)
     job_ring_run(&s_commands_menus_jobs, menus_title_press_job, &job);
 }
 
-// the row `at` of the menu at `level` chosen into `chosen`, every menu closed: 1 where it has a command
-static int commands_choose(const CommandsCtx *args)
+// The row `at` of the menu at `level` chosen into `chosen`, every menu closed. The reader can choose the row, and it
+// has no list. Such a row has a command
+static void commands_choose(const CommandsCtx *args)
 {
-    const int read = menus_row(&(MenusCfg){.level = args->level, .at = args->at, .item = args->chosen});
+    (void)menus_row(&(MenusCfg){.level = args->level, .at = args->at, .item = args->chosen});
     menus_close(&(MenusCfg){.level = 0u});
-    return read && (args->chosen->command[0] != '\0');
 }
 
 static int menus_row_press_run(const MenusCfg *args)
 {
-    CommandLineItem item;
-    if (!menus_selectable(&(MenusCfg){.level = args->level, .at = args->at}) ||
-        !menus_row(&(MenusCfg){.level = args->level, .at = args->at, .item = &item}))
+    if (!menus_selectable(&(MenusCfg){.level = args->level, .at = args->at}))
     {
         return 0;
     }
+    // a row that the reader can choose is there
+    CommandLineItem item;
+    (void)menus_row(&(MenusCfg){.level = args->level, .at = args->at, .item = &item});
     if (item.list != 0u)
     {
         // a row's place is far inside what an int represents
@@ -2342,7 +2341,8 @@ static int menus_row_press_run(const MenusCfg *args)
         menus_row_open(&(MenusCfg){.level = args->level, .at = args->at, .marked = 1});
         return 0;
     }
-    return EMBED_CALL(commands_choose, CommandsCtx, .level = args->level, .at = args->at, .chosen = args->chosen);
+    EMBED_CALL(commands_choose, CommandsCtx, .level = args->level, .at = args->at, .chosen = args->chosen);
+    return 1;
 }
 
 // One menus_row_press as a job: what the caller asks, and what the job gives back
@@ -2395,12 +2395,13 @@ void menus_title_move(const MenusCfg *args)
 
 static void menus_row_move_run(const MenusCfg *args)
 {
-    CommandLineItem item;
-    if ((args->level >= s_menus_open.levels) || !menus_selectable(&(MenusCfg){.level = args->level, .at = args->at}) ||
-        !menus_row(&(MenusCfg){.level = args->level, .at = args->at, .item = &item}))
+    if (!menus_selectable(&(MenusCfg){.level = args->level, .at = args->at}))
     {
         return;
     }
+    // a row that the reader can choose is there
+    CommandLineItem item;
+    (void)menus_row(&(MenusCfg){.level = args->level, .at = args->at, .item = &item});
     MenuOpen *const menu = &s_menus_open.level[args->level];
     // a row's place is far inside what an int represents
     const int index = (int)args->at;
@@ -2562,8 +2563,9 @@ static int commands_level_key(const CommandsCtx *args)
         }
         else if (pointed && menus_selectable(&(MenusCfg){.level = args->level, .at = (unsigned int)menu->pointed}))
         {
-            *args->chose = EMBED_CALL(commands_choose, CommandsCtx, .level = args->level,
-                                      .at = (unsigned int)menu->pointed, .chosen = args->chosen);
+            EMBED_CALL(commands_choose, CommandsCtx, .level = args->level, .at = (unsigned int)menu->pointed,
+                       .chosen = args->chosen);
+            *args->chose = 1;
         }
         return 1;
     }
@@ -2575,11 +2577,14 @@ static int commands_level_key(const CommandsCtx *args)
         for (int step = 1; step <= rows; step += 1)
         {
             const int at = ((menu->pointed + step) % rows + rows) % rows;
+            if (!menus_selectable(&(MenusCfg){.level = args->level, .at = (unsigned int)at}))
+            {
+                continue;
+            }
+            // a row that the reader can choose is there. The end of an empty label is no character
             CommandLineItem item;
-            if (menus_selectable(&(MenusCfg){.level = args->level, .at = (unsigned int)at}) &&
-                menus_row(&(MenusCfg){.level = args->level, .at = (unsigned int)at, .item = &item}) &&
-                (item.label[0] != '\0') &&
-                (EMBED_CALL(commands_lower, CommandsCtx, .character = item.label[0]) == required))
+            (void)menus_row(&(MenusCfg){.level = args->level, .at = (unsigned int)at, .item = &item});
+            if (EMBED_CALL(commands_lower, CommandsCtx, .character = item.label[0]) == required)
             {
                 menu->pointed = at;
                 break;
@@ -2675,8 +2680,8 @@ int menus_keys_name(const MenusCfg *args)
 // Whether the reader can choose `item` by its second keys: it is on, and what the second keys need on top is there
 EMBED_INLINE int commands_also_on(const CommandsCtx *args)
 {
-    if ((s_menus_open.disabled == EMBED_NULL) || (args->item->also_needs == EMBED_NULL) ||
-        (args->item->also_needs[0] == '\0'))
+    // an item of the list has an empty text where it has no member
+    if ((s_menus_open.disabled == EMBED_NULL) || (args->item->also_needs[0] == '\0'))
     {
         return 1;
     }
@@ -2917,7 +2922,7 @@ static unsigned int reader_list(const char *json, const CfgJsonToken *tokens, un
     s_reader.lists += 1u;
     const unsigned int room = READER_ITEMS - s_reader.items;
     const unsigned int count = (tokens[array].count < room) ? tokens[array].count : room;
-    s_reader.cut = s_reader.cut || (count < tokens[array].count);
+    s_reader.cut |= (count < tokens[array].count) ? 1 : 0;
     s_reader.list[number] = (ReaderList){s_reader.items, count};
     s_reader.items += count;
     unsigned int token = array + 1u;
@@ -3112,7 +3117,11 @@ int reader_menus_read(const ReaderMenusCfg *args)
     const unsigned char *const bytes = there ? EMBED_CALL(path_internal.file_alloc, CommandLinePathCtx, .path = path,
                                                           .size_pointer = &size, .owner = g_command_line_owner)
                                              : EMBED_NULL;
-    if (there && ((bytes == EMBED_NULL) || (size > READER_FILE)))
+    // the text with its comments taken out is no longer than the file's
+    char *const plain_text = ((bytes != EMBED_NULL) && (size <= READER_FILE))
+                                 ? g_platform_guard->temporary_buf_alloc(size + 1ULL, g_command_line_owner)
+                                 : EMBED_NULL;
+    if (there && (plain_text == EMBED_NULL))
     {
         g_platform_guard->buf_release((void *)(embed_word)bytes, g_command_line_owner);
         command_line_message_put(&(MessageCfg){.id = "home.cannot-open",
@@ -3122,17 +3131,15 @@ int reader_menus_read(const ReaderMenusCfg *args)
                                                .count = 1u});
         return 0;
     }
-    // the text with its comments taken out is no longer than the file's
-    char *const plain_text =
-        (size != 0ULL) ? g_platform_guard->temporary_buf_alloc(size + 1ULL, g_command_line_owner) : EMBED_NULL;
-    VerbaLinea plain = mmgr_line_over(plain_text, (plain_text != EMBED_NULL) ? (size + 1ULL) : 0ULL);
-    if (plain_text != EMBED_NULL)
+    unsigned long long plain_size = 0ULL;
+    if (there)
     {
+        VerbaLinea plain = mmgr_line_over(plain_text, size + 1ULL);
         // the file's bytes are its text
         EMBED_CALL(text_plain_json, TextPlainJsonCfg, .text = (const char *)bytes, .size = size, .plain = &plain);
+        plain_size = mmgr_line_finish(&plain);
     }
     g_platform_guard->buf_release((void *)(embed_word)bytes, g_command_line_owner);
-    const unsigned long long plain_size = (plain_text != EMBED_NULL) ? mmgr_line_finish(&plain) : 0ULL;
     unsigned long long hash = 0ULL;
     EMBED_CALL(commands_reader_hash, ReaderCtx, .bytes = plain_text, .size = plain_size, .hash_out = &hash);
     ReaderReadJob job = {plain_text, plain_size, hash, args->err_msg, 0, 0};
@@ -3179,7 +3186,7 @@ static const char *commands_reader_text(const ReaderCtx *args)
 static const char *commands_reader_string(const ReaderCtx *args)
 {
     const CfgJsonToken *const token = &args->tokens[args->token];
-    if ((args->token == 0u) || (token->type != CFG_JSON_STRING))
+    if (token->type != CFG_JSON_STRING)
     {
         return "";
     }

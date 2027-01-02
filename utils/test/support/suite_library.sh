@@ -21,6 +21,7 @@ JOBS="${JOBS:-$(getconf _NPROCESSORS_ONLN 2>/dev/null || echo 4)}"
 source "$SUPPORT/../../../includes/program/build_parts/library.sh"
 source "$SUPPORT/../../../includes/program/build_parts/lto_words.sh"
 source "$SUPPORT/../../../includes/program/build_parts/compile_objects.sh"
+source "$SUPPORT/counters.sh"
 
 # the folder of the part `name`: the repository itself, or its dep. Nothing where it has neither
 part_of() {
@@ -94,22 +95,12 @@ WORDS=("$CC" "--target=$HOST" -std=c11 -O2 -g -c "${MMGR_LIBRARY_WORDS[@]}" ${VE
        ${LTO_WORDS[@]+"${LTO_WORDS[@]}"} ${ATOMIC_WORDS[@]+"${ATOMIC_WORDS[@]}"} ${LIBRARY_WORDS[@]+"${LIBRARY_WORDS[@]}"})
 ENTRY_WORDS=()
 OUT="$TOP/build/suites/$HOST"
-COVERAGE_OBJECTS=()
 if [[ -n "${ORIOR_COVERAGE:-}" ]]; then
     OUT="$OUT-coverage"
     # the objects of MMgr are no bitcode either, since the linker of a suite with counters can lack LTO
     LTO_WORDS=()
     BUILD_SUFFIX=-coverage
-    # with no C library, the counts of a program of Linux go to their files through linux_gcov.c, which counts nothing
-    if [[ "$HOST" == *-linux-* ]]; then
-        WORDS+=(-O1 -fno-lto)
-        compile_objects "$OUT/counters_objects" "$SUPPORT/linux_gcov.c" || exit 1
-        COVERAGE_OBJECTS=("${OBJECTS[@]}")
-    fi
-    # Clang takes the later of two words that do not agree. At -O0 a call that no program makes stays, and its function
-    # is in no library. The counters go in before the optimizer runs. With the marks of the life of a local,
-    # each early return gets a switch of the compiler. One side of it never runs (coverage_words of harness_unity.py)
-    WORDS+=(-O1 -fno-lto --coverage -fprofile-update=atomic -Xclang -disable-lifetime-markers)
+    counters_added "$HOST" "$OUT/counters_objects" || exit 1
 fi
 
 mkdir -p "$OUT/bundle"

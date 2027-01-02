@@ -14,9 +14,9 @@ JOBS="${JOBS:-$(getconf _NPROCESSORS_ONLN 2>/dev/null || echo 4)}"
 BUILD_SUFFIX=-loader
 source "$TOP/includes/program/build_parts/library.sh"
 source "$TOP/includes/program/build_parts/compile_objects.sh"
+source "$TOP/utils/test/support/counters.sh"
 HOST="$(uname -m)-unknown-linux-gnu"
 OUT="$TOP/build/linux_loader/$HOST"
-mkdir -p "$OUT"
 
 POSIX="$TOP/includes/platform/posix"
 SOURCES=("$TOP"/includes/platform/platform_{carcer,pool,file,shared,process}.c "$POSIX/platform_posix.c"
@@ -25,6 +25,12 @@ SOURCES=("$TOP"/includes/platform/platform_{carcer,pool,file,shared,process}.c "
     "$TOP/includes/base/job_ring/job_ring.c" "$TOP/includes/base/system_calls/wake.c" "$HERE/linux_loader_program.c")
 atomic_words_of "$HOST"
 WORDS=("$CC" -std=c11 -O2 -g -c -fno-math-errno -fno-stack-protector "${MMGR_LIBRARY_WORDS[@]}" ${ATOMIC_WORDS[@]+"${ATOMIC_WORDS[@]}"})
+# ORIOR_COVERAGE builds with the counters of gcov, in a folder of its own, for the coverage run of the suites
+if [[ -n "${ORIOR_COVERAGE:-}" ]]; then
+    OUT="$OUT-coverage"
+    counters_added "$HOST" "$OUT/counters_objects" || exit 1
+fi
+mkdir -p "$OUT"
 compile_objects "$OUT/objects" "${SOURCES[@]}" || exit 1
 mmgr_built "$HOST"
 # The cellblock of platform_carcer.c takes the place of the one of MMgr, whose objects thus go in as an archive
@@ -38,7 +44,7 @@ linked() {
     local name="$1"
     shift
     "$CC" -nostdlib -no-pie -Wl,--export-dynamic -Wl,-u,memcpy -Wl,--allow-shlib-undefined -o "$OUT/$name" "${OBJECTS[@]}" \
-        "$OUT/libmmgr.a" "$@" || { echo "  $name did not link"; exit 1; }
+        ${COVERAGE_OBJECTS[@]+"${COVERAGE_OBJECTS[@]}"} "$OUT/libmmgr.a" "$@" ${COVERAGE_LINK[@]+"${COVERAGE_LINK[@]}"} || { echo "  $name did not link"; exit 1; }
 }
 FAILED=0
 # the program `name` run with the words after `needed`, where the link has to need the library `needed` and no other

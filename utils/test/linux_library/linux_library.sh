@@ -17,9 +17,9 @@ BUILD_SUFFIX=-shared
 SANITIZE_WORDS=(-fPIC)
 source "$TOP/includes/program/build_parts/library.sh"
 source "$TOP/includes/program/build_parts/compile_objects.sh"
+source "$TOP/utils/test/support/counters.sh"
 HOST="$(uname -m)-unknown-linux-gnu"
 OUT="$TOP/build/linux_library/$HOST"
-mkdir -p "$OUT"
 
 # the calls of the platform into the system, and the job ring that the program shares its state through. The start of a
 # program, its process stage and its boxes stay out
@@ -30,6 +30,12 @@ SOURCES=("$TOP"/includes/platform/platform_{carcer,pool,file,shared}.c "$POSIX/p
     "$TOP/includes/base/job_ring/job_ring.c" "$TOP/includes/base/system_calls/wake.c")
 atomic_words_of "$HOST"
 WORDS=("$CC" -std=c11 -O2 -g -c -fPIC -ftls-model=initial-exec -fno-math-errno -fno-stack-protector "${MMGR_LIBRARY_WORDS[@]}" ${ATOMIC_WORDS[@]+"${ATOMIC_WORDS[@]}"})
+# ORIOR_COVERAGE builds with the counters of gcov, in a folder of its own, for the coverage run of the suites
+if [[ -n "${ORIOR_COVERAGE:-}" ]]; then
+    OUT="$OUT-coverage"
+    counters_added "$HOST" "$OUT/counters_objects" || exit 1
+fi
+mkdir -p "$OUT"
 compile_objects "$OUT/objects" "${SOURCES[@]}" || exit 1
 mmgr_built "$HOST"
 # The cellblock of platform_carcer.c takes the place of the one of MMgr, whose objects thus go in as an archive
@@ -43,7 +49,8 @@ library_checked() {
     local folder="$OUT/$1" needed="$2" call="$3" found code
     shift 3
     mkdir -p "$folder"
-    "$CC" -shared -nostdlib -o "$folder/libplatform.so" "${OBJECTS[@]}" "$OUT/libmmgr.a" "$@" -Wl,-z,defs \
+    "$CC" -shared -nostdlib -o "$folder/libplatform.so" "${OBJECTS[@]}" ${COVERAGE_OBJECTS[@]+"${COVERAGE_OBJECTS[@]}"} \
+        "$OUT/libmmgr.a" "$@" ${COVERAGE_LINK[@]+"${COVERAGE_LINK[@]}"} -Wl,-z,defs \
         -Wl,--allow-shlib-undefined -Wl,--version-script="$OUT/names.map" || { echo "  the library did not link"; exit 1; }
     found="$(readelf -d "$folder/libplatform.so" | sed -n 's/.*NEEDED.*\[\(.*\)\].*/\1/p' | tr '\n' ' ')"
     if [ "$found" != "${needed:+$needed }" ] || nm -D --undefined-only "$folder/libplatform.so" | grep .; then

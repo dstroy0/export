@@ -524,6 +524,7 @@ void test_the_pointer_opens_and_closes_after_its_rest(void)
     menus_row_move(&(MenusCfg){.level = 3u, .at = 0u});
     TEST_ASSERT_EQUAL_INT(3, menus_level_pointed(&(MenusCfg){.level = 0u}));
     TEST_ASSERT_TRUE(menus_rest_due() != 0ULL);
+    TEST_ASSERT_EQUAL_INT(0, menus_rest());
     TEST_ASSERT_EQUAL_UINT(1u, menus_levels());
     platform_paused(MENU_REST_MS + 60ULL);
     TEST_ASSERT_EQUAL_INT(1, menus_rest());
@@ -701,12 +702,34 @@ void test_the_menus_of_the_reader_stay_inside_their_tables(void)
             mmgr_line_put(&line, ", ");
             mmgr_line_put(&line, s_rows[each]);
         }
-        mmgr_line_put(&line, "]}]}");
+        // a menu after the last list has no list of its own, and the bar does not show it
+        mmgr_line_put(&line, (each == 0u) ? "]}]}" : "]}, {\"title\": \"U\", \"items\": [\"undo\"]}]}");
         TEST_ASSERT_NOT_EQUAL(0, mmgr_line_finish(&line));
         TEST_ASSERT_EQUAL_INT(0, reader_read(s_text, &changed));
         TEST_ASSERT_EQUAL_STRING(command_line_message("reader-menus.past-bounds"), s_why);
         TEST_ASSERT_EQUAL_UINT(TITLES + 1u, menu_titles());
     }
+    // more text than the texts hold
+    static char s_label[201];
+    memor.set(&(MemoriaCfg){.dst = s_label, .val = 'a', .bytes = sizeof(s_label) - 1u});
+    line = mmgr_line_over(s_text, sizeof(s_text));
+    mmgr_line_put(&line, "{\"menus\": [{\"title\": \"T\", \"items\": [\"undo\"");
+    for (unsigned int at = 0u; at < 200u; at += 1u)
+    {
+        mmgr_line_put(&line, ", {\"command\": \"undo\", \"label\": \"");
+        mmgr_line_put(&line, s_label);
+        mmgr_line_put(&line, "\"}");
+    }
+    mmgr_line_put(&line, "]}]}");
+    TEST_ASSERT_NOT_EQUAL(0, mmgr_line_finish(&line));
+    TEST_ASSERT_EQUAL_INT(0, reader_read(s_text, &changed));
+    TEST_ASSERT_EQUAL_STRING(command_line_message("reader-menus.past-bounds"), s_why);
+    // a file past the most bytes of one
+    static char s_huge[READER_FILE + 2u];
+    memor.set(&(MemoriaCfg){.dst = s_huge, .val = ' ', .bytes = sizeof(s_huge) - 1u});
+    TEST_ASSERT_EQUAL_INT(0, reader_read(s_huge, &changed));
+    TEST_ASSERT_EQUAL_INT(0, changed);
+    CLI_TEST_ASSERT_CONTAINS("menus.json", s_why);
 }
 
 void test_the_keys_of_the_reader_take_the_place_of_the_keys_of_the_list(void)
@@ -749,6 +772,16 @@ void test_the_keys_of_the_reader_take_the_place_of_the_keys_of_the_list(void)
     }
     TEST_ASSERT_EQUAL_INT(1, menus_keyed(&(MenusCfg){.name = s_long, .item = &s_item}));
     TEST_ASSERT_EQUAL_STRING("save", s_item.command);
+    // a command and keys past the room of a label: the keys end inside it, and no other command changes
+    static char s_past[LABEL_MAX_LEN + 50u];
+    memor.set(&(MemoriaCfg){.dst = s_past, .val = 'k', .bytes = sizeof(s_past) - 1u});
+    commands_keys_own(&(MenusCfg){.command = s_past, .keys = "F8"});
+    commands_keys_own(&(MenusCfg){.command = s_past, .keys = "F8"});
+    commands_keys_own(&(MenusCfg){.command = "zoom", .keys = s_past});
+    TEST_ASSERT_EQUAL_INT(1, menus_named(&(MenusCfg){.name = "zoom", .item = &s_item}));
+    TEST_ASSERT_EQUAL_UINT64(LABEL_MAX_LEN - 1u, CLI_UNITY_LENGTH(s_item.keys));
+    TEST_ASSERT_EQUAL_INT(0, menus_keyed(&(MenusCfg){.name = "F8", .item = &s_item}));
+    TEST_ASSERT_EQUAL_INT(1, menus_keyed(&(MenusCfg){.name = s_long, .item = &s_item}));
 }
 
 // the list `text` read in place of the one that stands: the answer, with the reason in s_why
@@ -793,8 +826,11 @@ void test_a_list_with_no_cell_says_why(void)
     cli_unity_pool_emptied();
     TEST_ASSERT_EQUAL_INT(0, read);
     TEST_ASSERT_TRUE(s_why[0] != '\0');
+    // with no list that stands, each word is the word of a part
+    TEST_ASSERT_EQUAL_STRING("word", menus_own_word(&(MenusCfg){.item_args = "word"}));
     TEST_ASSERT_EQUAL_INT_MESSAGE(1, list_read(s_list), s_why);
     TEST_ASSERT_EQUAL_UINT(1u, command_line_menus());
+    TEST_ASSERT_EQUAL_INT(0, menu_displayed(&(MenusCfg){.menu = 0u}));
 }
 
 // A member of another type is no member: each text is empty, each list has nothing, and no mark is on
@@ -807,10 +843,12 @@ void test_a_member_of_another_type_is_no_member(void)
                                  "\"console\":7,\"terminal\":8,\"items\":9,\"also\":10},"
                                  "{\"label\":\"menu.file\",\"items\":9},"
                                  "{\"label\":\"menu.file\",\"items\":[]},"
-                                 "3]}]}";
+                                 "3]},{}]}";
     char text[NAME_MAX_LEN];
     TEST_ASSERT_EQUAL_INT_MESSAGE(1, list_read(s_list), s_why);
-    TEST_ASSERT_EQUAL_UINT(2u, command_line_menus());
+    TEST_ASSERT_EQUAL_UINT(3u, command_line_menus());
+    command_line_menu_word(&(CommandsMenuWordCfg){.menu = 2u, .word_out = text});
+    TEST_ASSERT_EQUAL_STRING("", text);
     TEST_ASSERT_EQUAL_UINT(0u, line_list());
     command_line_menu_title(&(CommandsMenuTitleCfg){.menu = 0u, .title = text});
     TEST_ASSERT_EQUAL_STRING("", text);
@@ -818,6 +856,36 @@ void test_a_member_of_another_type_is_no_member(void)
     TEST_ASSERT_EQUAL_UINT(0u, command_line_menu_list(&(MenusCfg){.menu = 0u}));
     const unsigned int list = command_line_menu_list(&(MenusCfg){.menu = 1u});
     TEST_ASSERT_TRUE(list != 0u);
+    command_line_menu_word(&(CommandsMenuWordCfg){.menu = 0u, .word_out = text});
+    TEST_ASSERT_EQUAL_STRING("", text);
+    char groups[2][LABEL_MAX_LEN];
+    for (unsigned int menu = 0u; menu < 2u; menu += 1u)
+    {
+        TEST_ASSERT_EQUAL_UINT(
+            0u, command_line_menu_groups(&(CommandsMenuGroupsCfg){.menu = menu, .groups = groups, .capacity = 2u}));
+        TEST_ASSERT_EQUAL_INT(
+            0, command_line_menu_command(&(CommandsMenuCfg){.menu = menu, .word_text = "none", .item = &s_item}));
+    }
+    TEST_ASSERT_EQUAL_INT(0, menu_displayed(&(MenusCfg){.menu = 0u}));
+    // a list that is none, a token that is no array, and a menu past the last one
+    TEST_ASSERT_EQUAL_INT(
+        0, command_line_item_command(&(CommandsMenuCfg){.list = 0u, .word_text = "none", .item = &s_item}));
+    TEST_ASSERT_EQUAL_INT(
+        0, command_line_item_command(&(CommandsMenuCfg){.list = list + 1u, .word_text = "none", .item = &s_item}));
+    TEST_ASSERT_EQUAL_UINT(0u, command_line_menu_list(&(MenusCfg){.menu = 99u}));
+    TEST_ASSERT_EQUAL_INT(0, menus_keyed(&(MenusCfg){.name = "F1", .item = &s_item}));
+    TEST_ASSERT_EQUAL_INT(0, menus_chord_first(&(MenusCfg){.name = "F1"}));
+    TEST_ASSERT_EQUAL_INT(0, menus_named(&(MenusCfg){.name = "none", .item = &s_item}));
+    // the three objects are rows, and the number is none. One of them has a member for a command
+    CommandLineItem rows[4];
+    TEST_ASSERT_EQUAL_UINT(3u, command_line_menu_rows(&(MenusCfg){.list = list, .items = rows, .capacity = 4u}));
+    TEST_ASSERT_EQUAL_UINT(1u, menu_items_count(&(MenusCfg){.menu = 1u}));
+    TEST_ASSERT_EQUAL_UINT(
+        1u, command_line_menu_items(&(CommandsMenuCapacityCfg){.menu = 1u, .capacity = 4u, .items = rows}));
+    TEST_ASSERT_EQUAL_UINT(
+        0u, command_line_menu_items(&(CommandsMenuCapacityCfg){.menu = 0u, .capacity = 4u, .items = rows}));
+    // this list has no menu of the settings
+    TEST_ASSERT_EQUAL_INT(0, setting_node(&(CommandsMenuCfg){.word_text = "editor", .item = &s_item}));
     menus_bar(&(MenusCfg){.displayed = 2u, .folded = 0});
     TEST_ASSERT_TRUE(menu_titles() != 0u);
     menus_title_open(&(MenusCfg){.at = menu_titles() - 1u});
@@ -830,4 +898,279 @@ void test_a_member_of_another_type_is_no_member(void)
     TEST_ASSERT_EQUAL_UINT(0u, s_item.list);
     menus_close(&(MenusCfg){.level = 0u});
     TEST_ASSERT_EQUAL_INT_MESSAGE(1, list_read((const char *)bundled_commands_json()), s_why);
+}
+
+void test_a_member_of_the_menus_file_of_another_type_is_no_member(void)
+{
+    static const char *const s_files[] = {
+        "{\"menus\": 3, \"hide\": 4, \"toolbar\": 5}",
+        "{\"menus\": {}, \"hide\": {}, \"toolbar\": []}",
+        "{\"menus\": [{\"title\": \"T\"}, {\"title\": \"T\", \"items\": 3}, {\"title\": 3, \"items\": [\"undo\"]},"
+        " {\"items\": [\"undo\"]}]}",
+    };
+    int changed = 0;
+    for (unsigned int at = 0u; at < (sizeof(s_files) / sizeof(s_files[0])); at += 1u)
+    {
+        TEST_ASSERT_EQUAL_INT_MESSAGE(1, reader_read(s_files[at], &changed), s_files[at]);
+        TEST_ASSERT_EQUAL_UINT_MESSAGE(TITLES, menu_titles(), s_files[at]);
+        TEST_ASSERT_EQUAL_UINT(0u, reader_toolbar_count(&(ReaderMenusCfg){.at = 0u}));
+    }
+    const char *icon = EMBED_NULL;
+    TEST_ASSERT_EQUAL_INT(0, reader_toolbar_item(&(ReaderMenusCfg){.at = 0u, .item = &s_item, .icon_out = &icon}));
+    // a file with a toolbar alone leaves the bar as it was
+    TEST_ASSERT_EQUAL_INT(1, reader_read("{\"toolbar\": [\"undo\"]}", &changed));
+    TEST_ASSERT_EQUAL_UINT(1u, reader_toolbar_count(&(ReaderMenusCfg){.at = 0u}));
+    TEST_ASSERT_EQUAL_UINT(TITLES, menu_titles());
+    TEST_ASSERT_EQUAL_STRING("Help",
+                             menu_title_text(&(MenusCfg){.menu = menu_title_menu(&(MenusCfg){.at = TITLES - 1u})}));
+    // a name past the room of a label and a number hide nothing, and items of no form are rows that say so
+    static char s_text[1024];
+    VerbaLinea line = mmgr_line_over(s_text, sizeof(s_text));
+    mmgr_line_put(&line, "{\"hide\": [3, \"");
+    for (unsigned int at = 0u; at < (LABEL_MAX_LEN + 10u); at += 1u)
+    {
+        mmgr_line_ch(&line, 'x');
+    }
+    mmgr_line_put(&line, "\"], \"menus\": [{\"title\": \"Mine\", \"items\": [{}, {\"label\": 3, \"command\": \"undo\"},"
+                         " {\"label\": \"L\", \"items\": 3}, {\"label\": \"D\", \"items\": [\"undo\"]}]}]}");
+    TEST_ASSERT_TRUE(mmgr_line_finish(&line) != 0u);
+    TEST_ASSERT_EQUAL_INT_MESSAGE(1, reader_read(s_text, &changed), s_why);
+    TEST_ASSERT_EQUAL_UINT(TITLES + 1u, menu_titles());
+    menus_title_open(&(MenusCfg){.at = TITLES - 1u, .marked = 1});
+    TEST_ASSERT_EQUAL_UINT(4u, menus_level_rows(&(MenusCfg){.level = 0u}));
+    TEST_ASSERT_EQUAL_STRING("undo", marked());
+    TEST_ASSERT_EQUAL_STRING("Undo", s_item.label);
+    // a list of the reader's opens under its row, with no row that the window fills
+    menus_row_open(&(MenusCfg){.level = 0u, .at = 3u, .marked = 1});
+    TEST_ASSERT_EQUAL_UINT(2u, menus_levels());
+    TEST_ASSERT_EQUAL_UINT(1u, menus_level_rows(&(MenusCfg){.level = 1u}));
+    // numbers past the menus and the lists of the reader
+    TEST_ASSERT_EQUAL_STRING("", menu_title_text(&(MenusCfg){.menu = MENUS_READER | 99u}));
+    TEST_ASSERT_EQUAL_UINT(0u, command_line_menu_list(&(MenusCfg){.menu = MENUS_READER | 99u}));
+    TEST_ASSERT_EQUAL_UINT(0u, command_line_rows_count(&(MenusCfg){.list = MENUS_READER | 99u}));
+    TEST_ASSERT_EQUAL_UINT(
+        0u, command_line_menu_rows(&(MenusCfg){.list = MENUS_READER | 99u, .items = &s_item, .capacity = 1u}));
+}
+
+void test_a_file_of_the_same_size_with_another_text_is_a_change(void)
+{
+    int changed = 0;
+    TEST_ASSERT_EQUAL_INT(1, reader_read("{\"hide\": [\"edit\"]}", &changed));
+    TEST_ASSERT_EQUAL_STRING("File", menu_title_text(&(MenusCfg){.menu = menu_title_menu(&(MenusCfg){.at = 0u})}));
+    TEST_ASSERT_EQUAL_INT(1, reader_read("{\"hide\": [\"file\"]}", &changed));
+    TEST_ASSERT_EQUAL_INT(1, changed);
+    TEST_ASSERT_EQUAL_STRING("Edit", menu_title_text(&(MenusCfg){.menu = menu_title_menu(&(MenusCfg){.at = 0u})}));
+    // with no Help on the bar, a menu of the reader's comes last
+    TEST_ASSERT_EQUAL_INT(
+        1, reader_read("{\"hide\": [\"help\"], \"menus\": [{\"title\": \"Mine\", \"items\": [\"undo\"]}]}", &changed));
+    TEST_ASSERT_EQUAL_UINT(TITLES, menu_titles());
+    TEST_ASSERT_EQUAL_STRING("Mine",
+                             menu_title_text(&(MenusCfg){.menu = menu_title_menu(&(MenusCfg){.at = TITLES - 1u})}));
+}
+
+void test_a_title_takes_a_character_that_no_title_before_it_has(void)
+{
+    int changed = 0;
+    int chose = 0;
+    // File has the f. The second title has no other character, and the third one has the z
+    TEST_ASSERT_EQUAL_INT(1, reader_read("{\"menus\": [{\"title\": \"F\", \"items\": [\"undo\"]},"
+                                         " {\"title\": \"1 \xc3\xa9 f z\", \"items\": [\"undo\"]}]}",
+                                         &changed));
+    TEST_ASSERT_EQUAL_UINT(TITLES + 2u, menu_titles());
+    menus_bar(&(MenusCfg){.displayed = TITLES + 2u, .folded = 0});
+    TEST_ASSERT_EQUAL_INT(1, key("Alt+z", &chose));
+    TEST_ASSERT_EQUAL_INT((int)TITLES, menus_open_title());
+    TEST_ASSERT_EQUAL_INT(1, key("Alt+f", &chose));
+    TEST_ASSERT_EQUAL_INT(0, menus_open_title());
+    TEST_ASSERT_EQUAL_INT(0, key("Alt+1", &chose));
+    // a bar that shows more than it has
+    menus_bar(&(MenusCfg){.displayed = 99u, .folded = 0});
+    TEST_ASSERT_EQUAL_INT(0, key("Alt+q", &chose));
+}
+
+void test_a_key_with_no_row_marked_moves_between_the_titles_alone(void)
+{
+    menus_title_open(&(MenusCfg){.at = 0u, .marked = 0});
+    pressed("Enter");
+    pressed("Space");
+    // Enter takes no row that goes off after its mark
+    pressed("Home");
+    TEST_ASSERT_EQUAL_STRING("save", marked());
+    s_disabled_needs = "file";
+    pressed("Enter");
+    TEST_ASSERT_EQUAL_UINT(1u, menus_levels());
+    s_disabled_needs = "never";
+    // a row with no list, under another one, opens nothing to its right
+    menus_row_open(&(MenusCfg){.level = 0u, .at = 3u, .marked = 1});
+    TEST_ASSERT_EQUAL_STRING("one", marked());
+    pressed("Right");
+    TEST_ASSERT_EQUAL_UINT(2u, menus_levels());
+    TEST_ASSERT_EQUAL_INT(0, menus_open_title());
+    menus_title_open(&(MenusCfg){.at = 0u, .marked = 0});
+    // names of no key
+    pressed("");
+    pressed("F12");
+    TEST_ASSERT_EQUAL_UINT(1u, menus_levels());
+    TEST_ASSERT_EQUAL_STRING("-", marked());
+    pressed("Right");
+    TEST_ASSERT_EQUAL_INT(1, menus_open_title());
+    // a bar with no title
+    menus_title_open(&(MenusCfg){.at = 0u, .marked = 0});
+    menus_bar(&(MenusCfg){.displayed = 0u, .folded = 0});
+    pressed("Right");
+    pressed("Left");
+    TEST_ASSERT_EQUAL_INT(0, menus_open_title());
+    // rows that open nothing: one past the last, one with no list, and one under the last level
+    menus_bar(&(MenusCfg){.displayed = TITLES, .folded = 0});
+    menus_row_open(&(MenusCfg){.level = 0u, .at = 99u});
+    menus_row_open(&(MenusCfg){.level = 0u, .at = 0u});
+    TEST_ASSERT_EQUAL_UINT(1u, menus_levels());
+    menus_row_open(&(MenusCfg){.level = 0u, .at = 3u});
+    menus_row_open(&(MenusCfg){.level = 1u, .at = 1u});
+    menus_row_open(&(MenusCfg){.level = 2u, .at = 0u});
+    TEST_ASSERT_EQUAL_UINT(MENU_LEVELS, menus_levels());
+    menus_row_open(&(MenusCfg){.level = MENU_LEVELS - 1u, .at = 0u});
+    TEST_ASSERT_EQUAL_UINT(MENU_LEVELS, menus_levels());
+    TEST_ASSERT_EQUAL_UINT(0u, menu_title_menu(&(MenusCfg){.at = 99u}));
+    TEST_ASSERT_EQUAL_UINT(0u, command_line_usage_written(0u));
+}
+
+void test_a_window_with_no_answers_has_each_row_on(void)
+{
+    // the keys that the reader gave in a case before this one stay, and F9 is of the list
+    menus_answers(&(MenusOpenCfg){.disabled = EMBED_NULL, .checked = EMBED_NULL, .fill = EMBED_NULL});
+    menus_title_open(&(MenusCfg){.at = 0u, .marked = 1});
+    TEST_ASSERT_EQUAL_STRING("save", marked());
+    // the list with a row that the window fills has its own rows alone
+    menus_row_open(&(MenusCfg){.level = 0u, .at = 3u});
+    TEST_ASSERT_EQUAL_UINT(2u, menus_level_rows(&(MenusCfg){.level = 1u}));
+    TEST_ASSERT_EQUAL_INT(1, menus_keyed(&(MenusCfg){.name = "F9", .item = &s_item}));
+    TEST_ASSERT_EQUAL_STRING("secret", s_item.command);
+    static const char s_list[] =
+        "{\"menus\":[{\"title\":\"menu.edit\",\"items\":[\"-\",{\"label\":\"menu.file\",\"items\":[\"-\","
+        "{\"label\":\"menu.edit\",\"command\":\"in\",\"also\":\"Ctrl+J X\",\"also_needs\":\"never\"},"
+        "{\"label\":\"menu.help\",\"command\":\"on\",\"keys\":\"Ctrl+L X\",\"also\":\"Ctrl+M X\"}]}]}]}";
+    TEST_ASSERT_EQUAL_INT_MESSAGE(1, list_read(s_list), s_why);
+    menus_bar(&(MenusCfg){.displayed = 1u, .folded = 0});
+    menus_title_open(&(MenusCfg){.at = 0u, .marked = 1});
+    pressed("Enter");
+    TEST_ASSERT_EQUAL_UINT(2u, menus_levels());
+    TEST_ASSERT_EQUAL_STRING("in", marked());
+    static const char *const s_chords[] = {"Ctrl+J", "Ctrl+L", "Ctrl+M"};
+    for (unsigned int each = 0u; each < 3u; each += 1u)
+    {
+        TEST_ASSERT_EQUAL_INT_MESSAGE(1, menus_chord_first(&(MenusCfg){.name = s_chords[each]}), s_chords[each]);
+    }
+    // the second keys of an item whose need is not there start no chord
+    menus_answers(&(MenusOpenCfg){.disabled = item_disabled, .checked = item_checked, .fill = rows_filled});
+    TEST_ASSERT_EQUAL_INT(0, menus_chord_first(&(MenusCfg){.name = "Ctrl+J"}));
+    TEST_ASSERT_EQUAL_INT(1, menus_chord_first(&(MenusCfg){.name = "Ctrl+M"}));
+    TEST_ASSERT_EQUAL_INT_MESSAGE(1, list_read((const char *)bundled_commands_json()), s_why);
+}
+
+void test_a_row_of_a_part_with_no_text_or_a_long_one(void)
+{
+    static char s_past[PATH_MAX_LEN + 100u];
+    memor.set(&(MemoriaCfg){.dst = s_past, .val = 'a', .bytes = sizeof(s_past) - 1u});
+    menus_own_begin();
+    menus_own_row(&(MenusCfg){
+        .item = &(CommandLineItem){
+            .label = EMBED_NULL, .command = "go", .keys = "", .args = EMBED_NULL, .needs = "", .checks = ""}});
+    menus_own_row(
+        &(MenusCfg){.item = &(CommandLineItem){
+                        .label = s_past, .command = "go", .keys = "", .args = s_past, .needs = "", .checks = ""}});
+    TEST_ASSERT_EQUAL_INT(1, menus_own_read(&(MenusCfg){.at = 0u, .item = &s_item}));
+    TEST_ASSERT_NULL(s_item.label);
+    TEST_ASSERT_NULL(s_item.args);
+    TEST_ASSERT_EQUAL_INT(1, menus_own_read(&(MenusCfg){.at = 1u, .item = &s_item}));
+    TEST_ASSERT_EQUAL_UINT64(LABEL_MAX_LEN - 1u, CLI_UNITY_LENGTH(s_item.label));
+    TEST_ASSERT_EQUAL_UINT64(PATH_MAX_LEN - 1u, CLI_UNITY_LENGTH(s_item.args));
+}
+
+#if defined(__linux__)
+// Each part of the commands that takes a cell, where the pool refuses one of them. A refusal leaves what stood before,
+// or nothing, and each call after it has its answer
+static int cells_taken(void)
+{
+    static const char *const s_keys[2] = {"F6", "Ctrl+F6"};
+    static const char s_none[] = "{\"line\":[]}";
+    int changed = 0;
+    VerbaLinea why = mmgr_line_over(s_why, sizeof(s_why));
+    // after a list with a fault, the next call that needs one reads the list of the program
+    (void)list_read(s_none);
+    (void)setting_node(&(CommandsMenuCfg){.word_text = "editor", .item = &s_item});
+    (void)list_read(s_none);
+    (void)chain_item(&(CommandsMenuCfg){.word_text = "editor", .item = &s_item});
+    (void)list_read(s_none);
+    const int read = list_read((const char *)bundled_commands_json());
+    if (!read && (s_why[0] == '\0'))
+    {
+        return 1;
+    }
+    (void)command_line_commands_read(&(CommandsCfg){.err_msg = &why});
+    why = mmgr_line_over(s_why, sizeof(s_why));
+    if (!reader_menus_read(&(ReaderMenusCfg){.err_msg = &why, .changed_out = &changed}) && (why.at == 0u))
+    {
+        return 2;
+    }
+    menus_own_begin();
+    for (unsigned int at = 0u; at < 60u; at += 1u)
+    {
+        char command[32];
+        VerbaLinea line = mmgr_line_over(command, sizeof(command));
+        mmgr_line_put(&line, "swept-");
+        mmgr_line_decimal(&line, at, 1u);
+        (void)mmgr_line_finish(&line);
+        commands_keys_own(&(MenusCfg){.command = command, .keys = s_keys[at & 1u]});
+        menus_own_row(&(MenusCfg){
+            .item = &(CommandLineItem){
+                .label = command, .command = "go", .keys = "", .args = command, .needs = "", .checks = ""}});
+    }
+    for (unsigned int at = 0u; at < menus_own_count(); at += 1u)
+    {
+        if (!menus_own_read(&(MenusCfg){.at = at, .item = &s_item}))
+        {
+            return 3;
+        }
+    }
+    CommandLineItem *const items = command_line_items_alloc(&(MenusCfg){.count = 3u});
+    items_release(&(MenusCfg){.items = items});
+    return 0;
+}
+#endif
+
+#if defined(__linux__)
+// with no folder of the program there is no menus file, and the menus of the program stand
+static int child_with_no_home(void)
+{
+    int changed = 1;
+    VerbaLinea why = mmgr_line_over(s_why, sizeof(s_why));
+    (void)platform_environment_set(PROGRAM_SHARED_SETTING "_HOME", "");
+    (void)platform_environment_set(PROGRAM_SETTING "_HOME", "");
+    (void)platform_environment_set("XDG_CONFIG_HOME", "");
+    (void)platform_environment_set("HOME", "");
+    return (reader_menus_read(&(ReaderMenusCfg){.err_msg = &why, .changed_out = &changed}) && !changed &&
+            (menu_titles() == TITLES))
+               ? 0
+               : 1;
+}
+#endif
+
+void test_a_program_with_no_folder_has_its_own_menus(void)
+{
+#if defined(__linux__)
+    TEST_ASSERT_EQUAL_INT(0, cli_unity_refused(EMBED_NULL, 0u, child_with_no_home));
+#else
+    TEST_IGNORE_MESSAGE("the suites start a child on Linux alone");
+#endif
+}
+
+void test_each_cell_of_the_commands_that_the_pool_refuses(void)
+{
+#if defined(__linux__)
+    cli_unity_file(s_home, "menus.json", "{\"menus\": [{\"title\": \"Mine\", \"items\": [\"undo\"]}]}");
+    cli_unity_takes_swept_apart(cells_taken);
+#else
+    TEST_IGNORE_MESSAGE("the suites refuse one take on Linux alone");
+#endif
 }

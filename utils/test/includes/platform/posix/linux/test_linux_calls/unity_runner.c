@@ -2,6 +2,7 @@
 
 /*=======Automagically Detected Files To Include=====*/
 #include "unity.h"
+#include "utils/test/support/suite.h"
 #include "platform/platform.h"
 #include "platform/posix/posix_kernel.h"
 
@@ -11,6 +12,8 @@ extern void tearDown(void);
 extern void test_linux_calls_fadvise_takes_the_advice_on_a_regular_file(void);
 extern void test_linux_calls_fadvise_refuses_a_closed_descriptor_and_a_pipe(void);
 extern void test_a_static_program_opens_no_library(void);
+extern void test_shared_memory_has_a_name_with_one_slash(void);
+extern void test_a_second_name_of_a_file_is_the_same_file(void);
 
 
 /*=======Mock Management=====*/
@@ -86,15 +89,21 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
       UNITY_PRINT_EOL();
       UnityPrint("  test_a_static_program_opens_no_library");
       UNITY_PRINT_EOL();
+      UnityPrint("  test_shared_memory_has_a_name_with_one_slash");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_second_name_of_a_file_is_the_same_file");
+      UNITY_PRINT_EOL();
       return 0;
     }
     return parse_status;
   }
 #endif
   UnityBegin("utils/test/includes/platform/posix/linux/test_linux_calls/test_linux_calls.c");
-  run_test(test_linux_calls_fadvise_takes_the_advice_on_a_regular_file, "test_linux_calls_fadvise_takes_the_advice_on_a_regular_file", 23);
-  run_test(test_linux_calls_fadvise_refuses_a_closed_descriptor_and_a_pipe, "test_linux_calls_fadvise_refuses_a_closed_descriptor_and_a_pipe", 40);
-  run_test(test_a_static_program_opens_no_library, "test_a_static_program_opens_no_library", 54);
+  run_test(test_linux_calls_fadvise_takes_the_advice_on_a_regular_file, "test_linux_calls_fadvise_takes_the_advice_on_a_regular_file", 24);
+  run_test(test_linux_calls_fadvise_refuses_a_closed_descriptor_and_a_pipe, "test_linux_calls_fadvise_refuses_a_closed_descriptor_and_a_pipe", 41);
+  run_test(test_a_static_program_opens_no_library, "test_a_static_program_opens_no_library", 55);
+  run_test(test_shared_memory_has_a_name_with_one_slash, "test_shared_memory_has_a_name_with_one_slash", 67);
+  run_test(test_a_second_name_of_a_file_is_the_same_file, "test_a_second_name_of_a_file_is_the_same_file", 107);
 
   return UNITY_END();
 }
