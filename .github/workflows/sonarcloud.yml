@@ -86,17 +86,20 @@ jobs:
       - name: The namespaces of a user
         run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
 
-      # The suites with the counters of gcov, and their report. The scan goes on where a suite fails, which stops the
-      # workflow of the build
+      # The suites with the counters of gcov, and their report. The scan goes on where a suite fails, and the last step
+      # then fails. Some cases refuse a cell of the pool in this build alone, and no other workflow sees them fail
       - name: The coverage of the suites
         continue-on-error: true
         run: |
           pip install gcovr==8.6
           python utils/test/harness.py cli coverage build
-          python utils/test/harness.py cli coverage test || true
+          python utils/test/harness.py cli coverage test || touch build/coverage_suites_failed
           python utils/test/harness.py cli coverage report
 
       - name: SonarQube Scan
         uses: SonarSource/sonarqube-scan-action@4d1dc0c91ee400dcf8a6dddf2f705ac36542e304 # v8
         env:
           SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+
+      - name: The result of the suites with the counters
+        run: test ! -e build/coverage_suites_failed

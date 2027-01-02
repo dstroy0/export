@@ -500,3 +500,38 @@ void test_more_types_of_files_than_the_list_has_room_for_are_a_problem(void)
         TEST_ASSERT_TRUE((more == 0u) || (problem_with("reader.json") != EMBED_NULL));
     }
 }
+
+#if defined(__linux__)
+// The settings in force read from the two files. A value that is there is the right one. One that is not there has a
+// problem that tells, or the layers have no text at all
+static int layers_run(void)
+{
+    layers_read();
+    const char *const size = over("size");
+    const char *const named = over("named");
+    int wrong = ((size != EMBED_NULL) && !cellul.eq(&(CatenaFinitaCfg){.src = size, .other = "3", .cap = 8u})) ? 1 : 0;
+    wrong = ((named != EMBED_NULL) && !cellul.eq(&(CatenaFinitaCfg){.src = named, .other = "font Mono", .cap = 16u}))
+                ? 2
+                : wrong;
+    const int silent = (s_layers.problems == 0u) && (s_layers.overs != 0u);
+    wrong = (silent && ((size == EMBED_NULL) || (named == EMBED_NULL))) ? 3 : wrong;
+    platform_text_ended(&s_layers.grown);
+    memor.set(&(MemoriaCfg){.dst = &s_layers, .val = 0, .bytes = sizeof(s_layers)});
+    chain_released(&s_reader);
+    chain_released(&s_tree);
+    return wrong;
+}
+#endif
+
+void test_each_cell_of_the_layers_that_the_pool_refuses(void)
+{
+#if defined(__linux__)
+    file_put("reader.json",
+             "{\"font\": \"Mono\", \"named\": \"font ${setting:font}\", \"[c]\": {\"theme.dark\": \"day\"}}");
+    file_put("tree.json", "{\"size\": 3}");
+    TEST_ASSERT_EQUAL_INT(0, layers_run());
+    cli_unity_takes_swept(g_settings_owner, layers_run);
+#else
+    TEST_IGNORE_MESSAGE("the suites refuse one take on Linux alone");
+#endif
+}
