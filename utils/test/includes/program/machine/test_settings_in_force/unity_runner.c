@@ -147,9 +147,9 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
   run_test(test_a_value_has_the_room_that_its_names_ask_for, "test_a_value_has_the_room_that_its_names_ask_for", 375);
   run_test(test_a_value_with_no_room_left_is_a_problem_of_its_file, "test_a_value_with_no_room_left_is_a_problem_of_its_file", 391);
   run_test(test_no_file_and_a_full_pool_give_empty_layers, "test_no_file_and_a_full_pool_give_empty_layers", 418);
-  run_test(test_more_settings_than_a_list_has_room_for_are_a_problem_of_their_file, "test_more_settings_than_a_list_has_room_for_are_a_problem_of_their_file", 457);
-  run_test(test_more_types_of_files_than_the_list_has_room_for_are_a_problem, "test_more_types_of_files_than_the_list_has_room_for_are_a_problem", 480);
-  run_test(test_each_cell_of_the_layers_that_the_pool_refuses, "test_each_cell_of_the_layers_that_the_pool_refuses", 526);
+  run_test(test_more_settings_than_a_list_has_room_for_are_a_problem_of_their_file, "test_more_settings_than_a_list_has_room_for_are_a_problem_of_their_file", 465);
+  run_test(test_more_types_of_files_than_the_list_has_room_for_are_a_problem, "test_more_types_of_files_than_the_list_has_room_for_are_a_problem", 488);
+  run_test(test_each_cell_of_the_layers_that_the_pool_refuses, "test_each_cell_of_the_layers_that_the_pool_refuses", 537);
 
   return UNITY_END();
 }

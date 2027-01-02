@@ -12,6 +12,7 @@
 #include "text/text.h"
 #include "utils/test/support/suite.h"
 #if defined(__linux__)
+#include "platform/posix/linux/linux_kernel.h"
 #include "platform/posix/posix_kernel.h"
 #endif
 
@@ -323,10 +324,23 @@ static int child_at_the_top(void)
 }
 #endif
 
+#if defined(__linux__)
+// 0 where no folder and no program leads to a tree
+static int child_in_no_place(void)
+{
+    char tree[PATH_MAX_LEN];
+    return (platform_environment_set(PROGRAM_SHARED_SETTING "_ROOT", "") && !tree_found(tree)) ? 0 : 1;
+}
+#endif
+
 void test_the_tree_is_above_the_program_where_the_process_is_in_none(void)
 {
 #if defined(__linux__)
     TEST_ASSERT_EQUAL_INT(0, cli_unity_refused(EMBED_NULL, 0u, child_at_the_top));
+    // the system says neither where the process is nor where its program is
+    static const CliUnityRefusal s_places[2] = {{.call = LINUX_CALL_GETCWD, .error = KERNEL_EACCES},
+                                                {.call = LINUX_CALL_READLINKAT, .error = KERNEL_EACCES}};
+    TEST_ASSERT_EQUAL_INT(0, cli_unity_refused(s_places, 2u, child_in_no_place));
 #else
     TEST_IGNORE_MESSAGE("the case forks the suite");
 #endif

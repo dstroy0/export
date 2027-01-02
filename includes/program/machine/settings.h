@@ -103,7 +103,11 @@ typedef struct
 // in force first, with a type's settings under `[type] key`. The field `types` holds the settings of each type of file.
 //
 // The field `own_file` holds the reader's own settings.json as `from` names it, where it is there. Also the files read,
-// the problems met and the system
+// the problems met and the system.
+//
+// The field `refusal` holds the empty text, and then the problem that says that a read had no memory. Where the pool
+// has no cell for the texts, `text` is that field. A copy of such a record then reads the text of the first one. The
+// field `untold` is the place of that problem among the texts, for a problem that finds no room there
 typedef struct
 {
     char own_file[PATH_MAX_LEN];
@@ -128,6 +132,8 @@ typedef struct
     unsigned long long capacity;
     int refused; // 1 where the pool refused the room of a text, until the read reports it.
     PlatformText grown;
+    unsigned int untold;
+    char refusal[(PATH_MAX_LEN * 2u) + 1u];
 } Layers;
 
 // the system that the program runs on, as a settings file names it

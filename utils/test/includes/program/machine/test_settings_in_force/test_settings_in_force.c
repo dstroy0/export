@@ -431,10 +431,18 @@ void test_no_file_and_a_full_pool_give_empty_layers(void)
     const unsigned int overs = s_layers.overs;
     const char *const text = s_layers.text;
     const int empty = (text != EMBED_NULL) && (text[0] == '\0');
+    // the problem needs no cell, and it names the file of the user
+    const int told = (problem_with("not enough memory") != EMBED_NULL) && (problem_with("reader.json") != EMBED_NULL);
+    const unsigned int problems = s_layers.problems;
+    settings_layers(&(SettingsRootCfg){.root = "", .reader = &s_none, .tree = &s_none, .layers = &s_layers});
+    const unsigned int problems_of_none = s_layers.problems;
     platform_text_ended(&s_layers.grown);
     cli_unity_pool_emptied();
     TEST_ASSERT_EQUAL_UINT(0u, overs);
     TEST_ASSERT_TRUE(empty);
+    TEST_ASSERT_TRUE(told);
+    TEST_ASSERT_EQUAL_UINT(1u, problems);
+    TEST_ASSERT_EQUAL_UINT(0u, problems_of_none);
 }
 
 // `count` keys in the file `name`, each with the value `value`
@@ -503,7 +511,7 @@ void test_more_types_of_files_than_the_list_has_room_for_are_a_problem(void)
 
 #if defined(__linux__)
 // The settings in force read from the two files. A value that is there is the right one. One that is not there has a
-// problem that tells, or the layers have no text at all
+// problem that tells
 static int layers_run(void)
 {
     layers_read();
@@ -513,8 +521,11 @@ static int layers_run(void)
     wrong = ((named != EMBED_NULL) && !cellul.eq(&(CatenaFinitaCfg){.src = named, .other = "font Mono", .cap = 16u}))
                 ? 2
                 : wrong;
-    const int silent = (s_layers.problems == 0u) && (s_layers.overs != 0u);
-    wrong = (silent && ((size == EMBED_NULL) || (named == EMBED_NULL))) ? 3 : wrong;
+    wrong = ((s_layers.problems == 0u) && ((size == EMBED_NULL) || (named == EMBED_NULL))) ? 3 : wrong;
+    for (unsigned int at = 0u; at < s_layers.problems; at += 1u)
+    {
+        wrong = is_at(s_layers.problem[at], "") ? 4 : wrong;
+    }
     platform_text_ended(&s_layers.grown);
     memor.set(&(MemoriaCfg){.dst = &s_layers, .val = 0, .bytes = sizeof(s_layers)});
     chain_released(&s_reader);
@@ -531,6 +542,17 @@ void test_each_cell_of_the_layers_that_the_pool_refuses(void)
     file_put("tree.json", "{\"size\": 3}");
     TEST_ASSERT_EQUAL_INT(0, layers_run());
     cli_unity_takes_swept(g_settings_owner, layers_run);
+    // a pool with one gap, from 1 KiB to 32 MiB: the read finds no more room at each of its stages
+    for (unsigned int shift = 10u; shift <= 25u; shift += 1u)
+    {
+        void *const gap = g_platform_guard->temporary_buf_alloc((embed_word)1u << shift, g_checks_owner);
+        TEST_ASSERT_NOT_NULL(gap);
+        cli_unity_pool_filled(g_checks_owner);
+        g_platform_guard->buf_release(gap, g_checks_owner);
+        const int wrong = layers_run();
+        cli_unity_pool_emptied();
+        TEST_ASSERT_EQUAL_INT(0, wrong);
+    }
 #else
     TEST_IGNORE_MESSAGE("the suites refuse one take on Linux alone");
 #endif

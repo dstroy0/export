@@ -145,7 +145,7 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
   run_test(test_a_link_is_a_link_and_its_file_is_not, "test_a_link_is_a_link_and_its_file_is_not", 251);
   run_test(test_a_standard_stream_is_a_terminal_where_the_kernel_says_so, "test_a_standard_stream_is_a_terminal_where_the_kernel_says_so", 266);
   run_test(test_a_raised_copy_says_why_it_failed, "test_a_raised_copy_says_why_it_failed", 324);
-  run_test(test_the_container_gives_the_refusals_of_the_kernel, "test_the_container_gives_the_refusals_of_the_kernel", 360);
+  run_test(test_the_container_gives_the_refusals_of_the_kernel, "test_the_container_gives_the_refusals_of_the_kernel", 365);
 
   return UNITY_END();
 }

@@ -339,6 +339,11 @@ void test_a_raised_copy_says_why_it_failed(void)
     s_err_msg = mmgr_line_over(s_why, sizeof(s_why));
     const int refused = command_line_raised_platform(&copy);
     const unsigned long long cancelled = mmgr_line_finish(&s_err_msg);
+    // the rights that the user does not have
+    raiser_made("127");
+    s_err_msg = mmgr_line_over(s_why, sizeof(s_why));
+    TEST_ASSERT_FALSE(command_line_raised_platform(&copy));
+    TEST_ASSERT_TRUE(mmgr_line_finish(&s_err_msg) != 0ULL);
     s_err_msg = mmgr_line_over(s_why, sizeof(s_why));
     (void)platform_environment_set("PATH", "/no/such/folder");
     const int missing = command_line_raised_platform(&copy);

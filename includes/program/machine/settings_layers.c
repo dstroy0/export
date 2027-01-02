@@ -47,9 +47,6 @@ typedef struct
     unsigned int sets;
 } LayerLists;
 
-// the texts of a read whose cell the pool refused: each place reads the empty text there
-static char s_no_text[1];
-
 unsigned int settings_text_store(const SettingsTextLengthCtx *args)
 {
     const char *text = args->text;
@@ -114,19 +111,25 @@ EMBED_INLINE int layers_text_kept(Layers *layers)
     return 1;
 }
 
+// the problem of a read of `file` with no memory, into `problem` of PATH_MAX_LEN * 2 bytes
+EMBED_INLINE void refusal_written(const char *file, char *problem)
+{
+    VerbaLinea line = {problem, PATH_MAX_LEN * 2u, 0ULL};
+    command_line_message_put(&(MessageCfg){.id = "settings.chain-no-memory",
+                                           .out = &line,
+                                           .names = (const char *const[]){"file"},
+                                           .values = (const char *const[]){file},
+                                           .count = 1u});
+    mmgr_line_finish(&line);
+}
+
 // a refusal of the pool since the last report, reported as a problem of `file`
 EMBED_INLINE void refusal_report(Layers *layers, const char *file)
 {
     if (layers->refused)
     {
         char problem[PATH_MAX_LEN * 2u];
-        VerbaLinea line = {problem, EMBED_SIZEOF(problem), 0ULL};
-        command_line_message_put(&(MessageCfg){.id = "settings.chain-no-memory",
-                                               .out = &line,
-                                               .names = (const char *const[]){"file"},
-                                               .values = (const char *const[]){file},
-                                               .count = 1u});
-        mmgr_line_finish(&line);
+        refusal_written(file, problem);
         EMBED_CALL(settings_layers_problem_internal.problem, SettingsLayersProblemCtx, .layers = layers,
                    .problem = problem);
         layers->refused = 0;
@@ -145,9 +148,10 @@ void settings_problem(const SettingsLayersProblemCtx *args)
     }
     if (args->layers->problems < (SETTINGS_PROBLEMS * 2u))
     {
-        args->layers->problem[args->layers->problems] =
-            EMBED_CALL(settings_text_length_internal.text_store, SettingsTextLengthCtx, .layers = args->layers,
-                       .text = args->problem, .length = length);
+        const unsigned int place = EMBED_CALL(settings_text_length_internal.text_store, SettingsTextLengthCtx,
+                                              .layers = args->layers, .text = args->problem, .length = length);
+        // a problem with no room reads as the one that says so
+        args->layers->problem[args->layers->problems] = (place != 0u) ? place : args->layers->untold;
         args->layers->problems += 1u;
     }
 }
@@ -409,6 +413,30 @@ EMBED_INLINE unsigned int layer_read_store(const SettingsLayersCtx *args)
     return place;
 }
 
+// The problem of a read with no memory written into the record, and stored before each other text. It names the file of
+// the user, or the first file of the tree. Where no file read, it is the first problem of the chains. A read of no file
+// and no problem has none
+EMBED_INLINE void untold_stored(Layers *layers, const MachineChain *reader, const MachineChain *tree)
+{
+    char *const told = layers->refusal + 1;
+    if ((reader->files != 0u) || (tree->files != 0u))
+    {
+        refusal_written((reader->files != 0u) ? layers->own_file : tree->file[0], told);
+    }
+    else if ((reader->problems != 0u) || (tree->problems != 0u))
+    {
+        (void)cellul.copy(&(CatenaFinitaCfg){.dst = told,
+                                             .src = (reader->problems != 0u) ? reader->problem[0] : tree->problem[0],
+                                             .cap = PATH_MAX_LEN * 2u});
+    }
+    if (told[0] != '\0')
+    {
+        layers->untold =
+            EMBED_CALL(settings_text_length_internal.text_store, SettingsTextLengthCtx, .layers = layers, .text = told,
+                       .length = cellul.len(&(CatenaFinitaCfg){.src = told, .cap = PATH_MAX_LEN * 2u}));
+    }
+}
+
 // the layers begun: every count and every key's place 0, and the texts begun anew with the empty text at their first
 // place. Also the system named, the last file of the `reader` its own, and the problems that the `reader` and the
 // `tree` found
@@ -425,6 +453,7 @@ EMBED_INLINE void layers_begun(const SettingsLayersCtx *args)
             .dst = layers->own_file, .bytes = PATH_MAX_LEN, .src = args->reader->file[args->reader->files - 1u]});
         layers->has_own_file = 1;
     }
+    untold_stored(layers, args->reader, args->tree);
     for (unsigned int at = 0u; at < args->reader->problems; at += 1u)
     {
         EMBED_CALL(settings_layers_problem_internal.problem, SettingsLayersProblemCtx, .layers = layers,
@@ -602,12 +631,13 @@ EMBED_INLINE void type_set_read(const SettingsLayersCtx *args)
     }
 }
 
-// The texts of the layers at their end. Where the pool refuses their persistent cell, the layers are empty and have
-// that one problem, of `file`. Where it refuses that problem too, each place reads the empty text
+// The texts of the layers at their end. Where the pool refuses their persistent cell, the layers are empty. Their one
+// problem is then that of a read with no memory, which the record itself holds. The same goes for layers with a
+// problem that has no text
 EMBED_INLINE void layers_ended(Layers *layers, const char *file)
 {
     refusal_report(layers, file);
-    if (layers_text_kept(layers))
+    if (((layers->untold != 0u) || (layers->problems == 0u)) && layers_text_kept(layers))
     {
         return;
     }
@@ -617,19 +647,12 @@ EMBED_INLINE void layers_ended(Layers *layers, const char *file)
     layers->froms = 0u;
     layers->types = 0u;
     layers->files = 0u;
-    layers->problems = 0u;
-    platform_text_reset(&layers->grown);
-    layers->used = 0ULL;
-    (void)EMBED_CALL(settings_text_length_internal.text_store, SettingsTextLengthCtx, .layers = layers, .text = "",
-                     .length = 0ULL);
-    layers->refused = 1;
-    refusal_report(layers, file);
-    if (!layers_text_kept(layers))
-    {
-        layers->problems = 0u;
-        platform_text_ended(&layers->grown);
-        layers->text = s_no_text;
-    }
+    layers->refused = 0;
+    platform_text_ended(&layers->grown);
+    layers->text = layers->refusal;
+    // layers with no file and no problem have nothing to tell
+    layers->problem[0] = 1u;
+    layers->problems = (layers->refusal[1] != '\0') ? 1u : 0u;
 }
 
 void settings_layers(const SettingsRootCfg *args)
